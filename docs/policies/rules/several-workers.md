@@ -2,7 +2,7 @@
 
 One of [this repo's local rules](../local-rules.md), where "above" and "below" mean earlier and later in its list.
 
-**Amended 2026-09-22 (fleet canon, synced 2026-09-16):** workers now default to their own worktrees ("Worktrees are the default" above), one branch each. The integrator merges the branches into `main` in this checkout and runs `npm run verify` ONCE over the merged tree — the one gate over the combined tree this entry asks for. Sharing this checkout with disjoint files is now the fallback for when a worktree is genuinely unavailable, and the assignment says why. The rest holds in both modes: no worker runs `npm run verify`; one lane owns the browser pane, the preview port and `dist/`; and every commit checks `git diff --cached --name-only` first.
+All workers share the primary checkout on `main` (owner directive, 2026-12-11). The integration owner coordinates the batch and its verification.
 
 When several workers are given work in this one shared checkout at the same time, each gets a **disjoint set of files**, **no worker runs `npm run verify`**, and a single integrator rebuilds `dist/`, commits the batch that ships the work, and runs the gate ONCE on the batch's top (see "A batch of commits split from one gated tree" below). Every commit in that batch says plainly that the gate covered the batch's top rather than that commit alone. This is the concurrent-worker case of "one writer per checkout" above, not an exception to it: there is still exactly one session integrating, and the workers are its hands.
 
