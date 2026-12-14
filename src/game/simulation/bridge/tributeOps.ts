@@ -7,6 +7,7 @@
 // The transfer is atomic and instantaneous: no carrier walks it over, so
 // there is nothing to persist beyond the two stockpiles it moves between.
 
+import { admitHumanCommand } from './humanCommandBoundary';
 import type { EconomyResourceKind } from '../types';
 import type { GameWorld } from './pureHelpers';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
@@ -37,7 +38,7 @@ export interface TributeOps {
     resource: EconomyResourceKind,
     amount: number,
   ): boolean;
-  /** The human sends tribute — submits the recorded command. */
+  /** Admit an offer for the next live tick. */
   sendTribute(toPlayerId: number, resource: EconomyResourceKind, amount: number): boolean;
   /** Every other player the human could tribute to, for the command card. */
   listTributeTargets(): number[];
@@ -94,15 +95,14 @@ export function createTributeOps(deps: TributeOpsDeps): TributeOps {
     amount: number,
   ): boolean {
     if (!isMatchRunning()) return false;
-    // Pre-check so a doomed submit rejects with a reason instead of silently
-    // dying in the validator.
+    // Explain any missing prerequisite immediately.
     if (!canTribute(humanPlayerId, toPlayerId, resource, amount)) {
       enqueueRejection(
         'Tribute rejected: it needs a completed Market, another player, and the amount plus its fee in stock.',
       );
       return false;
     }
-    const result = world.submitWithResult('tribute.send', {
+    const result = admitHumanCommand(world, 'tribute.send', {
       playerId: humanPlayerId,
       toPlayerId,
       resource,

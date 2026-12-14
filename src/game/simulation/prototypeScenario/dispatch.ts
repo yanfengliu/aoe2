@@ -3,7 +3,7 @@
 
 import type { PrototypeScenario } from '../prototypeScenario';
 import { createDefaultMap } from '../mapGeneration/defaultMap';
-import { SCENARIO_FACTORIES } from './scenarioRegistry';
+import { SCENARIO_FACTORIES, SCRIPTED_MAP_FACTORIES } from './scenarioRegistry';
 
 // Look up `seed` in the table; falls back to `createDefaultMap` for
 // unrecognized seeds (matches the pre-extraction behavior — the original
@@ -11,7 +11,9 @@ import { SCENARIO_FACTORIES } from './scenarioRegistry';
 // stays in the parent file because it shouldn't even hit the lookup.
 export function dispatchScenario(seed: string, playerCount = 2): PrototypeScenario {
   const factory = SCENARIO_FACTORIES.get(seed);
-  // A FIXTURE decides its own players — its whole point is a fixed layout — so
-  // the count only reaches the procedural map.
-  return factory ? factory(seed) : createDefaultMap(seed, playerCount);
+  if (!factory) return createDefaultMap(seed, playerCount);
+  // The setup roster includes scripted maps as well as Standard. A fixed
+  // fixture can share a map's factory, but keeps its own layout and arity.
+  const script = SCRIPTED_MAP_FACTORIES.get(seed);
+  return script && factory === script ? script(seed, playerCount) : factory(seed);
 }

@@ -26,3 +26,4 @@
 # Never line-end-convert an asset. `text=auto` already detects these as binary;
 # stating it means a detection heuristic cannot corrupt one.
 *.png binary
+*.webp binary

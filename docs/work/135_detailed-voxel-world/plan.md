@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex integration owner
 Created: 2026-10-18
-Updated: 2026-11-04
+Updated: 2026-12-11
 
 ## M30 head/jaw expansion outcome — 2026-10-20
 
@@ -173,6 +173,8 @@ Historical closeout record — superseded by later renewed authorization, M14/M1
 - Integrate accepted increments, update the newest-first stacked gallery and canonical documentation, run release gates and publish.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** Work 156 now compares posed silhouettes, team colors, portrait crops, regional architecture and camera views for the 3d-maker library. This changes the visual target for the current game. Prior voxel-only candidate evaluations remain historical evidence and were not rerun.
 
 ### Latest R8 rollover checkpoint — 2026-10-18, America/Los_Angeles
 

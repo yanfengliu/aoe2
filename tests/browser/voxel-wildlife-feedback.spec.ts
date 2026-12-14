@@ -31,7 +31,7 @@ test.describe('voxel wildlife feedback', () => {
     });
 
     // The boar retaliates through the shared successful-hit channel: its own
-    // resource view carries the pose, and the tusks depart their rest matrix.
+    // resource view carries the pose and the actor has a live model transform.
     const goring = await expect.poll(async () => page.evaluate((id) => {
       const api = window.__AOE2_TEST__!;
       const boar = api.getRenderState().entities.find((entity) => entity.id === id);
@@ -44,12 +44,13 @@ test.describe('voxel wildlife feedback', () => {
       const boar = api.getRenderState().entities.find((entity) => entity.id === id)!;
       const identity = `${String(boar.id)}:${String(boar.generation ?? 0)}`;
       return {
-        tusk: api.inspectPresentedVoxelPartMatrix(identity, 'boar-tusk-left'),
+        body: api.inspectPresentedVoxelPartMatrix(identity, 'model-body'),
         attack: boar.attackAnimation,
       };
     }, boarId);
     expect(gorePose.attack).toBeDefined();
-    expect(gorePose.tusk).not.toBeNull();
+    expect(gorePose.body).not.toBeNull();
+    expect(gorePose.body!.matrix[5]).toBeGreaterThan(0);
 
     // Kill it: the corpse persists and must present as a fallen carcass —
     // its body drops well below the standing silhouette.
@@ -61,15 +62,15 @@ test.describe('voxel wildlife feedback', () => {
     }, boarId), { timeout: 40_000 }).toBe('dead');
     void carcass;
 
-    const corpseHeight = await page.evaluate((id) => {
+    const corpsePose = await page.evaluate((id) => {
       const api = window.__AOE2_TEST__!;
       const boar = api.getRenderState().entities.find((entity) => entity.id === id)!;
       const identity = `${String(boar.id)}:${String(boar.generation ?? 0)}`;
-      const body = api.inspectPresentedVoxelPartMatrix(identity, 'boar-body');
-      return body ? body.matrix[13] : null;
+      return api.inspectPresentedVoxelPartMatrix(identity, 'model-body')?.matrix ?? null;
     }, boarId);
-    expect(corpseHeight).not.toBeNull();
-    // A standing boar's body sits at ~0.27 * scale; a fallen one settles low.
-    expect(corpseHeight!).toBeLessThan(0.25);
+    expect(corpsePose).not.toBeNull();
+    // The body settles just above the grass, rotated onto its side.
+    expect(corpsePose![13]).toBeLessThan(0.25);
+    expect(Math.abs(corpsePose![5])).toBeLessThan(gorePose.body!.matrix[5] * .1);
   });
 });

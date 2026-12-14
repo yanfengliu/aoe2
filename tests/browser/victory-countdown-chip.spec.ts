@@ -9,9 +9,8 @@
 // length through the real page. The sim is paused and stepped by whole ticks, so
 // the text is exact.
 //
-// BOUND: the text and the tooltip of the chip, not its pixels. The chip's slot
-// is permanently reserved in the bar (spec section 14.1), which this change does
-// not touch; the layout specs of the top bar still hold that.
+// Keep the live timer and the paused clock visible at every font and padding change.
+// The menu stays fixed as the last chip appears.
 import { expect, test } from '@playwright/test';
 
 import * as game from './helpers/gameTestHelpers';
@@ -37,6 +36,47 @@ test.describe('the Wonder/Relic timer in the top bar', () => {
     await page.evaluate(() => window.__AOE2_TEST__!.advanceTicks(50, 100));
     await expect(chip.locator('[data-hud="countdown-value"]')).toHaveText('16:25');
     await expect(tooltip).toContainText('Wonder victory in 197 years (16:25 of game time)');
+  });
+
+  test('shows a live countdown beside the paused clock at compact and desktop widths', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 600 });
+    await game.waitForBootWithSeed(page, 'wonder-default-clock-2p-fixture');
+    await expect(page.locator('[data-hud="countdown-chip"]')).toBeVisible();
+    await page.keyboard.press('F3');
+    const strip = page.locator('[data-hud="chips"]');
+    await expect(strip.locator('[data-hud-chip="time"] .hud-label')).toHaveText('Paused');
+    await expect(strip.locator('[data-hud="speed"]')).toBeVisible();
+    for (const width of [640, 700, 701, 727, 728, 799, 800, 869, 870, 959, 960, 1280]) {
+      await page.setViewportSize({ width, height: 600 });
+      await page.evaluate(async () => { await document.fonts.ready; });
+      expect(await strip.evaluate(el => el.scrollWidth - el.clientWidth), `show both clocks at ${width}px`).toBe(0);
+      const bounds = await strip.evaluate((el) => {
+        const icons = Array.from(el.querySelectorAll('.hud-chip:has(.hud-resource-readout) .hud-chip-glyph'));
+        const values = Array.from(el.querySelectorAll<HTMLElement>('.hud-value'));
+        return {
+          height: el.getBoundingClientRect().height,
+          width: el.getBoundingClientRect().width,
+          icon: Math.min(...icons.map(icon => icon.getBoundingClientRect().width)),
+          clipped: values.filter(value => value.scrollWidth > value.clientWidth).map(value => value.dataset.hud),
+        };
+      });
+      expect.soft(bounds.height, `compact strip at ${width}`).toBeLessThanOrEqual(48);
+      expect.soft(bounds.clipped, `totals and time at ${width}`).toEqual([]);
+      if (width >= 960) {
+        expect.soft(bounds.icon).toBeGreaterThanOrEqual(20);
+        expect.soft(bounds.width).toBeLessThanOrEqual(800);
+      }
+      const menu = await page.locator('[data-hud="menu-button"]').boundingBox();
+      expect(menu).not.toBeNull();
+      expect(menu!.x + menu!.width).toBeLessThanOrEqual(width);
+      await expect(strip.locator('[data-hud="countdown-value"]')).toBeInViewport({ ratio: 1 });
+      const crowded = await strip.locator('.hud-chip').evaluateAll(chips => chips.filter(chip => {
+        const label = chip.querySelector('.hud-label')!.getBoundingClientRect();
+        const extra = chip.querySelector('.hud-resource-workers, .hud-game-speed')?.getBoundingClientRect();
+        return extra && extra.width > 0 && (label.right + 2 > extra.left || extra.right > chip.getBoundingClientRect().right);
+      }).map(chip => chip.getAttribute('data-hud-chip')));
+      expect.soft(crowded, `separate the counters at ${width}px`).toEqual([]);
+    }
   });
 
   test('states a six-player Relic countdown at 300 years, 25:00', async ({ page }) => {

@@ -381,7 +381,7 @@ describe('drawMinimap (iso diamond)', () => {
 // minimap draws must not depend on what any unexplored cell holds. Bound: the
 // spy records draw calls, not pixels, so this is stricter than the picture (a
 // cell drawn and then painted over opaquely still fails it) and it cannot see
-// a compositing effect; the browser art-style spec reads the pixels.
+// a compositing effect; the unexplored-ground browser spec reads the pixels.
 describe('minimap fog of war', () => {
   const SIZE = 6;
   const KINDS = [

@@ -13,7 +13,7 @@ import type {
   ProjectedEntityView,
   ResearchableTechnologyType,
   SelectionState,
-  SimulationDebugSnapshot,
+  DebugSnapshotReader,
   TrainableUnitType,
   UnitType,
 } from '../types';
@@ -29,6 +29,8 @@ export interface CreateWorldResult {
   // tick loop can call drainPendingCommands(world, pendingCommands) before
   // each tick. Same reference held internally by AI-decision systems.
   pendingCommands: PendingCommandsQueue;
+  humanCommands: ReturnType<typeof import('./humanCommandBoundary').createHumanCommandBoundary>;
+  isMatchRunning(): boolean;
   saveGame: () => SaveBlob;
   getEconomyState: () => EconomyState;
   getPopulationState: (playerId: number) => PopulationState;
@@ -65,7 +67,7 @@ export interface CreateWorldResult {
   ) => Position[];
   getEntityHealth: (id: number) => { currentHp: number; maxHp: number } | null;
   getWildlifeAlive: (id: number) => boolean | undefined;
-  getUnitActiveVerb: (id: number) => import('../types').UnitActiveVerb | undefined;
+  getUnitWork: (id: number) => import('../types').ProjectedWork | undefined;
   // v0.1.129 death feedback: raw (un-fog-filtered) death feed for the render
   // projector, which applies the per-player fog filter in projectFrame.
   getRecentUnitDeaths: () => readonly import('../types').ProjectedUnitDeathView[];
@@ -130,7 +132,7 @@ export interface CreateWorldResult {
   isSelected: (id: number) => boolean;
   consumeOutOfBandRenderChange: () => boolean;
   consumeCommandRejection: () => string | null;
-  getDebugSnapshot: () => SimulationDebugSnapshot;
+  getDebugSnapshot: DebugSnapshotReader;
   getFogMemoryEntities: (liveEntityIds: import('./fogMemoryOps').EntityIdLookup) => ProjectedEntityView[];
   getHumanFogMemorySize: () => number;
 }

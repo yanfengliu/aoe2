@@ -3,22 +3,26 @@
 // `SimulationDebugSnapshot`. Pure read-only over the bridge's side maps.
 
 import type { Position } from 'civ-engine';
+import { createRenderMetricsCapture } from '../renderMetricsCapture';
 import type {
+  DebugSnapshotReader,
   SimulationDebugSnapshot,
   UnitTransformComponent,
 } from '../types';
-import { UNIT_SUBGRID_RESOLUTION, type GameWorld } from './pureHelpers';
+import { UNIT_SUBGRID_RESOLUTION } from './pureHelpers';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
-import { aiStatesCodec, unitCommandsCodec } from './bridgeStateSerialize';
+import { aiStatesCodec, TIER_3_SLOTS, unitCommandsCodec } from './bridgeStateSerialize';
 import type { DropOffWalkFieldStats } from './dropOffWalkField';
 import type { BuilderReachabilityStats } from './builderReachability';
 import type { PlacementKnowledgeStats } from './placementKnowledge';
 import type { PlacementSearchStats } from './placementSearch';
 
-export interface DebugSnapshotOpsDeps {
-  world: GameWorld;
+import { sampleUnitTraffic, type TrafficDebugSource } from './unitTrafficDebug';
+
+export interface DebugSnapshotOpsDeps extends TrafficDebugSource {
   // Phase 2D: aiStates migrated to world.state.aoe2.* via accessor.
   accessor: BridgeStateAccessor;
+  pendingSystemCommands(): number;
   /** The drop-off walk field's rebuild count and cost (dropOffWalkField.ts),
    *  read lazily because the field is wired after this snapshot is. */
   walkFieldStats?: () => DropOffWalkFieldStats | null;
@@ -34,11 +38,12 @@ export interface DebugSnapshotOpsDeps {
 }
 
 export function createDebugSnapshotOps(deps: DebugSnapshotOpsDeps): {
-  getDebugSnapshot(): SimulationDebugSnapshot;
+  getDebugSnapshot: DebugSnapshotReader;
 } {
   const { world, accessor } = deps;
+  const capture = createRenderMetricsCapture(world);
 
-  function getDebugSnapshot(): SimulationDebugSnapshot {
+  const getDebugSnapshot: DebugSnapshotReader = (focus) => {
     const unitPaths: SimulationDebugSnapshot['unitPaths'] = [];
     for (const [unitId, command] of accessor.get(unitCommandsCodec).entries()) {
       const position = world.getComponent<Position>(unitId, 'position');
@@ -78,15 +83,21 @@ export function createDebugSnapshotOps(deps: DebugSnapshotOpsDeps): {
       });
     }
 
+    const unitTraffic = focus && sampleUnitTraffic(deps, focus, unitPaths);
     const walkFieldStats = deps.walkFieldStats?.() ?? null;
     const builderReachStats = deps.builderReachStats?.() ?? null;
     const placementKnowledgeStats = deps.placementKnowledgeStats?.() ?? null;
     const aiSitePlacementStats = deps.aiSitePlacementStats?.() ?? null;
+    const debug = capture.capture();
+    const human = world.getState(TIER_3_SLOTS.pendingHumanCommands);
     return {
       tick: world.tick,
-      tickDurationMs: 0,
-      entityCount: 0,
+      tickDurationMs: debug?.metrics?.durationMs.total ?? 0,
+      entityCount: debug?.entityCount ?? 0,
+      pendingHumanCommands: Array.isArray(human) ? human.length : 0,
+      pendingSystemCommands: deps.pendingSystemCommands(),
       unitPaths,
+      ...(unitTraffic ? { unitTraffic } : {}),
       aiSummaries,
       coarseVsFine,
       ...(walkFieldStats ? { walkFields: { ...walkFieldStats } } : {}),
@@ -94,7 +105,7 @@ export function createDebugSnapshotOps(deps: DebugSnapshotOpsDeps): {
       ...(placementKnowledgeStats ? { placementKnowledge: { ...placementKnowledgeStats } } : {}),
       ...(aiSitePlacementStats ? { aiSitePlacement: { ...aiSitePlacementStats } } : {}),
     };
-  }
+  };
 
   return { getDebugSnapshot };
 }

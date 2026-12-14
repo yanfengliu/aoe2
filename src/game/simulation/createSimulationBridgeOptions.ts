@@ -10,8 +10,7 @@ import type { SaveBlob } from './saveSchema';
 export interface CreateSimulationBridgeOptions {
   // Slice 9: when present, hydrate the new bridge from this save blob
   // instead of running the normal scenario bootstrap. The blob's
-  // `schema` must equal `SAVE_SCHEMA_VERSION` exactly — the loader
-  // throws on mismatch.
+  // loader also accepts legacy schemas 1 and 2.
   savedGame?: SaveBlob;
   // LLM-agent harness: owners listed here have `disableAi: true`
   // applied to their PlayerStartSpec at scenario seed time. The
@@ -31,13 +30,11 @@ export interface CreateSimulationBridgeOptions {
    *  and a recording made under it cannot be replayed faithfully, because a
    *  replay world takes no options — do not record under it. */
   disableAiAttacks?: boolean;
-  /** How many players the procedural map opens with (2..4; default 2).
-   *  Fixtures decide their own, so this only reaches the default map. */
+  /** All setup maps use the size ladder for 2–8 players (default 2).
+   *  Fixed scenarios determine their own seats. */
   playerCount?: number;
-  // Playtest-harness override: force the score timer on (spec §4.3) with this
-  // game length, even for a scenario that bakes none. Used by the corpus to
-  // terminate an otherwise-stalemating deterministic match on score. Ignored
-  // on the save-load path (no fresh scenario is built).
+  /** Absolute score deadline in simulation ticks (§4.3). Harnesses must
+   *  supply their custom value again on load as saves omit the override. */
   gameLength?: number;
   // Civ selection (?civ=): override the freshly-built scenario start's civ for
   // the listed owners (closure-local; seeds playerCivilizations; ignored on load).

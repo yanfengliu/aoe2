@@ -4,7 +4,7 @@ import {
   applyStandardPlayerOpeningProcedural,
   createPlayerStarts,
 } from './applyStandardPlayerOpening';
-import { type MapSize, standardMapSize } from './constants';
+import { type MapSize, standardMapSize, standardPlayerCount } from './constants';
 import { createBaseTerrain, paintDisc } from './sharedTerrainHelpers';
 import { getBuildingFootprint } from '../../content/buildingFootprints';
 import { seedForestTrees } from './seedForestTrees';
@@ -21,7 +21,7 @@ export function createDefaultMap(seed: string, playerCount = 2): PrototypeScenar
   // §4's size ladder: the world grows with the seat count, and the two-player
   // rung is the 60x36 map every existing fixture and screenshot was made on.
   const size = standardMapSize(playerCount);
-  const seats = Math.max(2, Math.min(8, Math.floor(playerCount)));
+  const seats = standardPlayerCount(playerCount);
   const terrain = createBaseTerrain(seed, size);
   const starts = createPlayerStarts(playerCount);
   const spawns = createSpawnList();

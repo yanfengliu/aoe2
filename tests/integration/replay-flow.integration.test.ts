@@ -11,6 +11,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createTimelinePanel } from '../../src/game/replay/TimelinePanel';
 import { createReplayController } from '../../src/game/replay/ReplayController';
 import { createReplayWorldOnly } from '../../src/game/simulation/replay/createReplayWorldOnly';
 import { loadCurrentSessionAsReplay } from '../../src/game/replay/loadCurrentSession';
@@ -18,7 +19,7 @@ import { parseSessionBundleFile } from '../../src/game/replay/parseSessionBundle
 import { createReplayLoadDialog } from '../../src/ui/replay/replayLoadDialog';
 import type { GameWorld } from '../../src/game/simulation/bridge/pureHelpers';
 import type { SimulationBridge } from '../../src/game/simulation/createSimulationBridge';
-import { recordCommandReplayFixture } from '../replay/replayCommandHelpers';
+import { recordCommandReplayFixture, recordCommandReplayFixtureAtPendingBoundary } from '../replay/replayCommandHelpers';
 
 const stubBridge = (world: GameWorld): SimulationBridge => ({
   world,
@@ -235,5 +236,65 @@ describe('Integration: parser rejection paths surface clean toasts in dialog', (
     expect(dialog.isOpen()).toBe(true);
     expect(showToast).toHaveBeenCalledWith('Invalid bundle file: invalid JSON');
     dialog.dispose();
+  });
+});
+
+// A timeline listener that throws after enterReplay swaps the bridge leaves
+// live play paused behind an open dialog. Exercise the mounted listener,
+// real controller and real bridge. No browser renderer is involved here.
+describe('timeline data in imported files', () => {
+  beforeEach(installDialogPolyfill);
+  it.each([
+    ['markers', { markers: [null] }, 1024 * 1024],
+    ['failures', { failures: [null] }, 0],
+    ['ticks', { ticks: [{ tick: 1, events: [], metrics: {} }] }, 1024 * 1024],
+  ] as const)('rejects invalid %s before pausing live play, then accepts the corrected file', async (field, change, padding) => {
+    const { bridge: live, bundle } = recordCommandReplayFixtureAtPendingBoundary();
+    let bridge = live;
+    const replace = vi.fn((next: SimulationBridge) => { bridge = next; });
+    const pause = vi.spyOn(live, 'setPaused');
+    const controller = createReplayController({
+      bridgeCell: { current: () => bridge, replace }, isLivePaused: () => false,
+    });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const timeline = createTimelinePanel({ controller });
+    timeline.mount(host);
+    const showToast = vi.fn();
+    const dialog = createReplayLoadDialog({
+      host, replayController: controller, recording: noBundleRecording, toast: { showToast },
+    });
+    try {
+      await dialog.open();
+      host.querySelector<HTMLButtonElement>('[data-testid="replay-load-tab-file"]')!.click();
+      const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+      const select = (contents: object) => {
+        const file = new File([JSON.stringify(contents), ' '.repeat(padding)], 'timeline.json');
+        expect(file.size > 1024 * 1024).toBe(padding > 0);
+        Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+        input.dispatchEvent(new Event('change'));
+      };
+      select({ ...bundle, ...change });
+      await vi.waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
+      expect(controller.mode).toBe('live');
+      expect(controller.bundle).toBeNull();
+      expect(bridge).toBe(live);
+      expect(pause).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
+      expect(timeline.isVisible()).toBe(false);
+      expect(dialog.isOpen()).toBe(true);
+      expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Invalid bundle file: ' + field));
+
+      select(bundle);
+      await vi.waitFor(() => expect(controller.mode).toBe('replay'));
+      expect(timeline.isVisible()).toBe(true);
+      expect(dialog.isOpen()).toBe(false);
+      expect(showToast).toHaveBeenCalledTimes(1);
+    } finally {
+      timeline.dispose();
+      controller.exitReplay();
+      dialog.dispose();
+      host.remove();
+    }
   });
 });

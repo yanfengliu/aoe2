@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { captureRasteriserLaunch, refuseFrameFromOtherRasteriser } from './captureRasteriser.mjs';
+import { captureSetupMap } from './captureSetupMap.mjs';
 import { placeGhost } from './capturePlacement.mjs';
 import { loadSaveThroughHud, stageSaveForLoad } from './captureLoadSave.mjs';
 
@@ -118,8 +119,8 @@ if (servedBundle !== localBundle) {
 
 // RASTERISER=swiftshader|gpu chooses what draws the frame: `swiftshader` (the
 // default, and what every capture before 2026-09-24 used) is the CPU rasteriser
-// CI's browser suite draws with, and `gpu` is ANGLE's Direct3D 11 backend, what
-// a player's graphics card draws (Windows only). A shader change is looked at on
+// CI's browser suite draws with, and `gpu` is ANGLE Metal on macOS
+// or Direct3D 11 on Windows. A shader change is looked at on
 // both. The rules, and the refusal of a frame another rasteriser drew, live in
 // captureRasteriser.mjs, which tests/scripts/captureRasteriser.test.ts holds.
 const launch = captureRasteriserLaunch(process.env.RASTERISER, process.platform);
@@ -131,11 +132,15 @@ const browser = await chromium.launch({
   args: launch.args,
 });
 
-try {
+async function capture() {
   const context = await browser.newContext({
     viewport: parseSize(size),
   });
   const page = await context.newPage();
+  // The replay title includes the recording date. Make paired picks
+  // reproducible without pausing the browser's ordinary animation timers.
+  if (process.env.REPLAY_PICK) await page.clock.setFixedTime(new Date('2026-12-12T20:00:00Z'));
+  if (process.env.SETUP) return captureSetupMap(page, previewPort, process.env.SETUP, outputPath);
   // PLAYERS=n captures a multi-player skirmish (?players=), which is the only
   // way to SEE that three players look like three players.
   const players = process.env.PLAYERS;
@@ -176,29 +181,6 @@ try {
   // through in between varied run to run, so a before/after pair could land
   // a second of game time apart (units, sheep and water moved) and the diff
   // was not confined to the change (2026-09-02, idle-bell captures).
-  // STYLE=moebius|de captures under a chosen art style. The style is a
-  // localStorage preference with no URL form, so a sweep that only boots the
-  // default sees one of the two looks the game ships, and they differ in
-  // kind: Moebius quantises shading into tone bands, so it can hide or
-  // exaggerate a change the DE style renders as a smooth gradient. Written
-  // before the first navigation so the renderer reads it at construction.
-  const style = process.env.STYLE ?? '';
-  if (style) {
-    if (style !== 'moebius' && style !== 'de') {
-      throw new Error(
-        'STYLE selects the art style to capture under and must be "moebius" or "de" '
-        + `(the two styles the game ships); got "${style}".`,
-      );
-    }
-    await page.addInitScript((chosen) => {
-      try {
-        window.localStorage.setItem('aoe2:art-style', chosen);
-      } catch {
-        // Storage disabled for the origin: the game falls back to its default
-        // style, and the capture below refuses a frame in the wrong style.
-      }
-    }, style);
-  }
   // GROUND_TIER=blend|single-sample draws the Natural ground with that shader
   // whatever the rasteriser (src/rendering/voxel/aoeDeGroundTier.ts): unset,
   // SwiftShader draws one sample per pixel and a graphics card the blend, so
@@ -229,39 +211,19 @@ try {
   // LOAD=<save.json> captures a saved match loaded through the HUD's own Load (captureLoadSave.mjs).
   const savedTick = process.env.LOAD ? await stageSaveForLoad(page, process.env.LOAD) : null;
   await page.goto(`http://127.0.0.1:${previewPort}/${query}`);
-  await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true, {
+  await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true, undefined, {
     timeout: 60_000,
   });
-  // A capture labelled with a style must be OF that style: storage can be
-  // refused, and a build without the setting would ignore it silently.
-  const drawnStyle = await page.evaluate(() => window.__AOE2_TEST__?.getWorldRendererState().artStyle);
-  if (style && drawnStyle !== style) {
-    throw new Error(
-      `STYLE=${style} was asked for, but the canvas is drawn in "${drawnStyle}": the style is read `
-      + 'from localStorage (aoe2:art-style) at boot. Capture a build that has the art-style setting '
-      + '(v0.3.227 or later), from an origin whose storage is not blocked.',
-    );
-  }
-  // ...and drawn by the rasteriser it is labelled with, asked of the game
-  // canvas's own WebGL context rather than of the launch arguments.
+  // Read the rasteriser on the canvas so a software capture can never stand in for a GPU run.
   const drawnBy = await page.evaluate(() => {
     const canvas = document.querySelector('.voxel-world-canvas');
     const gl = canvas?.getContext('webgl2') ?? canvas?.getContext('webgl');
     const info = gl?.getExtension('WEBGL_debug_renderer_info');
-    return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : undefined;
+    const renderer = info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+    return typeof renderer === 'string' ? renderer : undefined;
   });
   refuseFrameFromOtherRasteriser(launch.rasteriser, drawnBy);
-  const drawnGround = await page.evaluate(() => {
-    const state = window.__AOE2_TEST__?.getWorldRendererState();
-    return { ground: state?.ground, tier: state?.groundTier };
-  });
-  const drawnTier = drawnGround.ground === 'textured' ? drawnGround.tier : undefined;
-  if (groundTier && drawnGround.ground !== 'textured') {
-    throw new Error(
-      `GROUND_TIER=${groundTier} was asked for, but the canvas draws the ${drawnGround.ground ?? 'unknown'} ground, `
-      + 'not the Natural style\'s textured ground the tier belongs to: capture with STYLE=de.',
-    );
-  }
+  const drawnTier = await page.evaluate(() => window.__AOE2_TEST__?.getWorldRendererState().groundTier);
   if (groundTier && drawnTier !== groundTier) {
     throw new Error(
       `GROUND_TIER=${groundTier} was asked for, but the ground draws with "${drawnTier}": the tier is read from `
@@ -418,9 +380,60 @@ try {
     }
   };
   await advance(ticks, 'TICKS');
+  // The prior-session path needs one recorded command. End on its last tick
+  // using the actual range control, so the result and its controls are visible.
+  if (process.env.REPLAY_END === '1') {
+    await page.evaluate(async () => {
+      const { replay } = window.__AOE2_TEST__;
+      await replay.seedPriorSession();
+      replay.openReplayLoadDialog();
+    });
+    await page.getByTestId('replay-load-tab-prior').click();
+    await page.getByTestId('replay-load-prior-row').first().click();
+    const range = page.getByTestId('timeline-range');
+    await range.waitFor({ state: 'visible' });
+    await range.press('End');
+    await page.waitForFunction(() => {
+      const slider = document.querySelector('[data-testid="timeline-range"]');
+      return slider && Number(slider.max) > 0 && window.__AOE2_TEST__.replay.getReplayCurrentTick() === Number(slider.max);
+    });
+  }
+  // REPLAY_PICK=2:town-center inspects the second player's view. A later
+  // HOTKEY=Alt+f switches again, keeping this selection through the change.
+  if (process.env.REPLAY_PICK) {
+    const pick = /^([1-8]):([a-z][a-z0-9-]*)$/.exec(process.env.REPLAY_PICK);
+    if (!pick || process.env.REPLAY_END !== '1') {
+      throw new Error('REPLAY_PICK needs REPLAY_END=1 and a player and type, e.g. 2:town-center');
+    }
+    const owner = Number(pick[1]);
+    const fog = page.getByTestId('timeline-fog-owner');
+    const label = () => fog.locator('span').textContent();
+    const visited = new Set();
+    while (await label() !== 'Fog: P' + owner) {
+      const current = await label();
+      if (visited.has(current) || !await fog.isVisible()) throw new Error('No replay perspective P' + owner);
+      visited.add(current);
+      await fog.click();
+    }
+    const target = await page.evaluate(([player, type]) => {
+      const api = window.__AOE2_TEST__;
+      const entity = api.getRenderState().entities.find(e =>
+        !e.isMemory && e.entityType === type && (e.owner === player || (e.kind === 'resource' && e.owner === null)));
+      if (!entity) throw new Error('No visible ' + type + ' for P' + player);
+      const x = entity.x + (entity.footprintWidth - 1) / 2;
+      const y = entity.y + (entity.footprintHeight - 1) / 2;
+      api.centerCameraOnWorldPosition(x, y);
+      return { ...api.worldToScreen(x, y), id: entity.id };
+    }, [owner, pick[2]]);
+    await page.mouse.click(target.x, target.y);
+    await page.waitForFunction(id => window.__AOE2_TEST__.getSelectionState().selectedEntityId === id, target.id,
+      { timeout: 3500 }).catch(() => { throw new Error('REPLAY_PICK could not click ' + pick[2] + ' #' + target.id); });
+    await page.mouse.move(2, 2);
+    console.log('selected ' + pick[2] + ' #' + target.id + ' in P' + owner + ' sight');
+  }
   // PLACE="house@31,12" shows the placement GHOST there, and PLACE_CLICK=1 clicks
   // it, so a refused site's toast is in the frame (capturePlacement.mjs).
-  await placeGhost(page, process.env.PLACE ?? '', process.env.PLACE_CLICK === '1');
+  await placeGhost(page, process.env.PLACE ?? '', Number(process.env.PLACE_CLICK ?? 0));
   // HOTKEY="F4" (or "F4,Escape") presses keys before the shot, so a capture can
   // show a HUD PANEL — a modal the world view never reaches on its own. Without
   // it every panel in this game had to be photographed by a one-off script,
@@ -449,9 +462,28 @@ try {
     });
     await target.hover();
   }
+  // MARQUEE="x0,y0,x1,y1" leaves the mouse down, so the drag border
+  // and the exact preview before release are both in the capture.
+  if (process.env.MARQUEE) {
+    const coords = process.env.MARQUEE.split(',').map(v => v.trim());
+    if (coords.length !== 4 || !coords.every(v => /^\d+$/.test(v))) {
+      throw new Error('MARQUEE needs four pixel coordinates, e.g. 440,210,810,480');
+    }
+    const [x0, y0, x1, y1] = coords.map(Number);
+    await page.mouse.move(x0, y0);
+    await page.mouse.down();
+    await page.mouse.move(x1, y1, { steps: 6 });
+    if (!await page.evaluate(() => window.__AOE2_TEST__.getSelectionBoxState()?.active)) {
+      throw new Error('MARQUEE did not start a drag. Choose a longer line starting on the map.');
+    }
+  }
   await page.waitForTimeout(1500);
   await page.screenshot({ path: outputPath, fullPage: false });
   console.log(`saved ${outputPath}`);
+}
+
+try {
+  await capture();
 } finally {
   await browser.close();
 }

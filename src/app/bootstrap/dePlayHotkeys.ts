@@ -24,9 +24,6 @@ interface PauseControlLike {
 }
 interface ReplayControllerLike {
   readonly mode: string;
-  isPlaying(): boolean;
-  play(): void;
-  pause(): void;
 }
 interface SpeedCameraViewLike {
   adjustSpeed(direction: 1 | -1): number;
@@ -54,8 +51,13 @@ export function registerDePlayHotkeys(deps: {
   // Game speed through DE's four §4.5 speeds on the numpad's keys alone
   // (SPEED_UP VK_ADD, SPEED_DOWN VK_SUBTRACT), held at Slow and Fast: the main
   // row's − and Shift+= are not DE's speed keys, and Ctrl+= and Ctrl+− are its zoom.
-  hotkeyRegistry.register({ code: 'NumpadAdd' }, () => { view.adjustSpeed(1); deps.onSpeedChange?.(); });
-  hotkeyRegistry.register({ code: 'NumpadSubtract' }, () => { view.adjustSpeed(-1); deps.onSpeedChange?.(); });
+  const adjustLiveSpeed = (direction: 1 | -1): void => {
+    if (replayController.mode === 'replay') return;
+    view.adjustSpeed(direction);
+    deps.onSpeedChange?.();
+  };
+  hotkeyRegistry.register({ code: 'NumpadAdd' }, () => adjustLiveSpeed(1));
+  hotkeyRegistry.register({ code: 'NumpadSubtract' }, () => adjustLiveSpeed(-1));
   // Zoom (ZOOM_IN2 Ctrl+VK_OEM_PLUS, ZOOM_OUT2 Ctrl+VK_OEM_MINUS, RESET_ZOOM
   // Ctrl+VK_BACK): a wheel notch each way, and back to the boot zoom. These
   // take the browser's page zoom keys, outside a text field (spec §14.2).
@@ -67,17 +69,13 @@ export function registerDePlayHotkeys(deps: {
   hotkeyRegistry.register({ code: 'Minus', ctrl: true }, () => { zoomBy(-ZOOM_KEY_STEP); });
   hotkeyRegistry.register({ key: 'Backspace', ctrl: true }, () => { view.setCameraZoom(INITIAL_CAMERA_ZOOM); });
   // Space (GOTO_SELECTED_OBJECT): the camera to the primary selected object.
-  // The registry is first-match and this boot-time binding precedes
-  // ReplayHotkeys' dynamic one, so it arbitrates like Esc: in replay mode
-  // Space stays the replay play/pause toggle.
+  // Let ReplayHotkeys check whether the recording can advance and refresh
+  // the timeline on each press, just as it handles Home below.
   hotkeyRegistry.register({ key: ' ' }, () => {
-    if (replayController.mode === 'replay') {
-      if (replayController.isPlaying()) replayController.pause();
-      else replayController.play();
-      return;
-    }
+    if (replayController.mode === 'replay') return false;
     const bridge = deps.bridgeRef();
     centreOnObject(bridge, view, bridge.getSelectionState().selectedEntityId);
+    return undefined;
   });
   // Home (CYCLE_FOCUS_AREA, "Go to Last Notification"): the camera to the
   // last town-under-attack event, the horn's companion (Space until work

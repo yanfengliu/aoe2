@@ -25,7 +25,7 @@ import { worldStateOf } from './saveBlobTestUtils';
 const VIEW_FIELDS = [
   'id', 'generation', 'kind', 'layer', 'entityType', 'owner', 'x', 'y', 'elevation', 'tint', 'size',
   'footprintWidth', 'footprintHeight', 'visualVariant', 'architecture', 'selected', 'currentHp', 'maxHp',
-  'attackAnimation', 'wildlifeAlive', 'activeVerb', 'isMemory',
+  'attackAnimation', 'wildlifeAlive', 'berriesPerBunch', 'activeVerb', 'workTarget', 'isMemory',
 ];
 const seenFields = new Set<string>();
 const applyToStore = RenderStore.prototype.apply;
@@ -121,11 +121,41 @@ describe('the game\'s render projection', () => {
   }, 120_000);
 
   it('equals a whole projection through an opening: herding, hunting, building and the computer\'s selections', () => {
-    const { problems, changed } = playCompared(openPair('aoe2-prototype', { ...allAi, victory: 'conquest-only' }), 1000);
+    const pair = openPair('aoe2-prototype', { ...allAi, victory: 'conquest-only' });
+    const { problems, changed } = playCompared(pair, 1000);
+    const workers = pair.gameStore.getEntities().filter(e => e.entityType === 'villager' && e.activeVerb);
+    const other = workers.filter(e => e.owner !== HUMAN_PLAYER_ID);
+    expect(other.length).toBeGreaterThan(0);
+    expect(other.every(e => !e.workTarget)).toBe(true);
+    expect(workers.some(e => e.owner === HUMAN_PLAYER_ID && e.workTarget)).toBe(true);
     expect(problems).toEqual([]);
     expect(changed.get('activeVerb') ?? 0, 'no villager started or stopped work').toBeGreaterThan(10);
     expect(changed.get('visualVariant') ?? 0, 'no construction finished').toBeGreaterThan(0);
   }, 120_000);
+
+  it('refreshes an unselected bush at both harvest thresholds', () => {
+    const pair = openPair('aoe2-prototype', {});
+    const bush = pair.game.getEconomyState().resources.find(r => r.baseOwner === 1 && r.resourceType === 'berry-bush')!;
+    for (const bridge of [pair.game, pair.full]) {
+      expect(bridge.selectOwnedUnitsByTypeInRect('villager', 0, 0, 39, 39)).toBe(true);
+      expect(bridge.issueContextCommand(bush.x, bush.y)).toBe(true);
+      bridge.clearSelection();
+    }
+    const stages = new Set<number>();
+    for (let tick = 0; tick <= 1150; tick++) {
+      if (tick > 0) {
+        pair.game.step(100);
+        pair.full.step(100);
+      }
+      if (tick % 25 !== 0) continue;
+      expect(compare(pair, 'harvest ' + tick)).toEqual([]);
+      const entities = pair.game.getRenderState().entities;
+      const plant = entities.find(e => e.id === bush.id)!;
+      expect(plant.selected).toBe(false);
+      stages.add(plant.berriesPerBunch ?? 3);
+    }
+    expect([...stages]).toEqual([3, 2, 1]);
+  }, 60_000);
 
   it('equals a whole projection while monks heal and convert', () => {
     const heal = playCompared(openPair('ai-monk-heal-fixture', allAi), 600);
@@ -185,12 +215,31 @@ describe('the game\'s render projection', () => {
       expect(bridge.selectEntityById(villager.id)).toBe(true);
       expect(bridge.issueContextCommandAtEntity(house.id)).toBe(true);
     }
-    const { problems, changed } = playCompared(pair, 100);
+    const { problems, changed } = playCompared(pair, 215);
     expect(problems).toEqual([]);
     expect(changed.get('currentHp') ?? 0, 'the villager never repaired').toBeGreaterThan(0);
     expect(changed.get('visualVariant') ?? 0, 'the building never crossed its damage threshold').toBeGreaterThan(0);
     expect(pair.gameStore.getEntities().find(view => view.id === house.id)!.visualVariant).toBe('complete');
+    expect(pair.gameStore.getEntities().find(view => view.id === villager.id)!.activeVerb).toBeUndefined();
   });
+
+  it('refreshes the worker and the moving repair target through the last hit point', () => {
+    const pair = openPair('unit-repair-fixture', {});
+    const { units } = pair.game.getEconomyState();
+    const worker = units.find(u => u.unitType === 'villager')!;
+    const target = units.find(u => u.unitType === 'battering-ram' && u.x === 14)!;
+    for (const bridge of [pair.game, pair.full]) {
+      expect(bridge.selectEntityById(worker.id)).toBe(true);
+      expect(bridge.issueContextCommandAtEntity(target.id)).toBe(true);
+    }
+    const { problems, changed } = playCompared(pair, 325);
+    expect(problems).toEqual([]);
+    expect(changed.get('currentHp') ?? 0).toBeGreaterThan(100);
+    const shown = pair.gameStore.getEntities();
+    const repaired = shown.find(e => e.id === target.id)!;
+    expect(repaired.currentHp).toBe(repaired.maxHp);
+    expect(shown.find(e => e.id === worker.id)!.workTarget).toBeUndefined();
+  }, 60_000);
 
   it('updates maximum hit points when Loom completes without a component health write', () => {
     const pair = openPair('loom-fixture', {});

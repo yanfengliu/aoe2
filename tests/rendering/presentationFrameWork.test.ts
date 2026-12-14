@@ -104,7 +104,6 @@ function recordFrames(ticksBefore: number): RecordedFrame[] {
 }
 
 function measure(frames: readonly RecordedFrame[], adapter: AoeVoxelAdapter | LegacyAoeVoxelAdapter): FrameWork[] {
-  adapter.setVoxelGround(false);
   const between: FrameWork[] = [];
   let previous: RenderSnapshotV1 | null = null;
   for (const recorded of frames) {

@@ -209,3 +209,30 @@ describe('RecordingService snapshot interval', () => {
       .toEqual(snapshotInterval === null ? [] : snapshotInterval === undefined ? [1_000] : [250, 500, 750, 1_000]);
   });
 });
+
+it('exports every original sidecar even when the live service immediately restarts', async () => {
+  const { recording } = service({ inMemoryOnly: true });
+  await recording.start();
+  const expected = Array.from({ length: 12 }, (_, index) => {
+    const bytes = new Uint8Array(65_537).fill(index);
+    return {
+      id: recording.attachScreenshot(bytes),
+      mime: 'image/png',
+      sizeBytes: bytes.length,
+      ref: { dataUrl: 'data:image/png;base64,' + Buffer.from(bytes).toString('base64') },
+    };
+  });
+  const before = recording.bundle()!;
+  expect(before.attachments.every(({ ref }) => 'sidecar' in ref)).toBe(true);
+  const [exported, stopped, started] = await Promise.allSettled([
+    recording.exportBundle(), recording.stop(), recording.start(),
+  ]);
+  expect(stopped.status).toBe('fulfilled');
+  expect(started.status).toBe('fulfilled');
+  expect(recording.bundle()!.metadata.sessionId).not.toBe(before.metadata.sessionId);
+  expect(recording.bundle()!.attachments).toEqual([]);
+  if (exported.status === 'rejected') throw exported.reason;
+  const file = JSON.parse(await exported.value.text());
+  expect(file.metadata.sessionId).toBe(before.metadata.sessionId);
+  expect(file.attachments).toEqual(expected);
+});

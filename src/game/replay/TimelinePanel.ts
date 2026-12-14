@@ -5,6 +5,10 @@ import {
   type SessionMetadata,
 } from 'civ-engine';
 
+import { writeAttribute, writeText } from '../../ui/hud/hudDomWrites';
+import { replaySourceCaption } from '../recording/sessionTime';
+import { formatMatchTime } from '../simulation/matchTime';
+import { TPS } from '../simulation/prototypeScenario';
 import type { ReplayBundle, ReplayController } from './ReplayController';
 
 export interface TimelinePanel {
@@ -24,7 +28,11 @@ export interface TimelinePanelConfig {
 interface MountedElements {
   root: HTMLDivElement;
   range: HTMLInputElement;
+  rail: HTMLDivElement;
+  playLabel: HTMLSpanElement;
+  fogLabel: HTMLSpanElement;
   tick: HTMLSpanElement;
+  clock: HTMLSpanElement;
   source: HTMLSpanElement;
   pins: HTMLDivElement;
   stepBack: HTMLButtonElement;
@@ -69,6 +77,12 @@ export function replayCanAdvanceFrom(bundle: ReplayBundle, currentTick: number):
     && replayCanReachTick(bundle, currentTick + 1);
 }
 
+// Only static paths from this file enter the template. All source labels,
+// marker text and other recording data are assigned through DOM properties.
+function icon(path: string, name = ''): string {
+  return `<svg class="${name}" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="${path}"/></svg>`;
+}
+
 export function createTimelinePanel(config: TimelinePanelConfig): TimelinePanel {
   const { controller } = config;
   let host: HTMLElement | null = null;
@@ -87,9 +101,10 @@ export function createTimelinePanel(config: TimelinePanelConfig): TimelinePanel 
     const bundle = controller.bundle;
     const metadata = controller.bundleMetadata;
     const replayActive = controller.mode === 'replay' && bundle !== null && metadata !== null;
-    mounted.root.hidden = !replayActive || !visible;
+    const hidden = !replayActive || !visible;
+    if (mounted.root.hidden !== hidden) mounted.root.hidden = hidden;
     if (!replayActive || !metadata || !bundle) {
-      mounted.pins.replaceChildren();
+      if (mounted.pins.childElementCount) mounted.pins.replaceChildren();
       renderedPinsFor = null;
       return;
     }
@@ -103,24 +118,37 @@ export function createTimelinePanel(config: TimelinePanelConfig): TimelinePanel 
     const canAdvance = replayCanAdvanceFrom(bundle, currentTick);
     const playing = controller.isPlaying();
 
-    mounted.range.min = String(startTick);
-    mounted.range.max = String(endTick);
-    mounted.range.value = String(currentTick);
-    mounted.range.disabled = endTick <= startTick || !replayCanReachTick(bundle, endTick);
-    mounted.tick.textContent = `${currentTick} / ${endTick}`;
-    mounted.source.textContent = metadata.sourceLabel ?? metadata.sourceKind;
-    mounted.playToggle.textContent = playing ? 'Pause' : 'Play';
-    mounted.playToggle.disabled = !playing && !canAdvance;
-    mounted.playToggle.setAttribute(
-      'aria-label',
-      playing ? 'Pause replay playback' : 'Play replay playback',
-    );
-    mounted.stepBack.disabled = currentTick <= startTick;
-    mounted.stepForward.disabled = !canAdvance;
-    // replay-fog-owner: label tracks the controller; single-player
-    // bundles have nothing to cycle to.
-    mounted.fogOwner.textContent = `Fog: P${controller.fogOwner}`;
-    mounted.fogOwner.disabled = controller.fogOwnerCandidates().length < 2;
+    writeAttribute(mounted.range, 'min', String(startTick));
+    writeAttribute(mounted.range, 'max', String(endTick));
+    if (mounted.range.value !== String(currentTick)) mounted.range.value = String(currentTick);
+    const progress = `${tickPercent(currentTick, startTick, endTick)}%`;
+    if (mounted.rail.style.getPropertyValue('--elapsed') !== progress) {
+      mounted.rail.style.setProperty('--elapsed', progress);
+    }
+    setDisabled(mounted.range, endTick <= startTick || !replayCanReachTick(bundle, endTick));
+    writeText(mounted.tick, `${currentTick} / ${endTick}`);
+    const clock = `${formatMatchTime(currentTick, TPS)} / ${formatMatchTime(endTick, TPS)}`;
+    writeText(mounted.clock, clock);
+    writeAttribute(mounted.range, 'aria-valuetext', `${clock}, tick ${currentTick} of ${endTick}`);
+    const source = metadata.sourceLabel ?? metadata.sourceKind ?? 'Replay';
+    if (mounted.source.title !== source) {
+      writeText(mounted.source, replaySourceCaption(source));
+      mounted.source.title = source;
+      // The dedicated label is hidden at compact widths.
+      mounted.clock.title = source;
+      writeAttribute(mounted.range, 'aria-description', replaySourceCaption(source));
+    }
+    const action = playing ? 'Pause' : 'Play';
+    writeText(mounted.playLabel, action);
+    writeAttribute(mounted.playToggle, 'data-playing', String(playing));
+    writeAttribute(mounted.playToggle, 'data-tooltip', `${action} replay (Space)`);
+    setDisabled(mounted.playToggle, !playing && !canAdvance);
+    writeAttribute(mounted.playToggle, 'aria-label', `${action} replay playback`);
+    setDisabled(mounted.stepBack, currentTick <= startTick);
+    setDisabled(mounted.stepForward, !canAdvance);
+    writeText(mounted.fogLabel, `Fog: P${controller.fogOwner}`);
+    writeAttribute(mounted.fogOwner, 'aria-label', `Cycle fog of war, viewing player ${controller.fogOwner}`);
+    setDisabled(mounted.fogOwner, controller.fogOwnerCandidates().length < 2);
     if (
       renderedPinsFor?.bundle !== bundle
       || renderedPinsFor.startTick !== startTick
@@ -168,24 +196,49 @@ export function createTimelinePanel(config: TimelinePanelConfig): TimelinePanel 
     root.className = 'timeline-panel';
     root.dataset.testid = 'timeline-panel';
     root.hidden = true;
+    root.setAttribute('role', 'group');
+    root.setAttribute('aria-label', 'Replay controls');
     root.innerHTML = `
       <div class="timeline-panel__controls">
-        <button type="button" class="timeline-panel__button" data-testid="timeline-step-back" aria-label="Step replay back one tick">-1</button>
-        <button type="button" class="timeline-panel__button timeline-panel__button--primary" data-testid="timeline-play-toggle" aria-label="Play replay playback">Play</button>
-        <button type="button" class="timeline-panel__button" data-testid="timeline-step-forward" aria-label="Step replay forward one tick">+1</button>
-        <button type="button" class="timeline-panel__button" data-testid="timeline-fog-owner" data-tooltip="Cycle which player's fog of war is rendered (Alt+F)" aria-label="Cycle the rendered fog-of-war perspective">Fog: P1</button>
-        <span class="timeline-panel__tick" data-testid="timeline-tick">0 / 0</span>
-        <span class="timeline-panel__source" data-testid="timeline-source"></span>
-        <button type="button" class="timeline-panel__button timeline-panel__button--exit" data-testid="timeline-exit" aria-label="Exit replay mode">Exit</button>
+        <button type="button" data-testid="timeline-step-back" aria-label="Step replay back one tick"
+          aria-keyshortcuts="ArrowLeft" data-tooltip="Step back one tick (Left arrow)">
+          ${icon('M4 4h2v12H4z M16 4v12l-9-6z')}
+        </button>
+        <button type="button" class="timeline-panel__play" data-testid="timeline-play-toggle"
+          aria-keyshortcuts="Space"><span hidden>Play</span>${icon('M6 3.4 17 10 6 16.6z', 'play')}${
+            icon('M5 4h3.5v12H5z M11.5 4H15v12h-3.5z', 'pause')}</button>
+        <button type="button" data-testid="timeline-step-forward" aria-label="Step replay forward one tick"
+          aria-keyshortcuts="ArrowRight" data-tooltip="Step forward one tick (Right arrow)">
+          ${icon('M14 4h2v12h-2z M4 4v12l9-6z')}
+        </button>
       </div>
+      <span class="timeline-panel__progress">
+        <span class="timeline-panel__clock" data-testid="timeline-clock"></span>
+        <span class="timeline-panel__tick" data-testid="timeline-tick"></span>
+      </span>
       <div class="timeline-panel__track-wrap">
-        <input class="timeline-panel__range" data-testid="timeline-range" type="range" min="0" max="0" value="0" step="1" aria-label="Replay timeline" />
+        <input class="timeline-panel__range" data-testid="timeline-range" type="range" min="0" max="0"
+          value="0" step="1" aria-label="Replay timeline" aria-keyshortcuts="Home End" />
         <div class="timeline-panel__pins" data-testid="timeline-pins"></div>
+      </div>
+      <span class="timeline-panel__source" data-testid="timeline-source" dir="auto"></span>
+      <div class="timeline-panel__options">
+        <button type="button" data-testid="timeline-fog-owner" aria-keyshortcuts="Alt+F"
+          data-tooltip="Cycle the player’s fog of war (Alt+F)">${icon(
+            'M1.5 10Q10 -3 18.5 10 10 23 1.5 10z M13 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0z',
+          )}<span>Fog: P1</span></button>
+        <button type="button" data-testid="timeline-exit" aria-label="Exit replay mode"
+          aria-keyshortcuts="Escape" data-tooltip="Return to the match (Esc)">${
+            icon('M8 3H3v14h5 M8 10h10 M14 6l4 4-4 4')}Exit</button>
       </div>
     `;
     return {
       root,
+      rail: mustQuery(root, '.timeline-panel__track-wrap', HTMLDivElement),
+      playLabel: mustQuery(root, '[data-testid="timeline-play-toggle"] span', HTMLSpanElement),
+      fogLabel: mustQuery(root, '[data-testid="timeline-fog-owner"] span', HTMLSpanElement),
       range: mustQuery(root, '[data-testid="timeline-range"]', HTMLInputElement),
+      clock: mustQuery(root, '[data-testid="timeline-clock"]', HTMLSpanElement),
       tick: mustQuery(root, '[data-testid="timeline-tick"]', HTMLSpanElement),
       source: mustQuery(root, '[data-testid="timeline-source"]', HTMLSpanElement),
       pins: mustQuery(root, '[data-testid="timeline-pins"]', HTMLDivElement),
@@ -263,6 +316,10 @@ export function createTimelinePanel(config: TimelinePanelConfig): TimelinePanel 
   };
 }
 
+function setDisabled(control: HTMLInputElement | HTMLButtonElement, disabled: boolean) {
+  if (control.disabled !== disabled) control.disabled = disabled;
+}
+
 function renderPins(
   pins: HTMLDivElement,
   bundle: ReplayBundle,
@@ -300,6 +357,7 @@ function createMarkerPin(
   pin.style.left = `${tickPercent(marker.tick, startTick, endTick)}%`;
   pin.style.setProperty('--timeline-pin-color', CATEGORY_COLORS[category] ?? CATEGORY_COLORS.general);
   pin.title = `Marker ${marker.id} at tick ${marker.tick}${marker.text ? `: ${marker.text}` : ''}`;
+  pin.setAttribute('aria-description', pin.title);
   pin.setAttribute('aria-label', `Jump to marker at tick ${marker.tick}`);
   if (canReach) {
     pin.addEventListener('click', () => controller.jumpToMarker(marker.id));
@@ -328,6 +386,7 @@ function createHotspotPin(
   pin.style.left = `${tickPercent(hotspot.tick, startTick, endTick)}%`;
   pin.style.setProperty('--timeline-pin-color', HOTSPOT_COLORS[hotspot.severity]);
   pin.title = hotspot.message;
+  pin.setAttribute('aria-description', hotspot.message);
   pin.setAttribute('aria-label', `Jump to ${hotspot.severity} hotspot at tick ${hotspot.tick}`);
   if (canReach) {
     pin.addEventListener('click', () => controller.scrubTo(hotspot.tick));

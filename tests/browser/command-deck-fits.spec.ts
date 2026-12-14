@@ -36,6 +36,8 @@ const MUST_BE_IN_VIEW = [
   '[data-command-group]',
   '[data-command]',
   '[data-selection-detail]',
+  '[data-selection-member]',
+  '[data-selection-group]',
   '.hud-command-group__heading',
   '.hud-build-pages',
   'button[data-build-page]',
@@ -123,14 +125,21 @@ async function expectNothingClipped(page: Page, context: string): Promise<void> 
   ).toBeLessThanOrEqual(scroll.clientWidth + 2);
 }
 
-async function selectTownCentre(page: Page): Promise<void> {
-  const selected = await page.evaluate(() => {
-    const api = window.__AOE2_TEST__!;
-    const townCentre = api.getEconomyState().buildings
-      .find((building) => building.owner === 1 && building.buildingType === 'town-center');
-    return townCentre ? api.selectEntityAtCell(townCentre.x, townCentre.y) : false;
+for (const [seed, building, count] of [
+  ['castle-upgrades-fixture', 'blacksmith', 10],
+  ['imperial-castle-fixture', 'castle', 6],
+  ['imperial-blacksmith-fixture', 'blacksmith', 15],
+  ['trade-route-fixture', 'market', 2],
+] as const) {
+  test(`${seed} shows all ${building} controls at both layout minima`, async ({ page }) => {
+    await game.waitForPausedBootWithSeed(page, seed);
+    expect(await game.selectOwnedBuildingDirect(page, 1, building)).toBe(true);
+    await expect(page.locator('[data-command^="research-"]')).toHaveCount(count);
+    for (const width of [640, 1121]) {
+      await page.setViewportSize({ width, height: width === 640 ? 560 : 700 });
+      await expectNothingClipped(page, `${building} at ${width}px`);
+    }
   });
-  expect(selected, 'the human owns a Town Centre at boot').toBe(true);
 }
 
 // The fixture cards below boot their own scenario, so the describe's boot of
@@ -145,6 +154,79 @@ const CARDS = [
 ];
 const cardTitle = (card: { seed: string; building: string }): string => `fits or scrolls a ${card.building}'s whole card (${card.seed})`;
 const BOOTS_ITS_OWN_FIXTURE = new Set(CARDS.map(cardTitle));
+
+// The Imperial showcase has a completed Wonder, leaving eleven economy
+// commands. Both pages occupy three rows. A Dark Age villager only
+// exercises the short version of this card.
+const IMPERIAL_SIZES = [
+  ...VIEWPORTS,
+  { width: 640, height: 560 },
+  { width: 701, height: 600 },
+  { width: 768, height: 640 },
+  { width: 1121, height: 700 },
+];
+async function checkImperialDeck(page: Page, width: number): Promise<void> {
+  const group = page.locator('[data-command-group="build"]');
+  const buttons = group.locator('.hud-build-card');
+  const tabs = group.locator('.hud-build-pages');
+  const first = await tabs.boundingBox();
+  expect(first).not.toBeNull();
+  for (const [tab, end] of [['economic', 'town-center'], ['military', 'castle']] as const) {
+    if (tab === 'military') await group.locator('button[data-build-page="military"]').click();
+    await expect(group.locator(`[data-command="build-${end}"]`)).toBeVisible();
+    expect(await buttons.count()).toBeGreaterThan(10);
+    await expectNothingClipped(page, `Imperial ${tab} page`);
+    expect(await tabs.boundingBox()).toEqual(first);
+    const last = buttons.last();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    if (width >= 1121) expect(await last.boundingBox()).toMatchObject({ width: 44, height: 44 });
+  }
+  await group.locator('button[data-build-page="economic"]').click();
+  await group.locator('[data-command="build-house"]').click();
+  await expect(group.locator('[data-placement-status]')).toBeVisible();
+  await expectNothingClipped(page, 'Imperial placement');
+  expect(await tabs.boundingBox()).toEqual(first);
+}
+
+for (const width of [640, 701, 800, 1120, 1121]) {
+  test(`Imperial group at ${width}px fits the full build palette alongside two to sixty villagers`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width < 700 ? 560 : 600 });
+    await game.waitForPausedBootWithSeed(page, 'builder-cap-fixture');
+    const members = page.locator('[data-selection-member]');
+    let origin: number[] | undefined;
+    for (const [across, down] of [[2, 1], [6, 5], [8, 8]]) {
+      const count = Math.min(60, across * down);
+      expect(await page.evaluate(([w, h]) => window.__AOE2_TEST__!
+        .selectUnitsInBox(20, 20, 19 + w, 19 + h), [across, down])).toBe(true);
+      await expect(members).toHaveCount(count);
+      const here = await page.locator('.hud-build-pages').evaluate(tabs => {
+        const rect = tabs.getBoundingClientRect();
+        return [rect.x, rect.y];
+      });
+      origin ??= here;
+      expect(here, 'the build tabs stay still as the group changes').toEqual(origin);
+      await checkImperialDeck(page, width);
+      expect(await members.evaluateAll(icons => icons.every(icon => {
+        const box = icon.getBoundingClientRect();
+        const centre = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return box.width >= 18 && icon.contains(centre);
+      })), 'the centre of each portrait selects that villager').toBe(true);
+      await page.keyboard.press('Escape');
+    }
+  });
+}
+
+for (const size of IMPERIAL_SIZES) {
+  test(`Imperial villager at ${size.width}x${size.height} fits the third row without moving the page tabs`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await game.waitForPausedBootWithSeed(page, 'building-card-keys-fixture');
+    expect(await game.selectOwnedBuildingDirect(page, 1, 'town-center')).toBe(true);
+    await page.locator('[data-command="train-villager"]').click();
+    await page.evaluate(() => window.__AOE2_TEST__!.advanceTicks(260));
+    expect(await game.selectOwnedUnitDirect(page, 1, 'villager')).toBe(true);
+    await checkImperialDeck(page, size.width);
+  });
+}
 
 for (const viewport of VIEWPORTS) {
   test.describe(`command deck at ${viewport.width}x${viewport.height}`, () => {
@@ -244,7 +326,7 @@ for (const viewport of VIEWPORTS) {
     });
 
     test('shows a Town Centre\'s whole card in the panel', async ({ page }) => {
-      await selectTownCentre(page);
+      expect(await game.selectOwnedBuildingDirect(page, 1, 'town-center')).toBe(true);
       await expect(page.locator('[data-command-group="train"]')).toBeAttached();
       await expectNothingClipped(page, 'a Town Centre');
     });

@@ -1,5 +1,5 @@
 // scripts/captureMapScreenshot.mjs draws a capture with the rasteriser RASTERISER names (swiftshader, the default
-// and CI's, or gpu, ANGLE Direct3D 11 on Windows) and refuses a frame that another rasteriser drew. The renderer
+// and CI's, or gpu, ANGLE Direct3D 11 on Windows and Metal on macOS) and refuses a frame that another rasteriser drew. The renderer
 // strings below are the ones the game canvas reported on this machine on 2026-09-24, one per rasteriser, plus the
 // two CPU fallbacks Direct3D reports when a machine has no usable adapter.
 //
@@ -38,9 +38,20 @@ describe('RASTERISER launch arguments', () => {
     expect(captureRasteriserLaunch('gpu', 'win32')).toEqual({ rasteriser: 'gpu', args: ['--use-angle=d3d11'] });
   });
 
-  it('refuses RASTERISER=gpu off Windows, naming the platform and the value that works there', () => {
-    expect(() => captureRasteriserLaunch('gpu', 'linux')).toThrow(/exists only on Windows; this is linux.*RASTERISER=swiftshader/);
-    expect(() => captureRasteriserLaunch('gpu', 'darwin')).toThrow(/this is darwin/);
+  it('uses ANGLE Metal to measure a real frame on macOS and refuses CPU fallback', () => {
+    expect(captureRasteriserLaunch('gpu', 'darwin')).toEqual({ rasteriser: 'gpu', args: ['--use-angle=metal'] });
+    expect(() => refuseFrameFromOtherRasteriser('gpu', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M4)', 'darwin')).not.toThrow();
+    expect(() => refuseFrameFromOtherRasteriser('gpu', SWIFTSHADER)).toThrow(/CPU rasteriser/);
+  });
+
+  it.each(['null', 'undefined', ' ', 'ANGLE (Apple, OpenGL)', 'Software Metal', 'llvmpipe (Metal)', 'ANGLE (Unknown)'])(
+    'refuses to label %s a Metal capture on macOS', (renderer) => {
+      expect(() => refuseFrameFromOtherRasteriser('gpu', renderer, 'darwin')).toThrow();
+    },
+  );
+
+  it('refuses unsupported GPU platforms, naming the platform and the value that works there', () => {
+    expect(() => captureRasteriserLaunch('gpu', 'linux')).toThrow(/this is linux.*RASTERISER=swiftshader/);
   });
 
   it('refuses a value it does not know, naming it and both values it takes', () => {
@@ -54,7 +65,7 @@ describe('RASTERISER launch arguments', () => {
 
 describe('a frame drawn by another rasteriser is refused', () => {
   it('accepts a GPU frame labelled gpu and a SwiftShader frame labelled swiftshader', () => {
-    expect(() => refuseFrameFromOtherRasteriser('gpu', RTX_4090_D3D11)).not.toThrow();
+    expect(() => refuseFrameFromOtherRasteriser('gpu', RTX_4090_D3D11, 'win32')).not.toThrow();
     expect(() => refuseFrameFromOtherRasteriser('swiftshader', SWIFTSHADER)).not.toThrow();
   });
 

@@ -4,7 +4,9 @@
 // game-projector scenarios cover actual health, combat, wildlife and construction.
 import { RenderAdapter, World, type EntityRef, type RenderServerMessage } from 'civ-engine';
 import { describe, expect, it } from 'vitest';
-import { trackRenderInvalidation } from '../../src/game/simulation/bridge/renderInvalidation';
+import { BridgeStateAccessor } from '../../src/game/simulation/bridge/bridgeStateAccessor';
+import { registerBridgeSnapshotSystem } from '../../src/game/simulation/bridge/bridgeSnapshotSystem';
+import { createRenderInvalidation } from '../../src/game/simulation/bridge/renderInvalidation';
 import type { GameCommands, GameComponents, GameEvents, GameWorld } from '../../src/game/simulation/bridge/pureHelpers';
 import type { ResourceComponent } from '../../src/game/simulation/types';
 
@@ -54,9 +56,10 @@ function fixture() {
       }
     },
   });
-  trackRenderInvalidation(world, adapter, () => { const changed = external; external = false; return changed; }, () => selected);
+  const prepareRender = createRenderInvalidation(world, adapter, () => { const changed = external; external = false; return changed; }, () => selected);
   adapter.connect();
   world.registerSystem(w => edit(w));
+  registerBridgeSnapshotSystem({ world, accessor: new BridgeStateAccessor(() => world), prepareRender });
   const tick = (change: (world: GameWorld) => void = () => {}) => {
     edit = change;
     calls.length = 0;

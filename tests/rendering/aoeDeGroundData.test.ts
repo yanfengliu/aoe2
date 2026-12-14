@@ -1,7 +1,6 @@
-// The Natural style's ground data (src/rendering/voxel/aoeDeGroundData.ts): what the ground shader knows about
-// each cell. The fog-of-war rule it must keep is the one tests/rendering/aoeVoxelFogFairness.test.ts holds for
-// the voxel ground: nothing about an unexplored cell may reach the picture. The shader draws a cell black when
-// its kind is 0 and reads nothing else of it, so the class this gates is "the packed bytes depend on what an
+// The ground shader receives only known terrain. Kind zero means black.
+// The world test in aoeVoxelFogFairness.test.ts covers decorations too.
+// The defect here is "the packed bytes depend on what an
 // unexplored cell holds": change any unexplored cell to every other kind, or put a building on it, and the bytes
 // must come out identical.
 //
@@ -122,7 +121,10 @@ describe('Natural ground data', () => {
         const known = explored.has(index);
         if (known) expect(code, `cell (${x}, ${y})`).toBe(DE_GROUND_KIND_CODE[kindAt(x, y)]);
         else expect(code, `cell (${x}, ${y})`).toBe(DE_GROUND_UNEXPLORED);
-        expect(data.cells[index * 4 + 3]).toBe(255);
+        // Packed together with the exact kind, bilinearly filtered for
+        // forest and hill edges. No coverage may bleed out of the fog.
+        expect(data.cells[index * 4 + 2]).toBe(known && kindAt(x, y) === 'forest' ? 255 : 0);
+        expect(data.cells[index * 4 + 3]).toBe(known && kindAt(x, y) === 'hill' ? 255 : 0);
         const [level, knownByte, dirt, water] = data.fields.slice(index * 4, index * 4 + 4);
         expect(level, `fog level at (${x}, ${y})`).toBe(visible.has(index) ? 255 : 153);
         expect(knownByte, `known mask at (${x}, ${y})`).toBe(known ? 255 : 0);
@@ -138,6 +140,8 @@ describe('Natural ground data', () => {
     for (let index = 0; index < SIZE * SIZE; index += 1) {
       const kind = kindAt(index % SIZE, Math.floor(index / SIZE));
       expect(data.cells[index * 4]).toBe(DE_GROUND_KIND_CODE[kind]);
+      expect(data.cells[index * 4 + 2]).toBe(kind === 'forest' ? 255 : 0);
+      expect(data.cells[index * 4 + 3]).toBe(kind === 'hill' ? 255 : 0);
       expect([...data.fields.slice(index * 4, index * 4 + 4)]).toEqual([255, 255, 0, kind === 'water' ? 255 : 0]);
     }
   });

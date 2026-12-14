@@ -51,47 +51,66 @@ test.describe('voxel world renderer', () => {
     expect(result.worldRect.width).toBeGreaterThan(0);
     expect(result.worldRect.height).toBeGreaterThan(0);
     expect(result.pointerEvents).toBe('auto');
-    // The default style (Natural) draws AoE's own ground mesh in place
-    // of the voxel terrain, so the runtime holds no terrain chunks; Moebius holds
-    // the map's twelve 16x16 chunks (60x36 cells).
-    const terrainChunks = result.state.ground === 'voxel' ? 12 : 0;
+    // The ground is a single textured mesh in the shared scene.
     expect(result.state.ground).toBe('textured');
     expect(result.state.metrics).toMatchObject({
       state: 'running',
       acceptedEpoch: 'aoe2:bridge:0',
       presentedEpoch: 'aoe2:bridge:0',
-      chunks: terrainChunks,
-      visibleChunks: terrainChunks,
-      materialResources: 7,
-      // Two: the shared cube every solid part instances, and the flat
-      // triangle the shadow lane draws its silhouettes on (v0.3.194 — a
-      // silhouette is a polygon and a box can only be a parallelogram).
-      geometryResources: 2,
-      // The standing lanes (aoeVoxelLaneBatches.ts, work 130): ten opaque lanes by source and surface, the
-      // shadow lane and the see-through memory lane.
-      instanceBatches: 12,
-      animatedBatches: 3,
+      chunks: 0,
+      visibleChunks: 0,
+      // Matte, metal, shadow, fog memory and interface.
+      materialResources: 5,
+      // Cubes, flat shadow triangles and faceted land details.
+      geometryResources: 3,
+      instanceBatches: 9,
+      // Ground waves use shader uniforms. Units use skinned geometry.
+      animatedBatches: 0,
       contextLosses: 0,
       contextRestorations: 0,
     });
-    expect(result.state.metrics!.animatedInstances).toBeGreaterThan(20);
-    expect(result.state.metrics!.animatedInstances).toBeLessThan(500);
-    expect(result.state.metrics!.animationMatrixUpdates).toBeGreaterThan(
-      result.state.metrics!.animatedInstances,
-    );
+    const { models } = result.state;
+    expect(models.actors).toBeGreaterThanOrEqual(10);
+    expect(models.scenery).toBeGreaterThan(30);
+    expect(models.animatedJoints).toBeGreaterThan(150);
+    expect(models.poseUpdates).toBeGreaterThanOrEqual(models.animatedJoints);
+    expect(result.state.metrics!.animatedInstances).toBe(0);
+    expect(result.state.metrics!.animationMatrixUpdates).toBe(0);
     // Fog now shades terrain data instead of allocating one overlay instance
     // per hidden cell, so the same scene stays deliberately below the former
     // composed-renderer instance floor.
     expect(result.state.metrics!.instances).toBeGreaterThan(300);
-    expect(result.state.metrics!.instances).toBeLessThan(10_000);
+    expect(result.state.metrics!.instances + result.state.projectedShadowTriangles).toBeLessThan(10_000);
     expect(result.state.metrics!.drawCalls).toBeGreaterThan(0);
     expect(result.state.metrics!.drawCalls).toBeLessThanOrEqual(20);
     expect(result.state.metrics!.triangles).toBeLessThan(200_000);
     expect(result.state.metrics!.rendererGeometries).toBeLessThanOrEqual(20);
-    // Measured 2026-09-24 at boot: the default Natural style holds 5 (one the
-    // runtime holds, and the textured ground's cells, fields, surfaces and macro
-    // field); Moebius holds 4 (its resolve pass's targets) and no ground textures.
-    expect(result.state.metrics!.rendererTextures).toBeLessThanOrEqual(5);
+    // Natural has six ground textures. The old standard water material
+    // used an additional 16x16 DFG lookup which is now absent.
+    // Three multidraw batches at
+    // boot (actors, scenery, silhouettes) each add matrix, colour and draw
+    // index data. The body and its occlusion copy use two pose atlases.
+    // PCF adds two attachments on hardware, where every actor also
+    // shares one 32 x 32 contact texture, regardless of army size.
+    const { groundTier, rasteriser, sunShadows } = result.state;
+    const expectMap = groundTier === 'blend' && !!rasteriser;
+    expect(sunShadows).toBe(expectMap);
+    if (expectMap) expect(result.state.projectedShadowTriangles).toBe(0);
+    else expect(result.state.projectedShadowTriangles).toBeGreaterThan(100);
+    const sunAttachments = expectMap ? 2 : 0;
+    const contactTextures = expectMap ? 1 : 0;
+    // Eleven trees near visible water on the opening map. On hardware
+    // their mirror uses one colour target and one set of three batch textures.
+    expect(models.reflected).toBe(expectMap ? 11 : 0);
+    const reflectionTextures = expectMap ? 1 + 3 : 0;
+    // All opaque models share one mipmapped tile of surface detail.
+    const surfaceTexture = 1;
+    expect(result.state.metrics!.rendererTextures).toBe(
+      6 + 3 * 3 + 2 + sunAttachments + contactTextures + reflectionTextures + surfaceTexture,
+    );
+    await expect.poll(() => page.evaluate(
+      () => window.__AOE2_TEST__!.getWorldRendererState().models.poseUpdates,
+    )).toBeGreaterThan(models.poseUpdates);
   });
 
   test('presents paused click-selection feedback without waiting for a simulation tick', async ({
@@ -108,6 +127,7 @@ test.describe('voxel world renderer', () => {
       tick: window.__AOE2_TEST__!.getRenderState().tick,
       capture: window.__AOE2_TEST__!.captureWorldFrame().dataUrl,
       metrics: window.__AOE2_TEST__!.getWorldRendererState().metrics,
+      markers: window.__AOE2_TEST__!.getWorldRendererState().models.markers,
     }));
 
     await game.clickWorldPosition(page, villager!.x + 0.5, villager!.y + 0.5);
@@ -123,14 +143,16 @@ test.describe('voxel world renderer', () => {
       tick: window.__AOE2_TEST__!.getRenderState().tick,
       capture: window.__AOE2_TEST__!.captureWorldFrame().dataUrl,
       metrics: window.__AOE2_TEST__!.getWorldRendererState().metrics,
+      markers: window.__AOE2_TEST__!.getWorldRendererState().models.markers,
     }));
     expect(after.tick).toBe(before.tick);
     expect(after.metrics.acceptedRevision).toBeGreaterThan(before.metrics.acceptedRevision!);
-    expect(after.metrics.instances).toBeGreaterThanOrEqual(before.metrics.instances + 6);
+    expect(after.metrics.instances).toBe(before.metrics.instances);
+    expect(after.markers).toBe(before.markers + 2); // the ring and its health meter
     expect(sha256(after.capture)).not.toBe(sha256(before.capture));
   });
 
-  test('freezes rigid unit parts without accepting new world state while paused', async ({ page }) => {
+  test('freezes skinned poses without accepting new world state while paused', async ({ page }) => {
     await page.addInitScript(() => {
       const timer = window.setInterval(() => {
         if (!window.__AOE2_TEST__) return;
@@ -142,27 +164,28 @@ test.describe('voxel world renderer', () => {
     await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true);
     await page.evaluate(() => window.__AOE2_TEST__!.setPaused(true));
     await expect.poll(() => page.evaluate(
-      () => window.__AOE2_TEST__!.getWorldRendererState().metrics!.animatedInstances,
-    )).toBeGreaterThan(20);
+      () => window.__AOE2_TEST__!.getWorldRendererState().models.animatedJoints,
+    )).toBeGreaterThan(150);
     await page.waitForTimeout(100);
 
     const before = await page.evaluate(() => ({
       tick: window.__AOE2_TEST__!.getRenderState().tick,
       metrics: window.__AOE2_TEST__!.getWorldRendererState().metrics!,
+      models: window.__AOE2_TEST__!.getWorldRendererState().models,
       dataUrl: window.__AOE2_TEST__!.captureWorldFrame()!.dataUrl,
     }));
     await expect.poll(() => page.evaluate(
-      () => window.__AOE2_TEST__!.getWorldRendererState().metrics!.animationMatrixUpdates,
-    )).toBeGreaterThan(
-      before.metrics.animationMatrixUpdates + before.metrics.animatedInstances * 2,
-    );
+      () => window.__AOE2_TEST__!.getWorldRendererState().metrics!.frames,
+    )).toBeGreaterThan(before.metrics.frames + 2);
     const after = await page.evaluate(() => ({
       tick: window.__AOE2_TEST__!.getRenderState().tick,
       metrics: window.__AOE2_TEST__!.getWorldRendererState().metrics!,
+      models: window.__AOE2_TEST__!.getWorldRendererState().models,
       dataUrl: window.__AOE2_TEST__!.captureWorldFrame()!.dataUrl,
     }));
 
     expect(after.tick).toBe(before.tick);
+    expect(after.models).toEqual(before.models);
     expect(after.metrics.acceptedEpoch).toBe(before.metrics.acceptedEpoch);
     expect(after.metrics.acceptedRevision).toBe(before.metrics.acceptedRevision);
     expect(after.metrics.presentedRevision).toBe(before.metrics.presentedRevision);
@@ -350,6 +373,7 @@ test.describe('voxel world renderer', () => {
     });
     expect(interactionTarget).not.toBeNull();
 
+    const hadSun = await page.evaluate(() => window.__AOE2_TEST__!.getWorldRendererState().sunShadows);
     const lossAttempt = await page.locator('.voxel-world-canvas').evaluate((canvas) => {
       const webglCanvas = canvas as HTMLCanvasElement;
       const webgl2 = webglCanvas.getContext('webgl2');
@@ -423,6 +447,9 @@ test.describe('voxel world renderer', () => {
         && metrics.contextRestorations === 1
         && metrics.presentedRevision === metrics.acceptedRevision;
     })).toBe(true);
+    await expect.poll(() => page.evaluate(
+      () => window.__AOE2_TEST__!.getWorldRendererState().sunShadows,
+    )).toBe(hadSun);
     await expect.poll(() => page.locator('.voxel-world-canvas').evaluate((canvas) => {
       const webglCanvas = canvas as HTMLCanvasElement;
       const context = webglCanvas.getContext('webgl2') ?? webglCanvas.getContext('webgl');

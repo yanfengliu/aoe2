@@ -82,6 +82,59 @@ describe('MarkerListPanel — replay-mode behavior (Slice 1 — v0.1.8)', () => 
     jumpToMarker = vi.fn();
   });
 
+  it('keeps the focused marker through polling and insertion, and returns focus on close', async () => {
+    mode = 'replay';
+    const host = mountedHost();
+    const opener = document.createElement('button');
+    host.appendChild(opener);
+    opener.focus();
+    const panel = makePanel();
+    panel.mount(host);
+    try {
+      panel.toggleVisibility();
+      const first = host.querySelector('[data-marker-id="r-high"]');
+      expect(first).toBeInstanceOf(HTMLButtonElement);
+      expect(document.activeElement).toBe(first);
+      await panel.refresh();
+      expect(document.activeElement).toBe(first);
+      bundleRef!.markers.push(stubMarker({ id: 'next', tick: 300 }));
+      await panel.refresh();
+      expect((document.activeElement as HTMLElement).dataset.markerId).toBe('r-high');
+      const active = document.activeElement as HTMLButtonElement;
+      active.click();
+      expect(jumpToMarker).toHaveBeenCalledWith('r-high');
+      host.querySelector<HTMLButtonElement>('button[aria-label="Close markers"]')!.click();
+      expect(panel.isVisible()).toBe(false);
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      panel.dispose();
+      host.remove();
+    }
+  });
+
+  it('does not send button activation and close keys to the game', () => {
+    const host = mountedHost();
+    const panel = makePanel();
+    const listener = vi.fn();
+    host.addEventListener('keydown', listener);
+    panel.mount(host);
+    try {
+      panel.toggleVisibility();
+      const toggle = host.querySelector<HTMLButtonElement>('[data-testid="marker-list-prior-toggle"]')!;
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      toggle.click();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      for (const key of ['Enter', ' ', 'Escape']) {
+        toggle.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      }
+      expect(listener).not.toHaveBeenCalled();
+      expect(panel.isVisible()).toBe(false);
+    } finally {
+      panel.dispose();
+      host.remove();
+    }
+  });
+
   it('replay mode renders the replay bundle markers in tick-desc order, ignoring recording.markers()', () => {
     mode = 'replay';
     const host = mountedHost();
@@ -136,6 +189,28 @@ describe('MarkerListPanel — replay-mode behavior (Slice 1 — v0.1.8)', () => 
     const rows = host.querySelectorAll<HTMLElement>('[data-testid="marker-list-current-row"]');
     expect(rows.length).toBe(2);
     expect(rows[0].querySelector('.marker-list-panel__tick')!.textContent).toBe('200');
+    panel.dispose();
+  });
+
+  it('keeps the list visible when free-form marker values cannot be converted to text', () => {
+    const host = mountedHost();
+    const panel = makePanel();
+    panel.mount(host);
+    panel.toggleVisibility();
+    bundleRef = {
+      markers: [
+        stubMarker({ id: 'a', tick: 2, data: { author: { toString: null }, severity: 'warning' } }),
+        stubMarker({ id: 'b', tick: 1, data: { author: 'agent', severity: [{ toString: 'text' }] } }),
+      ],
+    };
+    mode = 'replay';
+    for (const listener of modeListeners) listener(mode);
+    const rows = host.querySelectorAll<HTMLElement>('[data-testid="marker-list-current-row"]');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].querySelector('.marker-list-panel__author')!.textContent).toBe('unknown');
+    expect(rows[0].querySelector('.marker-list-panel__sev')!.textContent).toBe('!');
+    expect(rows[1].querySelector('.marker-list-panel__author')!.textContent).toBe('agent');
+    expect(rows[1].querySelector('.marker-list-panel__sev')!.textContent).toBe('i');
     panel.dispose();
   });
 

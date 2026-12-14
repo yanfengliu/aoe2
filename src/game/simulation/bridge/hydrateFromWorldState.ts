@@ -45,6 +45,7 @@ interface RuntimeHydrationDeps {
 }
 
 interface WorldStateHydrationDeps extends RuntimeHydrationDeps {
+  schema: 2 | 3;
   matchState: MatchState;
 }
 
@@ -69,7 +70,7 @@ export function hydrateRuntimeFromWorldState(deps: WorldStateHydrationDeps): voi
     | PersistedMatchState
     | undefined;
   if (!persisted) {
-    throw new Error(`Save schema 2 is missing ${TIER_3_SLOTS.matchState}.`);
+    throw new Error(`Save schema ${deps.schema} is missing ${TIER_3_SLOTS.matchState}.`);
   }
   matchState.outcome = persisted.outcome;
   matchState.summary = persisted.summary;

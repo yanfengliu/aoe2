@@ -120,24 +120,20 @@ export function mountGameAudio(
   button.type = 'button';
   button.dataset.hud = 'audio-mute';
   button.setAttribute('aria-label', 'Toggle sound');
-  button.style.cssText = [
-    'position:absolute', 'left:12px', `bottom:${FALLBACK_BOTTOM}`, 'z-index:6',
-    'pointer-events:auto',
-    'min-width:44px', 'min-height:44px', 'padding:4px 10px',
-    'border-radius:10px', 'border:1px solid rgba(255,255,255,0.18)',
-    'background:rgba(16,24,22,0.82)', 'color:#e8e4d8',
-    'font:600 13px/1.2 system-ui,sans-serif', 'cursor:pointer',
-  ].join(';');
+  button.className = 'hud-shortcut';
+  button.style.bottom = FALLBACK_BOTTOM;
   function refreshButton(): void {
     const muted = controller.isMuted();
+    button.setAttribute('aria-pressed', String(!muted));
     button.title = muted ? 'Sound off — click to unmute' : 'Sound on — click to mute';
-    // Original inline-SVG speaker; a slash marks the muted state.
-    button.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">'
-      + '<path d="M2 6h3l4-3v10l-4-3H2z" fill="#d8c9a0"/>'
-      + (muted
-        ? '<path d="M11 4l3 8" stroke="#c96a5a" stroke-width="1.6"/>'
-        : '<path d="M11 5c1.5 1.5 1.5 4.5 0 6" stroke="#d8c9a0" stroke-width="1.4" fill="none"/>')
-      + '</svg>';
+    // A cross also distinguishes the muted state without colour.
+    button.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"
+      fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" fill-opacity=".24"/>
+      ${muted
+        ? '<path d="m17 9 5 6m0-6-5 6"/>'
+        : '<path d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>'}
+    </svg>`;
   }
   refreshButton();
   controllerMutedRef = () => controller.isMuted();

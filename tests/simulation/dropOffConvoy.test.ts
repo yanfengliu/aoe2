@@ -25,5 +25,10 @@ describe('drop-off door under convoy load', () => {
     // the door clots (pre-fix the ball forms after the first wave and
     // throughput decays toward zero).
     expect(delivered).toBeGreaterThanOrEqual(420);
+    // Count the real calls through the economy system. A pass that never
+    // clears its list would also appear fast, so check for fresh scans too.
+    const fields = bridge.getDebugSnapshot().walkFields!;
+    expect(fields.sourceScans).toBeGreaterThan(1);
+    expect(fields.sourceReuses).toBeGreaterThan(fields.sourceScans);
   }, 240_000);
 });

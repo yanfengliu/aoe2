@@ -9,8 +9,7 @@
 // it), and villagers spent 45% of their time walking against an ideal nearer
 // 24%.
 //
-// The anchor is the nearest harvestable resource of the kind the building
-// serves, bounded to the owner's own neighbourhood: a camp across the map is
+// A camp belongs in the owner's own neighbourhood. A camp across the map is
 // worse than a camp two tiles too far, because the villagers walking to build
 // it — and the ones later hauling to it — are exposed the whole way.
 
@@ -60,8 +59,7 @@ export function isDropOffBuilding(buildingType: BuildingType): boolean {
 }
 
 /**
- * The position a drop-off building should be placed beside — the nearest
- * harvestable resource it serves, measured from the Town Center and bounded to
+ * Aim at the nearest resource the workers prefer, measured from the Town Center and bounded to
  * `DROP_OFF_ANCHOR_RADIUS`. Returns null when the building is not a drop-off,
  * or when nothing it serves is in range, so callers fall back to their own
  * anchor rather than inventing a placement.
@@ -70,12 +68,14 @@ export function dropOffAnchorFor(
   activeWorld: GameWorld,
   buildingType: BuildingType,
   townCenterPosition: Position,
+  woodlineOwner?: number,
 ): Position | null {
   const kinds = SERVES[buildingType];
   if (!kinds) return null;
 
   let best: Position | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
+  let foundHomeWood = false;
   for (const id of activeWorld.query('position', 'resource')) {
     const resource = activeWorld.getComponent<ResourceComponent>(id, 'resource');
     const position = activeWorld.getComponent<Position>(id, 'position');
@@ -83,7 +83,14 @@ export function dropOffAnchorFor(
     if (!kinds.includes(resource.resourceType)) continue;
     const distance = Math.abs(position.x - townCenterPosition.x)
       + Math.abs(position.y - townCenterPosition.y);
-    if (distance > DROP_OFF_ANCHOR_RADIUS || distance >= bestDistance) continue;
+    if (distance > DROP_OFF_ANCHOR_RADIUS) continue;
+    // Workers exhaust their home woodline before neutral woodland. A
+    // nearer tree on the other side of town can leave the camp unused.
+    const homeWood = buildingType === 'lumber-camp' && woodlineOwner !== undefined
+      && resource.baseOwner === woodlineOwner;
+    if (foundHomeWood && !homeWood) continue;
+    if (homeWood === foundHomeWood && distance >= bestDistance) continue;
+    foundHomeWood = homeWood;
     bestDistance = distance;
     best = position;
   }

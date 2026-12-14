@@ -6,7 +6,7 @@
 // are split by where their parts come from, and a batch keeps its revision while its parts are unchanged, which is
 // what lets the runtime keep it: it reuses a batch whose key, incarnation and revision match and whose contents are
 // equal, and skips presenting one whose version did not move.
-//  - terrain: the ground's decor and water detail. Changes when the visible ground does.
+//  - terrain: the ground's decor. Changes when the visible ground does.
 //  - still:   buildings, resources that are not wildlife, and everything remembered. Changes when one of them does.
 //  - moving:  units, wildlife and the frame's overlays (selection, health, projectiles, deaths). Rebuilt every frame.
 //
@@ -19,7 +19,8 @@
 // still entities keep, and rebuilt only on a frame that changes them.
 //
 // WHAT HOLDS THE PICTURE. Opaque instances may draw in any order (the depth test decides), so splitting an opaque
-// surface into lanes changes no pixel; each lane is still sorted by key. The translucent lanes are produced by the
+// surface into lanes changes no pixel. Reusable lanes keep the ordinal order of surviving keys and append new keys
+// in sorted order, as voxel's delta reducer does. The moving lanes keep key order. The translucent lanes use the
 // same functions over the same parts as `makePartBatches`. `tests/rendering/aoeVoxelLaneEquivalence.test.ts` holds
 // the lanes, merged back, equal to the former adapter's ordered picture over the same projected frames.
 import type { InstanceBatchV1 } from 'voxel/core';
@@ -32,7 +33,7 @@ import { animatableSurface, enabledAnimationKeys, makeInstanceBatch } from './ao
 export type VoxelLaneSource = 'terrain' | 'still' | 'moving';
 
 export interface VoxelLaneInput {
-  /** Terrain decor and water detail, and a version that changes whenever they do. */
+  /** Terrain decor and its revision. */
   readonly terrain: { readonly version: number; readonly parts: readonly VoxelPart[] };
   /** The still entities' parts, one array per entity, and a version that changes whenever any of them does. */
   readonly still: { readonly version: number; readonly parts: readonly (readonly VoxelPart[])[] };
@@ -43,7 +44,7 @@ export interface VoxelLaneInput {
 /** The opaque lanes every snapshot carries, so their meshes live for the whole match; a part that lands in any
  *  other source and surface pair gets a lane on the frames it exists. */
 const STANDING_LANES: readonly string[] = [
-  'terrain-matte', 'terrain-water', 'terrain-water-animated',
+  'terrain-facet',
   'still-matte', 'still-metal',
   'moving-matte', 'moving-matte-animated', 'moving-metal', 'moving-metal-animated', 'moving-ui',
 ];
@@ -82,13 +83,16 @@ function withoutAnimation(part: VoxelPart): VoxelPart {
  *  exact `enabledAnimationKeys` choice over the whole frame. */
 type AnimationChoice = { readonly all: true } | { readonly all: false; readonly keys: ReadonlySet<string> };
 
-function animationChoice(groups: readonly (readonly VoxelPart[])[]): AnimationChoice {
-  let candidates = 0;
-  for (const parts of groups) {
-    for (const part of parts) if (part.animation && animatableSurface(part.surface)) candidates += 1;
-  }
-  if (candidates <= MAX_ACTIVE_INSTANCE_ANIMATIONS_V1) return { all: true };
-  return { all: false, keys: enabledAnimationKeys(groups.flat().sort(compareParts)) };
+function animationCount(parts: readonly VoxelPart[]): number {
+  let count = 0;
+  for (const part of parts) if (part.animation && animatableSurface(part.surface)) count += 1;
+  return count;
+}
+
+function animationChoice(input: VoxelLaneInput, retainedCount: number): AnimationChoice {
+  if (retainedCount + animationCount(input.moving) <= MAX_ACTIVE_INSTANCE_ANIMATIONS_V1) return { all: true };
+  const all = [input.terrain.parts, ...input.still.parts, input.moving].flat().sort(compareParts);
+  return { all: false, keys: enabledAnimationKeys(all) };
 }
 
 function animatedNow(part: VoxelPart, choice: AnimationChoice): boolean {
@@ -96,11 +100,35 @@ function animatedNow(part: VoxelPart, choice: AnimationChoice): boolean {
   return choice.all || choice.keys.has(part.key);
 }
 
-/** One source's opaque parts, sorted by key and split into lanes by surface and by whether they animate. */
+/** The public voxel snapshot keeps the ordinal of every surviving key. A newly revealed cell may precede
+ *  thousands of existing keys alphabetically. Keep the old order and append only newcomers, sorted by key.
+ *  A completely new lane (including each moving one) still sorts all its keys. */
+function retainedOrder(parts: VoxelPart[], previous: VoxelPart[]): VoxelPart[] {
+  if (parts.length === previous.length && parts.every((part, i) => part === previous[i])) return previous;
+  const added = new Map<string, VoxelPart>();
+  for (const part of parts) {
+    if (added.has(part.key)) throw new Error(`Duplicate voxel instance key: ${part.key}`);
+    added.set(part.key, part);
+  }
+  let unchanged = parts.length === previous.length;
+  const retained: VoxelPart[] = [];
+  for (const part of previous) {
+    const next = added.get(part.key);
+    if (next !== part) unchanged = false;
+    if (!next) continue;
+    retained.push(next);
+    added.delete(part.key);
+  }
+  if (unchanged) return previous;
+  return added.size > 0 ? retained.concat([...added.values()].sort(compareParts)) : retained;
+}
+
+/** One source's opaque parts, split into lanes by surface and by whether they animate. */
 function opaqueLanes(
   source: VoxelLaneSource,
   parts: readonly VoxelPart[],
   choice: AnimationChoice,
+  previous?: Map<string, VoxelPart[]>,
 ): Map<string, VoxelPart[]> {
   const lanes = new Map<string, VoxelPart[]>();
   for (const part of parts) {
@@ -112,17 +140,29 @@ function opaqueLanes(
       list = [];
       lanes.set(lane, list);
     }
-    list.push(animated ? part : withoutAnimation(part));
+    // Static batches already omit animation. Keep the same part at the budget boundary so its pose is reusable.
+    list.push(part);
   }
-  for (const list of lanes.values()) {
-    list.sort(compareParts);
-    assertUniqueKeys(list);
+  for (const [lane, list] of lanes) {
+    const kept = previous?.get(lane);
+    if (kept) lanes.set(lane, retainedOrder(list, kept));
+    else {
+      list.sort(compareParts);
+      assertUniqueKeys(list);
+    }
   }
   return lanes;
 }
 
-interface KeptBatch {
-  readonly batch: InstanceBatchV1;
+interface KeptSource {
+  readonly version: number;
+  readonly animationCount: number;
+  readonly lanes: Map<string, VoxelPart[]>;
+}
+
+interface KeptStillSource extends KeptSource {
+  readonly shadow: VoxelPart[];
+  readonly memory: VoxelPart[];
 }
 
 /** A copy whose arrays the caller may change without reaching the batch kept for the next frame. */
@@ -145,14 +185,23 @@ function copyBatch(batch: InstanceBatchV1): InstanceBatchV1 {
   };
 }
 
+/** Only the internal runtime can borrow retained buffers. It reads them
+ * synchronously and admission copies the data that Voxel will keep. */
+export type SnapshotMode = 'detached' | 'borrowed';
+
 /** The snapshot's batches, frame after frame, for one adapter epoch. */
 export class AoeVoxelLaneBatcher {
-  private kept = new Map<string, KeptBatch>();
-  private keptTerrain: { version: number; lanes: Map<string, VoxelPart[]> } | null = null;
-  private keptStill: { version: number; lanes: Map<string, VoxelPart[]>; shadow: VoxelPart[]; memory: VoxelPart[] } | null = null;
+  private kept = new Map<string, InstanceBatchV1>();
+  private readonly mode: SnapshotMode;
+  private keptTerrain: KeptSource | null = null;
+  private keptStill: KeptStillSource | null = null;
   private keptChoiceAll = true;
   private keptMovingShadow = 0;
   private keptMovingMemory = 0;
+
+  constructor(mode: SnapshotMode = 'detached') {
+    this.mode = mode;
+  }
 
   reset(): void {
     this.kept = new Map();
@@ -164,45 +213,52 @@ export class AoeVoxelLaneBatcher {
   }
 
   batches(input: VoxelLaneInput, revision: number): InstanceBatchV1[] {
-    const choice = animationChoice([input.terrain.parts, ...input.still.parts, input.moving]);
+    const terrainAnimations = this.keptTerrain?.version === input.terrain.version
+      ? this.keptTerrain.animationCount : animationCount(input.terrain.parts);
+    const stillAnimations = this.keptStill?.version === input.still.version
+      ? this.keptStill.animationCount : input.still.parts.reduce((n, parts) => n + animationCount(parts), 0);
+    const choice = animationChoice(input, terrainAnimations + stillAnimations);
     // A choice that is not "all" can move any lane's parts between its animated and plain halves, so every lane
     // is rebuilt on such a frame and on the first frame after one.
     const choiceStable = choice.all && this.keptChoiceAll;
-    this.keptChoiceAll = choice.all;
-
-    const terrainChanged = !choiceStable || this.keptTerrain?.version !== input.terrain.version;
-    if (terrainChanged) {
-      this.keptTerrain = { version: input.terrain.version, lanes: opaqueLanes('terrain', input.terrain.parts, choice) };
+    const previousLanes = { terrain: this.keptTerrain?.lanes, still: this.keptStill?.lanes };
+    let terrain = this.keptTerrain;
+    if (!terrain || !choiceStable || terrain.version !== input.terrain.version) {
+      terrain = {
+        version: input.terrain.version,
+        animationCount: terrainAnimations,
+        lanes: opaqueLanes('terrain', input.terrain.parts, choice, previousLanes.terrain),
+      };
     }
-    const stillChanged = !choiceStable || this.keptStill?.version !== input.still.version;
-    if (stillChanged) {
+    let still = this.keptStill;
+    if (!still || !choiceStable || still.version !== input.still.version) {
       const all = input.still.parts.flat();
-      this.keptStill = {
+      still = {
         version: input.still.version,
-        lanes: opaqueLanes('still', all, choice),
+        animationCount: stillAnimations,
+        lanes: opaqueLanes('still', all, choice, previousLanes.still),
         shadow: all.filter((part) => part.surface === 'shadow'),
         memory: all.filter((part) => part.surface === 'memory'),
       };
     }
-    const terrain = this.keptTerrain!;
-    const still = this.keptStill!;
+    const stillChanged = still !== this.keptStill;
     const moving = opaqueLanes('moving', input.moving, choice);
     const movingShadow = input.moving.filter((part) => part.surface === 'shadow');
     const movingMemory = input.moving.filter((part) => part.surface === 'memory');
 
-    const next = new Map<string, KeptBatch>();
+    const next = new Map<string, InstanceBatchV1>();
     const out: InstanceBatchV1[] = [];
-    // A batch that may be handed out again is kept privately and handed out as a copy, so a caller that changes a
-    // snapshot's arrays cannot reach a later snapshot. A moving lane is never reused and goes out as built.
+    // Never edit the kept batch. The renderer may still be comparing it
+    // with this revision. Moving lanes go out as built in either mode.
     const emit = (key: string, changed: boolean, build: () => InstanceBatchV1, reusable = true): void => {
       const previous = this.kept.get(key);
       if (!reusable) {
         out.push(build());
         return;
       }
-      const batch = !changed && previous ? previous.batch : build();
-      next.set(key, { batch });
-      out.push(copyBatch(batch));
+      const batch = !changed && previous ? previous : build();
+      next.set(key, batch);
+      out.push(this.mode === 'borrowed' ? batch : copyBatch(batch));
     };
 
     const laneNames = new Set<string>(STANDING_LANES);
@@ -213,16 +269,18 @@ export class AoeVoxelLaneBatcher {
     ];
     for (const lane of ordered) {
       const source = lane.split('-')[0] as VoxelLaneSource;
-      const parts = (source === 'terrain' ? terrain.lanes : source === 'still' ? still.lanes : moving).get(lane) ?? [];
-      // A lane that is not standing appears only on the frames it holds parts.
-      if (parts.length === 0 && !STANDING_LANES.includes(lane)) continue;
-      const changed = source === 'moving'
-        || (source === 'terrain' ? terrainChanged : stillChanged)
-        || !this.kept.has(laneKey(lane));
-      const animated = lane.endsWith('-animated');
-      emit(laneKey(lane), changed, () => makeInstanceBatch(
-        laneKey(lane), surfaceOfLane(lane), animated, parts, revision,
-      ), source !== 'moving');
+      const parts = (source === 'terrain' ? terrain.lanes : source === 'still' ? still.lanes : moving).get(lane);
+      // An unchanged lane keeps its revision even if the same source produced new parts on another surface.
+      const previous = source === 'moving' ? undefined : previousLanes[source]?.get(lane);
+      const key = laneKey(lane);
+      const changed = source === 'moving' || previous !== parts;
+      emit(key, changed, () => {
+        const matrices = previous && this.kept.get(key)?.matrices;
+        return makeInstanceBatch(
+          key, surfaceOfLane(lane), lane.endsWith('-animated'), parts ?? [], revision,
+          previous && matrices ? { parts: previous, matrices } : undefined,
+        );
+      }, source !== 'moving');
     }
 
     // The shadow lane: one batch, lifted and ordered top-down by the same pass as ever.
@@ -233,7 +291,6 @@ export class AoeVoxelLaneBatcher {
       assertUniqueKeys(shadow);
       return makeInstanceBatch(SHADOW_BATCH_KEY, 'shadow', false, shadow, revision);
     });
-    this.keptMovingShadow = movingShadow.length;
 
     // The see-through lane: fog ghosts, then the silhouettes, whose `ui:occlusion:` keys sort after every entity.
     const memoryChanged = stillChanged || movingMemory.length > 0 || this.keptMovingMemory > 0
@@ -243,8 +300,14 @@ export class AoeVoxelLaneBatcher {
       assertUniqueKeys(memory);
       return makeInstanceBatch(MEMORY_BATCH_KEY, 'memory', false, memory, revision);
     });
-    this.keptMovingMemory = movingMemory.length;
 
+    // Publish the parts and their private packed matrices together. A rejected duplicate key anywhere in
+    // the frame must leave the next attempt looking at the same pair of inputs and matrices.
+    this.keptTerrain = terrain;
+    this.keptStill = still;
+    this.keptChoiceAll = choice.all;
+    this.keptMovingShadow = movingShadow.length;
+    this.keptMovingMemory = movingMemory.length;
     this.kept = next;
     return out;
   }

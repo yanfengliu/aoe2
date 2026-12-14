@@ -2,6 +2,7 @@
 // this is the one command family that writes the GathererComponent rather than
 // a unit command, so it is the cleanest seam in that file.
 
+import { admitHumanCommand } from './humanCommandBoundary';
 import type { Position } from 'civ-engine';
 
 import { canGatherResource, resourceKindToEconomyResource } from '../prototypeEconomyRules';
@@ -82,7 +83,7 @@ export function createGatherCommandOps(deps: GatherCommandOpsDeps) {
   // intent. Handler delegates to setUnitGatherCommandDirect at start of
   // next step.
   function issueUnitGatherCommand(unitId: number, resourceId: number): boolean {
-    const result = world.submitWithResult('unit.gather', { unitId, resourceId });
+    const result = admitHumanCommand(world, 'unit.gather', { unitId, resourceId });
     return result.accepted;
   }
 

@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 
-import { renderTrainButtons } from '../../src/ui/hud/selectionPanel';
+import { renderMarketButtons, renderResearchButtons, renderTrainButtons } from '../../src/ui/hud/selectionPanel';
 import { unitRoleGlyph, unitGlyphRole } from '../../src/ui/hud/icons/unitGlyphs';
 
 // M7 UI-icons (v0.1.72): the command-card "Train X" buttons — previously
@@ -32,9 +33,39 @@ describe('renderTrainButtons — command-card unit icons', () => {
     expect(html).toContain('class="hud-command-glyph"');
     expect(html).not.toContain('hud-selection-unit-glyph');
 
-    // The glyph precedes the label (augment-before pattern, like build buttons).
-    const knightButton = html.slice(html.indexOf('data-command="train-knight"'));
-    expect(knightButton.indexOf('<svg')).toBeLessThan(knightButton.indexOf('Train Knight'));
+    // A raw text search would find the accessible name on the button
+    // itself, before either child. Check both real captions and their order.
+    const deck = document.createElement('div');
+    deck.innerHTML = html;
+    for (const name of ['Villager', 'Knight']) {
+      const button = deck.querySelector(`[data-command="train-${name.toLowerCase()}"]`)!;
+      const glyph = button.querySelector('svg.hud-command-glyph')!;
+      const label = button.querySelector('.hud-command-label')!;
+      expect(button.getAttribute('aria-label')).toBe(`Train ${name}`);
+      expect(label.textContent).toBe(`Train ${name}`);
+      expect(glyph.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it('keeps the bridge reason in every affected name and drops it on recovery', () => {
+    const deck = document.createElement('div');
+    const reason = 'Missing "oak" & <gold>.';
+    const blocked = new Map(['train-villager', 'research-feudal-age', 'market-buy-food']
+      .map(hook => [hook, reason] as const));
+    const render = (reasons: Map<string, string>) => {
+      deck.innerHTML = renderTrainButtons(['villager'], reasons)
+        + renderResearchButtons(['feudal-age'], reasons.size ? [] : ['feudal-age'], reasons)
+        + renderMarketButtons(['buy-food'], reasons);
+      return Array.from(deck.querySelectorAll('button'));
+    };
+    const names = ['Train Villager', 'Research Feudal Age', 'Buy Food'];
+    const buttons = render(blocked);
+    expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual(names.map(name => `${name}. ${reason}`));
+    expect(buttons.every(b => b.dataset.commandReason === reason && b.dataset.tooltip?.includes(reason))).toBe(true);
+    expect(deck.querySelector('gold')).toBeNull();
+    const ready = render(new Map());
+    expect(ready.map(b => b.getAttribute('aria-label'))).toEqual(names);
+    expect(ready.every(b => !b.dataset.commandReason && !b.dataset.tooltip?.includes(reason))).toBe(true);
   });
 
   it('renders nothing for an empty train-option list', () => {

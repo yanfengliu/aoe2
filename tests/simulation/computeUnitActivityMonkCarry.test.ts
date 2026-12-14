@@ -36,6 +36,7 @@ function makeSources(overrides: Partial<SelectionActivitySources> = {}): Selecti
     world,
     humanPlayerId: 1,
     unitCommands: new Map(),
+    patrolRoutes: new Map(),
     monkTasks: new Map(),
     monkFaith: new Map(),
     monkCarriedRelic: new Map(),

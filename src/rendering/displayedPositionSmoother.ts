@@ -82,7 +82,9 @@
 // observed, and closing it needs the bridge to report it.
 
 import { joinProjectedEntityLists, knownProjectedEntityLists } from '../game/simulation/projectedEntityLists';
-import type { ProjectedEntityView } from '../game/simulation/types';
+import { createShoreFooting } from './shoreFooting';
+import type { ProjectedEntityView, ProjectedFrameView } from '../game/simulation/types';
+import { spaceDisplayedUnits, type UnitSpacingTrack } from './displayedUnitSpacing';
 import { displayDelayTicksFor, maxTilesPerTickFor } from './unitStepCadence';
 
 /** The loosest per-tick allowance any entity gets — a whole diagonal cell,
@@ -114,7 +116,7 @@ const HISTORY_MARGIN = 4;
 // beyond any match.
 const GENERATION_SPAN = 2 ** 20;
 
-interface Track {
+interface Track extends UnitSpacingTrack {
   readonly times: Float64Array;
   readonly xs: Float64Array;
   readonly ys: Float64Array;
@@ -138,6 +140,7 @@ export interface DisplayedPositionSmoother {
     entities: readonly ProjectedEntityView[],
     tick: number,
     interpolationAlpha: number,
+    frame?: ProjectedFrameView | null,
   ): ProjectedEntityView[];
   /** Forget every track — a bridge swap or load, where nothing on screen is
    *  related to what was there before. */
@@ -178,6 +181,7 @@ function dropOldest(track: Track): void {
 function createTrack(entity: ProjectedEntityView, tick: number, delayTicks: number): Track {
   const capacity = delayTicks + HISTORY_MARGIN;
   const track: Track = {
+    vx: 0, vy: 0,
     times: new Float64Array(capacity),
     xs: new Float64Array(capacity),
     ys: new Float64Array(capacity),
@@ -217,6 +221,7 @@ function observe(track: Track, entity: ProjectedEntityView, tick: number): void 
   const gapTicks = Math.max(1, Math.min(tick - track.lastSeenTick, MAX_COALESCED_TICKS));
   if (jump > track.maxTilesPerTick * gapTicks) {
     track.head = 0;
+    track.spacing = undefined;
     track.count = 0;
     pushSample(track, tick, entity.x, entity.y);
     return;
@@ -260,10 +265,12 @@ export function createDisplayedPositionSmoother(
 ): DisplayedPositionSmoother {
   const delayTicksFor = options.delayTicksFor ?? displayDelayTicksFor;
   const tracks = new Map<number, Track>();
+  let shoreline = createShoreFooting();
   let lastProcessedTick = -1;
 
   function reset(): void {
     tracks.clear();
+    shoreline = createShoreFooting();
     lastProcessedTick = -1;
   }
 
@@ -287,12 +294,17 @@ export function createDisplayedPositionSmoother(
     while (track.count >= 2 && track.times[slot(track, 1)]! <= renderTime) dropOldest(track);
     // One sample left: the render time has reached the sim's latest position,
     // which is exactly what the entity carries — hand it back as-is.
-    if (track.count === 1) return entity;
+    if (track.count === 1) {
+      track.vx = track.vy = 0;
+      return entity;
+    }
     const from = slot(track, 0);
     const to = slot(track, 1);
     // Consecutive samples are always at distinct times (a same-tick change
     // corrects the tick's sample), so the span is positive.
     const span = track.times[to]! - track.times[from]!;
+    track.vx = (track.xs[to]! - track.xs[from]!) / span;
+    track.vy = (track.ys[to]! - track.ys[from]!) / span;
     const fraction = Math.max(0, Math.min(1, (renderTime - track.times[from]!) / span));
     return {
       ...entity,
@@ -302,7 +314,7 @@ export function createDisplayedPositionSmoother(
   }
 
   return {
-    apply(entities, tick, interpolationAlpha) {
+    apply(entities, tick, interpolationAlpha, sight) {
       // A REWIND (replay scrub, rollback): the samples ahead of the new render
       // time belong to a timeline that is being left, so every track starts
       // over at the sim position. A forward gap is NOT a rewind and does not
@@ -325,8 +337,10 @@ export function createDisplayedPositionSmoother(
       // the cells are handed on as the array they came in (work 150 M2b: one entity per cell is 14,400 on a
       // 120x120 map, walked here on every drawn frame until then).
       const lists = knownProjectedEntityLists(entities);
-      if (lists) return joinProjectedEntityLists(lists.terrain, lists.others.map(displayed));
-      return entities.map(displayed);
+      const frame = (lists?.others ?? entities).map(displayed);
+      const footing = shoreline(lists?.terrain ?? entities, sight);
+      spaceDisplayedUnits(frame, tick + alpha, view => tracks.get(trackKey(view))!, footing);
+      return lists ? joinProjectedEntityLists(lists.terrain, frame) : frame;
     },
     reset,
   };

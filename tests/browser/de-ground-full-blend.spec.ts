@@ -23,16 +23,15 @@ import { waitForLightPausedBoot } from './helpers/lightPausedBoot';
 //  3. against the single-sample tier on the same view in a fresh context without the override: at the centres of
 //     visible land cells with no unexplored cell beside them and no building's dirt, where both tiers draw the
 //     cell's own surface (and anything standing there is drawn alike), the frames agree within a few levels;
-//     elsewhere they differ over far more pixels (the blend's soft, wandering lines against tile edges), so the
-//     blend is what drew. The single-sample page is held to the rim rule too, so the tier CI draws by default is
-//     checked in pixels on every machine, a GPU one included.
+//     elsewhere they differ at transitions because only the full blend samples multiple detail layers.
+//     Check the single-sample rim too, then bound hard colour steps where the reference is smooth.
 // Nothing here is timed. What each tier costs is tests/browser/de-ground-frame-cost.spec.ts's. Both pages boot with
 // one light read of the seed, because a blend-slow frame on four busy CPUs outlasted waitForPausedBootWithSeed's
 // snapshot poll (docs/learning/gate-proofs.md).
 //
 // BOUND. One map at tick 0 and one camera. The blend is compared with the other tier only where the two should
 // agree, and is not judged on its own there; that is the capture sweep's (scripts/captureMapScreenshot.mjs with
-// STYLE=de GROUND_TIER=blend RASTERISER=swiftshader).
+// GROUND_TIER=blend RASTERISER=swiftshader).
 
 test.use({ launchOptions: { args: ['--use-angle=swiftshader'] } });
 
@@ -43,7 +42,6 @@ async function bootNatural(page: Page, forceBlend: boolean): Promise<string[]> {
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript((blend) => {
-    window.localStorage.setItem('aoe2:art-style', 'de');
     if (blend) window.localStorage.setItem('aoe2:de-ground-tier', 'blend');
   }, forceBlend);
   await waitForLightPausedBoot(page, 'aoe2-prototype');
@@ -129,6 +127,30 @@ function decode(dataUrl: string): PNG {
   return PNG.sync.read(Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'));
 }
 
+/** Compare adjacent pixels where the blend is lit and relatively smooth. Count
+ *  sudden steps in the cheaper tier along both axes. A black background or
+ *  the shared silhouettes of buildings and trees would dilute this rate. */
+function measureSteps(blend: PNG, single: PNG): { pairs: number; steps: number } {
+  const lit = (i: number) => blend.data[i]! + blend.data[i + 1]! + blend.data[i + 2]! >= 192;
+  const gap = (image: PNG, i: number, j: number) => Math.abs(image.data[i]! - image.data[j]!)
+    + Math.abs(image.data[i + 1]! - image.data[j + 1]!)
+    + Math.abs(image.data[i + 2]! - image.data[j + 2]!);
+  let pairs = 0;
+  let steps = 0;
+  const offsets = [4, blend.width * 4];
+  for (let y = 1; y < blend.height; y += 1) for (let x = 1; x < blend.width; x += 1) {
+    const i = (y * blend.width + x) * 4;
+    if (!lit(i)) continue;
+    for (const offset of offsets) {
+      const j = i - offset;
+      if (!lit(j) || gap(blend, i, j) >= 32) continue;
+      pairs += 1;
+      if (gap(single, i, j) > 60) steps += 1;
+    }
+  }
+  return { pairs, steps };
+}
+
 /** de-ground.spec.ts's rim rule: unexplored rim cells black at every sampled point, the known side dark by the edge. */
 function expectFogRim(rim: RimReport, tier: Tier): void {
   const seen = `${tier}: ${JSON.stringify({ ...rim, knownCentreLuma: rim.knownCentreLuma.length, knownEdgeLuma: rim.knownEdgeLuma.length })}`;
@@ -165,6 +187,12 @@ test('draws the full blend on SwiftShader when asked, keeping the fog rule, wher
     const a = decode(blend.png);
     const b = decode(single.png);
     expect([b.width, b.height]).toEqual([a.width, a.height]);
+    // At this zoom the old hard boundaries gave 2,630 steps in 132,158 lit, smooth pairs (1.99%).
+    // Filtered coverage gave 462 (0.35%). Allow room for rasteriser and art variation.
+    const { pairs, steps } = measureSteps(a, b);
+    console.log(`[surface steps] ${steps} of ${pairs} lit pairs`);
+    expect(pairs, 'sample a substantial area of lit ground').toBeGreaterThan(50_000);
+    expect(steps / pairs, 'abrupt changes in the single-sample image where the blend is smooth').toBeLessThan(0.01);
     const channelGap = (x: number, y: number): number => {
       const offset = (y * a.width + x) * 4;
       return Math.max(...[0, 1, 2].map((c) => Math.abs(a.data[offset + c]! - b.data[offset + c]!)));

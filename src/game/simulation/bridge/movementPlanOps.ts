@@ -1,17 +1,17 @@
 // Movement plan ops. Walks A* over a passable-cell predicate and shapes the
 // result into a `UnitMovementPlan` (destination + nextStep). The cached
-// variant memoizes the full path between calls so a long move order doesn't
-// re-solve every tick — invalidates when the original click target opens up
-// or the next step gets blocked.
+// walk order reuses a shortest path until the order or passability changes.
+// See moveDestinationSearch for the tie rule that makes a reload agree.
 
 import { findGridPath, type Position } from 'civ-engine';
 
+import { avoidOnApproach, type GatherDangerLookup } from './gatherRouteSafety';
 import { orderApproachCandidates } from './approachOrdering';
 import { buildingFootprint, clonePosition, type GameWorld } from './pureHelpers';
-import type { BuildingComponent } from '../types';
+import type { BuildingComponent, UnitComponent } from '../types';
 import type { UnitMovementPlan } from './movementTypes';
 import { createApproachPlanCache } from './approachPlanCache';
-import { createMoveDestinationSearch, type CachedMovePath } from './moveDestinationSearch';
+import { createMoveDestinationSearch, type MoveDestinationSearchDeps } from './moveDestinationSearch';
 
 type CivWorld = GameWorld;
 
@@ -20,24 +20,12 @@ interface ResolvedMovementPath {
   path: Position[];
 }
 
-type IsPassable = (
-  entityId: number,
-  x: number,
-  y: number,
-  worldState: CivWorld,
-) => boolean;
+type IsPassable = MoveDestinationSearchDeps['isCellPassableForUnit'];
 
-export interface MovementPlanOpsDeps {
+export interface MovementPlanOpsDeps extends MoveDestinationSearchDeps {
+  gatherDangerFor?: GatherDangerLookup;
   world: GameWorld;
-  mapWidth: number;
-  mapHeight: number;
-  movePathCache: Map<number, CachedMovePath>;
-  isCellPassableForUnit: IsPassable;
   isCellPassableForWildlife: IsPassable;
-  /** worldOccupancy.structuralRevision — see the unreachable-plan cache. */
-  structuralRevision?: () => number;
-  /** Names what holds a cell, for the walk order that cannot be carried out. */
-  describeBlockedCell?: (x: number, y: number) => string | null;
 }
 
 export interface MovementPlanOps {
@@ -107,17 +95,10 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     world,
     mapWidth,
     mapHeight,
-    movePathCache,
     isCellPassableForUnit,
     isCellPassableForWildlife,
   } = deps;
-  const destinationSearch = createMoveDestinationSearch({
-    mapWidth,
-    mapHeight,
-    movePathCache,
-    isCellPassableForUnit,
-    ...(deps.describeBlockedCell ? { describeBlockedCell: deps.describeBlockedCell } : {}),
-  });
+  const destinationSearch = createMoveDestinationSearch(deps);
 
   function uniquePositions(positions: Position[]): Position[] {
     const seen = new Set<string>();
@@ -330,12 +311,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     isPassable: IsPassable = isCellPassableForUnit,
   ): UnitMovementPlan | null {
     const movementPath = findMovementPathToCandidates(
-      unitId,
-      start,
-      candidates,
-      preferCurrentCell,
-      activeWorld,
-      isPassable,
+      unitId, start, candidates, preferCurrentCell, activeWorld, isPassable,
     );
     if (movementPath) {
       return {
@@ -347,34 +323,27 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     return null;
   }
 
-  // Unreachable-plan cache (v0.3.160). Units never block
-  // `isCellPassableForUnit`, so whether ANY path exists between two cells can
-  // only change when a building, resource, or terrain cell changes — i.e.
-  // when worldOccupancy.structuralRevision bumps. Without this, every carrier
-  // stuck behind a sealed corridor re-ran a full-map failing A* PER APPROACH
-  // CANDIDATE every retry interval: profiled at 12.3 s/tick on the
-  // feudal-stone fixture by tick 8,340 (16 villagers against a farm wall).
-  const unreachablePlans = new Map<string, number>();
-  const UNREACHABLE_CACHE_LIMIT = 4096;
+  const approachPlans = createApproachPlanCache<UnitMovementPlan>({ legacyReplay: deps.legacyReplay });
+  const rangePlans = createApproachPlanCache<UnitMovementPlan>();
 
-  function cachedUnreachable(key: string): boolean {
-    const revision = deps.structuralRevision?.();
-    if (revision === undefined) return false;
-    return unreachablePlans.get(key) === revision;
+  // Only the bound world has a known passability revision. Unit churn
+  // does not change it. A recycled id can have a different movement type
+  // or gate access even on the same tile.
+  function routeIdentity(id: number, activeWorld: CivWorld, historical = false) {
+    const revision = activeWorld === world ? deps.structuralRevision?.() : undefined;
+    if (historical || revision === undefined) return { actor: id, revision };
+    const unit = world.getComponent<UnitComponent>(id, 'unit');
+    if (!unit) return { actor: id, revision: undefined };
+    const actor = `${id}:${world.getEntityGeneration(id)}:${unit.owner}:${unit.unitType}`;
+    return { actor, revision };
   }
 
-  function rememberUnreachable(key: string): void {
-    const revision = deps.structuralRevision?.();
-    if (revision === undefined) return;
-    if (unreachablePlans.size >= UNREACHABLE_CACHE_LIMIT) unreachablePlans.clear();
-    unreachablePlans.set(key, revision);
+  function copyPlan(plan: UnitMovementPlan | null): UnitMovementPlan | null {
+    if (!plan) return null;
+    const destination = clonePosition(plan.destination);
+    const nextStep = plan.nextStep === plan.destination ? destination : clonePosition(plan.nextStep);
+    return { destination, nextStep };
   }
-
-  // See approachPlanCache.ts for why replaying a stored answer cannot change a
-  // decision: the key pins the unit's start CELL and the structural revision,
-  // and the only other input the search reads that can change — the asking
-  // unit's owner, at a gate — is announced as a revision bump when it does.
-  const approachPlans = createApproachPlanCache<UnitMovementPlan>();
 
   function findResourceApproachPlan(
     unitId: number,
@@ -383,25 +352,24 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
   ): UnitMovementPlan | null {
     const position = activeWorld.getComponent<Position>(unitId, 'position');
     const resourcePosition = activeWorld.getComponent<Position>(resourceId, 'position');
-    if (!position || !resourcePosition) {
-      return null;
-    }
-
-    const cacheKey = `r${unitId}:${resourceId}`;
-    if (cachedUnreachable(cacheKey)) return null;
-    const reused = approachPlans.get(cacheKey, deps.structuralRevision?.(), position);
-    if (reused) return reused.plan;
+    if (!position || !resourcePosition) return null;
+    const { actor, revision } = routeIdentity(unitId, activeWorld, deps.legacyReplay);
+    const pair = `r${actor}:${resourceId}`;
+    const danger = deps.legacyReplay ? undefined
+      : avoidOnApproach(deps.gatherDangerFor?.(activeWorld, unitId), mapWidth, position, resourcePosition);
+    const cacheKey = deps.legacyReplay ? pair : `${pair}:${resourcePosition.x},${resourcePosition.y}:${danger?.revision ?? 0}`;
+    const reused = approachPlans.get(cacheKey, revision, position);
+    if (reused) return copyPlan(reused.plan);
     const plan = findMovementPlan(
       unitId,
       position,
       getApproachCellsForFootprint(resourcePosition, 1, 1, 1), // never sorted
-      true,
-      activeWorld,
+      true, activeWorld,
+      danger && ((id, x, y, w) => !danger.cells[y * mapWidth + x] && isCellPassableForUnit(id, x, y, w)),
     );
-    if (!plan) rememberUnreachable(cacheKey);
-    else unreachablePlans.delete(cacheKey);
-    approachPlans.set(cacheKey, deps.structuralRevision?.(), position, plan);
-    return plan;
+    if (revision === undefined) return plan;
+    approachPlans.set(cacheKey, revision, position, plan);
+    return copyPlan(plan);
   }
 
   function findBuildingApproachPlan(
@@ -418,11 +386,11 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
       return null;
     }
 
-    const cacheKey = `b${unitId}:${buildingId}:${range}:${nearestFirst ? 'n' : 'e'}`;
-    if (cachedUnreachable(cacheKey)) return null;
-    const reused = approachPlans.get(cacheKey, deps.structuralRevision?.(), position);
-    if (reused) return reused.plan;
-    // Cells AFTER both cache checks: hoisting them above cost 1,470,428
+    const { actor, revision } = routeIdentity(unitId, activeWorld, deps.legacyReplay);
+    const cacheKey = `b${actor}:${buildingId}:${range}:${nearestFirst ? 'n' : 'e'}`;
+    const reused = approachPlans.get(cacheKey, revision, position);
+    if (reused) return copyPlan(reused.plan);
+    // Build cells after the cache check. Hoisting this cost 1,470,428
     // discarded allocations per 20,000 ticks (92.2% of calls hit the cache).
     const { width, height } = buildingFootprint(building.buildingType);
     const cells = getApproachCellsForFootprint(buildingPosition, width, height, range);
@@ -433,10 +401,9 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
       true,
       activeWorld,
     );
-    if (!plan) rememberUnreachable(cacheKey);
-    else unreachablePlans.delete(cacheKey);
-    approachPlans.set(cacheKey, deps.structuralRevision?.(), position, plan);
-    return plan;
+    if (revision === undefined) return plan;
+    approachPlans.set(cacheKey, revision, position, plan);
+    return copyPlan(plan);
   }
 
   function findUnitRangePlan(
@@ -450,9 +417,17 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
       return null;
     }
 
+    const { actor, revision } = routeIdentity(unitId, activeWorld);
+    const key = `${actor}:${targetPosition.x},${targetPosition.y}:${range}`;
+    const cached = rangePlans.get(key, revision, position);
+    if (cached) return copyPlan(cached.plan);
+
     const candidates = getCellsWithinRange(targetPosition, range)
       .filter((candidate) => !(candidate.x === targetPosition.x && candidate.y === targetPosition.y));
-    return findMovementPlan(unitId, position, candidates, true, activeWorld);
+    const plan = findMovementPlan(unitId, position, candidates, true, activeWorld);
+    if (revision === undefined) return plan;
+    rangePlans.set(key, revision, position, plan);
+    return copyPlan(plan);
   }
 
   function findWildlifeRangePlan(

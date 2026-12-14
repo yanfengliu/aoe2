@@ -1,0 +1,159 @@
+/* The end-of-match dialog and the record that replaces it. */
+.hud-match-result {
+  position: fixed;
+  inset: 0;
+  z-index: 118;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  background: var(--hud-surface-sunken);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  padding: 16px;
+}
+
+/* The explicit grid overrides the browser's default [hidden] rule. */
+.hud-match-result[hidden],
+#hud-root:has(> .hud-match-result:not([hidden])) .hud-footer {
+  display: none;
+}
+
+.hud-match-result__panel {
+  width: min(418px, 92vw);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 25px 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  justify-items: start;
+  color: var(--hud-text);
+  background: var(--hud-solid);
+  border-radius: var(--hud-radius-lg);
+  box-shadow: var(--hud-elevation-high);
+}
+
+.hud-match-result__outcome { font: 500 40px/1.1 var(--hud-display); }
+.hud-match-result__outcome[data-match-outcome='victory'] { color: var(--hud-accent); }
+.hud-match-result__outcome[data-match-outcome='defeat'] { color: var(--hud-danger); }
+
+.hud-match-result__condition {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  justify-self: end;
+  color: var(--hud-text-faint);
+}
+
+.hud-match-result__winner {
+  grid-column: 1 / -1;
+  font: 500 15px/1.25 var(--font-ui);
+}
+
+.hud-match-result__summary {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--hud-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.hud-match-result__scores {
+  width: 100%;
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  border-block: 1px solid var(--hud-hairline);
+  padding: 16px 0;
+}
+
+.hud-match-result__score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--hud-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-match-result__score span:last-child { margin-left: auto; }
+.hud-match-result__score::before {
+  content: '';
+  width: 10px;
+  height: 14px;
+  background: var(--flag);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
+}
+
+.hud-match-result__score[data-match-result-winner='true'] {
+  color: var(--hud-text);
+  font-weight: 600;
+}
+
+.hud-match-result__hint {
+  font-size: 12px;
+  color: var(--hud-text-faint);
+  line-height: 1.4;
+}
+
+.hud-match-result__action {
+  justify-self: end;
+  cursor: pointer;
+  min-width: 96px;
+  background: var(--hud-accent);
+  color: var(--hud-solid);
+  border: none;
+  border-radius: 5px;
+  padding: 11px 20px;
+  font: 600 14px/20px var(--font-ui);
+}
+
+.hud-match-result__action:hover { filter: brightness(1.07); }
+.hud-match-result__action:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 3px; }
+
+/* Adding a grid row for the record pushed the map and the idle bell upward.
+   Constrain it to the command column, alongside the map and above the timeline.
+   Leave the buttons to the left of an active selection free. */
+.hud-bottom:has(> .hud-footer:not([hidden])) { position: relative; }
+.hud-bottom > .hud-footer {
+  position: absolute;
+  grid-column: 1 / 2;
+  left: 0;
+  bottom: 0;
+  min-width: min(240px, 100%);
+  max-width: min(364px, 100%);
+  max-height: calc(100dvh - 100px - var(--hud-replay-lift, 0px));
+  pointer-events: auto;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.hud-panel--selection:not(:has(> .hud-selection-summary--empty)) ~ .hud-footer {
+  bottom: calc(100% + 10px);
+  left: 56px;
+  max-width: min(364px, 100% - 56px);
+  max-height: calc(100dvh - 100px - var(--hud-replay-lift, 0px) - 100%);
+}
+
+.hud-footer [data-hud='match-summary-outcome'] {
+  font: 500 20px/1.3 var(--hud-display);
+  color: var(--hud-text);
+}
+
+.hud-footer [data-hud='match-summary-winner'] { margin-top: 4px; color: var(--hud-text); }
+.hud-footer__scores {
+  display: grid;
+  margin-top: 6px;
+  border-top: 1px solid var(--hud-hairline);
+  padding-top: 6px;
+  column-gap: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-footer__scores:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(135px, 1fr)); }
+.hud-footer [data-hud='match-summary-score'] { display: flex; justify-content: space-between; gap: 16px; }
+.hud-footer [data-match-result-winner='true'] { font-weight: 600; color: var(--hud-text); }

@@ -24,6 +24,8 @@ import type { AoeVoxelGameView } from '../AoeVoxelGameView';
 import type { RecordingService } from '../../game/recording/RecordingService';
 import { makeAgentApi, type BrowserTestAgentApi } from './browserTestAgentApi';
 import { makeBrowserTestTicks } from './browserTestTicks';
+import { installBrowserTestGlobals } from './browserTestGlobals';
+import { browserGameText } from './browserGameText';
 import { hasSingleThreeIdentity } from '../../rendering/voxel/threeIdentity';
 import type { AoeUnitMotionHistory } from '../../rendering/voxel/aoeVoxelUnitAnimation';
 import type { AoeVoxelRendererState, PresentedVoxelPartMatrix } from '../../rendering/voxel/AoeVoxelWorldRenderer';
@@ -229,6 +231,8 @@ export interface BrowserTestApi {
 declare global {
   interface Window {
     __AOE2_TEST__?: BrowserTestApi;
+    render_game_to_text?: () => string;
+    advanceTime?: (simulationMs: number) => StepRunTally;
   }
 }
 
@@ -246,6 +250,10 @@ declare global {
 // no re-install is required. Object.freeze hardens against accidental
 // mutation by tests.
 export interface BrowserTestApiInstallOptions {
+  /** The player's pause or the replay controller's paused state. */
+  isPaused?: () => boolean;
+  /** Shared with the application so a player resume preserves the test pause. */
+  testPauses?: WeakSet<BrowserTestBridge>;
   /** Slice 6: replay surface wired through to replayController. Required
    *  — every install site must provide it. */
   replay: BrowserTestReplayApi;
@@ -254,22 +262,6 @@ export interface BrowserTestApiInstallOptions {
    *  can call `recording.bundle()`. Required — every install site
    *  must provide it. */
   getRecording: () => RecordingService;
-}
-
-interface BrowserTestApiInstallation {
-  readonly previous: BrowserTestApi | undefined;
-  disposed: boolean;
-}
-
-// Symbol metadata stays attached to the frozen API object across HMR module
-// replacement, so a newer disposer can skip older installations that already
-// tore down out of order instead of resurrecting a dead view.
-const BROWSER_TEST_API_INSTALLATION = Symbol.for('aoe2.browser-test-api-installation');
-
-function installationOf(api: BrowserTestApi): BrowserTestApiInstallation | undefined {
-  return (api as unknown as Record<symbol, BrowserTestApiInstallation | undefined>)[
-    BROWSER_TEST_API_INSTALLATION
-  ];
 }
 
 export function installBrowserTestApi(
@@ -285,8 +277,10 @@ export function installBrowserTestApi(
   // load) is solved by the `getBridge` thunk, which always resolves
   // to createApp's live `bridge` cell — so handleLoadGame doesn't
   // need to re-install at all (and now doesn't).
-  const previous = target.__AOE2_TEST__;
-  const ticks = makeBrowserTestTicks(getBridge, view);
+  const isPaused = options.isPaused ?? (() => false);
+  const ticks = makeBrowserTestTicks(
+    getBridge, view, () => options.replay.getReplayMode() === 'live' && isPaused(), options.testPauses,
+  );
   const api: BrowserTestApi = {
     isBooted: () => view.isBooted(),
     getHudState: () => getBridge().getHudState(),
@@ -431,18 +425,10 @@ export function installBrowserTestApi(
     replay: options.replay,
     agent: makeAgentApi(getBridge, view, options.getRecording),
   };
-  const installation: BrowserTestApiInstallation = { previous, disposed: false };
-  Object.defineProperty(api, BROWSER_TEST_API_INSTALLATION, { value: installation });
-  const installed = Object.freeze(api);
-  target.__AOE2_TEST__ = installed;
-  return () => {
-    installation.disposed = true;
-    if (target.__AOE2_TEST__ !== installed) return;
-    let replacement = installation.previous;
-    while (replacement && installationOf(replacement)?.disposed) {
-      replacement = installationOf(replacement)?.previous;
-    }
-    if (replacement === undefined) delete target.__AOE2_TEST__;
-    else target.__AOE2_TEST__ = replacement;
-  };
+  return installBrowserTestGlobals(target, {
+    __AOE2_TEST__: api,
+    render_game_to_text: () =>
+      browserGameText(api, view, isPaused() || (api.replay.getReplayMode() === 'live' && ticks.isTestPaused())),
+    advanceTime: ticks.advanceTime,
+  });
 }

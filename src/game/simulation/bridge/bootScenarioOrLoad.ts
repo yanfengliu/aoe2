@@ -1,5 +1,5 @@
 // Boots a bridge's world content: seed a fresh scenario, or hydrate a save —
-// schema 1 through the legacy blob reader, schema 2 from world state — and,
+// schema 1 through the legacy blob reader, schemas 2 and 3 from world state — and,
 // on any load, re-derive every owner's population cap against the match's
 // persisted §4.6 setting (the codec paths cannot see the settings slot from
 // inside a codec, so they re-derive at the standard 200 and this pass is
@@ -93,6 +93,7 @@ export function bootScenarioOrLoad(deps: BootDeps): void {
       });
     } else {
       hydrateRuntimeFromWorldState({
+        schema: savedGame.schema,
         world,
         matchState,
         state,

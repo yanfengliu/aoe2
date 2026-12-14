@@ -17,6 +17,9 @@
 // frame, so the picture cannot change: a still recipe reads nothing but its view, its identity and the ground
 // (`compositionGround`, a constant 0). `tests/rendering/aoeVoxelStillCache.test.ts` changes every field of a
 // still view one at a time and requires fresh parts each time.
+import { mobileCrown, ModelContext, modelHull, type AnimalMotion } from '../foundry/modelShape';
+import { sameView, snapshotView } from './aoeVoxelView';
+import type { WallAxis } from '../foundry/buildingShape';
 import { knownProjectedEntityLists } from '../../game/simulation/projectedEntityLists';
 import type { ProjectedEntityView } from '../../game/simulation/types';
 import { createBuildingParts } from './aoeVoxelBuildingRecipes';
@@ -42,6 +45,8 @@ export type VoxelEntityMotion = 'still' | 'moving';
 
 export interface PreparedVoxelEntity extends VoxelOverlayEntity {
   readonly animationState?: AoeUnitAnimationState;
+  readonly axis?: WallAxis;
+  readonly animal?: AnimalMotion;
   readonly motion: VoxelEntityMotion;
 }
 
@@ -57,6 +62,7 @@ export interface PreparedVoxelEntities {
 }
 
 interface StillEntry {
+  readonly axis?: WallAxis;
   readonly view: ProjectedEntityView;
   readonly parts: readonly VoxelPart[];
   readonly visualTop: number;
@@ -94,25 +100,6 @@ export function voxelEntityMotion(entity: ProjectedEntityView, holdsFacing: bool
   return 'still';
 }
 
-function sameValue(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  const aKeys = Object.keys(a);
-  const bKeys = Object.keys(b);
-  if (aKeys.length !== bKeys.length) return false;
-  for (const key of aKeys) {
-    if (!Object.prototype.hasOwnProperty.call(b, key)) return false;
-    if (!sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])) return false;
-  }
-  return true;
-}
-
-/** Field by field, nested values included: a view that differs anywhere is a different view. */
-export function sameView(a: ProjectedEntityView, b: ProjectedEntityView): boolean {
-  return sameValue(a, b);
-}
-
 function partsFor(
   entity: EntityRecipeInput,
   sampleTimeMs: number,
@@ -140,8 +127,39 @@ function partsFor(
 }
 
 function visualTopOf(ground: number, parts: readonly VoxelPart[]): number {
-  const visibleParts = parts.filter((part) => part.surface !== 'shadow');
-  return visibleParts.length === 0 ? ground : Math.max(...visibleParts.map(voxelPartMaxY));
+  let top = -Infinity;
+  for (const part of parts) {
+    if (part.surface !== 'shadow') top = Math.max(top, voxelPartMaxY(part));
+  }
+  return top === -Infinity ? ground : top;
+}
+
+interface MobileEntry {
+  readonly pose: PreparedVoxelEntity;
+  readonly usesHull: boolean;
+}
+
+// A model's slabs and projected shadow follow position and facing. The
+// animated mesh is sampled separately, even between two identical outlines.
+// A recipe without a model still bakes animation into its moving parts.
+function reusablePose({ pose: previous, usesHull }: MobileEntry, input: EntityRecipeInput): boolean {
+  if (previous.ground !== input.ground
+    || previous.entity.x !== input.entity.x || previous.entity.y !== input.entity.y) return false;
+  const a = previous.animationState;
+  const b = input.animationState;
+  if (usesHull) {
+    // atan2 distinguishes +0 and -0. Preserve even that distinction here.
+    return Object.is(a?.directionX, b?.directionX) && Object.is(a?.directionZ, b?.directionZ)
+      && Object.is(previous.animal?.heading, input.animal?.heading)
+      && sameView(previous.entity, input.entity);
+  }
+  return !!a && !!b && !input.entity.activeVerb && !input.entity.attackAnimation
+    && a.mode === 'idle' && b.mode === 'idle'
+    && !a.locomotionWeight && !b.locomotionWeight && !a.attackWeight && !b.attackWeight
+    && !a.workWeight && !b.workWeight && !a.ambientSuppressionWeight && !b.ambientSuppressionWeight
+    && a.directionX === b.directionX && a.directionZ === b.directionZ
+    && a.phaseRadians === b.phaseRadians && a.gaitPhaseRadians === b.gaitPhaseRadians
+    && sameView(previous.entity, input.entity);
 }
 
 /** Per-adapter entity preparation: identities, motion histories, and the still-entity cache. */
@@ -150,7 +168,29 @@ export class AoeVoxelEntityPreparer {
   private readonly unitMotionHistories = new Map<string, AoeUnitMotionHistory>();
   private readonly wildlifeFacings = new Map<string, WildlifeFacing>();
   private stillEntries = new Map<string, StillEntry>();
+  private mobileEntries = new Map<string, MobileEntry>();
   private stillVersionValue = 0;
+
+  // The model library can supply its own casting and picking shape.
+  // Never build a second geometry just to throw it away.
+  private readonly models?: ModelContext;
+  private castProfiles = true;
+
+  get usesSunMap(): boolean {
+    return !this.castProfiles;
+  }
+
+  useSunMap(enabled: boolean): void {
+    if (this.castProfiles === !enabled) return;
+    this.castProfiles = !enabled;
+    this.stillEntries.clear();
+    this.mobileEntries.clear();
+    this.stillVersionValue++;
+  }
+
+  constructor(useModels = false) {
+    if (useModels) this.models = new ModelContext();
+  }
 
   /** Changes whenever the still entities' parts change: one is posed afresh, appears, or goes. */
   get stillVersion(): number {
@@ -171,8 +211,10 @@ export class AoeVoxelEntityPreparer {
     const nextMotionHistories = new Map<string, AoeUnitMotionHistory>();
     const nextWildlifeFacings = new Map<string, WildlifeFacing>();
     const nextStill = new Map<string, StillEntry>();
+    const nextMobile = new Map<string, MobileEntry>();
     let stillChanged = false;
     const posed = knownProjectedEntityLists(entities)?.others ?? entities.filter((entity) => entity.layer !== 'terrain');
+    this.models?.begin(posed, sampleTimeMs);
     const prepared = posed.map((entity): PreparedVoxelEntity => {
       const explicit = explicitEntityKey(entity);
       let identity = explicit;
@@ -192,17 +234,19 @@ export class AoeVoxelEntityPreparer {
       if (motion === 'still') {
         // A still identity seen twice in one frame is a broken projection; the batches' duplicate-key check
         // names it, exactly as it did before this cache.
+        const axis = this.models?.walls.get(entity.id);
         const kept = this.stillEntries.get(identity);
         let entry: StillEntry;
-        if (kept && !nextStill.has(identity) && sameView(kept.view, entity)) {
+        if (kept && kept.axis === axis && !nextStill.has(identity) && sameView(kept.view, entity)) {
           entry = kept;
         } else {
-          const parts = partsFor({ entity, identity, ground }, sampleTimeMs, undefined);
-          entry = { view: entity, parts, visualTop: visualTopOf(ground, parts) };
+          const parts = (this.models && modelHull(entity, identity, ground, axis, undefined, undefined, this.castProfiles))
+            ?? partsFor({ entity, identity, ground }, sampleTimeMs, undefined);
+          entry = { view: snapshotView(entity), axis, parts, visualTop: visualTopOf(ground, parts) };
           stillChanged = true;
         }
         nextStill.set(identity, entry);
-        return { entity, identity, ground, parts: entry.parts, visualTop: entry.visualTop, motion };
+        return { entity, identity, ground, ...(axis && { axis }), parts: entry.parts, visualTop: entry.visualTop, motion };
       }
       const resolvedAnimation = entity.layer === 'unit' && !entity.isMemory
         ? resolveUnitAnimationState(
@@ -219,18 +263,35 @@ export class AoeVoxelEntityPreparer {
         ? resolveWildlifeFacing(entity, sampleTimeMs, this.wildlifeFacings.get(identity))
         : undefined;
       if (facing) nextWildlifeFacings.set(identity, facing);
+      const animal = this.models?.motion(entity, identity);
       const recipeInput: EntityRecipeInput = {
+        ...(animal && { animal }),
         entity,
         identity,
         ground,
         ...(resolvedAnimation ? { animationState: resolvedAnimation.state } : {}),
       };
-      const parts = partsFor(recipeInput, sampleTimeMs, facing);
-      return { ...recipeInput, parts, visualTop: visualTopOf(ground, parts), motion };
+      const kept = this.mobileEntries.get(identity);
+      if (kept && reusablePose(kept, recipeInput)) {
+        nextMobile.set(identity, kept);
+        return { ...recipeInput, parts: kept.pose.parts, visualTop: kept.pose.visualTop, motion };
+      }
+      const hull = this.models && modelHull(
+        entity, identity, ground, undefined, resolvedAnimation?.state, animal, this.castProfiles,
+      );
+      const parts = hull ?? partsFor(recipeInput, sampleTimeMs, facing);
+      const top = visualTopOf(ground, parts);
+      const visualTop = this.models ? mobileCrown(entity, parts, top) : top;
+      const result = { ...recipeInput, parts, visualTop, motion };
+      if (hull || resolvedAnimation?.state.mode === 'idle') {
+        nextMobile.set(identity, { pose: { ...result, entity: snapshotView(entity) }, usesHull: !!hull });
+      }
+      return result;
     });
     if (nextStill.size !== this.stillEntries.size) stillChanged = true;
     if (stillChanged) this.stillVersionValue += 1;
     this.stillEntries = nextStill;
+    this.mobileEntries = nextMobile;
     this.unitMotionHistories.clear();
     for (const [identity, history] of nextMotionHistories) {
       this.unitMotionHistories.set(identity, history);
@@ -248,10 +309,12 @@ export class AoeVoxelEntityPreparer {
   }
 
   reset(): void {
+    this.models?.reset();
     this.fallbackIdentities.clear();
     this.unitMotionHistories.clear();
     this.wildlifeFacings.clear();
     this.stillEntries = new Map();
+    this.mobileEntries.clear();
     this.stillVersionValue += 1;
   }
 }

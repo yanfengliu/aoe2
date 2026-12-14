@@ -8,7 +8,9 @@
 // tests/browser/de-ground-frame-cost.spec.ts's, and that the forced blend draws there is de-ground-full-blend's.
 
 import type { MeshLambertMaterial, ToneMapping } from 'three';
-import { Mesh } from 'three';
+import { DirectionalLight, Mesh, WebGLRenderer } from 'three';
+import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { createAoeVoxelPresentationCoordinator } from '../../src/rendering/voxel/AoeVoxelPresentationCoordinator';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ThreeRenderRuntimeOptions } from 'voxel/three';
 
@@ -33,16 +35,28 @@ function namingContext(named: { current: string | null }): RendererNamingContext
   };
 }
 
-function build(renderer: string | null, options: { getContext?: boolean } = {}) {
+function build(renderer: string | null, options: { getContext?: boolean; sunlight?: boolean } = {}) {
+  const runtime = new FakeRuntime();
   const named = { current: renderer };
   let seen: ThreeRenderRuntimeOptions | null = null;
   const world = new AoeVoxelWorldRenderer({
     host: document.createElement('div'),
     width: 320,
     height: 200,
-    artStyleId: 'de',
-    createRuntime: (runtimeOptions) => { seen = runtimeOptions; return new FakeRuntime(); },
-    createWebGLRenderer: (): ToneMappedRenderer => ({
+    createRuntime: (runtimeOptions) => {
+      seen = runtimeOptions;
+      if (options.sunlight) {
+        const sun = new DirectionalLight();
+        sun.name = 'voxel-daylight-sun';
+        runtimeOptions.scene!.add(sun);
+        runtimeOptions.rendererFactory!({});
+      }
+      return runtime;
+    },
+    createWebGLRenderer: (): ToneMappedRenderer => Object.assign(
+      options.sunlight ? Object.create(WebGLRenderer.prototype) : {},
+      { shadowMap: {} },
+      {
       domElement: { width: 320, height: 200 },
       render: vi.fn(),
       setSize: vi.fn(),
@@ -53,19 +67,47 @@ function build(renderer: string | null, options: { getContext?: boolean } = {}) 
       toneMapping: -1 as ToneMapping,
       toneMappingExposure: -1,
       ...(options.getContext === false ? {} : { getContext: () => namingContext(named) }),
-    }),
+    } satisfies ToneMappedRenderer),
   });
   // A real ThreeRenderRuntime calls the factory once, while it is being constructed.
-  seen!.rendererFactory!({});
+  if (!options.sunlight) seen!.rendererFactory!({});
   const material = (): MeshLambertMaterial => {
     const mesh = seen!.scene?.getObjectByName('aoe2-de-ground');
     if (!(mesh instanceof Mesh)) throw new Error('The runtime was not lent a scene holding aoe2-de-ground.');
     return mesh.material as MeshLambertMaterial;
   };
-  return { world, named, material };
+  return { world, named, material, runtime };
 }
 
 describe('AoeVoxelWorldRenderer ground tier', () => {
+  it('rebuilds a paused snapshot exactly once when restored sunlight switches paths', () => {
+    const { world, named, runtime } = build(RTX, { sunlight: true });
+    const frame = createSimulationBridge('aoe2-prototype').getRenderState();
+    const coordinator = createAoeVoxelPresentationCoordinator({
+      getBridge: () => ({ getRenderState: () => frame, getRenderInterpolationAlpha: () => 0 }),
+      isActive: () => true,
+      needsSnapshot: () => world.needsSnapshot,
+      getPlacementPreviewState: () => null,
+      getSelectionBoxState: () => null,
+      centerCameraOnWorldPosition: () => undefined,
+      present: (entities, time, overlay) => world.present(entities, time, overlay),
+    });
+    const patches = () => runtime.accepted.at(-1)!.batches.some(b => b.instanceKeys.some(k => k.includes('shadow')));
+    coordinator.syncFromBridge(true);
+    expect(world.state().sunShadows).toBe(true);
+    expect(patches()).toBe(false);
+    for (const renderer of [SWIFTSHADER, RTX]) {
+      const before = runtime.accepted.length;
+      named.current = renderer;
+      world.canvas.dispatchEvent(new Event('webglcontextrestored'));
+      coordinator.syncFromBridge();
+      expect(patches()).toBe(renderer === SWIFTSHADER);
+      coordinator.syncFromBridge();
+      expect(runtime.accepted).toHaveLength(before + 1);
+    }
+    world.dispose();
+  });
+
   it('draws one sample per pixel when the context names SwiftShader', () => {
     const { world, material } = build(SWIFTSHADER);
     expect(world.state().rasteriser).toBe(SWIFTSHADER);

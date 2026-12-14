@@ -3,7 +3,7 @@
 Status: active
 Owner: ai-train-reasons worker (worktree `ai-train-reasons-1106`) for the Claude coordinator
 Created: 2026-11-06
-Updated: 2026-11-11
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -90,6 +90,8 @@ M3 (after M2): the "usual" family and the reset into it, measured and judged ali
 - [ ] M3: the "usual" family and the reset into it.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** The current integration changed threat detection, transport and building placement. The game still uses the existing production decisions. The proposed training rule and its independent conditions remain pending.
 
 **M1: the proposal (2026-11-06; for the coordinator's decision; nothing implemented, nothing measured).**
 

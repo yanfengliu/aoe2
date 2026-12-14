@@ -24,13 +24,7 @@ export const MENU_ACTIONS = [
 
 export const MENU_SETTINGS = [
   { hook: 'menu-debug-cycle', stateHook: 'menu-debug-mode', label: 'Debug overlay', state: 'off' },
-  { hook: 'menu-art-style-cycle', stateHook: 'menu-art-style', label: 'Art style', state: 'Natural' },
 ] as const;
-
-// The art style's labels (src/rendering/artStyles.ts, which a spec cannot
-// import: it pulls the renderer in). tests/ui/gameMenuIcons.test.ts holds this
-// list against that file.
-export const ART_STYLE_LABELS = ['Natural', 'Moebius'] as const;
 
 /** The rows' height: spec §14.1's minimum target, at every window size. */
 export const MENU_ROW_HEIGHT = 44;

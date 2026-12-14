@@ -40,6 +40,13 @@ const SIZE_LADDER: Readonly<Record<number, MapSize>> = {
 export const MIN_STANDARD_PLAYERS = 2;
 export const MAX_STANDARD_PLAYERS_LADDER = 8;
 
+/** The map size and starting groups must agree even for invalid API input. */
+export function standardPlayerCount(playerCount: number): number {
+  const count = Math.floor(playerCount);
+  if (Number.isNaN(count)) return MIN_STANDARD_PLAYERS;
+  return Math.max(MIN_STANDARD_PLAYERS, Math.min(MAX_STANDARD_PLAYERS_LADDER, count));
+}
+
 /**
  * The map a skirmish of this many players opens on.
  *
@@ -48,11 +55,7 @@ export const MAX_STANDARD_PLAYERS_LADDER = 8;
  * than building a playable one.
  */
 export function standardMapSize(playerCount = MIN_STANDARD_PLAYERS): MapSize {
-  const count = Math.max(
-    MIN_STANDARD_PLAYERS,
-    Math.min(MAX_STANDARD_PLAYERS_LADDER, Math.floor(playerCount)),
-  );
-  return SIZE_LADDER[count] ?? SIZE_LADDER[MIN_STANDARD_PLAYERS]!;
+  return SIZE_LADDER[standardPlayerCount(playerCount)]!;
 }
 
 /** The size of a terrain grid already in hand — rows are the height. */

@@ -28,7 +28,7 @@
 // match. The archived performance work was unfinished, so this case is the
 // current proof for the option. (2) compares at one tick.
 
-import { stateDigest, RenderAdapter } from 'civ-engine';
+import { stateDigest, RenderAdapter, World } from 'civ-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
@@ -55,6 +55,18 @@ afterEach(() => {
 });
 
 describe("renderProjection: 'on-read'", () => {
+  it('uses a single engine diff subscription to draw and none to run headless', () => {
+    // Each subscription receives its own deep copy, including game state.
+    const subscriptions = vi.spyOn(World.prototype, 'onDiff');
+    const headless = open('on-read');
+    headless.step(100);
+    expect(subscriptions).not.toHaveBeenCalled();
+    const game = open('every-tick');
+    game.step(100);
+    expect(subscriptions).toHaveBeenCalledTimes(1);
+    expect(game.getRenderState().tick).toBe(1);
+  });
+
   it('plays the same match as the game\'s every-tick projection, and draws the same picture when read', () => {
     const game = open('every-tick');
     const headless = open('on-read');

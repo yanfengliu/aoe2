@@ -28,6 +28,7 @@ export class BridgeStateAccessor {
   private readonly _getWorld: () => GameWorld | undefined;
   private readonly _cache = new Map<string, unknown>();
   private readonly _dirty = new Set<string>();
+  private readonly _beforeTick = new Set<string>();
 
   constructor(getWorld: () => GameWorld | undefined) {
     this._getWorld = getWorld;
@@ -168,11 +169,34 @@ export class BridgeStateAccessor {
     this._dirty.clear();
   }
 
+  // Maintenance writes make immediate checkpoints accurate, but the engine
+  // starts a fresh dirty set for each step. Remember only the keys we touched
+  // so diff-only readers also see those changes on the next recorded tick.
+  flushBeforeTick(directSlot?: string): void {
+    for (const slot of this._dirty) this._beforeTick.add(slot);
+    if (directSlot) this._beforeTick.add(directSlot);
+    this.flush();
+  }
+
+  flushOutput(): void {
+    if (this._beforeTick.size > 0) {
+      const world = this.requireWorld();
+      for (const slot of this._beforeTick) {
+        if (this._dirty.has(slot)) continue; // Flush writes the latest value below.
+        const value = world.getState(slot);
+        if (value !== undefined) world.setState(slot, value);
+      }
+      this._beforeTick.clear();
+    }
+    this.flush();
+  }
+
   /** After `applySnapshot` / `enterReplay` / `exitReplay`: drop caches.
    *  Next read re-materializes from `world.state` via `codec.deserialize`. */
   reset(): void {
     this._cache.clear();
     this._dirty.clear();
+    this._beforeTick.clear();
   }
 
   /** Test hook: how many slots are currently cached? */

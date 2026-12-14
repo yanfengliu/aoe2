@@ -5,14 +5,15 @@
 import { expect, type Page } from '@playwright/test';
 
 export async function waitForLightPausedBoot(page: Page, seed: string): Promise<void> {
-  await page.addInitScript(() => {
+  const pause = await page.addInitScript(() => {
     const timer = window.setInterval(() => {
       if (!window.__AOE2_TEST__) return;
       window.__AOE2_TEST__.setPaused(true);
       window.clearInterval(timer);
     }, 0);
   });
-  await page.goto(`/?seed=${seed}`);
+  // A page may be reused to measure multiple ground tiers. Install just one pause hook per visit.
+  await page.goto(`/?seed=${seed}`).finally(() => pause.dispose());
   await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true, null, { timeout: 60_000 });
   expect(await page.evaluate(() => window.__AOE2_TEST__!.getHudState().seed), 'the scenario booted').toBe(seed);
   await page.evaluate(() => window.__AOE2_TEST__!.setPaused(true));

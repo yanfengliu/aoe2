@@ -16,6 +16,7 @@ import type { Position } from 'civ-engine';
 import type { GameWorld } from '../../src/game/simulation/bridge/pureHelpers';
 import {
   createDropOffWalkFields,
+  type DropOffPass,
   type DropOffSource,
   type DropOffWalkField,
 } from '../../src/game/simulation/bridge/dropOffWalkField';
@@ -68,14 +69,14 @@ interface Harness {
   fields: ReturnType<typeof createDropOffWalkFields>;
   world: GameWorld;
   revision: { value: number };
-  sources: { list: DropOffSource[] };
+  sources: { list: DropOffSource[]; scans: number };
   passabilityCalls: { count: number };
 }
 
 function harness(initialSources: DropOffSource[] = [CAMP]): Harness {
   const blocked = blockedCells();
   const revision = { value: 7 };
-  const sources = { list: initialSources };
+  const sources = { list: initialSources, scans: 0 };
   const passabilityCalls = { count: 0 };
   const world = makeWorld();
   const fields = createDropOffWalkFields({
@@ -86,7 +87,10 @@ function harness(initialSources: DropOffSource[] = [CAMP]): Harness {
       return x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT && !blocked.has(`${String(x)},${String(y)}`);
     },
     structuralRevision: () => revision.value,
-    listDropOffBuildings: () => sources.list,
+    listDropOffBuildings: () => {
+      sources.scans++;
+      return sources.list;
+    },
   });
   return { fields, world, revision, sources, passabilityCalls };
 }
@@ -157,6 +161,44 @@ describe('the drop-off walk field', () => {
     const after = h.fields.fieldFor(h.world, 1, 'wood', VILLAGER)!;
     expect(h.fields.stats.computed).toBe(2);
     expect(after.haulDistance(TREE_A)).toBe(3);
+  });
+
+  it('scans once per owner and resource in one delivery pass, with distinct land and water fields', () => {
+    const h = harness([TOWN_CENTRE]);
+    const pass: DropOffPass = new Map();
+    const read = h.fields.fieldFor;
+    const land = read(h.world, 1, 'food', VILLAGER, pass);
+    const water = read(h.world, 1, 'food', SHIP, pass);
+    expect(water).not.toBe(land);
+    for (let i = 0; i < 80; i++) expect(read(h.world, 1, 'food', VILLAGER, pass)).toBe(land);
+    read(h.world, 2, 'food', VILLAGER, pass);
+    read(h.world, 1, 'wood', VILLAGER, pass);
+    expect(h.sources.scans).toBe(3);
+    expect(h.fields.stats).toMatchObject({ computed: 4, served: 80 });
+  });
+
+  it('shares an empty list only until the end of a pass, including a second pass in the same tick', () => {
+    const h = harness([]);
+    const pass: DropOffPass = new Map();
+    const read = h.fields.fieldFor;
+    expect(read(h.world, 1, 'wood', VILLAGER, pass)).toBeNull();
+    expect(read(h.world, 1, 'wood', VILLAGER, pass)).toBeNull();
+    h.sources.list = [CAMP];
+    expect(read(h.world, 1, 'wood', VILLAGER, new Map())?.haulDistance(TREE_A)).toBe(8);
+    expect(h.sources.scans).toBe(2);
+  });
+
+  it('refreshes sources on a structural change and across worlds even within a pass', () => {
+    const h = harness();
+    const pass: DropOffPass = new Map();
+    const read = h.fields.fieldFor;
+    expect(read(h.world, 1, 'wood', VILLAGER, pass)?.haulDistance(TREE_A)).toBe(8);
+    h.revision.value++;
+    h.sources.list = [TOWN_CENTRE];
+    expect(read(h.world, 1, 'wood', VILLAGER, pass)?.haulDistance(TREE_A)).toBe(3);
+    h.sources.list = [];
+    expect(read(makeWorld(), 1, 'wood', VILLAGER, pass)).toBeNull();
+    expect(h.sources.scans).toBe(3);
   });
 
   it('keeps one field per owner, kind and movement domain', () => {

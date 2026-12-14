@@ -324,6 +324,7 @@ export function createMonkTaskAppliers(deps: MonkTaskAppliersDeps): MonkTaskAppl
   ): void {
     const previousOwner = targetUnit.owner;
     targetUnit.owner = monkUnit.owner;
+    activeWorld.setComponent(targetId, 'unit', targetUnit);
     // The unit's owner is an input of `isCellPassableForUnit` — a gate admits
     // its owner's units — and the approach-plan cache keys on the structural
     // revision, not the owner. Without this bump a villager converted beside
@@ -366,11 +367,13 @@ export function createMonkTaskAppliers(deps: MonkTaskAppliersDeps): MonkTaskAppl
       'visionSource',
     );
     if (visionSource) {
-      visionSource.playerId = monkUnit.owner;
+      activeWorld.setComponent(targetId, 'visionSource', { ...visionSource, playerId: monkUnit.owner });
     }
     const renderable = activeWorld.getComponent<RenderableComponent>(targetId, 'renderable');
     if (renderable) {
-      renderable.tint = unitTint(targetUnit.unitType, monkUnit.owner);
+      activeWorld.setComponent(targetId, 'renderable', {
+        ...renderable, tint: unitTint(targetUnit.unitType, monkUnit.owner),
+      });
     }
     // Post-conversion cleanup: drop the unit's prior orders and any new-
     // owner attack commands targeting it.

@@ -95,10 +95,10 @@ describe('shadow caster bands', () => {
     expect(bands.at(-1)!.lift + bands.at(-1)!.height).toBeCloseTo(0.5, 6);
   });
 
-  it('ignores parts that cast nothing — water surfaces and zero-size slivers', () => {
-    const wake: VoxelPart = { ...box('s:wake', 5, 0.1, 5, 3, 0.1, 3), surface: 'water' };
+  it('ignores ground overlays when projecting a hull', () => {
+    const marker: VoxelPart = { ...box('s:marker', 5, 0.1, 5, 3, 0.1, 3), surface: 'ui' };
     const hull = box('s:hull', 5, 0.4, 5, 0.8, 0.8, 0.8);
-    const bands = shadowCasterBands([wake, hull], 0);
+    const bands = shadowCasterBands([marker, hull], 0);
     expect(Math.max(...bands.map((band) => band.x1 - band.x0))).toBeCloseTo(0.8, 6);
   });
 });

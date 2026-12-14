@@ -18,7 +18,9 @@ import {
 import type { SimulationBridge } from '../simulation/createSimulationBridge';
 import type { GameCommands, GameComponents, GameEvents, GameWorld } from '../simulation/bridge/pureHelpers';
 import { createReplayWorldOnly } from '../simulation/replay/createReplayWorldOnly';
-import { getReplayWorldContext } from '../simulation/replay/replayWorldContext';
+import { normalizeReplayEnd } from './normalizeReplayEnd';
+import { replayClockFactory } from './replayScoreTimer';
+import { createReplayAdvance } from './createReplayAdvance';
 import {
   makeReplayBridge as defaultMakeReplayBridge,
   type ReplayBridgeOptions,
@@ -32,7 +34,7 @@ export type ReplayBundle = SessionBundle<GameEvents, GameCommands>;
 // TDebug (engine-internal JsonValue) is not exported, so `infer` it from the bundle type.
 type ReplayBundleDebug = ReplayBundle extends SessionBundle<GameEvents, GameCommands, infer TDebug> ? TDebug : never;
 export type ReplayReplayer = SessionReplayer<GameEvents, GameCommands, ReplayBundleDebug, GameComponents>;
-export type ReplayWorldFactory = (snapshot: ReplayBundle['initialSnapshot']) => GameWorld;
+export type ReplayWorldFactory = typeof createReplayWorldOnly;
 export type ReplayBridgeFactory = (
   world: GameWorld,
   options?: ReplayBridgeOptions,
@@ -61,7 +63,7 @@ export interface ReplayController {
   fogOwnerCandidates(): number[];
   setFogOwner(owner: number): void;
   cycleFogOwner(): void;
-  enterReplay(bundle: ReplayBundle, atTick?: number): void;
+  enterReplay(bundle: ReplayBundle, atTick?: number, options?: { gameLength?: number }): void;
   exitReplay(): void;
   scrubTo(tick: number, options?: { coalesce?: boolean }): void;
   commitPendingScrub(): void;
@@ -271,8 +273,8 @@ export function createReplayController(config: ReplayControllerConfig): ReplayCo
 
     assertReplayPayloadsAvailable(context.bundle, context.world.tick + 1);
     submitRecordedCommands(context, context.world.tick);
-    context.world.step();
-    getReplayWorldContext(context.world)?.accessor.reset();
+    // Keep research in progress across ticks. A seek rebuilds it from the restored queues.
+    context.advance(context.world);
     displayedTick = context.world.tick;
 
     if (context.world.tick >= upperBound) {
@@ -383,19 +385,20 @@ export function createReplayController(config: ReplayControllerConfig): ReplayCo
     fogOwnerCandidates,
     setFogOwner,
     cycleFogOwner,
-    enterReplay(bundle: ReplayBundle, atTick = bundle.metadata.startTick) {
-      // replay-fog-owner: new sessions default to the human perspective;
-      // the closure var is only assigned after the swap succeeds below.
+    enterReplay(source: ReplayBundle, atTick = source.metadata.startTick, options = {}) {
+      // Wait until validation and opening succeed before changing the
+      // current viewer, fog perspective or paused live session.
+      const bundle = normalizeReplayEnd(source);
       const fogOwnerForNewSession = HUMAN_PLAYER_ID;
-      // Validate/open before touching the current session: malformed imports
-      // must preserve an existing replay and the live world's pause state.
+      const commandsByTick = indexCommands(bundle.commands);
+      const advance = createReplayAdvance(bundle, commandsByTick);
       const replayer = SessionReplayer.fromBundle(
         bundle,
         // Replay-safe AI and pending-command drain intentionally differ from
         // live registration; selfCheck remains the divergence backstop.
         {
-          worldFactory,
-          skipRegistrationCheck: true,
+          worldFactory: replayClockFactory(bundle, worldFactory, options.gameLength),
+          advance, skipRegistrationCheck: true,
         },
       );
       const targetTick = clampTick(bundle, atTick);
@@ -412,7 +415,7 @@ export function createReplayController(config: ReplayControllerConfig): ReplayCo
           replayer,
           world,
           bridge,
-          commandsByTick: indexCommands(bundle.commands),
+          commandsByTick, advance,
           fogOwnerCandidates: Object.keys(bridge.getEconomyState().playerResources)
             .map(Number)
             .filter((owner) => Number.isInteger(owner))

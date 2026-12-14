@@ -1,3 +1,4 @@
+import type { ActivityPayload } from './activityTypes';
 import type { UnitMovementPersistence } from './movementPersistenceTypes';
 
 export type TerrainKind = 'grass' | 'forest' | 'water' | 'hill';
@@ -6,9 +7,7 @@ export type AgeType = 'dark-age' | 'feudal-age' | 'castle-age' | 'imperial-age';
 // the 500-LOC budget); re-exported so existing `from './types'` imports work.
 export type { TrainableUnitType, UnitType } from './unitTypes';
 import type { TrainableUnitType, UnitType } from './unitTypes';
-// ResearchableTechnologyType lives in ./technologyTypes (extracted to keep this
-// file under the 500-LOC budget); imported for internal use and re-exported so
-// existing `from './types'` imports keep working.
+// Keep the type re-export for existing callers.
 import type { ResearchableTechnologyType } from './technologyTypes';
 import type { UnitStance } from './unitStance';
 export type { ResearchableTechnologyType };
@@ -181,7 +180,15 @@ export interface WanderBoundsComponent {
   maxY: number;
 }
 
-export interface ProjectedEntityView {
+/** Local presentation data only. Use a reference, never a hidden position. */
+export interface ProjectedWork {
+  activeVerb: UnitActiveVerb;
+  workTarget?: { id: number; generation: number };
+}
+
+export interface ProjectedEntityView extends Partial<ProjectedWork> {
+  cropRows?: number; // Cut farms show 0–6 standing rows. Omitted for full fields and in fog memory.
+  berriesPerBunch?: 1 | 2; // A visible, partly harvested bush. Omitted for full or remembered plants.
   id: number;
   // Generation keeps recycled ids from inheriting stale projection state.
   generation?: number;
@@ -213,9 +220,6 @@ export interface ProjectedEntityView {
   // `currentHp === null` is a health-display convention shared with every
   // other resource, so the carcass look must not key off it.
   wildlifeAlive?: boolean;
-  // Active work verb (spec §14.5 construction animation). Derived, never
-  // recorded: same predicate the HUD's selection panel reads.
-  activeVerb?: UnitActiveVerb;
   // Last-seen snapshot of a static building/resource in explored-but-not-visible fog:
   // renders at reduced opacity, excluded from selection and live HUD interactions.
   isMemory: boolean;
@@ -226,6 +230,7 @@ export type {
   ProjectedProjectileView,
   ProjectedFrameView,
   RenderState,
+  DebugSnapshotReader,
 } from './renderViewTypes';
 
 export interface PlayerResources {
@@ -326,13 +331,7 @@ export interface SelectionState {
   faction: string | null;
   civ: string | null;
   inventory: string | null;
-  activity: {
-    verb: string;
-    target: {
-      kind: 'unit' | 'building' | 'resource' | 'relic' | 'economy-resource' | 'technology';
-      type: string;
-    } | null;
-  } | null;
+  activity: ActivityPayload | null;
   activityBreakdown: {
     entries: { label: string; count: number }[];
     overflow: number;
@@ -430,7 +429,10 @@ export interface HudState {
 // Slice 11: debug-overlay snapshot. Each field populated so the HUD can safely
 // downsample modes it hasn't activated. Coordinates in cell space (x, y in [0, MAP_WIDTH/HEIGHT)).
 export interface SimulationDebugSnapshot {
+  unitTraffic?: import('./renderViewTypes').UnitTrafficSample;
   tick: number;
+  pendingHumanCommands: number;
+  pendingSystemCommands: number;
   tickDurationMs: number;
   entityCount: number;
   unitPaths: Array<{
@@ -458,14 +460,11 @@ export interface SimulationDebugSnapshot {
     fineX: number;
     fineY: number;
   }>;
-  /** The drop-off walk field's cost so far (dropOffWalkField.ts): how many
-   *  times it was rebuilt, how many asks a built field answered, and the wall
-   *  time the rebuilds took. Absent on a bridge with no field wired. */
-  walkFields?: { computed: number; served: number; computeMs: number };
-  /** The placement-reachability labelling's cost (builderReachability.ts): how
-   *  many times it was flood-filled, how many asks a built labelling answered,
-   *  and the wall time the fills took — the feature's OWN timer, which is what
-   *  a cost claim has to rest on. Absent on a bridge with none wired. */
+  /** Drop-off field builds, hits and build time, plus scans and reuse of
+   *  eligible buildings. Source counts include empty lists. */
+  walkFields?: { computed: number; served: number; computeMs: number; sourceScans: number; sourceReuses: number };
+  /** Optional builderReachability.ts counters for flood fills, queries
+   *  answered and wall time measured by the fills' own timer. */
   builderReach?: { computed: number; served: number; computeMs: number };
   /** The same for the player's explored-ground labelling (placementKnowledge.ts),
    *  built at most once a tick however often the preview asks. */

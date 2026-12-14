@@ -313,7 +313,6 @@ describe('unit attack semantic boundary', () => {
       findOwnedConstructionSiteAtCell: () => null,
       findMonkContextTargetAtCell: () => null,
       issueMonkContextCommandAtEntity: () => false,
-      clearMonkTask: vi.fn(),
       setMonkTask: () => false,
       garrisonUnit: () => false,
       // This double is about attack routing; the transport hooks are inert here.

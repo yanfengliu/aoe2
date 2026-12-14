@@ -14,7 +14,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import * as game from './helpers/gameTestHelpers';
 
-const PART = 'villager-tool-head';
+const PART = 'model-hand';
 // The wait reads the renderer's state once to start and once per poll, so this
 // many reads means it has polled at least three times with frames held.
 const READS_BEFORE_RELEASE = 4;

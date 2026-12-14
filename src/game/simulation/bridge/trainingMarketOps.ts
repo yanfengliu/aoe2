@@ -15,12 +15,15 @@ import type {
   MarketActionType,
   ResearchableTechnologyType,
   TrainableUnitType,
+  UnitComponent,
   UnitType,
   VisionSourceComponent,
 } from '../types';
 import { createGarrisonOps } from './garrisonOps';
 import type { GameWorld } from './pureHelpers';
-import { createAiSitePlacement } from './aiSitePlacement';
+import { createEnemyDefenceLookup, isFootprintInsideDefenceReach } from './enemyDefenceRange';
+import { haulersForBuilder } from './houseTraffic';
+import { createAiSitePlacement, unfinishedSitesForBuilder } from './aiSitePlacement';
 import { createFoundationClaimRules } from './foundationClaims';
 import type { PlacementSearchStats } from './placementSearch';
 import {
@@ -57,6 +60,7 @@ import { EMPTY_TECH_SET } from '../economyTechEffects';
 
 export interface TrainingMarketOpsDeps {
   world: GameWorld;
+  legacyReplay?: boolean;
   humanPlayerId: number;
   mapWidth: number;
   mapHeight: number;
@@ -107,11 +111,7 @@ export interface TrainingMarketOpsDeps {
   // shore the transport was ordered to. Same helper the scenario loader uses
   // for a unit spawned onto a blocked cell.
   findScenarioSpawnPosition: (origin: Position) => Position | null;
-  findBuildingSpawnPosition: (
-    anchor: Position,
-    buildingType: BuildingType,
-    preferForeground?: boolean,
-  ) => Position | null;
+  findBuildingSpawnPosition: import('./bridgeHelpers').FindBuildingSpawnPosition;
   placeFreshSpawnUnit: (entity: number, position: Position) => Position | null;
   clearPositionAndSyncOccupancy: (entity: number) => void;
   getEntityRef: (id: number) => EntityRef | null;
@@ -371,8 +371,26 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
   // The AI's site search lives in its own module; it shares this file's
   // placement validator, and its seal guard counts every unstarted foundation
   // as the wall it will be (foundationClaims.ts, work 126).
+  const siteThreats = deps.legacyReplay ? undefined : createEnemyDefenceLookup(accessor);
   const aiSitePlacement = createAiSitePlacement({
-    state, mapWidth, mapHeight, isPlacementBlocked, isCellPassableForUnit,
+    state, mapWidth, mapHeight, isCellPassableForUnit,
+    // This is a preference of the computer building a new site. Leave
+    // manual placements and the shared construction validator alone.
+    isPlacementBlocked(x, y, width, height, type, builders) {
+      if (isPlacementBlocked(x, y, width, height, type, builders)) return true;
+      const builder = builders?.[0];
+      if (!siteThreats || builder === undefined) return false;
+      const unit = world.getComponent<UnitComponent>(builder, 'unit');
+      return unit !== undefined && isFootprintInsideDefenceReach(
+        { x, y }, { width, height }, siteThreats(world, unit.owner),
+      );
+    },
+    canBuild: (builderId, buildingType) => {
+      const unit = world.getComponent<UnitComponent>(builderId, 'unit');
+      return unit !== undefined && getBuildOptions(unit.owner, unit.unitType).includes(buildingType);
+    },
+    unfinishedSites: (builderId) => unfinishedSitesForBuilder(world, accessor, state, builderId),
+    haulersForBuilder: deps.legacyReplay ? undefined : builderId => haulersForBuilder(world, builderId),
     unstartedFoundationCells: createFoundationClaimRules(world, accessor).unstartedFoundationCells,
   });
 

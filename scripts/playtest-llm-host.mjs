@@ -35,7 +35,9 @@ function beginPageExport(maxChars) {
   const bundle = window.__AOE2_TEST__.agent.getRecorderBundle();
   window.__AOE2_PLAYTEST_EXPORT__ = {
     // `JSON.stringify` omits own properties whose value is undefined; match it.
-    entries: Object.entries(bundle).filter(([, value]) => value !== undefined),
+    entries: Object.entries(bundle)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => [key, key === 'ticks' && Array.isArray(value) ? value.slice() : value]),
     keyIndex: 0,
     elementIndex: 0,
     maxChars,
@@ -61,6 +63,9 @@ function nextPageExportPiece() {
   while (state.elementIndex < value.length && chars < state.maxChars) {
     // An array hole / undefined element serializes as null, as in JSON.stringify.
     const text = JSON.stringify(value[state.elementIndex]) ?? 'null';
+    // Reading a tick can materialize its writable diff. Drop that reference
+    // in the cursor's own array now, even if more batches remain.
+    if (key === 'ticks') value[state.elementIndex] = null;
     parts.push(text);
     chars += text.length + 1;
     state.elementIndex += 1;

@@ -28,8 +28,7 @@
 // BOUND. Count (2) sees the terrain half's own array. A walk of the whole joined list that asks nothing of a cell (a
 // second copy of the list, a comparison of its objects with another list's) is seen by neither count. What a frame
 // WITH a tick does to the cells is reported, not held (tests/simulation/renderStateCellsStaySorted.test.ts holds the
-// render state's read on a tick). The Natural style's textured ground, the default; the voxel ground of the other
-// style rebuilds its chunks from the cells on a tick, never between. The counters are checked against reads whose
+// render state's read on a tick). The counters are checked against reads whose
 // number is known in tests/simulation/cellReadCounter.test.ts.
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -66,7 +65,6 @@ function drawFrames(bridge: SimulationBridge, readState: (state: RenderState) =>
     isActive: () => true,
     getPlacementPreviewState: () => null,
     getSelectionBoxState: () => null,
-    screenToWorldPosition: () => ({ x: 0, z: 0 }),
     centerCameraOnWorldPosition: () => undefined,
     present: (entities, displayTimeMs, overlays) => { renderer.present(entities, displayTimeMs, overlays); },
   });

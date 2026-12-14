@@ -30,7 +30,6 @@ function harness(initial: ProjectedEntityView[]) {
     isActive: () => true,
     getPlacementPreviewState: () => null,
     getSelectionBoxState: () => null,
-    screenToWorldPosition: () => ({ x: 0, z: 0 }),
     centerCameraOnWorldPosition: () => undefined,
     present: (entities) => { presented.push([...entities]); },
   });

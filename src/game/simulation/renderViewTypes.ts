@@ -2,7 +2,7 @@
 // file under the 500-LOC budget. These describe what the renderer is handed
 // each frame; they are derived presentation shapes, never persisted state.
 
-import type { ProjectedEntityView, UnitComponent } from './types';
+import type { ProjectedEntityView, SimulationDebugSnapshot, UnitComponent } from './types';
 
 // One unit death, as surfaced to the render layer (v0.1.129 death feedback).
 // Emitted at the sim's destroyUnitEntity chokepoint and fog-filtered per
@@ -61,3 +61,21 @@ export interface RenderState {
   entities: ProjectedEntityView[];
   frame: ProjectedFrameView | null;
 }
+
+// Only present when an inspector asks about a unit in the current projection.
+// The nine entries are ordered by y then x. A null entry reveals no terrain,
+// passability, or occupancy. The centre count excludes the inspected unit.
+export interface UnitTrafficSample {
+  id: number;
+  unitType: UnitComponent['unitType'];
+  attemptTicks: number | null;
+  cells: Array<{ x: number; y: number; passable: boolean; others: number } | null>;
+  target: { x: number; y: number } | null;
+}
+
+export interface DebugFocus {
+  unitId: number;
+  render: RenderState;
+}
+
+export type DebugSnapshotReader = (focus?: DebugFocus) => SimulationDebugSnapshot;

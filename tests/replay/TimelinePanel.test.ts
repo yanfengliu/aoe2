@@ -249,6 +249,28 @@ describe('Phase 3C - TimelinePanel', () => {
     }
   });
 
+  it('formats the generated source once, retains the exact title and leaves a still timeline untouched', () => {
+    const { controller, host, panel } = mountPanel();
+    const source = host.querySelector<HTMLElement>('[data-testid="timeline-source"]')!;
+    const label = 'aoe2-session-2026-11-11T12:34:56.011Z';
+    controller.enterReplay(bundle({ metadata: metadata({ sourceLabel: label }) }), 7);
+    expect(source.textContent).toMatch(/^Nov \d{1,2}, 2026.*:\d\d:\d\d$/);
+    expect(source.title).toBe(label);
+    expect(host.querySelector<HTMLElement>('[data-testid="timeline-clock"]')!.title).toBe(label);
+
+    const observer = new MutationObserver(() => {});
+    observer.observe(host, { subtree: true, attributes: true, childList: true, characterData: true });
+    for (let n = 0; n < 10; n++) panel.refresh();
+    expect(observer.takeRecords()).toHaveLength(0);
+    observer.disconnect();
+    for (const sourceLabel of ['aoe2-session-tournament', 'aoe2-session-2026-02-30T12:34:56.011Z', 'St. George']) {
+      controller.enterReplay(bundle({ metadata: metadata({ sourceLabel }) }), 12);
+      expect(source.textContent).toBe(sourceLabel);
+      expect(source.title).toBe(sourceLabel);
+    }
+    panel.dispose();
+  });
+
   it('stays hidden outside replay mode and renders replay ticks, marker pins, and hotspot pins after entry', () => {
     const { controller, host, panel } = mountPanel();
     const replayBundle = bundle({
@@ -286,6 +308,8 @@ describe('Phase 3C - TimelinePanel', () => {
 
     expect(controller.scrubTo).toHaveBeenLastCalledWith(42, { coalesce: true });
     expect(host.querySelector('[data-testid="timeline-tick"]')!.textContent).toBe('42 / 100');
+    expect(host.querySelector('[data-testid="timeline-clock"]')?.textContent).toBe('00:04 / 00:10');
+    expect(host.querySelector('[data-testid="timeline-range"]')?.getAttribute('aria-valuetext')).toContain('00:04');
 
     range.dispatchEvent(new Event('change', { bubbles: true }));
 

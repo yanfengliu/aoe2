@@ -25,13 +25,14 @@ export function collectDropOffBuildings(
   kind: EconomyResourceKind,
 ): DropOffBuildingView[] {
   const dropOffs: DropOffBuildingView[] = [];
+  const constructionStates = accessor.get(constructionStatesCodec);
   for (const id of activeWorld.query('position', 'building')) {
-    const position = activeWorld.getComponent<Position>(id, 'position');
     const building = activeWorld.getComponent<BuildingComponent>(id, 'building');
-    if (!position || !building || building.owner !== owner) continue;
-    const construction = accessor.get(constructionStatesCodec).get(id);
+    if (!building || building.owner !== owner || !canDropOffAt(building.buildingType, kind)) continue;
+    const construction = constructionStates.get(id);
     if (construction && !construction.isComplete) continue;
-    if (!canDropOffAt(building.buildingType, kind)) continue;
+    const position = activeWorld.getComponent<Position>(id, 'position');
+    if (!position) continue;
     const { width, height } = getBuildingFootprint(building.buildingType);
     dropOffs.push({ id, position, footprint: { width, height } });
   }

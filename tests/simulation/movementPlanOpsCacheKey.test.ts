@@ -9,15 +9,11 @@
 // (unit, building) shared one entry, and monk action range, drop-off range and
 // attack range are live collision sources. This is the test that kills it.
 //
-// Review C1: the search also reads the ASKING UNIT'S OWNER (a gate admits its
-// owner's units and nobody else's) and the key does not carry it. Monk
-// conversion flips the owner in place, so the bridge bumps the structural
-// revision at the flip; the last case pins that the bump is what stops the
-// replay. The bridge-level half — a converted villager beside its old side's
-// gate — is `convertedUnitGateReplan.test.ts`.
+// Conversion also changes gate access in place. The bridge case is in
+// convertedUnitGateReplan.test.ts. These checks cover churn without a revision.
 
 import { World, type Position } from 'civ-engine';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createMovementPlanOps } from '../../src/game/simulation/bridge/movementPlanOps';
 import type {
@@ -48,13 +44,17 @@ function makeWorld(): GameWorld {
 
 function opsFor(
   world: GameWorld,
-  revision: () => number,
+  revision: (() => number) | undefined,
   blocked: ReadonlySet<string> = new Set(),
+  onProbe?: () => void,
+  legacyReplay = false,
 ): ReturnType<typeof createMovementPlanOps> {
   // Mirrors isCellPassableForUnit: the open row is passable except where a
   // test blocks a cell, and the gate admits only the ASKING unit's owner.
   const isCellPassableForUnit = (unitId: number, x: number, y: number, w: GameWorld): boolean => {
+    onProbe?.();
     if (y !== 1 || x < 0 || x >= WIDTH) return false;
+    if (w.getComponent<UnitComponent>(unitId, 'unit')?.unitType === 'transport-ship') return false;
     if (blocked.has(`${String(x)},${String(y)}`)) return false;
     if (x === GATE.x && y === GATE.y) {
       return w.getComponent<UnitComponent>(unitId, 'unit')?.owner === 1;
@@ -69,6 +69,7 @@ function opsFor(
     isCellPassableForUnit,
     isCellPassableForWildlife: () => true,
     structuralRevision: revision,
+    legacyReplay,
   });
 }
 
@@ -86,6 +87,91 @@ function seed(world: GameWorld): { unit: number; resource: number; house: number
 }
 
 describe('the approach-plan cache key', () => {
+  it.each([false, true])('reconsiders a building after a ferry trip (legacy replay %s)', legacy => {
+    const world = makeWorld();
+    const { unit, house } = seed(world);
+    // A water gap at the gate seals the house off from our departure cell.
+    const blocked = new Set(['2,1']);
+    const probe = vi.fn();
+    let revision = 3;
+    const find = opsFor(world, () => revision, blocked, probe, legacy).findBuildingApproachPlan;
+    expect(find(unit, house)).toBeNull();
+    expect(probe).toHaveBeenCalled();
+    probe.mockClear();
+    for (let i = 0; i < 20; i++) expect(find(unit, house)).toBeNull();
+    expect(probe).not.toHaveBeenCalled();
+
+    // The boat changes the start cell without changing the topology. A
+    // reload here starts with a cold cache, which must agree with live play.
+    world.runMaintenance(() => world.setPosition(unit, { x: 3, y: 1 }));
+    const landed = opsFor(world, undefined, blocked).findBuildingApproachPlan(unit, house);
+    expect(landed?.destination).toEqual({ x: 3, y: 1 });
+    expect(find(unit, house)).toEqual(legacy ? null : landed);
+    revision++;
+    expect(find(unit, house)).toEqual(landed);
+  });
+
+  for (const kind of ['resource', 'building'] as const) {
+    function reader(ops: ReturnType<typeof opsFor>) {
+      return (id: number, target: number, world: GameWorld) => kind === 'resource'
+        ? ops.findResourceApproachPlan(id, target, world)
+        : ops.findBuildingApproachPlan(id, target, 1, world);
+    }
+
+    it(`protects the cached ${kind} route from a caller editing a returned plan`, () => {
+      const world = makeWorld();
+      const { unit, resource, house } = seed(world);
+      const target = kind === 'resource' ? resource : house;
+      const probe = vi.fn();
+      const find = reader(opsFor(world, () => 6, undefined, probe));
+      const fresh = reader(opsFor(world, undefined));
+      const first = find(unit, target, world);
+      expect(first).toEqual(fresh(unit, target, world));
+      expect(first?.nextStep).toEqual(GATE);
+      first!.nextStep.x = 5;
+      first!.destination.x = 0;
+      probe.mockClear();
+      expect(find(unit, target, world)).toEqual(fresh(unit, target, world));
+      expect(probe).not.toHaveBeenCalled();
+    });
+
+    it(`never mixes ${kind} routes between worlds, unit owners or generations`, () => {
+      const world = makeWorld();
+      const { unit, resource, house } = seed(world);
+      const target = kind === 'resource' ? resource : house;
+      const probe = vi.fn();
+      const find = reader(opsFor(world, () => 6, undefined, probe));
+      const fresh = reader(opsFor(world, undefined));
+      expect(find(unit, target, world)?.nextStep).toEqual(GATE);
+      probe.mockClear();
+      const foreign = makeWorld();
+      expect(seed(foreign).unit).toEqual(unit);
+      foreign.runMaintenance(() => foreign.setComponent(unit, 'unit', { owner: 2, unitType: 'villager' }));
+      expect(find(unit, target, foreign)).toBeNull();
+      expect(probe).toHaveBeenCalled();
+
+      // Changing owner, changing movement type, or reusing an id can all
+      // invalidate an answer even at the same origin and revision.
+      for (const [owner, unitType] of [[2, 'villager'], [1, 'villager'], [1, 'transport-ship']] as const) {
+        world.runMaintenance(() => world.setComponent(unit, 'unit', { owner, unitType }));
+        expect(find(unit, target, world)).toEqual(fresh(unit, target, world));
+      }
+      const before = world.getEntityGeneration(unit);
+      const replacement = world.runMaintenance(() => {
+        world.destroyEntity(unit);
+        const next = world.createEntity();
+        world.setPosition(next, UNIT_CELL);
+        world.addComponent(next, 'unit', { owner: 1, unitType: 'villager' });
+        return next;
+      });
+      expect(replacement).toBe(unit);
+      expect(world.getEntityGeneration(unit)).not.toBe(before);
+      probe.mockClear();
+      expect(find(replacement, target, world)?.nextStep).toEqual(GATE);
+      expect(probe).toHaveBeenCalled();
+    });
+  }
+
   it('replays exactly what a fresh search returns for the same state', () => {
     const world = makeWorld();
     const { unit, resource, house } = seed(world);
@@ -130,9 +216,7 @@ describe('the approach-plan cache key', () => {
   });
 
   it('stops replaying a route through a gate once the owner flip has bumped the revision', () => {
-    // The key does not carry the owner, so the flip itself is invisible to
-    // it; what the bridge does at the flip (`flipConvertedUnit`) is bump the
-    // structural revision, and that is what must make the replay stop.
+    // Match the revision bump done by flipConvertedUnit in the live bridge.
     const world = makeWorld();
     const { unit, resource } = seed(world);
     let revision = 7;
@@ -144,5 +228,118 @@ describe('the approach-plan cache key', () => {
     revision += 1;
     expect(ops.findResourceApproachPlan(unit, resource, world), 'an enemy of the gate walked through it')
       .toBeNull();
+  });
+});
+
+describe('the unit-range plan cache', () => {
+  const target = { x: 5, y: 1 };
+
+  it('reuses successes and failures until topology changes, without sharing a mutable answer', () => {
+    const world = makeWorld();
+    const { unit } = seed(world);
+    const blocked = new Set<string>();
+    let revision = 0;
+    const probe = vi.fn();
+    const find = opsFor(world, () => revision, blocked, probe).findUnitRangePlan;
+    const fresh = opsFor(world, undefined, blocked).findUnitRangePlan;
+    const expected = fresh(unit, target, 1);
+    const plan = find(unit, target, 1);
+    expect(plan).toEqual(expected);
+    expect(plan?.nextStep).toEqual(GATE);
+    expect(probe).toHaveBeenCalled();
+    plan!.nextStep.y = 0;
+    plan!.destination.x = 0;
+    probe.mockClear();
+    for (let repeat = 0; repeat < 12; repeat += 1) {
+      const replay = find(unit, { ...target }, 1, world);
+      expect(replay).toEqual(expected);
+      replay!.nextStep.x = 5;
+      replay!.destination.y = 0;
+    }
+    expect(probe).not.toHaveBeenCalled();
+
+    blocked.add('3,1');
+    revision += 1;
+    expect(find(unit, target, 1)).toBeNull();
+    expect(probe).toHaveBeenCalled();
+    probe.mockClear();
+    expect(find(unit, target, 1)).toEqual(fresh(unit, target, 1));
+    expect(probe).not.toHaveBeenCalled();
+    blocked.clear();
+    revision += 1;
+    expect(find(unit, target, 1)).toEqual(expected);
+    expect(probe).toHaveBeenCalled();
+  });
+
+  it('matches a fresh search as either endpoint moves or range changes', () => {
+    const world = makeWorld();
+    const { unit } = seed(world);
+    const find = opsFor(world, () => 1).findUnitRangePlan;
+    const fresh = opsFor(world, undefined).findUnitRangePlan;
+    const check = (cell: Position, range: number): void => {
+      const expected = fresh(unit, cell, range);
+      expect(find(unit, cell, range)).toEqual(expected);
+      expect(find(unit, cell, range)).toEqual(expected);
+    };
+    check(target, 1);
+    check(target, 2);
+    check({ x: 4, y: 1 }, 1);
+    check({ x: 5, y: 0 }, 1);
+    world.runMaintenance(() => world.setPosition(unit, GATE));
+    check(target, 1);
+    world.runMaintenance(() => world.setPosition(unit, { x: 4, y: 1 }));
+    check(target, 1);
+    const atGoal = find(unit, target, 1);
+    expect(atGoal?.nextStep).toBe(atGoal?.destination);
+  });
+
+  it('checks owner, movement type and recycled id even without a revision bump', () => {
+    const world = makeWorld();
+    const { unit } = seed(world);
+    const probe = vi.fn();
+    const find = opsFor(world, () => 1, undefined, probe).findUnitRangePlan;
+    const fresh = opsFor(world, undefined).findUnitRangePlan;
+    const initial = find(unit, target, 1);
+    expect(initial?.nextStep).toEqual(GATE);
+    world.runMaintenance(() => world.setComponent(unit, 'unit', { owner: 2, unitType: 'villager' }));
+    expect(find(unit, target, 1)).toEqual(fresh(unit, target, 1));
+    world.runMaintenance(() => world.setComponent(unit, 'unit', { owner: 1, unitType: 'transport-ship' }));
+    expect(find(unit, target, 1)).toEqual(fresh(unit, target, 1));
+
+    const generation = world.getEntityGeneration(unit);
+    const replacement = world.runMaintenance(() => {
+      world.destroyEntity(unit);
+      const id = world.createEntity();
+      world.setPosition(id, UNIT_CELL);
+      world.addComponent(id, 'unit', { owner: 1, unitType: 'villager' });
+      return id;
+    });
+    expect(replacement).toBe(unit);
+    expect(world.getEntityGeneration(unit)).not.toBe(generation);
+    probe.mockClear();
+    expect(find(replacement, target, 1)).toEqual(initial);
+    expect(probe).toHaveBeenCalled();
+  });
+
+  it('never reuses results across worlds or without a revision source', () => {
+    const world = makeWorld();
+    const { unit } = seed(world);
+    const foreign = makeWorld();
+    expect(seed(foreign).unit).toBe(unit);
+    const probe = vi.fn();
+    const find = opsFor(world, () => 1, undefined, probe).findUnitRangePlan;
+    const uncached = opsFor(world, undefined, undefined, probe).findUnitRangePlan;
+    const expected = find(unit, target, 1);
+    for (let repeat = 0; repeat < 2; repeat += 1) {
+      probe.mockClear();
+      expect(find(unit, target, 1, foreign)).toEqual(expected);
+      expect(probe).toHaveBeenCalled();
+      probe.mockClear();
+      expect(uncached(unit, target, 1)).toEqual(expected);
+      expect(probe).toHaveBeenCalled();
+    }
+    probe.mockClear();
+    expect(find(unit, target, 1)).toEqual(expected);
+    expect(probe).not.toHaveBeenCalled();
   });
 });

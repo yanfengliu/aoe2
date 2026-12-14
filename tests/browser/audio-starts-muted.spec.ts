@@ -28,12 +28,23 @@ test('a fresh page starts muted, and the speaker toggle turns the sound on for g
   expect(await storedChoice(page), 'a fresh profile already held a choice').toBeNull();
   await expect(toggle, 'a player who never chose starts with the sound on').toHaveAttribute('title', SOUND_OFF);
 
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.focus();
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveCSS('outline-width', '2px');
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
   await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(toggle).toHaveAttribute('title', SOUND_ON);
   expect(await storedChoice(page), 'turning the sound on was not remembered').toBe('0');
 
   await page.reload();
   await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(toggle, 'the sound the player turned on was off again after a reload').toHaveAttribute('title', SOUND_ON);
   expect(await storedChoice(page)).toBe('0');
 });

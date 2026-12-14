@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex integration owner
 Created: 2026-10-18
-Updated: 2026-11-04
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -28,6 +28,8 @@ Retain the allocator's ID/theme and existing integration ownership. Import no im
 - Leave implementation and release follow-up with the existing owner.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** The owner requested 3d-maker art in work 156. Its new geometry, regional sets and credits are built directly on main. No historical refined-building branch was imported. The disposition of that earlier candidate remains separate.
 
 Active and unmerged. The refined-art implementation remains unmerged with its existing owner. No implementation, gate result or release is promoted here. This scoped documentation landing grants no art, UI or game acceptance.
 

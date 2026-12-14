@@ -1,7 +1,7 @@
 // The per-tick body of a villager repairing a MECHANICAL unit (spec §8.1,
 // v0.3.107) — the sibling of `builderWorkStep`, for a target that can move.
 // Pursue to melee range like an attacker, then restore HP at the target's
-// own training rate; the cost was already charged when the order was given.
+// own training rate, paying for the hit points restored each tick.
 
 import type { Position } from 'civ-engine';
 
@@ -30,6 +30,7 @@ export function runRepairUnitStep(deps: {
   isUnitAtTarget: (id: number, target: Position, activeWorld: GameWorld) => boolean;
   moveUnitOneSubgridStep: (id: number, target: Position, activeWorld?: GameWorld) => void;
   clearUnitCommand: (id: number) => void;
+  markRender: () => void;
 }): void {
   const {
     world, accessor, id, command,
@@ -90,6 +91,7 @@ export function runRepairUnitStep(deps: {
   accessor.markDirty(repairAccrualCodec);
   combat.currentHp = Math.min(combat.maxHp, combat.currentHp + deltaHp);
   accessor.markDirty(combatStatesCodec);
+  deps.markRender();
   if (combat.currentHp >= combat.maxHp) {
     clearRepairAccrual(accessor.get(repairAccrualCodec), targetId);
     clearUnitCommand(id);

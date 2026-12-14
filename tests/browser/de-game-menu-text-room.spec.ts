@@ -5,14 +5,14 @@
 // arithmetic (one fixed width, every height set in pixels) and a caption or a
 // settings state too long for its row is cut with an ellipsis and takes no room.
 // These cases print and assert the room the REAL texts have left in their rows,
-// step both settings rows through every real state with real clicks to show
+// step the settings row through every real state with real clicks to show
 // that neither the row nor the panel changes shape, and then write texts four
 // times as long as the longest real ones and require that nothing moved.
 //
 // The captions and the long texts are held at each of the three window sizes.
 // The states are stepped at ONE (1280x720), in a case of their own, and that
 // case then proves why one is enough: it makes the window each of the other
-// two sizes and requires the panel, both settings rows, their name boxes and
+// two sizes and requires the panel, the settings row, their name boxes and
 // their state boxes to be the widths they were, so a state has the same room
 // at every size. Until v0.3.283 the states were stepped at all three, nine
 // real clicks a size, each redrawing the world behind the menu: at 1920x1080
@@ -31,7 +31,6 @@
 import { expect, test } from '@playwright/test';
 
 import {
-  ART_STYLE_LABELS,
   MENU_ACTIONS,
   MENU_SETTINGS,
   MENU_SIZES,
@@ -74,9 +73,8 @@ test.describe('the in-match menu holds its shape whatever its rows say', () => {
       console.log(`[menu-room] ${size.width}x${size.height} the tightest caption, "${tightest.name}": ${tightest.textWidth.toFixed(1)}px `
         + `of text with ${tightest.room.toFixed(1)}px (${Math.round((tightest.room / tightest.textWidth) * 100)}%) to spare in its row`);
 
-      // The menu the long texts are measured against, its last settings row in
-      // view (at 800x600 that takes a turn of the wheel). The real states of
-      // the two settings rows are stepped in the case after these.
+      // Measure the baseline with the debug row in view. A separate case
+      // steps through the real debug states.
       await wheelToRow(page, MENU_SETTINGS.at(-1)!.hook);
       const settled = await readMenu(page);
 
@@ -84,7 +82,7 @@ test.describe('the in-match menu holds its shape whatever its rows say', () => {
       // action and a state on every settings row, whose names stay the real
       // ones here (long names come after). Nothing may move.
       const longestCaption = MENU_ACTIONS.map((action) => action.caption).reduce((a, b) => (b.length > a.length ? b : a));
-      const longestState = [...DEBUG_OVERLAY_CYCLE, ...ART_STYLE_LABELS].reduce((a, b) => (b.length > a.length ? b : a));
+      const longestState = [...DEBUG_OVERLAY_CYCLE].reduce((a, b) => (b.length > a.length ? b : a));
       const stressCaption = `${longestCaption} `.repeat(4).trim();
       const stressState = Array.from({ length: 4 }, () => longestState).join('-');
       await page.evaluate(({ caption, state }) => {
@@ -170,11 +168,11 @@ test.describe('the in-match menu holds its shape whatever its rows say', () => {
     });
   }
 
-  // Every real state of both settings rows, stepped by real clicks on the
+  // Every real state of the settings row, stepped by real clicks on the
   // row's name: the state fits with room to spare, the name stays whole, and
   // neither the row nor the panel changes shape as the state does. Stepped at
   // one size; the last block holds the reason one size is enough.
-  test(`every real state of both settings rows fits its row, at ${STATES_SIZE.width}x${STATES_SIZE.height} and so at every size`, async ({ page }) => {
+  test(`every real state of the settings row fits its row, at ${STATES_SIZE.width}x${STATES_SIZE.height} and so at every size`, async ({ page }) => {
     const size = STATES_SIZE;
     await openMenu(page, size);
     await wheelToRow(page, MENU_SETTINGS.at(-1)!.hook);
@@ -204,7 +202,6 @@ test.describe('the in-match menu holds its shape whatever its rows say', () => {
       }
     };
     await stepThrough(MENU_SETTINGS[0], DEBUG_OVERLAY_CYCLE);
-    await stepThrough(MENU_SETTINGS[1], ART_STYLE_LABELS);
     console.log(`[menu-room] ${size.width}x${size.height} the tightest state, "${tightestState.name}": ${tightestState.textWidth.toFixed(1)}px `
       + `of text with ${tightestState.room.toFixed(1)}px (${Math.round((tightestState.room / tightestState.textWidth) * 100)}%) to spare in its row`);
 
@@ -236,8 +233,7 @@ test.describe('the in-match menu holds its shape whatever its rows say', () => {
           .toBeLessThanOrEqual(0.01);
       }
     }
-    console.log(`[menu-room] the panel (${here['the panel']!.toFixed(1)}px), both settings rows (${here[`${MENU_SETTINGS[0].hook}'s row`]!.toFixed(1)}px) and `
-      + `their state boxes (${here[`${MENU_SETTINGS[0].hook}'s state box`]!}px, ${here[`${MENU_SETTINGS[1].hook}'s state box`]!}px) are the same width at `
+    console.log(`[menu-room] the panel and the Debug overlay row keep the same widths at `
       + `${MENU_SIZES.map((each) => `${each.width}x${each.height}`).join(', ')}`);
   });
 });

@@ -25,6 +25,7 @@ export interface ReplayContext {
   world: GameWorld;
   bridge: SimulationBridge;
   commandsByTick: Map<number, RecordedCommand<GameCommands>[]>;
+  advance(world: GameWorld): void;
   // replay-fog-owner iter-1 (Claude LOW perf): owners never join or
   // leave a recorded session, so candidates are computed ONCE per
   // enterReplay — the panel re-renders every playback tick and must not

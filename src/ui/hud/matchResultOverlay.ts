@@ -1,10 +1,12 @@
 import type { MatchState } from '../../game/simulation/types';
+import { ownerTint } from '../../game/simulation/playerColors';
+import { tintToCss } from './minimapLayers';
 import { escapeHtml } from '../utils/escapeHtml';
 import {
   formatOutcomeHeadline,
-  formatOutcomeSentence,
   formatPlayerLabel,
-  formatWinConditionLabel,
+  resultCondition,
+  resultSummary,
   isFinished,
   resolveMatchWinner,
 } from './matchOutcomeText';
@@ -23,7 +25,7 @@ import {
 //
 // The trap `.hud-halt-notice` already paid for applies here too: an author
 // `display: grid` outranks the user agent's `[hidden] { display: none }`, so
-// the compound `.hud-match-result[hidden] { display: none }` in hudChrome.css
+// the compound `.hud-match-result[hidden] { display: none }` in hudResult.css
 // is what keeps this off every frame of a LIVE match.
 
 function scoreRows(matchState: MatchState, humanPlayerId: number, winners: readonly number[]): string {
@@ -35,23 +37,27 @@ function scoreRows(matchState: MatchState, humanPlayerId: number, winners: reado
     .map(([owner, score]) => {
       const id = Number(owner);
       const won = winners.includes(id) ? ' data-match-result-winner="true"' : '';
-      return `<div class="hud-match-result__score" data-hud="match-result-score"${won}>`
+      const flag = tintToCss(ownerTint({ human: 0x6eb8ff, enemy: 0xff8069 }, id));
+      return `<div class="hud-match-result__score" data-hud="match-result-score"${won} style="--flag:${flag}">`
         + `<span>${escapeHtml(formatPlayerLabel(id, humanPlayerId))}</span>`
-        + `<span>${String(score)}</span></div>`;
+        + `<span>${escapeHtml(String(score))}</span></div>`;
     })
     .join('');
   return `<div class="hud-match-result__scores">${rows}</div>`;
 }
 
 /** The overlay's markup for a finished match; the empty string while one runs. */
-export function renderMatchResult(matchState: MatchState, humanPlayerId: number): string {
+export function renderMatchResult(matchState: MatchState, humanPlayerId: number, replay = false): string {
   const { outcome } = matchState;
   if (!isFinished(outcome)) {
     return '';
   }
   const winner = resolveMatchWinner(matchState, humanPlayerId);
-  const condition = formatWinConditionLabel(matchState.winCondition, outcome);
-  const summary = matchState.summary.trim();
+  const condition = resultCondition(matchState);
+  const summary = resultSummary(matchState);
+  const hint = replay
+    ? 'Press Esc to exit the replay.'
+    : 'Press Esc to open the menu.';
   return `
       <div class="hud-match-result__panel">
         <div
@@ -59,16 +65,15 @@ export function renderMatchResult(matchState: MatchState, humanPlayerId: number)
           data-hud="match-result-outcome"
           data-match-outcome="${outcome}"
         >${escapeHtml(formatOutcomeHeadline(outcome))}</div>
-        <div class="hud-match-result__sentence">${escapeHtml(formatOutcomeSentence(outcome))}</div>
         ${condition
     ? `<div class="hud-match-result__condition" data-hud="match-result-condition">${escapeHtml(condition)}</div>`
     : ''}
+        <div class="hud-match-result__winner" data-hud="match-result-winner">${escapeHtml(winner?.line ?? '')}</div>
         ${summary
     ? `<div class="hud-match-result__summary" data-hud="match-result-summary">${escapeHtml(summary)}</div>`
     : ''}
-        <div class="hud-match-result__winner" data-hud="match-result-winner">${escapeHtml(winner?.line ?? '')}</div>
         ${scoreRows(matchState, humanPlayerId, winner?.owners ?? [])}
-        <div class="hud-match-result__hint">Press Esc for the menu to restart or quit.</div>
+        <div class="hud-match-result__hint">${hint}</div>
         <button
           type="button"
           class="hud-match-result__action"
@@ -79,8 +84,9 @@ export function renderMatchResult(matchState: MatchState, humanPlayerId: number)
 
 export interface MatchResultOverlay {
   /** Called every frame; renders once per distinct result and no more. */
-  update(matchState: MatchState): void;
-  /** The element, for tests; null when there was no host to mount into. */
+  update(matchState: MatchState, replay?: boolean): void;
+  dismiss(): void;
+  /** The element is null when there was no host to mount into. */
   element(): HTMLElement | null;
   destroy(): void;
 }
@@ -90,7 +96,7 @@ export function createMatchResultOverlay(
   humanPlayerId: number,
 ): MatchResultOverlay {
   if (!host) {
-    return { update: () => {}, element: () => null, destroy: () => {} };
+    return { update: () => {}, dismiss: () => {}, element: () => null, destroy: () => {} };
   }
 
   const root = host.ownerDocument.createElement('div');
@@ -107,18 +113,21 @@ export function createMatchResultOverlay(
   let renderedKey: string | null = null;
   let dismissed = false;
 
+  const dismiss = (): void => {
+    if (root.hidden) return;
+    dismissed = true;
+    root.hidden = true;
+  };
+
   // Delegated once, so re-rendering the panel cannot leak listeners or lose
   // the binding.
   const onClick = (event: MouseEvent): void => {
     const target = event.target as HTMLElement | null;
-    if (target?.closest('[data-hud="match-result-dismiss"]')) {
-      dismissed = true;
-      root.hidden = true;
-    }
+    if (target?.closest('[data-hud="match-result-dismiss"]')) dismiss();
   };
   root.addEventListener('click', onClick);
 
-  function update(matchState: MatchState): void {
+  function update(matchState: MatchState, replay = false): void {
     if (!isFinished(matchState.outcome)) {
       // A new match (restart, load, quit-to-title) resets the surface, so the
       // next result announces itself even if the last one was dismissed.
@@ -129,11 +138,12 @@ export function createMatchResultOverlay(
       if (root.firstChild) root.replaceChildren();
       return;
     }
-    const key = `${matchState.outcome}|${String(matchState.winCondition)}|${matchState.summary}`;
+    const { outcome, winCondition, scores, summary } = matchState;
+    const key = JSON.stringify([replay, outcome, winCondition, summary, scores]);
     if (key !== renderedKey) {
       renderedKey = key;
       dismissed = false;
-      root.innerHTML = renderMatchResult(matchState, humanPlayerId);
+      root.innerHTML = renderMatchResult(matchState, humanPlayerId, replay);
       root.hidden = false;
       root
         .querySelector<HTMLButtonElement>('[data-hud="match-result-dismiss"]')
@@ -144,7 +154,7 @@ export function createMatchResultOverlay(
   }
 
   return {
-    update,
+    update, dismiss,
     element: () => root,
     destroy: () => {
       root.removeEventListener('click', onClick);

@@ -8,6 +8,7 @@ import { MAX_ACTIVE_INSTANCE_ANIMATIONS_V1 } from 'voxel/core';
 import { DensePaletteChunk, meshVisibleFaces } from 'voxel/meshing';
 
 import { resolveShadowLevels } from './aoeVoxelCastShadows';
+import { LAND_FACET_KEY, landFacetGeometry } from './aoeVoxelTerrainFacets';
 import {
   compareParts,
   matrixForPart,
@@ -15,20 +16,18 @@ import {
   type VoxelSurface,
 } from './aoeVoxelRecipeTypes';
 import {
+  SHADOW_OPACITY,
   SHADOW_WEDGE_GEOMETRY_KEY,
   shadowWedgeGeometry,
 } from './aoeVoxelShadowWedge';
-import { TERRAIN_MATERIAL_KEY } from './aoeVoxelTerrain';
 
 export const CUBE_GEOMETRY_KEY = 'aoe2:geometry:centered-cube';
 
-// The shadow lane draws triangles, because a caster's silhouette is a polygon
-// and a box instance can only ever be a parallelogram. Every other lane draws
-// the cube.
+// Match each part to a cube, terrain facet or projected shadow.
 const GEOMETRY_KEYS = {
   matte: CUBE_GEOMETRY_KEY,
+  facet: LAND_FACET_KEY,
   metal: CUBE_GEOMETRY_KEY,
-  water: CUBE_GEOMETRY_KEY,
   shadow: SHADOW_WEDGE_GEOMETRY_KEY,
   memory: CUBE_GEOMETRY_KEY,
   ui: CUBE_GEOMETRY_KEY,
@@ -36,8 +35,8 @@ const GEOMETRY_KEYS = {
 
 const MATERIAL_KEYS = {
   matte: 'aoe2:material:matte',
+  facet: 'aoe2:material:matte',
   metal: 'aoe2:material:metal',
-  water: 'aoe2:material:water',
   shadow: 'aoe2:material:shadow',
   memory: 'aoe2:material:memory',
   ui: 'aoe2:material:ui',
@@ -45,8 +44,8 @@ const MATERIAL_KEYS = {
 
 const SURFACES = [
   'matte',
+  'facet',
   'metal',
-  'water',
   'shadow',
   'memory',
   'ui',
@@ -74,14 +73,12 @@ function material(
 }
 
 const MATERIALS: readonly MaterialResourceV1[] = [
-  material(TERRAIN_MATERIAL_KEY, { vertexColors: true }),
   material(MATERIAL_KEYS.matte),
   material(MATERIAL_KEYS.metal, { shading: 'standard', roughness: 0.48, metalness: 0.5 }),
-  material(MATERIAL_KEYS.water, { shading: 'standard', roughness: 0.18, metalness: 0.06 }),
   material(MATERIAL_KEYS.shadow, {
     shading: 'unlit',
     transparent: true,
-    opacity: 0.22,
+    opacity: SHADOW_OPACITY,
     doubleSided: true,
   }),
   material(MATERIAL_KEYS.memory, {
@@ -121,20 +118,21 @@ function centeredCubeGeometry(): GeometryResourceV1 {
 }
 
 const CUBE_GEOMETRY = centeredCubeGeometry();
+const LAND_FACET_GEOMETRY = landFacetGeometry();
 
 function copyMaterial(resource: MaterialResourceV1): MaterialResourceV1 {
   return { ...resource, color: { ...resource.color } };
 }
 
-function copyGeometry(): GeometryResourceV1 {
+function copyGeometry(source: GeometryResourceV1): GeometryResourceV1 {
   return {
-    ...CUBE_GEOMETRY,
-    positions: CUBE_GEOMETRY.positions.slice(),
-    normals: CUBE_GEOMETRY.normals.slice(),
-    indices: CUBE_GEOMETRY.indices.slice() as Uint16Array | Uint32Array,
-    groups: CUBE_GEOMETRY.groups.map((group) => ({ ...group })),
-    bounds: { min: { ...CUBE_GEOMETRY.bounds.min }, max: { ...CUBE_GEOMETRY.bounds.max } },
-    pivot: { ...CUBE_GEOMETRY.pivot },
+    ...source,
+    positions: source.positions.slice(),
+    normals: source.normals.slice(),
+    indices: source.indices.slice() as Uint16Array | Uint32Array,
+    groups: source.groups.map((group) => ({ ...group })),
+    bounds: { min: { ...source.bounds.min }, max: { ...source.bounds.max } },
+    pivot: { ...source.pivot },
   };
 }
 
@@ -142,27 +140,42 @@ export function copyAoeVoxelResources(): readonly (
   | MaterialResourceV1
   | GeometryResourceV1
 )[] {
-  return [...MATERIALS.map(copyMaterial), copyGeometry(), shadowWedgeGeometry()];
+  return [
+    ...MATERIALS.map(copyMaterial),
+    copyGeometry(CUBE_GEOMETRY),
+    shadowWedgeGeometry(),
+    copyGeometry(LAND_FACET_GEOMETRY),
+  ];
 }
 
 function packedAnimation(parts: readonly VoxelPart[]): InstanceTransformAnimationV1 | undefined {
   if (!parts.some((part) => part.animation !== undefined)) return undefined;
+  const periodsMs = new Float32Array(parts.length);
+  const phasesRadians = new Float32Array(parts.length);
+  const translationAmplitudes = new Float32Array(parts.length * 3);
+  const rotationAmplitudesRadians = new Float32Array(parts.length * 3);
+  const scaleAmplitudes = new Float32Array(parts.length * 3);
+  // Write into the final arrays once. Unanimated slots already contain zeroes.
+  for (let i = 0; i < parts.length; i += 1) {
+    const animation = parts[i]!.animation;
+    if (!animation) continue;
+    periodsMs[i] = animation.periodMs;
+    phasesRadians[i] = animation.phaseRadians;
+    const at = i * 3;
+    const { translationAmplitude, rotationAmplitude, scaleAmplitude } = animation;
+    translationAmplitudes[at] = translationAmplitude.x;
+    translationAmplitudes[at + 1] = translationAmplitude.y;
+    translationAmplitudes[at + 2] = translationAmplitude.z;
+    rotationAmplitudesRadians[at] = rotationAmplitude.x;
+    rotationAmplitudesRadians[at + 1] = rotationAmplitude.y;
+    rotationAmplitudesRadians[at + 2] = rotationAmplitude.z;
+    scaleAmplitudes[at] = scaleAmplitude.x;
+    scaleAmplitudes[at + 1] = scaleAmplitude.y;
+    scaleAmplitudes[at + 2] = scaleAmplitude.z;
+  }
   return {
     schemaVersion: 'voxel.instance-transform-animation/1',
-    periodsMs: new Float32Array(parts.map((part) => part.animation?.periodMs ?? 0)),
-    phasesRadians: new Float32Array(parts.map((part) => part.animation?.phaseRadians ?? 0)),
-    translationAmplitudes: new Float32Array(parts.flatMap((part) => {
-      const value = part.animation?.translationAmplitude;
-      return value ? [value.x, value.y, value.z] : [0, 0, 0];
-    })),
-    rotationAmplitudesRadians: new Float32Array(parts.flatMap((part) => {
-      const value = part.animation?.rotationAmplitude;
-      return value ? [value.x, value.y, value.z] : [0, 0, 0];
-    })),
-    scaleAmplitudes: new Float32Array(parts.flatMap((part) => {
-      const value = part.animation?.scaleAmplitude;
-      return value ? [value.x, value.y, value.z] : [0, 0, 0];
-    })),
+    periodsMs, phasesRadians, translationAmplitudes, rotationAmplitudesRadians, scaleAmplitudes,
   };
 }
 
@@ -170,9 +183,9 @@ function identityOf(part: VoxelPart): string {
   return part.key.slice(0, part.key.lastIndexOf(':'));
 }
 
-/** Whether a part can take an engine-side animation at all: the lit opaque lanes carry it, the others never do. */
+/** Whether a part can take an engine-side animation at all: land scatter, transparencies and overlays stay static. */
 export function animatableSurface(surface: VoxelSurface): boolean {
-  return surface === 'matte' || surface === 'metal' || surface === 'water';
+  return surface === 'matte' || surface === 'metal';
 }
 
 /** The parts whose animation the engine runs this frame: every animatable one while the budget holds, otherwise
@@ -204,13 +217,25 @@ export function makeInstanceBatch(
   animated: boolean,
   parts: readonly VoxelPart[],
   revision: number,
+  previous?: { readonly parts: readonly VoxelPart[]; readonly matrices: Float32Array },
 ): InstanceBatchV1 {
   const matrices = new Float32Array(parts.length * 16);
   const colors = new Uint8Array(parts.length * 4);
   const instanceKeys: string[] = new Array<string>(parts.length);
+  let from = 0;
   for (let index = 0; index < parts.length; index += 1) {
     const part = parts[index]!;
-    matrices.set(matrixForPart(part), index * 16);
+    // The retained lanes keep surviving keys in order. Skip removals, then use the previous packed pose
+    // only for the exact same immutable part. The tail of newly added keys is always posed afresh.
+    if (previous) {
+      while (from < previous.parts.length && previous.parts[from]!.key !== part.key) from += 1;
+    }
+    if (previous && previous.parts[from] === part) {
+      for (let i = 0; i < 16; i += 1) matrices[index * 16 + i] = previous.matrices[from * 16 + i]!;
+      from += 1;
+    } else {
+      matrices.set(matrixForPart(part), index * 16);
+    }
     const tint = part.tint;
     colors[index * 4] = (tint >>> 16) & 0xff;
     colors[index * 4 + 1] = (tint >>> 8) & 0xff;

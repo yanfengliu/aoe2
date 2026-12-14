@@ -74,7 +74,10 @@ async function findRaid(page: import('@playwright/test').Page): Promise<number |
   return page.evaluate(() => {
     const api = window.__AOE2_TEST__!;
     for (let step = 0; step < 360; step += 1) {
-      api.advanceTicks(10, 100);
+      const tally = api.advanceTicks(10, 100);
+      if (tally.ticksAdvanced !== 10) {
+        throw new Error(`Raid clock advanced ${tally.ticksAdvanced}/10 ticks (${tally.refusedBecause ?? 'incomplete step'})`);
+      }
       const hurt = api.getRenderState().entities.some(
         (entity) => entity.owner === 1
           && entity.entityType === 'villager'
@@ -186,10 +189,16 @@ test('the first raid after loading an earlier save is announced again', async ({
   await page.locator('[data-hud="load-confirm"]').click();
   await expect(page.locator('[data-hud="load-panel"]')).toBeHidden();
   await page.evaluate(() => window.__AOE2_TEST__!.setPaused(true));
+  // The newly loaded world is still held by the menu. The test clock
+  // can lift its own pause only. Dismiss the menu like the player.
+  await expect(page.locator('[data-hud="game-menu"]')).toBeVisible();
+  await page.locator('[data-hud="menu-resume"]').click();
+  await expect(page.locator('[data-hud="game-menu"]')).toBeHidden();
   const loadedTick = await page.evaluate(() => window.__AOE2_TEST__!.getHudState().tick);
   expect(loadedTick, 'the load did not go back to the tick-100 save').toBeLessThan(200);
   await settleFrames(page);
   expect(await countAlertPixels(page), "the old world's mark survived the load").toBe(0);
+  expect(await page.locator(ALERT_TOAST).count(), "the old world's warning survived the load").toBe(0);
 
   await orderBootMapRaid(page);
   const raidTick = await findRaid(page);

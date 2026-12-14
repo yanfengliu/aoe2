@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import type { EconomyState, PlayerResources, SelectionState } from '../../src/game/simulation/types';
+import type { EconomyState, PlayerResources, RenderState, SelectionState } from '../../src/game/simulation/types';
 import { createSelectionPanel, type SelectionPanelDeps } from '../../src/ui/hud/selectionPanel';
 
 // Work 146 M2: Definitive Edition's group panel, mounted as the HUD mounts it
@@ -50,12 +50,13 @@ function group(ids: number[], overrides: Partial<SelectionState> = {}): Selectio
   };
 }
 
-function mount(hp: Map<number, number> = new Map()) {
+function mount(hp: Map<number, number> = new Map(), getRenderState?: () => RenderState) {
   const host = document.createElement('div');
   document.body.append(host);
   const keepSelected = vi.fn();
   const deps: SelectionPanelDeps = {
     getEconomyState: () => ECONOMY,
+    getRenderState,
     issueAction: vi.fn(() => true),
     setSelectionStance: vi.fn(() => true),
     setSelectionFormation: vi.fn(() => true),
@@ -96,6 +97,73 @@ describe('the group panel (work 146 M2)', () => {
     expect(iconOf(host, 12).getAttribute('aria-label')).toBe('Villager, 10 of 25 hit points');
   });
 
+  it('matches individual and group portraits to the worker while keeping one command type', () => {
+    const { host, panel } = mount();
+    panel.update(group([13, 11, 12]), RESOURCES);
+    const portrait = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-portrait="villager"]')!;
+    const faces = [11, 12, 13].map(id => portrait(iconOf(host, id)));
+    expect(faces.map(face => face.dataset.appearance)).toEqual(['villager', 'farmer', 'matron']);
+    expect(new Set(faces.map(face => face.style.backgroundPosition)).size).toBe(3);
+    for (const id of [11, 12, 13]) {
+      panel.update(group([id], { selectedEntityType: 'villager' }), RESOURCES);
+      expect(portrait(host).style.backgroundPosition).toBe(faces[id - 11].style.backgroundPosition);
+    }
+    // A visible unit can be missing from the inspecting player's economy.
+    panel.update(group([16], { selectedEntityType: 'villager', owner: 2 }), RESOURCES);
+    expect(portrait(host).dataset.appearance).toBe('matron');
+  });
+
+  it('uses the selected owner for a foreign worker, building and neutral sheep without changing tile order', () => {
+    const { host, panel } = mount();
+    const key = () => host.querySelector<HTMLElement>('[data-portrait-owner]')?.dataset.portraitOwner;
+    for (const owner of [1, 2, 8]) {
+      panel.update(group([16], { owner, selectedEntityType: 'villager' }), RESOURCES);
+      expect(key()).toBe(String(owner));
+      expect(host.querySelector('[data-portrait]')?.getAttribute('data-appearance')).toBe('matron');
+    }
+    panel.update(group([42], { owner: 3, selectedKind: 'building', selectedEntityType: 'town-center' }), RESOURCES);
+    expect(key()).toBe('3');
+    panel.update(group([40], { owner: null, selectedKind: 'resource', selectedEntityType: 'sheep' }), RESOURCES);
+    expect(key()).toBe('0');
+    panel.update(group([13, 11], { owner: 1 }), RESOURCES);
+    expect(key()).toBe('1');
+  });
+
+  for (const changedId of [11, 12]) {
+    it(`updates the converted member ${changedId} and drops its paint out of sight`, () => {
+      const others = changedId === 11 ? 12 : 11;
+      const view = (owner: number, hidden = false) => ({
+        tick: 1, frame: null,
+        entities: [11, 12].map(id => ({
+          id, kind: 'unit', entityType: 'villager', owner: id === changedId ? owner : 1,
+          isMemory: hidden && id === changedId,
+        })),
+      }) as RenderState;
+      let visible = view(1);
+      const { host, panel, keepSelected } = mount(new Map(), () => visible);
+      const selected = group([11, 12], { owner: 1, selectedEntityType: 'villager' });
+      const ownerOf = (id: number) => iconOf(host, id).dataset.portraitOwner;
+      panel.update(selected, RESOURCES);
+      expect(ownerOf(changedId)).toBe('1');
+      const kept = iconOf(host, others);
+      visible = view(2);
+      panel.update({ ...selected, owner: changedId === 11 ? 2 : 1 }, RESOURCES);
+      expect(ownerOf(changedId)).toBe('2');
+      expect(ownerOf(others)).toBe('1');
+      if (changedId === 12) expect(iconOf(host, others)).toBe(kept);
+      expect(host.dataset.portraitOwner).toBeUndefined();
+      visible = view(2, true);
+      panel.update({ ...selected, owner: changedId === 11 ? 2 : 1 }, RESOURCES);
+      expect(ownerOf(changedId)).toBe('unknown');
+      expect(ownerOf(others)).toBe('1');
+      visible = view(3);
+      panel.update({ ...selected, owner: changedId === 11 ? 3 : 1 }, RESOURCES);
+      expect(ownerOf(changedId)).toBe('3');
+      click(iconOf(host, others));
+      expect(keepSelected).toHaveBeenLastCalledWith([others]);
+    });
+  }
+
   it('draws all 60 of a full selection', () => {
     const { host, panel } = mount();
     const militia = Array.from({ length: 60 }, (_, index) => 100 + index);
@@ -115,6 +183,99 @@ describe('the group panel (work 146 M2)', () => {
     click(iconOf(host, 41), { ctrlKey: true, shiftKey: true });
     expect(keepSelected).toHaveBeenLastCalledWith([11, 12, 13]);
     expect(keepSelected).toHaveBeenCalledTimes(4);
+  });
+
+  it.each([
+    { shiftKey: false, expected: [11, 40, 13, 41] },
+    { shiftKey: true, expected: [40, 41] },
+  ])('handles the macOS Ctrl press, context menu and release once (Shift=$shiftKey)', ({ shiftKey, expected }) => {
+    const { host, panel, keepSelected } = mount();
+    panel.update(group([11, 40, 12, 13, 41]), RESOURCES);
+    const icon = iconOf(host, 12);
+    const target = fillOf(host, 12);
+    const modifiers = { bubbles: true, cancelable: true, button: 0, ctrlKey: true, shiftKey };
+    // macOS Chromium sends button 0 and no click after this sequence.
+    target.dispatchEvent(new MouseEvent('pointerdown', { ...modifiers, buttons: 1 }));
+    const menu = new MouseEvent('contextmenu', { ...modifiers, buttons: 1 });
+    target.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+    expect(keepSelected).not.toHaveBeenCalled();
+    icon.dispatchEvent(new MouseEvent('pointerup', modifiers));
+    expect(keepSelected).toHaveBeenCalledExactlyOnceWith(expected);
+    // Some hosts may also deliver an ordinary click. Only the next
+    // independent press or a keyboard activation may select again.
+    icon.dispatchEvent(new MouseEvent('click', { ...modifiers, detail: 1 }));
+    expect(keepSelected).toHaveBeenCalledTimes(1);
+    icon.dispatchEvent(new MouseEvent('pointerdown', { ...modifiers, buttons: 1 }));
+    icon.dispatchEvent(new MouseEvent('pointerup', modifiers));
+    icon.dispatchEvent(new MouseEvent('click', { ...modifiers, detail: 1 }));
+    expect(keepSelected).toHaveBeenCalledTimes(2);
+    expect(keepSelected).toHaveBeenLastCalledWith(expected);
+    panel.destroy();
+  });
+
+  it('leaves right clicks, keyboard context menus and ordinary Meta clicks alone', () => {
+    const { host, panel, keepSelected } = mount();
+    panel.update(group([11, 40, 12]), RESOURCES);
+    const icon = iconOf(host, 12);
+    for (const ctrlKey of [true, false]) {
+      const right = { bubbles: true, cancelable: true, button: 2, ctrlKey };
+      icon.dispatchEvent(new MouseEvent('pointerdown', { ...right, buttons: 2 }));
+      expect(icon.dispatchEvent(new MouseEvent('contextmenu', { ...right, buttons: 2 }))).toBe(true);
+      icon.dispatchEvent(new MouseEvent('pointerup', right));
+      icon.dispatchEvent(new MouseEvent('auxclick', right));
+    }
+    const keyboard = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ctrlKey: true });
+    expect(icon.dispatchEvent(keyboard)).toBe(true);
+    expect(keepSelected).not.toHaveBeenCalled();
+    icon.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
+    expect(keepSelected).toHaveBeenCalledExactlyOnceWith([12]);
+    panel.destroy();
+  });
+
+  it('requires the same pointer, clears redirected input on blur and still accepts keyboard activation', () => {
+    const { host, panel, keepSelected } = mount();
+    panel.update(group([11, 40, 12]), RESOURCES);
+    const icon = iconOf(host, 12);
+    const modifiers = { bubbles: true, cancelable: true, button: 0, ctrlKey: true, pointerId: 9 };
+    const start = () => {
+      icon.dispatchEvent(new PointerEvent('pointerdown', { ...modifiers, buttons: 1 }));
+      icon.dispatchEvent(new PointerEvent('contextmenu', { ...modifiers, buttons: 1 }));
+    };
+    start();
+    window.dispatchEvent(new Event('blur'));
+    icon.dispatchEvent(new PointerEvent('pointerup', modifiers));
+    expect(keepSelected).not.toHaveBeenCalled();
+    start();
+    icon.dispatchEvent(new PointerEvent('pointerup', { ...modifiers, pointerId: 10 }));
+    expect(keepSelected).not.toHaveBeenCalled();
+    icon.dispatchEvent(new PointerEvent('pointerup', modifiers));
+    expect(keepSelected).toHaveBeenCalledExactlyOnceWith([11, 40]);
+    icon.click();
+    expect(keepSelected).toHaveBeenCalledTimes(2);
+    expect(keepSelected).toHaveBeenLastCalledWith([12]);
+    panel.destroy();
+  });
+
+  it('abandons a redirected Ctrl gesture when canceled, released on another unit or disposed', () => {
+    const { host, panel, keepSelected } = mount();
+    panel.update(group([11, 40, 12]), RESOURCES);
+    const icon = iconOf(host, 12);
+    const modifiers = { bubbles: true, cancelable: true, button: 0, ctrlKey: true };
+    const start = () => {
+      icon.dispatchEvent(new MouseEvent('pointerdown', { ...modifiers, buttons: 1 }));
+      icon.dispatchEvent(new MouseEvent('contextmenu', { ...modifiers, buttons: 1 }));
+    };
+    start();
+    icon.dispatchEvent(new MouseEvent('pointercancel', modifiers));
+    icon.dispatchEvent(new MouseEvent('pointerup', modifiers));
+    start();
+    iconOf(host, 11).dispatchEvent(new MouseEvent('pointerup', modifiers));
+    start();
+    panel.destroy();
+    icon.dispatchEvent(new MouseEvent('pointerup', modifiers));
+    click(icon, { ctrlKey: true });
+    expect(keepSelected).not.toHaveBeenCalled();
   });
 
   it('a click that would keep the whole selection asks for nothing', () => {

@@ -241,7 +241,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           runRepairUnitStep({
             world: activeWorld, accessor, id, command,
             currentEntityId, findUnitRangePlan, isUnitAtTarget,
-            moveUnitOneSubgridStep, clearUnitCommand,
+            moveUnitOneSubgridStep, clearUnitCommand, markRender: markOutOfBandRenderChange,
           });
           continue;
         }
@@ -251,7 +251,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           // The site went before this builder got there: deleted, destroyed, or
           // cancelled at its start check (foundationStart.ts) by another
           // builder. He goes on down his build chain, as finishing it would.
-          if (command.type !== 'build' || !advanceQueuedBuildCommand(activeWorld, accessor, command)) {
+          if (command.type !== 'build' || !advanceQueuedBuildCommand(activeWorld, accessor, command, markOutOfBandRenderChange)) {
             clearUnitCommand(id);
           }
           continue;
@@ -313,6 +313,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           moveUnitOneSubgridStep,
           clearUnitCommand,
           buildersCreditedThisTick,
+          markRender: markOutOfBandRenderChange,
           beginConstruction: (siteId) => deps.foundationStart.tryBegin(siteId, destroyBuildingEntity),
           onConstructionStarted: (siteId) => deps.foundationStart.noteStarted(siteId),
         });
@@ -331,7 +332,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           // Build chain (v0.3.126): a queued next site takes over instead of
           // clearing — the builder walks straight from the finished roof to
           // the next foundation, AoE2's shift-build.
-          if (!advanceQueuedBuildCommand(activeWorld, accessor, command)) {
+          if (!advanceQueuedBuildCommand(activeWorld, accessor, command, markOutOfBandRenderChange)) {
             clearUnitCommand(id);
           }
         }

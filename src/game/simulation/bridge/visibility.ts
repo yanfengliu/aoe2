@@ -5,6 +5,7 @@ import {
   type RenderProjector,
 } from 'civ-engine';
 
+import { LayeredVisibilityMap } from './layeredVisibilityMap';
 import { resourceTint } from '../prototypeEconomyRules';
 import { isCellSeen, isWitnessedBySight } from './humanSight';
 import {
@@ -27,6 +28,7 @@ import type {
   UnitComponent,
   UnitTransformComponent,
 } from '../types';
+import { completedBuildingVariant } from './constructionHealth';
 import { visibleProjectiles } from './projectileProjection';
 import type { ProjectileState } from './projectileTypes';
 import {
@@ -81,15 +83,34 @@ function unionCells(
   sharedOwners: readonly number[],
   kind: 'visible' | 'explored',
   mapWidth: number,
+  seen: Uint8Array | undefined,
 ): number[] {
-  const read = (owner: number) => (
-    kind === 'visible' ? visibility.getVisibleCells(owner) : visibility.getExploredCells(owner)
-  );
-  const own = read(playerId).map((cell) => toCellIndex(cell.x, cell.y, mapWidth));
+  const read = (owner: number) => {
+    if (visibility instanceof LayeredVisibilityMap && visibility.width === mapWidth) {
+      return visibility.getCellIndices(owner, kind);
+    }
+    const cells = kind === 'visible' ? visibility.getVisibleCells(owner) : visibility.getExploredCells(owner);
+    return cells.map(({ x, y }) => toCellIndex(x, y, mapWidth));
+  };
+  const own = read(playerId);
   if (sharedOwners.length === 0) return own;
+  // Layered maps return a fresh, unique array in row order. Append new
+  // cells in ally order, preserving the first occurrence of every index.
+  if (seen && visibility.width === mapWidth) {
+    seen.fill(0);
+    for (const cell of own) seen[cell] = 1;
+    for (const owner of sharedOwners) {
+      for (const cell of read(owner)) {
+        if (seen[cell]) continue;
+        seen[cell] = 1;
+        own.push(cell);
+      }
+    }
+    return own;
+  }
   const merged = new Set(own);
   for (const owner of sharedOwners) {
-    for (const cell of read(owner)) merged.add(toCellIndex(cell.x, cell.y, mapWidth));
+    for (const cell of read(owner)) merged.add(cell);
   }
   return [...merged];
 }
@@ -103,7 +124,7 @@ export function createProjector(
   getRecentUnitDeaths: () => readonly ProjectedUnitDeathView[],
   getRecentUnitAttacks: () => readonly ProjectedUnitAttackView[],
   getWildlifeAlive: (id: number) => boolean | undefined,
-  getUnitActiveVerb: (id: number) => import('../types').UnitActiveVerb | undefined,
+  getUnitWork: (id: number) => import('../types').ProjectedWork | undefined,
   getInFlightProjectiles: () => readonly ProjectileState[],
   /** Owners whose vision this player ALSO sees — Cartography's allies.
    *  Read per frame, because researching it mid-match must take effect. */
@@ -118,6 +139,11 @@ export function createProjector(
   ProjectedEntityView,
   ProjectedFrameView
 > {
+  // Bound per-projector scratch space. Huge or non-layered maps keep the
+  // sparse union. Never size a dense allocation from an unbounded save.
+  const seen = visibility instanceof LayeredVisibilityMap && visibility.width * visibility.height <= 65_536
+    ? new Uint8Array(visibility.width * visibility.height)
+    : undefined;
   let attackAnimationTick = Number.NaN;
   let attackAnimations = indexVisibleUnitAttackAnimations([], 0, [playerId]);
 
@@ -150,7 +176,16 @@ export function createProjector(
         ? attackAnimations.get(unitAttackKey(ref.id, ref.generation))
         : undefined;
       const wildlifeAlive = resource ? getWildlifeAlive(ref.id) : undefined;
-      const activeVerb = unit ? getUnitActiveVerb(ref.id) : undefined;
+      const density = resource?.resourceType === 'berry-bush' && resource.maxAmount > 0
+        ? Math.ceil(3 * resource.amount / resource.maxAmount) : 3;
+      // A farm can reseed in the same tick. Read the current capacity
+      // after upgrades so loads, replay seeks and live frames agree.
+      const rows = building?.buildingType === 'farm' && resource?.resourceType === 'farm' && resource.maxAmount > 0
+        ? Math.ceil(7 * resource.amount / resource.maxAmount) : 7;
+      const work = unit ? getUnitWork(ref.id) : undefined;
+      // Never advertise another player's order or a hidden destination.
+      // Only a local worker can link to a site in the displayed frame.
+      const site = unit?.owner === playerId && unit.unitType === 'villager' ? work?.workTarget : undefined;
 
       let owner: number | null = null;
       let entityType: ProjectedEntityView['entityType'] = 'grass';
@@ -196,7 +231,12 @@ export function createProjector(
         size: renderable.size,
         footprintWidth: renderable.footprintWidth,
         footprintHeight: renderable.footprintHeight,
-        visualVariant: renderable.visualVariant,
+        // The first projection can precede the damage sweep at boot, on
+        // load or on a replay seek. Read the visible HP without ticking or
+        // mutating the saved component. Scaffolds and fog have their own cues.
+        visualVariant: building && health && health.maxHp > 0 && renderable.visualVariant !== 'construction'
+          ? completedBuildingVariant(health)
+          : renderable.visualVariant,
         ...(building && owner !== null
           ? { architecture: architectureStyleFor(getCivilizationOf(owner)) }
           : {}),
@@ -205,7 +245,10 @@ export function createProjector(
         maxHp: health?.maxHp ?? null,
         ...(attackAnimation ? { attackAnimation } : {}),
         ...(wildlifeAlive === undefined ? {} : { wildlifeAlive }),
-        ...(activeVerb === undefined ? {} : { activeVerb }),
+        ...(rows >= 0 && rows < 7 ? { cropRows: rows } : {}),
+        ...(density === 1 || density === 2 ? { berriesPerBunch: density } : {}),
+        ...(work ? { activeVerb: work.activeVerb } : {}),
+        ...(site ? { workTarget: { id: site.id, generation: site.generation } } : {}),
         isMemory: false,
       };
     },
@@ -224,10 +267,10 @@ export function createProjector(
         // your own. With nobody shared — a free-for-all without Spies — these
         // are exactly the player's own cells, in the same order.
         visibleCells: unionCells(
-          visibility, playerId, shared, 'visible', world.grid.width,
+          visibility, playerId, shared, 'visible', world.grid.width, seen,
         ),
         exploredCells: unionCells(
-          visibility, playerId, shared, 'explored', world.grid.width,
+          visibility, playerId, shared, 'explored', world.grid.width, seen,
         ),
         recentUnitDeaths: visibleUnitDeaths(
           getRecentUnitDeaths(),
@@ -328,8 +371,7 @@ export function syncSheepVisionSource(
     return false;
   }
 
-  sheepVisionSource.playerId = owner;
-  sheepVisionSource.radius = SHEEP_VISION_RADIUS;
+  activeWorld.setComponent(sheepId, 'visionSource', { playerId: owner, radius: SHEEP_VISION_RADIUS });
   return true;
 }
 
@@ -355,7 +397,10 @@ export function updateSheepOwnership(activeWorld: GameWorld): boolean {
 
       if (resource.owner !== claimedOwner) {
         resource.owner = claimedOwner;
-        renderable.tint = resourceTint(resource.resourceType, claimedOwner);
+        activeWorld.setComponent(sheepId, 'resource', resource);
+        activeWorld.setComponent(sheepId, 'renderable', {
+          ...renderable, tint: resourceTint(resource.resourceType, claimedOwner),
+        });
         didChange = true;
       }
     }

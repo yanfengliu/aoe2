@@ -2,7 +2,7 @@ import type { Position } from 'civ-engine';
 
 import type { ResourceKind } from '../../types';
 import type { PlayerStartSpec } from '../../prototypeScenario';
-import { type MapSize, sizeOfTerrain, standardMapSize } from '../constants';
+import { type MapSize, sizeOfTerrain, standardMapSize, standardPlayerCount, MAP_WIDTH, MAX_STANDARD_PLAYERS_LADDER } from '../constants';
 import { type SpawnList } from '../spawnList';
 import {
   distanceSquared,
@@ -20,7 +20,7 @@ import { SHORE_FISH_AMOUNT } from '../startingOffsets';
  *  §4's size ladder grows the map underneath them (`standardMapSize`). It was
  *  4 while the map was fixed at 60x36, a two-player size on which a fifth seat
  *  would have opened inside someone else's base. */
-export const MAX_STANDARD_PLAYERS = 8;
+export const MAX_STANDARD_PLAYERS = MAX_STANDARD_PLAYERS_LADDER;
 
 // One civilization per seat, in a fixed order so a match is reproducible from
 // its seed and its count alone. The first two are the established pair.
@@ -52,10 +52,10 @@ function insetFor(size: MapSize): { x: number; y: number } {
  * evenly spaced around the edge, nobody in the middle, and every seat the same
  * distance from the edge as every other.
  */
-function seatPositions(count: number, size: MapSize): Array<{ x: number; y: number }> {
+function seatPositions(count: number, size: MapSize, wallRadius: number): Array<{ x: number; y: number }> {
   if (count <= 2) return TWO_PLAYER_POSITIONS.map((position) => ({ ...position }));
 
-  const inset = insetFor(size);
+  const inset = wallRadius > 0 ? { x: wallRadius + 1, y: wallRadius + 1 } : insetFor(size);
   const left = inset.x;
   const right = size.width - 1 - inset.x;
   const top = inset.y;
@@ -80,33 +80,47 @@ function seatPositions(count: number, size: MapSize): Array<{ x: number; y: numb
   const spanX = right - left;
   const spanY = bottom - top;
   const perimeter = 2 * (spanX + spanY);
-  const positions: Array<{ x: number; y: number }> = [];
-  for (let seat = 0; seat < count; seat += 1) {
-    const walked = (perimeter * seat) / count;
-    if (walked <= spanX) {
-      positions.push({ x: Math.round(left + walked), y: top });
-    } else if (walked <= spanX + spanY) {
-      positions.push({ x: right, y: Math.round(top + (walked - spanX)) });
-    } else if (walked <= 2 * spanX + spanY) {
-      positions.push({ x: Math.round(right - (walked - spanX - spanY)), y: bottom });
-    } else {
-      positions.push({ x: left, y: Math.round(bottom - (walked - 2 * spanX - spanY)) });
+  const positionsAt = (shift: number) => Array.from({ length: count }, (_, seat) => {
+    const walked = (perimeter * seat) / count + shift;
+    if (walked <= spanX) return { x: Math.round(left + walked), y: top };
+    if (walked <= spanX + spanY) return { x: right, y: Math.round(top + (walked - spanX)) };
+    if (walked <= 2 * spanX + spanY) {
+      return { x: Math.round(right - (walked - spanX - spanY)), y: bottom };
+    }
+    return { x: left, y: Math.round(bottom - (walked - 2 * spanX - spanY)) };
+  });
+  let positions = positionsAt(0);
+  if (!wallRadius) return positions;
+
+  // Around a corner equal spacing by perimeter can still overlap two
+  // Fortress squares. Keep the spacing and choose the first rotation
+  // that maximizes the narrowest gap between squares.
+  let best = 0;
+  for (let shift = 0; shift < perimeter / count; shift++) {
+    const trial = positionsAt(shift);
+    const gap = Math.min(...trial.map((p, i) => {
+      const q = trial[(i + 1) % count]!;
+      return Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y));
+    }));
+    if (gap > best) {
+      positions = trial;
+      best = gap;
     }
   }
   return positions;
 }
 
 /**
- * The players a standard map opens with. Defaults to two, so every caller that
- * has not been told otherwise generates exactly the map it always did.
+ * The players a standard map opens with. The optional square wall radius
+ * keeps Fortress enclosures separate. Duels keep their original anchors.
  *
  * A count outside 2..MAX_STANDARD_PLAYERS is clamped rather than throwing: this
  * runs during map generation, where refusing to build a map is a worse answer
  * to a bad URL than building a playable one.
  */
-export function createPlayerStarts(playerCount = 2): PlayerStartSpec[] {
-  const count = Math.max(2, Math.min(MAX_STANDARD_PLAYERS, Math.floor(playerCount)));
-  return seatPositions(count, standardMapSize(count)).map((townCenter, index) => ({
+export function createPlayerStarts(playerCount = 2, wallRadius = 0): PlayerStartSpec[] {
+  const count = standardPlayerCount(playerCount);
+  return seatPositions(count, standardMapSize(count), wallRadius).map((townCenter, index) => ({
     owner: index + 1,
     townCenter: { ...townCenter },
     civilization: START_CIVILIZATIONS[index] ?? START_CIVILIZATIONS[0],
@@ -151,6 +165,9 @@ export function applyForestPatch(
   const size = sizeOfTerrain(terrain);
   for (const offset of offsets) {
     const position = projectOffset(center, offset, size);
+    // A forest patch crosses the scripted stone deposit. On the larger
+    // maps keep the existing resource's terrain, as well as its spawn.
+    if (size.width !== MAP_WIDTH && spawns.isCellOccupiedByResource(position.x, position.y)) continue;
     setTerrainKind(terrain, position.x, position.y, 'forest');
     if (!isInBounds(position.x, position.y, size)) {
       continue;

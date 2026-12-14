@@ -117,7 +117,11 @@ export function voxelPartWorldCornersAtTime(
 }
 
 export function voxelPartMaxY(part: VoxelPart): number {
-  return Math.max(...voxelPartWorldCorners(part).map((corner) => corner.y));
+  // Each local corner picks +/- half a transformed edge. To find the
+  // highest one, take the positive contribution of each edge's Y axis.
+  if (part.groundAxes || (!part.roll && !part.pitch)) return part.centerY + part.height * .5;
+  const m = matrixForPart(part);
+  return part.centerY + (Math.abs(m[1]) + Math.abs(m[5]) + Math.abs(m[9])) * .5;
 }
 
 export function projectVoxelPointToIso(point: VoxelPoint3): VoxelIsoPoint {

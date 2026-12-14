@@ -30,6 +30,7 @@ import {
   createPrototypeScenario,
   type PrototypeScenario,
 } from '../prototypeScenario';
+import { fixedScoreTimerLength } from '../fixtures/scoreTimer';
 import type { SaveBlob } from '../saveSchema';
 import { createWorldOccupancy } from '../worldOccupancy';
 import { civDenies } from '../civTechTree';
@@ -49,18 +50,16 @@ export interface CreateWorldOptions {
   forceAiForOwners?: ReadonlySet<number>;
   /** Coverage lab (CreateSimulationBridgeOptions): the AI never attacks. */
   disableAiAttacks?: boolean;
-  /** How many players the procedural map opens with (2..8; default 2). §4's
-   *  size ladder picks the map to match. Fixtures decide their own, so this
-   *  only reaches the default map. */
+  /** All setup maps use the size ladder for 2–8 players (default 2).
+   *  Fixed scenarios determine their own seats. */
   playerCount?: number;
   /** The scenario to build the world from, when the caller has already built
    *  it — the visibility map is sized from the same scenario, so it has to be
    *  the SAME one rather than a second generation of the same seed. */
   scenario?: PrototypeScenario;
-  // Playtest-harness override: force the score timer on (spec §4.3) by
-  // stamping `gameLength` onto the freshly-built scenario, even when the
-  // scenario bakes none. Lets the corpus terminate an otherwise-stalemating
-  // match on score. Ignored on the save-load path (scenario is null).
+  /** Live presentation hook. Runs at the end of output, before diff delivery. */
+  prepareRender?: () => void;
+  /** Absolute score deadline in simulation ticks, including on resume (§4.3). */
   gameLength?: number;
   // Civ selection (?civ=): override the freshly-built scenario start's
   // civilization for the listed owners. Closure-local; the value flows into the
@@ -131,7 +130,7 @@ export function createWorld(
   // reads playerAges via accessor in ensureAiState). Constructed here
   // so subsequent ops can consume it. wireBridgeOps does NOT re-construct;
   // it receives this instance.
-  const helpers = createBridgeHelpers({ world, state, accessor });
+  const helpers = createBridgeHelpers({ world, state, accessor, markOutOfBandRenderChange });
 
   const matchState: MatchState = {
     outcome: 'running',
@@ -220,12 +219,6 @@ export function createWorld(
       }
     }
   }
-  // Harness override: stamp a game-length onto the scenario so the score
-  // timer resolves the match. Only when explicitly provided — the real game
-  // leaves the scenario's own (usually absent) gameLength untouched.
-  if (scenario && options.gameLength !== undefined) {
-    scenario.gameLength = options.gameLength;
-  }
   // When loading a save, the deserialized world already has every tile
   // entity (deserialize preserves entity ids), so rebuild the lookup
   // grid instead of allocating a fresh set of tile entities.
@@ -237,6 +230,11 @@ export function createWorld(
     // since createTileGrid only reads world.grid + creates entities — doesn't
     // touch the command map.
     : createTileGrid(world as unknown as World);
+
+  // A replay may come from a pre-fix save with no timer. Its recorded
+  // systems decide whether to use the fixture default (replayScoreTimer).
+  const defaultLength = scenario?.gameLength
+    ?? (savedGame && systemMode === 'live' ? fixedScoreTimerLength(seed) : undefined);
 
   const ops = wireBridgeOps({
     world,
@@ -256,6 +254,8 @@ export function createWorld(
     // AI seat the scenario itself does not pin.
     difficulty: options.difficulty,
     disableAiAttacks: options.disableAiAttacks,
+    prepareRender: options.prepareRender,
+    gameLength: options.gameLength ?? defaultLength,
     victory: options.victory,
     resourcePreset: options.resourcePreset,
     populationCap: options.populationCap,

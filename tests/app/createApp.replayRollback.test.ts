@@ -52,13 +52,16 @@ vi.mock('../../src/game/replay/ReplayController', async (load) => {
   } };
 });
 vi.mock('../../src/ui/hud/createHudController', () => ({ createHudController: () => ({
-  toastHandle: { showToast: vi.fn() }, destroy: vi.fn(),
+  toastHandle: { showToast: vi.fn(), clear: vi.fn() }, destroy: vi.fn(),
+  isMatchResultOpen: () => false, dismissMatchResult: vi.fn(),
   isGameMenuOpen: () => false, closeGameMenu: vi.fn(), toggleGameMenu: vi.fn(),
 }) }));
 vi.mock('../../src/audio/mountGameAudio', () => ({ WORLD_LOADED_EVENT: 'world-loaded', mountGameAudio: () => ({
   dispose: vi.fn(), getLastHomeAttackPosition: () => null,
 }) }));
 
+import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { isoToWorld } from '../../src/rendering/isometricProjection';
 import { createApp } from '../../src/app/bootstrap/createApp';
 import type { AoeVoxelGameView } from '../../src/app/AoeVoxelGameView';
 
@@ -82,6 +85,31 @@ afterEach(async () => {
 });
 
 describe('real app replay presentation replacement', () => {
+  it('clamps to the accepted map across larger and smaller bridge replacements', async () => {
+    view = await createApp();
+    const original = state.cell.current();
+    const islands = createSimulationBridge('islands', { playerCount: 8 });
+    const farCoast = () => {
+      view!.centerCameraOnWorldPosition(63, 66);
+      const camera = view!.getCameraState()!;
+      return isoToWorld(camera.viewX + camera.viewWidth / 2, camera.viewY + camera.viewHeight / 2);
+    };
+    const small = farCoast();
+    expect(small.cellY).toBeLessThan(65);
+    view.setBridge(islands);
+    const big = farCoast();
+    expect(big.cellY).toBeCloseTo(66);
+    expect(big.cellX).toBeCloseTo(63);
+
+    state.runtime.acceptSnapshot.mockImplementationOnce(() => ({
+      status: 'rejected', code: 'test-rejection', path: 'snapshot', message: 'incoming frame rejected',
+    }));
+    expect(() => view!.setBridge(original)).toThrow('Voxel snapshot rejected');
+    expect(farCoast()).toEqual(big);
+    view.setBridge(original);
+    expect(farCoast()).toEqual(small);
+  });
+
   it('restores the committed app/view after actual snapshot validation rejects a partially prepared adapter', async () => {
     const { bundle } = recordCommandReplayFixture();
     const renderWorld = new RenderWorld();
@@ -124,7 +152,6 @@ describe('real app replay presentation replacement', () => {
       update.call(this, data);
     });
     view = await createApp();
-    expect(view.artStyleId()).toBe('de');
     expect(grounds).toHaveLength(1);
     const ground = grounds[0]!;
     const committed = state.cell.current();
@@ -196,7 +223,6 @@ describe('real app replay presentation replacement', () => {
     const displayed = view.getDisplayedEntities();
     const camera = view.getCameraState();
     const accepted = state.runtime.accepted.at(-1);
-    const artStyle = view.artStyleId();
     state.runtime.acceptSnapshot.mockImplementationOnce(() => ({
       status: 'rejected', code: 'test-rejection', path: 'snapshot', message: 'incoming frame rejected',
     }));
@@ -207,7 +233,6 @@ describe('real app replay presentation replacement', () => {
     expect(state.cell.current()).toBe(committed);
     expect(view.getDisplayedEntities()).toEqual(displayed);
     expect(view.getCameraState()).toEqual(camera);
-    expect(view.artStyleId()).toBe(artStyle);
     expect(state.runtime.accepted.at(-1)).toBe(accepted);
     if (operation !== 'exit') expect(state.bridges.at(-1)!.disposeReplayRenderAdapter).toHaveBeenCalledTimes(1);
     if (operation !== 'entry') expect(committedReplay!.disposeReplayRenderAdapter).not.toHaveBeenCalled();

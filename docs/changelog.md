@@ -1,6 +1,83 @@
 # Changelog
 
-This changelog lists user-visible behavior changes only. Pure refactors and documentation changes are recorded in docs/devlog/.
+This changelog lists user-visible changes. See the first-parent commit history for internal work.
+
+## 0.4.0
+
+- All nine maps have new setup illustrations with detailed riverbanks, reflected scenery and distant ridges.
+
+- Cart and wagon wheels now turn with the ground they cover. You can see through the spokes, and smaller wheels turn faster on vehicles with two sizes. Trade carts carry a cask and bound parcels under a folded cover in the owner's color. A bay horse now draws each trade cart. You can select the trader by clicking the horse, cart or wheels. Covered wagons also have a draught horse, with folded cloth and a belted trunk that distinguish them from traders.
+
+- Fifteen characters have new faces, hair and headwear. All eighteen have new hands with separate fingers. Workers hold slimmer tools and carry a woven basket of fruit while gathering. Their portraits use the same models. Zooming out reduces the detail on faces and wildlife while keeping movement and player colors consistent.
+
+- Gold selection rings and blue drag previews stay visible under overlapping shadows on software graphics. Buildings still hide the portion behind them.
+- Grass and seed heads bend in the breeze when you zoom in on a meadow with full terrain detail and hardware shadows. The breeze follows the game clock, including when you pause and rewind a replay.
+- All eight trees have branching roots and a natural bark grain. Silver birch has fine markings, and pine and fir trunks taper into their crowns. Tree bases fade into shadow at the edge of explored land.
+- Berry bushes have smaller fruit on individual stems and a single woody base. The last berries stay visible as villagers gather them.
+- Fixed streaks of stretched grass near shorelines and in open fields. The edge of explored land now fades gradually along narrow points of grass and water in both graphics modes.
+- Villagers and troops wear fitted boots and shoes, segmented plate or sandals. At close range you can see the lacing, buckles and toes flex as they walk.
+- Walking now follows each character’s stride and keeps one foot on the ground through changes of pace. Unit travel times are unchanged.
+- Three villager outfits now have fitted sleeves and cuffs, folded cloth, and leather or linen fastenings. Skirts and aprons move with the wearer.
+- Cavaliers, Long Swordsmen, Two-Handed Swordsmen and Teutonic Knights wear fitted helmets and split surcoats that follow their stride. Look for leather satchels, gilt clasps, layered shoulder plates and the two-handed swordsman’s feathered crest.
+- Feathered crests, winged riders and cloth standards keep their shape at a distance. Headdresses sit on each wearer, chest emblems follow the clothing and the Long Swordsman carries his missing prop again.
+- Villagers fit under doorways and a mounted knight clears the castle gate. Stall horses, cavalry and cart teams now share a scale. Town center wings have taller arches, stone steps and windows clear of the door. Faces stay large in the selection panel.
+- Western streets mix cottages with thatched roofs, log cabins and two-storey homes. Look for bound reeds, overlapping shingles, brick chimneys, glazed windows, woodpiles and doorstep planters. Chalets have slate tiles and wooden balconies. Mediterranean houses have tiled towers and shaded entrances. Adobe houses now have rooftop workshops, woven screens and striped awnings. Pavilions have lattice doors and a curved roof swept up at the corners. Alpine and Mediterranean town centers have new clock towers and entrances scaled to the people using them. The stepped court, domed hall and tiered pavilion share that door scale. The Mediterranean balcony leaves the entrance visible, and copper, brick and stonework catch the light differently from painted wood. Lower curbs and shorter risers make the walk from the street to the front door look more natural. Five monasteries have new entrances, staircases and regional details, from open belfries to a colonnaded sanctuary. Both visible bells catch the light on their metal shells. Ground cover no longer pokes through courtyard paving. Grass now grows in small fans with a shared root.
+
+- The dun and chestnut horses have new coats, manes, tails, saddles and bridles. Riders curl their fingers around the reins, which bend as the rider and mount move. The cinch follows the ribs beneath the blanket and the mane sweeps back in layers. Riders move with the horse’s back, stirrups meet their boots and hooves slide less on the ground. Travel speed is unchanged.
+- Camel riders sit ahead of a tasseled, embroidered saddle blanket. A raised seat keeps elephant riders clear of the shoulders. Look for split camel toes, folding ears and a curling trunk as they move.
+- Six new headpieces distinguish the Jaguar Warrior, Berserk, Huskarl, Woad Raider, Janissary and Mameluke. Animal hoods leave the face clear. Cloth folds, ties and clasps follow the head in motion.
+- Eagle and Jaguar Warriors wear a woven front panel and quilted tunic. Janissaries and Hand Cannoneers wear a long coat and boots with a new gait fitted to their steps.
+- Militia, Throwing Axemen, Huskarls, Woad Raiders and Berserks have new clothing and headwear. The two shieldless profiles now keep their free hand visible.
+- Faces keep their eyes and expressions as the camera pulls back.
+- Carried items now follow the fingers across different body sizes. Archers wear fitted jackets and leather cases. The green cloaks on both Longbowman ranks sway as they walk. Several companies have their own carved or inlaid accessories.
+- The Monk plants his staff as he walks. The Missionary wears a split riding robe with a hanging censer. Their sashes and cuffs show player colors.
+- Guards, spearmen and champions wear different coats and shoulder pieces. The champion’s cape swings as he walks and sits above the saddle when he rides as a paladin.
+- Crossbowmen, Arbalests, Chu Ko Nu and Conquistadors have their own silhouettes, faces and clothing. A crested helmet and moving back banner distinguish the Samurai.
+- Skirmishers, Knights, Light Cavalry and Camel riders have their own coats and headwear.
+- Oak, elm, birch, maple and linden now mix young and mature leaves. Two hanging shoots grow low on the birch.
+- Pines, firs and cedars have fuller crowns and curved boughs with individually angled needles.
+- Forest litter now fades into the meadow around individual trees and at the edge of a grove.
+- Tree, berry and mineral shadows on software graphics follow the branches and rock faces, with daylight passing through gaps.
+- On software renderers, shadows now turn with riders, ships and animals. This keeps them from spreading into broad rectangles at diagonal angles.
+
+- The ground now shows finer blades of grass, needles under trees and gravel around buildings. The software renderer uses the same base textures at play distance.
+
+- Gold seams follow the fractured rock faces. Limestone has pale strata and loose chips. Zoom in to see the surfaces and mineral flecks in more detail.
+
+- Visible berry patches now grow from forked stems with folded leaves. Each of the five bunches thins as workers pick fruit. Returning to a patch under fog gives no information about its current supply.
+
+- Wild boars have a dark bristled coat, sloping shoulders, a longer snout and split hooves. The spots from the earlier pig model are gone. Sheep have curled fleece, a fitted collar, a bell and a new walking posture. Deer have tapered antlers and a thick neck ruff. Wolves have a new coat, face, paws and tail.
+
+- Daylight now falls across the roofs, stonework, people and animals. Timber grain, pitted stone, woven cloth and metal highlights move with their models.
+
+- Silver fish swim in schools of three just below the surface. Each leaves a short trail as its tail turns. You can still click the school in the middle of its food tile.
+- Sunlight now follows wind ripples and swells. Open water carries larger waves than sheltered ponds. You can see shoreline stones through the shallows. At the edges of the map, roots run down through weathered soil above layers of stone. Light from the waves fades into deeper water. Occasional breakers replace the white border. Boats pitch and roll with the local water, the oars leave spray and fish stir small ripples. On hardware with sun shadows, the water reflects ships, dock buildings and nearby trees. The map previews show calmer water behind headlands, small glints and ripples curling away from the hull.
+
+- The fleet has curved planking, wind-filled sails, fitted cargo decks and rigging. The longboat and transport have dry floors between their benches. Ship portraits and the Coastal and Islands views show the same models.
+
+- Dock crews now work under a striped awning beside a timber ramp. The raised deck, tackle and tiled boathouse appear on the coast and in the dock portrait.
+
+- Eight tree species have forked branches, roots and distinct bark. Zoom in to see lobed oak leaves, birch twigs and individual pine needles, even with the match paused.
+
+- The opening town center and castle have individual slates and stonework. The western Wonder and monastery now have slate spires, arched windows, oak doors and folded banners. The Wonder has stone stairs and covered passages to all four towers. The paving around both the town center and the Wonder slopes down to meet the soil. The timber outpost has an open lookout and ladder hatch. The watchtower has a bronze bell, and the stone tower has four slate spires. Look for a brass armillary sphere on the university and a raised grille at the barracks. The market has a striped canopy and stocked stalls. The rebuilt windmill has a stone base, timber gallery and linen sails. Its turning blades now clear the railing. Mills can stand side by side without their sails crossing. A chestnut horse now stands in the stable beside a hay rack and a stone trough. Click the horse to select the stable. Farms grow rows of wheat around a straw scarecrow in your colors. Rows give way to stubble as farmers gather food. Neighboring plots share scarecrows and keep individual colored stakes. Building health bars clear roofs, flags, scarecrows and turning mill sails. Lumber camps keep tied logs and a chopping block beside a slate shed with a workbench and stacks of sawn boards. Mining camps have an open loading bay, a sifting bench and a hoist over the shaft. The blacksmith has a brick chimney and a hanging anvil sign. The workshop and range have open bays with team banners. Ridge tiles now meet the slopes of roofs on buildings and carts. Look for the bronze bell, planked gates, banners and recessed windows. Woven pennants carry player colors onto the ships as well.
+
+### Before you upgrade
+
+Saves now include human orders waiting for the next tick. Version 0.4 opens older saves with an empty human order queue and writes schema 3. **Keep the original save if you still use an older build.** Older versions cannot open a new schema 3 save. A paused order can still fail when play resumes if its target or cost has changed.
+
+Historical recordings keep their recorded command order and use a compatibility path for older movement decisions. Updates to the game can still change the outcome. Keep the original recording and build for exact historical comparisons.
+
+### In the game
+
+- **Natural.** Every match and recording now uses the same low-poly world. The in-game menu is one row shorter. Older browser preferences for the look of the game are ignored.
+- **Interface.** The resource strip leaves the map open beside it. The shorter bar has larger resource symbols on wide screens. The sound and idle villager buttons have clearer icons and report their state to screen readers. Compact commands use separate panels with clickable ground in the gaps. F3 shows Paused on the clock. Use arrow keys in the marker list and Escape to close it. Opening markers or a replay keeps the minimap clear. Repeated refusals share a count. Old alerts clear when you load a match or switch playback modes.
+- **Recordings.** Recording and reopening a large match use less memory. Prior Sessions can now list an interrupted game without loading its turns. Files exported during play include a final checkpoint so the replay inspector can verify the last steps. A long match can now exceed the browser's single-string limit. Open the marker list with Alt+L to export a prior session, then choose **Watch a Replay… → From file**. The decoded match must fit in memory. In the timeline, markers sit above the slider and diagnostic warnings below it. You can click either at the same tick.
+- **Skirmish.** Preview each of the nine maps before starting. Player count and team choices now carry through to the larger openings on every map. Larger Islands games have extra reachable woodland for boats.
+- **World.** Buildings, soldiers, mounts, ships, workers, wildlife, trees and mines use new low-poly models. See the [art credits](../public/world-art.txt) for the sources. Homes vary within a district as well as between regions. New buildings rise from survey stakes through timber framing to a hoist. Workers carry tools for the job. Berries disappear from visible bushes as villagers pick them. Damaged roofs and moving units show animated effects. Unit colors and equipment distinguish owners and upgrades.
+- **Controls.** Select visible models where they are drawn. The selection panel and training queues show portraits. A compact resource card shows how much wood, food, stone or gold remains. The card hides outside your line of sight and returns when you can see the resource again. In a replay, direct picks and single selection cards follow the chosen player’s vision. A hidden Town Center no longer reveals its queue. Group Ctrl+click works on macOS even when the browser tries to open its context menu. Closing the menu or the replay picker restores keyboard focus without leaving a hint over the map. The result shows player flags and scores, with a smaller record after you dismiss it.
+- **Computer players.** Opponents handle restricted technology choices, builder access, wall openings and repeated transport trips. A visiting ally no longer triggers a retreat to shelter. Computer players notice nearby raiders even with other enemies farther away. They count workers already walking to shelter, use the Teutons’ extra room and call off unfinished trips after the all-clear. Computer villagers look for safer paths to resources and back. A worker stuck in a queue can switch to nearby work through a different opening. Opponents place lumber camps by their preferred woods and check new sites for nearby enemy defences. When villagers meet on a busy route, opponents look for a nearby House site that leaves passing space. When they can afford Castle Age research, they can save wood for a missing building before adding extra farms.
+- **Performance.** The renderer reuses unchanged ground and stationary geometry and shares model draws. Natural adds sunlight shadows on supported hardware. Software rendering draws projected shadows together to reduce frame time in large settlements.
+- **Replays and debugging.** Paused orders survive a save and load. Replay seeks respect checkpoints and the end of a recording. Playing through an age upgrade keeps villagers on the same jobs as in the recorded game. F2 performance mode shows frame timing and pending orders. The [recording inspector](../README.md#watching-replays-including-llm-playtest-campaigns) can flag missing or inconsistent command results. For a timed playtest, enter the original tick limit in **From file** or use `--game-length` in the inspector.
 
 ## 0.3.283
 

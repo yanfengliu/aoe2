@@ -25,6 +25,7 @@ import { registerBridgeSnapshotSystem } from './bridgeSnapshotSystem';
 export function registerOutputTail(deps: {
   world: GameWorld;
   accessor: BridgeStateAccessor;
+  prepareRender?: () => void;
   visibilityCell: VisibilityCell;
   matchState: MatchState;
   pendingCommands: PendingCommandsQueue;
@@ -51,5 +52,5 @@ export function registerOutputTail(deps: {
     syncReplayUnitAttacks,
     syncBuildingVisibility,
   });
-  registerBridgeSnapshotSystem({ world, accessor });
+  registerBridgeSnapshotSystem({ world, accessor, prepareRender: deps.prepareRender });
 }

@@ -64,6 +64,7 @@ export interface BuilderWorkStepContext {
   isUnitAtTarget: (unitId: number, target: Position, world: GameWorld) => boolean;
   moveUnitOneSubgridStep: (unitId: number, step: Position, world: GameWorld) => void;
   clearUnitCommand: (unitId: number) => void;
+  markRender: () => void;
   // Building ids already credited a builder this tick, so the second and later
   // builders on one site take the reduced share above. Owned by the caller's
   // per-tick pass; a fresh set every tick is what makes the curve stateless.
@@ -95,7 +96,7 @@ export function runBuilderWorkStep(ctx: BuilderWorkStepContext): BuilderWorkResu
   } = ctx;
 
   // REPAIR (spec §8.1): only a COMPLETE building (not under construction);
-  // resources were charged up front at command issue. Walk adjacent and
+  // resources are charged as work is done. Walk adjacent and
   // restore HP over time at the build rate; finish at full HP. A stale
   // BUILD command on a now-complete building instead clears below, so it
   // never becomes a free repair.
@@ -228,13 +229,14 @@ export function runBuilderWorkStep(ctx: BuilderWorkStepContext): BuilderWorkResu
 // the next still-in-progress queued site, dropping refs whose site vanished
 // or already finished. Returns false when nothing usable is queued.
 function advanceQueuedBuild(ctx: BuilderWorkStepContext): boolean {
-  return advanceQueuedBuildCommand(ctx.world, ctx.accessor, ctx.command);
+  return advanceQueuedBuildCommand(ctx.world, ctx.accessor, ctx.command, ctx.markRender);
 }
 
 export function advanceQueuedBuildCommand(
   activeWorld: GameWorld,
   accessor: BridgeStateAccessor,
   command: UnitCommand,
+  markRender: () => void,
 ): boolean {
   const queued = [...(command.queuedBuildRefs ?? [])];
   while (queued.length > 0) {
@@ -250,6 +252,7 @@ export function advanceQueuedBuildCommand(
     command.buildingRef = nextRef;
     command.queuedBuildRefs = queued;
     accessor.markDirty(unitCommandsCodec);
+    markRender();
     return true;
   }
   return false;

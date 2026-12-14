@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex orchestrator (/root), implementation worker /root/game_engine_coverage_adoption
 Created: 2026-10-01
-Updated: 2026-11-04
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -48,6 +48,8 @@ The recovered final sources passed all ten focused cases on Node 20.20.2 and Nod
 - [ ] Hand off exact source digests, RED/GREEN/mutant results, public-runtime controls and report bounds; root integrates, reviews, gates and ships.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** The inspector in work 156 uses the pinned 2.9.0 engine, checks replay coverage and observes submission outcomes. It rejected altered mixed outcomes in testing. The wider adapter acceptance cases in this plan still need a separate decision.
 
 Pending. Coverage implementation remains paused for the required work-106 shipping blocker. No adapter implementation or shipped coverage claim follows from this plan. The test-only priority repair has three rejected routes, a bounded native-binding phase-cost reduction and ten passing focused cases on both Node versions. Removing the exact cache guard fails the native-120 control at tick 2 and the original nested-mutation control. Frozen source is independently accepted, and root's full gate passes on unmerged candidate `846652ab659bc82b1f5d588a1cef8c74470a55bb`, exact tree `407af4aa36b5a86f2bb853ab051f098e6a0ff2a5`. [Work106 review 9](../106_de-parity-orchestration/reviews/9_integration.md) records provisional integration review and local gate; final focused acceptance, main merge/push and new hosted CI/corpus remain pending. Main remains `c4024020`; its original Windows hosted failure is still RED. All consumer criteria above stay unchecked until separately implemented and verified. Engine `2.5.0` runtime readiness is observed; whole-game replay determinism is not established here.
 

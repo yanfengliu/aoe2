@@ -26,7 +26,7 @@ import type {
   ResearchableTechnologyType,
   RenderState,
   SelectionState,
-  SimulationDebugSnapshot,
+  DebugSnapshotReader,
   TrainableUnitType,
   UnitType,
 } from './types';
@@ -262,6 +262,6 @@ export interface SimulationBridge {
   // data the overlay draws: pathing targets keyed by unit id, AI plan
   // summaries per owner, and tick-level perf metrics. Cheap to call; the
   // overlay renderer pulls this every frame.
-  getDebugSnapshot(): SimulationDebugSnapshot;
+  getDebugSnapshot: DebugSnapshotReader;
   saveGame(): SaveBlob;
 }

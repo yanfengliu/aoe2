@@ -3,7 +3,7 @@
 Status: active
 Owner: the ai-dark-age workers (worktree `ai-dark-age-1105`; M2 landed by the third, 2026-11-06) for the Claude coordinator
 Created: 2026-11-05
-Updated: 2026-11-06
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -72,6 +72,8 @@ M3: the second Dark Age House rule (the brief's item 4), and whatever of the far
 - [ ] M3.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** A sealed Arena exercise in work 156 moved the second House from tick 4211 to tick 1553 after fixing build access. A separate team test stopped retreating from allies. The broader M3 production and farm-transition decisions remain open.
 
 **M1: the multi-seed A/B (2026-11-05, phase 1; no game change, no version).**
 - `scripts/selfplayAuditMatch.mjs` (new): `playAuditMatch(game, { seed, config, ticks })` plays one match and returns its record; `loadGame(root)` imports the game from a checkout; `seedsForMap`, `mapOfSeed`, `registerSeed` and `scenarioDigest` name and check the seeds. The audit's loop moved here unchanged; the new columns read the 25-tick sample the audit already took.

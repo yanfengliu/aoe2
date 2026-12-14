@@ -9,7 +9,7 @@ import * as game from './helpers/gameTestHelpers';
 //    mesh laid over them z-fights (the plan's experiment E3).
 // 2. It keeps the fog-of-war rule at the RIM of the explored area, where a soft edge could leak: the sampled
 //    points of unexplored cells next to explored ground are black, and the known cell beside each darkens toward
-//    it instead, so the edge is soft. art-style-setting.spec.ts samples only DEEP unexplored cells (none explored
+//    it instead, so the edge is soft. unexplored-ground.spec.ts samples only DEEP unexplored cells (none explored
 //    within three), which a soft edge reaching into the unexplored cell would never touch.
 // 3. It dims explored-but-unseen ground to about half the brightness of visible ground. The style's level
 //    scales the sRGB colour, and applying it to the linear colour instead (the first shader did) left explored
@@ -103,12 +103,11 @@ async function groundSample(page: Page): Promise<GroundSample> {
 
 async function bootNatural(page: Page, zoom?: number): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.addInitScript(() => { window.localStorage.setItem('aoe2:art-style', 'de'); });
   await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
   if (zoom !== undefined) await page.evaluate((value) => window.__AOE2_TEST__!.setCameraZoom(value), zoom);
   await game.waitForRenderedFrames(page, 2);
   const drawn = await page.evaluate(() => window.__AOE2_TEST__!.getWorldRendererState());
-  expect(drawn.artStyle, 'the Natural style was asked for through aoe2:art-style').toBe('de');
+  expect(drawn.ground).toBe('textured');
   test.info().annotations.push({ type: 'ground tier', description: String(drawn.groundTier) });
 }
 
@@ -130,6 +129,8 @@ test.describe('the Natural style\'s textured ground', () => {
     // The known side is lit, and darkens toward the unexplored cell: the edge is soft, not a cut.
     expect(rim.knownCentreLuma.length, `known neighbours sampled, ${seen}`).toBeGreaterThanOrEqual(6);
     expect(median(rim.knownCentreLuma), `median luma at known centres, ${seen}`).toBeGreaterThan(40);
+    expect(rim.spurLuma.length, `isolated tips sampled, ${seen}`).toBeGreaterThan(0);
+    expect(median(rim.spurLuma), `luma at sight line tips, ${seen}`).toBeLessThan(median(rim.knownCentreLuma) * 0.6);
     expect(
       median(rim.knownEdgeLuma) / median(rim.knownCentreLuma),
       `known ground 0.06 of a tile from the unexplored edge, over its centre: ${median(rim.knownEdgeLuma)} / ${median(rim.knownCentreLuma)}`,

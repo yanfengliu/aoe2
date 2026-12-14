@@ -8,7 +8,7 @@ import type {
   GathererComponent,
   ResourceComponent,
   UnitComponent,
-  UnitActiveVerb,
+  ProjectedWork,
 } from '../types';
 import type { GameWorld } from './pureHelpers';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
@@ -69,17 +69,23 @@ export function createEntityReadProbes(deps: {
   // reads; gathering (v0.3.113) from the gatherer task, which is true only AT
   // the resource — not walking, not hauling. v0.3.121 names the WORK: the
   // renderer swings a different arc for an axe, a pick, and a picking hand.
-  function getUnitActiveVerb(id: number): UnitActiveVerb | undefined {
-    const type = accessor.get(unitCommandsCodec).get(id)?.type;
-    if (type === 'build' || type === 'repair') return 'building';
+  function getUnitWork(id: number): ProjectedWork | undefined {
+    const order = accessor.get(unitCommandsCodec).get(id);
+    if (order?.type === 'build' || order?.type === 'repair') {
+      const workTarget = order.buildingRef ?? order.targetEntityRef;
+      return { activeVerb: 'building', workTarget };
+    }
     const gatherer = world.getComponent<GathererComponent>(id, 'gatherer');
     if (gatherer?.task !== 'gathering' || gatherer.targetResourceId === null) return undefined;
     const resource = world.getComponent<ResourceComponent>(gatherer.targetResourceId, 'resource');
-    if (!resource) return 'foraging';
-    if (resource.resourceType === 'tree') return 'chopping';
-    if (resource.resourceType === 'gold-mine' || resource.resourceType === 'stone-mine') return 'mining';
-    return 'foraging';
+    if (!resource) return { activeVerb: 'foraging' };
+    const workTarget = world.getEntityRef(gatherer.targetResourceId) ?? undefined;
+    if (resource.resourceType === 'tree') return { activeVerb: 'chopping', workTarget };
+    if (resource.resourceType === 'gold-mine' || resource.resourceType === 'stone-mine') {
+      return { activeVerb: 'mining', workTarget };
+    }
+    return { activeVerb: 'foraging', workTarget };
   }
 
-  return { getEntityHealth, getWildlifeAlive, getUnitActiveVerb };
+  return { getEntityHealth, getWildlifeAlive, getUnitWork };
 }

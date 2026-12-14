@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex orchestrator (/root)
 Created: 2026-10-01
-Updated: 2026-11-04
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -32,6 +32,8 @@ Reproduce the exact recorded one-gather/280-move case. Triage with `bundleHotspo
 - [x] Hand over exact paths, focused checks, mutation evidence and limitations for root acceptance.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** The current implementation in work 156 uses deterministic shortest-route ties and a replay-only compatibility policy. It adds no persistent route cache. Both walks in the work 128 reproduction passed all eight intervals through tick 150 after failing under 0.3.283. The original ignored 280-step legacy instrument is absent from this download, so the old candidate remains unadopted.
 
 Implementation prepared on c4024020 under frozen engine 2.4.2. Warm live and cold checkpoint worlds first differ at tick89 because their route suffixes differ; clearing only the warm route map at tick70 makes their complete serialized worlds equal through140. Seven new tests produced five RED failures and two passing controls before production changes. The approved slot preserves the full chosen path, original requested target, resolved destination and entity generation; cursor progress stays runtime-only and route updates use the existing dirty accessor flush. Exact reproduction now self-checks five intervals with zero skips. Focused eight-file tests pass 87/87; the later schema-1/2 legacy migration lane passes 2/2, and direct typecheck passes. Four restored-source mutation controls fail by assertion. See `gate-proof.md` for exact bounds and counters.
 

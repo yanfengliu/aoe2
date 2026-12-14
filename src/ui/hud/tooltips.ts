@@ -8,6 +8,7 @@ export {
   formatResourceCost,
   formatTrainTooltip,
   HUD_CHIP_TOOLTIPS,
+  inventoryDetail,
   SELECTION_DETAIL_TOOLTIPS,
   withRefusal,
 } from './tooltipCopy';
@@ -18,6 +19,19 @@ export interface TooltipHandle {
 }
 
 let nextTooltipId = 0;
+
+// Returning to a trigger after closing a panel restores keyboard navigation.
+// That synchronous focus event is not a new request for the trigger's hint.
+const returningFocus = new WeakSet<Element>();
+
+export function restoreHudFocus(trigger: HTMLElement): void {
+  returningFocus.add(trigger);
+  try {
+    trigger.focus();
+  } finally {
+    returningFocus.delete(trigger);
+  }
+}
 
 // Slice 11: lightweight tooltip mechanism. Any descendant of `root` with a
 // `data-tooltip` attribute surfaces its copy in `tooltipElement` on
@@ -248,6 +262,14 @@ export function createTooltipController(
     showTooltipFor(host, text);
   };
 
+  function restoreFocusHint(): void {
+    if (focusHost && root.contains(focusHost)) {
+      showTooltipFor(focusHost, focusHost.getAttribute('data-tooltip') ?? '');
+    } else {
+      hideTooltip();
+    }
+  }
+
   const onPointerOut = (event: PointerEvent): void => {
     const related = event.relatedTarget instanceof Element ? event.relatedTarget : null;
     const target = event.target instanceof Element ? event.target : null;
@@ -261,17 +283,22 @@ export function createTooltipController(
     if (pointerHost === host) {
       pointerHost = null;
     }
-    if (focusHost && root.contains(focusHost)) {
-      showTooltipFor(focusHost, focusHost.getAttribute('data-tooltip') ?? '');
-    } else {
-      hideTooltip();
-    }
+    restoreFocusHint();
   };
 
   const onFocusIn = (event: FocusEvent): void => {
     const target = event.target instanceof Element ? event.target : null;
     const host = target?.closest('[data-tooltip]');
     if (!host) {
+      return;
+    }
+    // The browser also restores the trigger when it closes a native dialog.
+    const previous = event.relatedTarget;
+    if (returningFocus.has(host) || (previous instanceof Element && previous.closest('dialog:not([open])'))) {
+      // A hidden menu item can retain hover until the next pointer move.
+      pointerHost = null;
+      focusHost = null;
+      hideTooltip();
       return;
     }
     if (pointerPressedKey !== null && tooltipHostKey(host) === pointerPressedKey) {
@@ -387,11 +414,7 @@ export function createTooltipController(
       return;
     }
     pointerHost = null;
-    if (focusHost && root.contains(focusHost)) {
-      showTooltipFor(focusHost, focusHost.getAttribute('data-tooltip') ?? '');
-    } else {
-      hideTooltip();
-    }
+    restoreFocusHint();
   };
 
   root.addEventListener('pointerover', onPointerOver);
@@ -408,6 +431,32 @@ export function createTooltipController(
       positionTooltip(describedHost);
     }
   };
+  // A scroll does not release DOM focus. Discard the hint when a row
+  // scrolls out of sight, so pointerout cannot bring the old recipient
+  // back. A hit test also accounts for sticky headers above the row.
+  const onScroll = (event: Event): void => {
+    const scroller = event.target;
+    if (scroller instanceof Element && typeof document.elementFromPoint === 'function') {
+      if (focusHost && scroller.contains(focusHost)) {
+        const rect = focusHost.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        if (!focusHost.contains(hit)) {
+          if (describedHost === focusHost) hideTooltip();
+          focusHost = null;
+        }
+      }
+      if (pointerHost && pointerPoint && scroller.contains(pointerHost)) {
+        const hit = document.elementFromPoint(pointerPoint.x, pointerPoint.y);
+        if (!pointerHost.contains(hit)) {
+          pointerHost = hit && scroller.contains(hit) ? hit.closest('[data-tooltip]') : null;
+          if (pointerHost) showTooltipFor(pointerHost, pointerHost.getAttribute('data-tooltip') ?? '');
+          else restoreFocusHint();
+          return;
+        }
+      }
+    }
+    repositionActiveTooltip();
+  };
   const repositionAfterResponsiveLayout = (): void => {
     repositionActiveTooltip();
     if (typeof window.requestAnimationFrame !== 'function') {
@@ -422,7 +471,7 @@ export function createTooltipController(
     });
   };
   window.addEventListener('resize', repositionAfterResponsiveLayout);
-  window.addEventListener('scroll', repositionActiveTooltip, true);
+  window.addEventListener('scroll', onScroll, true);
 
   return {
     destroy: () => {
@@ -433,7 +482,7 @@ export function createTooltipController(
       root.removeEventListener('focusin', onFocusIn);
       root.removeEventListener('focusout', onFocusOut);
       window.removeEventListener('resize', repositionAfterResponsiveLayout);
-      window.removeEventListener('scroll', repositionActiveTooltip, true);
+      window.removeEventListener('scroll', onScroll, true);
       if (resizeFrame !== null) {
         window.cancelAnimationFrame(resizeFrame);
         resizeFrame = null;

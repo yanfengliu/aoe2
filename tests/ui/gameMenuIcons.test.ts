@@ -2,7 +2,6 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { ART_STYLES } from '../../src/rendering/artStyles';
 import { DEBUG_OVERLAY_CYCLE } from '../../src/ui/hud/debugOverlay';
 import { createGameMenu } from '../../src/ui/hud/gameMenu';
 import {
@@ -34,13 +33,12 @@ const MENU_ACTIONS = [
   { hook: 'menu-quit', icon: 'quit', caption: 'Quit Current Game', de: 9273 },
 ] as const;
 
-// The two settings rows: the setting's name, then its state. Keyed by content
+// The settings row: the setting's name, then its state. Keyed by content
 // rather than by position: an earlier version of this file asserted "every
 // entry but the last is text-free", which silently meant "debug is the only
 // toggle" and broke the moment a second one was added below it.
 const MENU_SETTINGS = [
   { hook: 'menu-debug-cycle', stateHook: 'menu-debug-mode', icon: 'debug', label: 'Debug overlay', state: 'off' },
-  { hook: 'menu-art-style-cycle', stateHook: 'menu-art-style', icon: 'artStyle', label: 'Art style', state: 'Natural' },
 ] as const;
 
 const MENU_ITEMS = [
@@ -126,18 +124,11 @@ describe('game-menu actions: a glyph and a name on every row', () => {
     const root = mountTemplate();
     document.body.append(root);
     let debugMode = 0;
-    let artStyle = 0;
-    const artLabels = ART_STYLES.map((style) => style.label);
     const handle = createGameMenu(root, {
       cycleDebugOverlay: () => {
         debugMode = (debugMode + 1) % DEBUG_OVERLAY_CYCLE.length;
         return DEBUG_OVERLAY_CYCLE[debugMode]!;
       },
-      cycleArtStyle: () => {
-        artStyle = (artStyle + 1) % artLabels.length;
-        return artLabels[artStyle]!;
-      },
-      artStyleLabel: () => artLabels[0]!,
     });
     try {
       const rows = menuRows(root);
@@ -153,15 +144,6 @@ describe('game-menu actions: a glyph and a name on every row', () => {
         seenDebug.add(accessibleName(debugRow));
       }
       expect([...seenDebug].sort()).toEqual(DEBUG_OVERLAY_CYCLE.map((mode) => `Debug overlay: ${mode}`).sort());
-
-      const artRow = root.querySelector<HTMLButtonElement>('[data-hud="menu-art-style-cycle"]')!;
-      const seenArt = new Set<string>();
-      for (let step = 0; step < artLabels.length; step += 1) {
-        artRow.click();
-        expectNameHoldsWords(artRow);
-        seenArt.add(accessibleName(artRow));
-      }
-      expect([...seenArt].sort()).toEqual(artLabels.map((label) => `Art style: ${label}`).sort());
     } finally {
       handle.destroy();
       root.remove();
@@ -273,7 +255,7 @@ describe('game-menu actions: a glyph and a name on every row', () => {
     const settingRows = [...root.querySelectorAll('.hud-game-menu__section > button.hud-menu-item')]
       .map((row) => row.getAttribute('data-hud'));
     expect(settingRows).toEqual(MENU_SETTINGS.map((setting) => setting.hook));
-    // No row hides inside another container: these ten are every menu item.
+    // No row hides inside another container: these nine are every menu item.
     expect(root.querySelectorAll('.hud-game-menu .hud-menu-item')).toHaveLength(MENU_ITEMS.length);
 
     // The form a click on Load Game opens is the next thing after that row, so
@@ -312,8 +294,6 @@ describe('game-menu actions: a glyph and a name on every row', () => {
     document.body.append(root);
     const handle = createGameMenu(root, {
       cycleDebugOverlay: () => 'coarse-vs-fine',
-      cycleArtStyle: () => 'Moebius',
-      artStyleLabel: () => 'Natural',
     });
     try {
       const debugRow = root.querySelector<HTMLButtonElement>('[data-hud="menu-debug-cycle"]')!;
@@ -321,12 +301,6 @@ describe('game-menu actions: a glyph and a name on every row', () => {
       expect(debugRow.querySelector('.hud-menu-item__label')?.textContent).toBe('Debug overlay');
       expect(visibleText(debugRow)).toBe('Debug overlay coarse-vs-fine');
       expect(debugRow.getAttribute('aria-label')).toBe('Debug overlay: coarse-vs-fine');
-
-      const artRow = root.querySelector<HTMLButtonElement>('[data-hud="menu-art-style-cycle"]')!;
-      artRow.click();
-      expect(artRow.querySelector('.hud-menu-item__label')?.textContent).toBe('Art style');
-      expect(visibleText(artRow)).toBe('Art style Moebius');
-      expect(artRow.getAttribute('aria-label')).toBe('Art style: Moebius');
     } finally {
       handle.destroy();
       root.remove();
@@ -353,15 +327,7 @@ describe('game-menu actions: a glyph and a name on every row', () => {
   });
 
   it('knows every state a settings row can show, which the browser spec measures the room of', () => {
-    // tests/browser/de-game-menu.spec.ts steps the debug overlay through
-    // DEBUG_OVERLAY_CYCLE and the art style through the two labels it lists by
-    // hand (a browser spec cannot import the renderer's module), and holds
-    // each state to a quarter of its own width to spare in its row. A new art
-    // style, or a state longer than today's longest, changes this case first,
-    // and whoever changes it reads that one.
-    const artLabels = ART_STYLES.map((style) => style.label);
-    expect([...artLabels].sort()).toEqual(['Moebius', 'Natural']);
-    const states = [...DEBUG_OVERLAY_CYCLE, ...artLabels];
+    const states = [...DEBUG_OVERLAY_CYCLE];
     const longest = states.reduce((a, b) => (b.length > a.length ? b : a));
     expect(longest).toBe('selection-bounds');
   });

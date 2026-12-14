@@ -2977,6 +2977,10 @@
     {
       "id": 155,
       "theme": "paused-human-commands"
+    },
+    {
+      "id": 156,
+      "theme": "foundry-world"
     }
   ]
 }

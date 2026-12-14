@@ -1,3 +1,4 @@
+import { admitHumanCommand } from './humanCommandBoundary';
 import type { Position } from 'civ-engine';
 import type { ResourceComponent } from '../types';
 import { clamp, type GameWorld } from './pureHelpers';
@@ -45,7 +46,7 @@ export function createSheepCommandOps(deps: SheepCommandOpsDeps): SheepCommandOp
   }
 
   function issueSheepMoveCommand(sheepId: number, target: Position): boolean {
-    const result = world.submitWithResult('sheep.move', { sheepId, target });
+    const result = admitHumanCommand(world, 'sheep.move', { sheepId, target });
     return result.accepted;
   }
 

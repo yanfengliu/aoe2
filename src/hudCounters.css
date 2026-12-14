@@ -1,0 +1,216 @@
+.hud-bar {
+  /* Keep the menu centred on its original baseline. */
+  padding-top: 3px;
+}
+
+.hud-bar .hud-chips {
+  padding-block: 1px;
+}
+
+/* A resource and its workforce share the first line. The entire second
+   line is available for the number, including seven-digit totals. */
+.hud-bar .hud-chip {
+  position: relative;
+  --hud-chip-width: 94px;
+  padding: 0 8px;
+  align-content: center;
+  /* When the worker count or the paused clock needs extra room, share the
+     spare padding on both sides while keeping the label and count apart. */
+  contain: inline-size;
+  grid-template-columns: minmax(max-content, 1fr) auto;
+  justify-content: center;
+  grid-template-rows: 15px 20px;
+  border-radius: 0;
+  gap: 1px 3px;
+}
+
+.hud-bar .hud-chip:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  inset: 6px auto 6px -1px;
+  width: 1px;
+  background: var(--hud-hairline);
+  pointer-events: none;
+}
+
+.hud-bar .hud-chip[data-hud-chip="age"] {
+  --hud-chip-width: 111px;
+}
+
+.hud-bar .hud-chip .hud-chip-head {
+  height: 15px;
+  line-height: 15px;
+  gap: 4px;
+}
+
+.hud-bar .hud-chip .hud-chip-glyph {
+  width: 14px;
+  height: 14px;
+}
+
+.hud-bar .hud-chip .hud-label {
+  color: var(--hud-text-muted);
+  font-weight: 400;
+  letter-spacing: .02em;
+  font-size: 11px;
+  text-transform: none;
+}
+
+.hud-resource-readout,
+.hud-time-readout {
+  display: contents;
+}
+
+.hud-resource-workers,
+.hud-game-speed {
+  grid-area: 1 / 2;
+  color: var(--hud-text-faint);
+}
+
+.hud-chip .hud-value {
+  /* Large totals must truncate within the fixed box, never size the label row. */
+  contain: inline-size;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.hud-bar .hud-chip .hud-label[data-paused="true"] {
+  color: var(--hud-accent);
+  font-weight: 600;
+}
+
+/* Keep the menu still when a victory timer appears. Compact the counters
+   at desktop widths where the full set would otherwise scroll. */
+.hud-bar .hud-chip[data-hud-chip="time"] { --hud-chip-width: 100px; }
+@media (max-width: 869px) {
+  .hud-bar .hud-chip {
+    --hud-chip-width: 88px;
+    padding-inline: 6px;
+  }
+  .hud-bar .hud-chip[data-hud-chip="pop"] { --hud-chip-width: 77px; }
+  .hud-bar .hud-chip[data-hud-chip="countdown"] { --hud-chip-width: 69px; }
+}
+
+/* The four materials keep their colour and silhouette across both
+   rows. Leave room for seven digits below the name and worker count. */
+@media (min-width: 960px) {
+  .hud-bar .hud-chip:has(.hud-resource-readout) {
+    --hud-chip-width: 104px;
+    padding-inline: 30px 6px;
+  }
+
+  .hud-bar .hud-chip .hud-chip-glyph {
+    width: 18px;
+    height: 18px;
+  }
+
+  .hud-bar .hud-chip:has(.hud-resource-readout) .hud-chip-glyph {
+    position: absolute;
+    top: 50%;
+    left: 5px;
+    width: 21px;
+    height: 21px;
+    transform: translateY(-50%);
+  }
+
+  .hud-bar .hud-chip .hud-label { font-size: 12px; }
+  .hud-bar .hud-resource-workers svg { width: 10px; height: 10px; }
+  .hud-bar .hud-resource-workers,
+  .hud-bar .hud-game-speed { font-size: 11px; }
+  .hud-bar .hud-chip[data-hud-chip="age"] { --hud-chip-width: 112px; }
+  .hud-bar .hud-chip[data-hud-chip="pop"] { --hud-chip-width: 86px; padding-inline: 7px; }
+  .hud-bar .hud-chip[data-hud-chip="time"] { --hud-chip-width: 105px; padding-inline: 5px; }
+  .hud-bar .hud-chip[data-hud-chip="countdown"] { --hud-chip-width: 73px; }
+}
+
+/* Fixed columns give the paused clock and a victory timer room together.
+   At 640px all eight counters share 556px inside the strip. */
+@media (width < 800px) {
+  .hud-bar .hud-chip {
+    --hud-chip-width: 82px;
+    padding-inline: 4px;
+  }
+  .hud-bar .hud-chip[data-hud-chip="age"] { --hud-chip-width: 98px; }
+  .hud-bar .hud-chip[data-hud-chip="pop"] { --hud-chip-width: 66px; }
+  .hud-bar .hud-chip[data-hud-chip="time"] { --hud-chip-width: 85px; }
+  .hud-bar .hud-chip[data-hud-chip="countdown"] { --hud-chip-width: 60px; }
+  .hud-bar .hud-chip .hud-chip-head { gap: 2px; }
+  .hud-chip .hud-value { font-size: 14px; }
+}
+
+@media (width < 728px) {
+  .hud-bar .hud-chip {
+    --hud-chip-width: 71px;
+    padding-inline: 2px;
+    column-gap: 2px;
+  }
+  .hud-bar .hud-chip[data-hud-chip="age"] { --hud-chip-width: 88px; }
+  .hud-bar .hud-chip[data-hud-chip="pop"] { --hud-chip-width: 61px; }
+  .hud-bar .hud-chip[data-hud-chip="time"] { --hud-chip-width: 72px; }
+  .hud-bar .hud-chip[data-hud-chip="countdown"] { --hud-chip-width: 51px; }
+  .hud-bar .hud-chip[data-hud-chip="time"] .hud-chip-glyph { display: none; }
+  .hud-chip .hud-value { font-size: 13px; }
+  .hud-bar .hud-chip .hud-label { letter-spacing: 0; }
+  /* Keep the worker pictograms. The resource name takes the colour
+     of its own glyph when the two icons would crowd the count. */
+  .hud-bar .hud-chip:has(.hud-resource-readout) .hud-chip-glyph { display: none; }
+  .hud-bar [data-hud-chip="food"] .hud-label { color: var(--hud-food); }
+  .hud-bar [data-hud-chip="wood"] .hud-label { color: var(--hud-wood); }
+  .hud-bar [data-hud-chip="gold"] .hud-label { color: var(--hud-gold); }
+  .hud-bar [data-hud-chip="stone"] .hud-label { color: var(--hud-stone); }
+}
+
+/* The top menu and the two shortcuts above the command bar. */
+.hud-shortcut {
+  position: absolute;
+  left: 12px;
+  z-index: 6;
+  pointer-events: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 54px;
+  height: 44px;
+  padding: 4px 7px;
+  gap: 4px;
+  border: 1px solid;
+  font: 500 15px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.hud-shortcut:disabled { opacity: .25; cursor: default; }
+.hud-shortcut:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
+.hud-shortcut:has([data-idle-count]) svg { color: var(--hud-accent); }
+.hud-shortcut[aria-pressed="false"] svg path:last-child { stroke: var(--hud-danger); }
+
+.hud-shortcut,
+.hud-bar .hud-menu-button {
+  color: var(--hud-text);
+  border-color: var(--hud-hairline);
+  background: var(--hud-surface);
+  border-radius: 8px;
+}
+
+.hud-bar .hud-menu-button {
+  align-self: flex-start;
+  margin-top: 1px;
+  width: 46px;
+  height: 46px;
+}
+
+.hud-shortcut:hover:enabled,
+.hud-bar .hud-menu-button:hover {
+  color: var(--hud-accent);
+  background: var(--hud-surface-hover);
+  border-color: var(--hud-glow);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .hud-shortcut,
+  .hud-bar .hud-menu-button {
+    background: var(--hud-solid);
+  }
+}

@@ -3,6 +3,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { Marker, SessionBundle, SessionMetadata } from 'civ-engine';
 
+import { createHotkeyRegistry } from '../../src/game/control/HotkeyRegistry';
 import { createReplayLoadDialog } from '../../src/ui/replay/replayLoadDialog';
 import type { ReplayController } from '../../src/game/replay/ReplayController';
 import type { PriorSessionDescriptor } from '../../src/game/recording/IndexedDBMirror';
@@ -45,7 +46,7 @@ const validBundle = (overrides: Partial<SessionBundle> = {}): SessionBundle => (
   } as SessionMetadata,
   commands: [{ submissionTick: 1, sequence: 0, type: 'unit.move' } as unknown as SessionBundle['commands'][number]],
   initialSnapshot: { tick: 0, state: [] } as unknown as SessionBundle['initialSnapshot'],
-  ticks: [],
+  ticks: Array.from({ length: 5 }, (_, i) => ({ tick: i + 1, metrics: null })) as SessionBundle['ticks'],
   executions: [],
   failures: [],
   snapshots: [],
@@ -93,6 +94,35 @@ describe('createReplayLoadDialog', () => {
     } as StubRecording;
   });
 
+  it('shows local dates and durations, keeps exact ticks on hover and follows keyboard tab selection', async () => {
+    const good = stubPrior('A1', {
+      recordedAt: '2026-05-06T12:30:00.000Z', startTick: 120, endTick: 26883, markerCount: 1,
+    });
+    const invalid = stubPrior('A2', { recordedAt: '<bad>', startTick: 80, endTick: 0, closedNormally: false });
+    recording.listPriorSessions = vi.fn(async () => [good, invalid]);
+    const dialog = createReplayLoadDialog({ host, replayController: makeController(), recording, toast });
+    await dialog.open();
+    const [live, prior, file] = host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    expect(prior.getAttribute('aria-selected')).toBe('true');
+    expect([live.tabIndex, prior.tabIndex, file.tabIndex]).toEqual([-1, 0, -1]);
+    const [first, other] = host.querySelectorAll<HTMLElement>('[data-testid="replay-load-prior-row"]');
+    expect(first.textContent).toContain('44:36');
+    expect(first.textContent).toContain('1 marker');
+    expect(first.textContent).not.toContain('1 markers');
+    expect(first.textContent).not.toContain('T12:30');
+    expect(first.querySelector('[title]')?.getAttribute('title')).toContain('120–26883');
+    expect(other.textContent).toContain('Date unavailable');
+    expect(other.textContent).toContain('Interrupted');
+    expect(other.textContent).not.toContain('00:00');
+    prior.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(document.activeElement).toBe(file);
+    expect(file.getAttribute('aria-selected')).toBe('true');
+    expect(host.querySelector<HTMLElement>('[role="tabpanel"][data-source="file"]')!.hidden).toBe(false);
+    file.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    expect(live.getAttribute('aria-selected')).toBe('true');
+    dialog.dispose();
+  });
+
   it('mounts a closed <dialog> on construction', () => {
     const handle = createReplayLoadDialog({ host, replayController: makeController(), recording, toast });
     const dialog = host.querySelector<HTMLDialogElement>('[data-testid="replay-load-dialog-root"]');
@@ -113,6 +143,26 @@ describe('createReplayLoadDialog', () => {
     handle.dispose();
   });
 
+  it('offers the live checkpoint when all input is parked before the first tick', async () => {
+    const bundle = validBundle({
+      commands: [],
+      metadata: { ...validBundle().metadata, endTick: 0, persistedEndTick: 0 },
+      initialSnapshot: {
+        tick: 0,
+        state: { 'aoe2.pendingHumanCommands': [{ type: 'unit.move', data: { unitId: 1, target: { x: 12, y: 18 } } }] },
+      } as unknown as SessionBundle['initialSnapshot'],
+    });
+    recording.bundle = vi.fn(() => bundle);
+    const handle = createReplayLoadDialog({ host, replayController: makeController(), recording, toast });
+    await handle.open();
+    expect(host.querySelector<HTMLElement>('[data-testid="replay-load-tab-live"]')!.dataset.active).toBe('true');
+    const button = host.querySelector<HTMLButtonElement>('[data-testid="replay-load-live-confirm"]')!;
+    expect(button.disabled).toBe(false);
+    button.click();
+    expect(enterReplay).toHaveBeenCalledWith(bundle);
+    handle.dispose();
+  });
+
   it('open() defaults to prior tab when no live payloads', async () => {
     recording.bundle = vi.fn(() => null);
     recording.listPriorSessions = vi.fn(() => Promise.resolve([stubPrior('s1')]));
@@ -120,6 +170,7 @@ describe('createReplayLoadDialog', () => {
     await handle.open();
     const priorTab = host.querySelector<HTMLElement>('[data-testid="replay-load-tab-prior"]')!;
     expect(priorTab.dataset.active).toBe('true');
+    expect(host.querySelector('[data-testid="replay-load-prior-hint"]')?.textContent).toContain('Older matches');
     handle.dispose();
   });
 
@@ -178,6 +229,7 @@ describe('createReplayLoadDialog', () => {
     await handle.open();
     const fileTab = host.querySelector<HTMLButtonElement>('[data-testid="replay-load-tab-file"]')!;
     fileTab.click();
+    expect(host.querySelector('[data-testid="replay-load-file-hint"]')?.textContent).toContain('Older matches');
     const input = host.querySelector<HTMLInputElement>('[data-testid="replay-load-file-input"]')!;
     const file = new File([JSON.stringify(validBundle())], 'bundle.json', { type: 'application/json' });
     Object.defineProperty(input, 'files', {
@@ -234,19 +286,58 @@ describe('createReplayLoadDialog', () => {
     expect(host.querySelector('[data-testid="replay-load-dialog-root"]')).toBeNull();
   });
 
-  it('reopen re-fetches prior sessions (cache invalidated each open)', async () => {
-    recording.bundle = vi.fn(() => null);
-    let priorList: readonly PriorSessionDescriptor[] = [];
-    recording.listPriorSessions = vi.fn(() => Promise.resolve(priorList));
+  it('keeps keys in the dialog while preserving native button presses and dismissal', async () => {
+    const registry = createHotkeyRegistry();
+    const game = vi.fn();
+    for (const key of [' ', 'F3', 'Escape', 'Home', 'ArrowRight']) registry.register({ key }, game);
+    const handle = createReplayLoadDialog({ host, replayController: makeController(), recording, toast });
+    try {
+      await handle.open();
+      const tab = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!;
+      const cancel = host.querySelector<HTMLButtonElement>('[data-testid="replay-load-cancel"]')!;
+      const press = (el: HTMLElement, key: string) =>
+        el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      expect(press(tab, ' ')).toBe(true);
+      expect(press(tab, 'ArrowRight')).toBe(false);
+      expect(document.activeElement).toBe(host.querySelector('[data-testid="replay-load-tab-file"]'));
+      cancel.focus();
+      for (const key of [' ', 'F3', 'Home', 'Escape']) expect(press(cancel, key)).toBe(true);
+      expect(game).not.toHaveBeenCalled();
+      handle.close();
+      expect(press(document.body, 'F3')).toBe(false);
+      expect(game).toHaveBeenCalledTimes(1);
+    } finally {
+      registry.dispose();
+      handle.dispose();
+    }
+  });
+
+  it.each(['live', 'prior'])('clears the previous list while refreshing after reopening on %s', async initial => {
+    recording.listPriorSessions = vi.fn(async () => [stubPrior('old')]);
     const handle = createReplayLoadDialog({ host, replayController: makeController(), recording, toast });
     await handle.open();
-    expect(recording.listPriorSessions).toHaveBeenCalledTimes(1);
+    const list = host.querySelector<HTMLElement>('[data-testid="replay-load-prior-list"]')!;
+    expect(list.querySelector('[data-session-id="old"]')).not.toBeNull();
     handle.close();
-    priorList = [stubPrior('newly-persisted')];
-    await handle.open();
-    expect(recording.listPriorSessions).toHaveBeenCalledTimes(2);
-    const rows = host.querySelectorAll<HTMLElement>('[data-testid="replay-load-prior-row"]');
-    expect(rows.length).toBe(1);
+    if (initial === 'live') recording.bundle = vi.fn(() => validBundle());
+    let resolve!: (rows: readonly PriorSessionDescriptor[]) => void;
+    const pending = new Promise<readonly PriorSessionDescriptor[]>(done => { resolve = done; });
+    recording.listPriorSessions = vi.fn(() => pending);
+    const reopening = handle.open();
+    if (initial === 'live') {
+      await reopening;
+      host.querySelector<HTMLButtonElement>('[data-testid="replay-load-tab-prior"]')!.click();
+    }
+    expect(handle.isOpen()).toBe(true);
+    expect(list.querySelector('button')).toBeNull();
+    expect(list.querySelector('[role="status"]')?.textContent).toMatch(/Loading/);
+    expect(recording.listPriorSessions).toHaveBeenCalledTimes(1);
+    resolve([stubPrior('newly-persisted')]);
+    await pending;
+    await reopening;
+    expect(list.querySelector('[role="status"]')).toBeNull();
+    const rows = list.querySelectorAll<HTMLElement>('[data-testid="replay-load-prior-row"]');
+    expect(rows).toHaveLength(1);
     expect(rows[0].dataset.sessionId).toBe('newly-persisted');
     handle.dispose();
   });
@@ -280,7 +371,7 @@ describe('createReplayLoadDialog', () => {
   });
 
   it('cancel during file-read await does not enter replay (generation guard)', async () => {
-    // Race: user picks a file → File.text() starts → user clicks Cancel
+    // Race: user picks a file → File.arrayBuffer() starts → user clicks Cancel
     // BEFORE the read resolves → without the generation-token guard the
     // resumed handler would call `enterReplay` on the parsed bundle.
     recording.bundle = vi.fn(() => null);
@@ -289,10 +380,10 @@ describe('createReplayLoadDialog', () => {
     const fileTab = host.querySelector<HTMLButtonElement>('[data-testid="replay-load-tab-file"]')!;
     fileTab.click();
     const input = host.querySelector<HTMLInputElement>('[data-testid="replay-load-file-input"]')!;
-    let resolveText: ((s: string) => void) | null = null;
+    let resolveRead: ((bytes: ArrayBuffer) => void) | null = null;
     const file = new File(['ignored'], 'bundle.json', { type: 'application/json' });
-    Object.defineProperty(file, 'text', {
-      value: () => new Promise<string>((r) => { resolveText = r; }),
+    Object.defineProperty(file, 'arrayBuffer', {
+      value: () => new Promise<ArrayBuffer>((r) => { resolveRead = r; }),
       configurable: true,
     });
     Object.defineProperty(input, 'files', {
@@ -306,7 +397,7 @@ describe('createReplayLoadDialog', () => {
     cancel.click();
     expect(handle.isOpen()).toBe(false);
     // Now resolve the file read with a structurally valid bundle
-    resolveText!(JSON.stringify(validBundle()));
+    resolveRead!(new TextEncoder().encode(JSON.stringify(validBundle())).buffer);
     await new Promise((r) => setTimeout(r, 5));
     expect(enterReplay).not.toHaveBeenCalled();
     handle.dispose();
@@ -334,61 +425,37 @@ describe('createReplayLoadDialog', () => {
     expect(enterReplay).not.toHaveBeenCalled();
   });
 
-  it('handleTabClick: stale listPriorSessions does not repopulate cache after close+reopen', async () => {
-    // Regression test for the handleTabClick stale-write race.
-    //
-    // Iter-2 ordering (correctly distinguishes the iter-2 guard from
-    // pre-fix code, per Codex + Claude iter-2 review):
-    //
-    //   1. Open dialog (live default, so no listPriorSessions yet).
-    //   2. Click prior tab → handleTabClick starts the controlled-
-    //      resolve listPriorSessions. Cache=null. Generation=0.
-    //   3. Close dialog → close event fires → generation=1.
-    //   4. Reopen dialog → second open() runs `priorSessionsCache=null`
-    //      and (because live tab is default) does NOT await
-    //      listPriorSessions itself.
-    //   5. NOW resolve the stale promise from step 2.
-    //
-    // Pre-fix: the resumed handler from step 2 unconditionally writes
-    // priorSessionsCache=[stale]. The next prior-tab click sees
-    // cache !== null → skips refetch → renders [stale].
-    //
-    // Iter-2: the resumed handler sees myGen(0) !== generation(1 —
-    // bumped by step 3's close event; the reopen calls showModal but
-    // does not fire a close event) → bails. Cache stays null. The next
-    // prior-tab click triggers the fresh fetch → renders [fresh].
-    recording.bundle = vi.fn(() => validBundle()); // live tab default
-    let resolveStaleList: ((rows: readonly PriorSessionDescriptor[]) => void) | null = null;
-    let listCallCount = 0;
-    recording.listPriorSessions = vi.fn(() => {
-      listCallCount += 1;
-      if (listCallCount === 1) {
-        return new Promise<readonly PriorSessionDescriptor[]>((r) => {
-          resolveStaleList = r;
-        });
-      }
-      return Promise.resolve([stubPrior('fresh')]);
-    });
+  it.each(['live', 'prior'])('discards a lookup begun from %s if the dialog closes and reopens', async initial => {
+    if (initial === 'live') recording.bundle = vi.fn(() => validBundle());
+    let finishOld!: (rows: readonly PriorSessionDescriptor[]) => void;
+    const old = new Promise<readonly PriorSessionDescriptor[]>(done => { finishOld = done; });
+    const fresh = Promise.resolve([stubPrior('fresh')]);
+    recording.listPriorSessions = vi.fn<StubRecording['listPriorSessions']>()
+      .mockReturnValueOnce(old).mockReturnValueOnce(fresh);
     const handle = createReplayLoadDialog({ host, replayController: makeController(), recording, toast });
-    await handle.open();
     const priorTab = host.querySelector<HTMLButtonElement>('[data-testid="replay-load-tab-prior"]')!;
-    priorTab.click();
-    await new Promise((r) => setTimeout(r, 0));
+    const opening = handle.open();
+    if (initial === 'live') {
+      await opening;
+      priorTab.click();
+    }
+    expect(recording.listPriorSessions).toHaveBeenCalledTimes(1);
     handle.close();
-    // Reopen BEFORE resolving the stale promise. The reopen's open()
-    // resets cache=null. After this point, the next prior-tab click
-    // depends on whether the resumed-handler-#1 stale-writes the
-    // cache or the iter-2 guard bails.
     await handle.open();
-    resolveStaleList!([stubPrior('stale')]);
-    await new Promise((r) => setTimeout(r, 5));
-    // Click prior tab now. On pre-fix code: cache=[stale] → skip
-    // fetch → renders [stale]. On iter-2: cache=null → fetch → [fresh].
-    const priorTab2 = host.querySelector<HTMLButtonElement>('[data-testid="replay-load-tab-prior"]')!;
-    priorTab2.click();
-    await new Promise((r) => setTimeout(r, 5));
+    expect(handle.isOpen()).toBe(true);
+
+    // A late reply must neither overwrite the new Prior list nor fill the
+    // still-empty cache when the reopened picker starts on Live.
+    finishOld([stubPrior('stale')]);
+    await old;
+    await opening;
+    if (initial === 'live') {
+      priorTab.click();
+      await fresh;
+    }
+    expect(recording.listPriorSessions).toHaveBeenCalledTimes(2);
     const rows = host.querySelectorAll<HTMLElement>('[data-testid="replay-load-prior-row"]');
-    expect(rows.length).toBe(1);
+    expect(rows).toHaveLength(1);
     expect(rows[0].dataset.sessionId).toBe('fresh');
     handle.dispose();
   });

@@ -19,7 +19,6 @@ import {
   garrisonedUnitToBuildingCodec,
   garrisonedUnitVisionSourcesCodec,
 } from './bridgeStateSerialize';
-import { civGarrisonCapacityBonus, civHouseGarrisonCapacity } from '../civBuildingBonuses';
 import type { GameWorld } from './pureHelpers';
 
 // An owner with nothing researched — Careening and Dry Dock raise a
@@ -46,7 +45,9 @@ export function changeUnitSight(
 ): boolean {
   const onField = world.getComponent<VisionSourceComponent>(unitId, 'visionSource');
   if (onField) {
-    change(onField);
+    const next = { ...onField };
+    change(next);
+    world.setComponent(unitId, 'visionSource', next);
     return true;
   }
   const kept = accessor.get(garrisonedUnitVisionSourcesCodec).get(unitId);
@@ -66,11 +67,7 @@ export interface GarrisonOpsDeps {
   clearPositionAndSyncOccupancy: (unitId: number) => void;
   placeFreshSpawnUnit: (entity: number, position: Position) => Position | null;
   findScenarioSpawnPosition: (origin: Position) => Position | null;
-  findBuildingSpawnPosition: (
-    anchor: Position,
-    buildingType: BuildingComponent['buildingType'],
-    preferForeground?: boolean,
-  ) => Position | null;
+  findBuildingSpawnPosition: import('./bridgeHelpers').FindBuildingSpawnPosition;
   removeSelectedEntity: (id: number) => void;
   placementMode: { current: unknown };
   markOutOfBandRenderChange: () => void;
@@ -197,9 +194,7 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
       ? accessor.get(playerCivilizationsCodec).get(building.owner)
       : undefined;
     const capacity = building
-      ? buildingGarrisonCapacity(building.buildingType)
-        + civHouseGarrisonCapacity(buildingCivilization, building.buildingType)
-        + civGarrisonCapacityBonus(buildingCivilization, building.buildingType)
+      ? buildingGarrisonCapacity(building.buildingType, buildingCivilization)
       : 0;
     if (
       !unit
@@ -270,7 +265,7 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
       const spawnPosition = findBuildingSpawnPosition(
         buildingPosition,
         building.buildingType,
-        true,
+        { releasedUnitId: unitId },
       );
       if (!spawnPosition) {
         remainingGarrisonedUnits.push(unitId);

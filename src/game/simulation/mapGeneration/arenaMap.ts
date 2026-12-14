@@ -5,7 +5,8 @@ import {
   applyStandardPlayerOpening,
   createPlayerStarts,
 } from './applyStandardPlayerOpening';
-import { MAP_HEIGHT, MAP_WIDTH } from './constants';
+import { standardMapSize, type MapSize } from './constants';
+import { openingCorner } from './startingOffsets';
 import {
   createTerrainCell,
   isInBounds,
@@ -24,12 +25,13 @@ import {
 // impassable, cost 5 stone). Pre-FU3 this used `stone-mine` nodes as a
 // wall proxy — FU3 replaces that with the real wall type so the player
 // breaches by attacking walls rather than mining them.
-export function createArenaMap(seed: string): PrototypeScenario {
-  const terrain: TerrainCellSpec[][] = Array.from({ length: MAP_HEIGHT }, (_, y) =>
-    Array.from({ length: MAP_WIDTH }, (_, x) => createTerrainCell(x, y, 'grass')),
+export function createArenaMap(seed: string, playerCount = 2): PrototypeScenario {
+  const size = standardMapSize(playerCount);
+  const terrain: TerrainCellSpec[][] = Array.from({ length: size.height }, (_, y) =>
+    Array.from({ length: size.width }, (_, x) => createTerrainCell(x, y, 'grass')),
   );
 
-  const starts = createPlayerStarts();
+  const starts = createPlayerStarts(playerCount);
   const spawns = createSpawnList();
 
   // Place the standard opening FIRST so we can skip ring cells that would
@@ -85,8 +87,8 @@ export function createArenaMap(seed: string): PrototypeScenario {
   for (const start of starts) {
     const painted = paintEnclosedWoodline(
       terrain,
-      start.townCenter,
-      { width: MAP_WIDTH, height: MAP_HEIGHT },
+      openingCorner(start.townCenter, size),
+      size,
       { radius: RING_INNER_RADIUS, target: 18 },
       occupiedCells,
       impassableCells,
@@ -100,20 +102,22 @@ export function createArenaMap(seed: string): PrototypeScenario {
       );
     }
   }
-  seedForestTrees(terrain, spawns, { width: MAP_WIDTH, height: MAP_HEIGHT });
+  seedForestTrees(terrain, spawns, size);
   for (const spawn of spawns.toArray()) occupiedCells.add(`${spawn.x},${spawn.y}`);
 
   for (const start of starts) {
+    const center = openingCorner(start.townCenter, size);
     const ringedCells = collectRingCells(
-      start.townCenter,
+      center,
       RING_INNER_RADIUS,
       RING_OUTER_RADIUS,
+      size,
     );
     for (const cell of ringedCells) {
       // Small fixed gap on the side facing the map center so the player
       // has a single exit. Gap is deterministic per start (no seed
       // randomness) so the fixture reproduces the same shape each time.
-      if (isCellInArenaGap(start.townCenter, cell)) {
+      if (isCellInArenaGap(center, cell, size)) {
         continue;
       }
       // Skip ring cells that would collide with starting resources,
@@ -138,12 +142,12 @@ export function createArenaMap(seed: string): PrototypeScenario {
   // at all Arena shipped unplayable: both AI players sat in the Dark Age at
   // 10/10 population for a 75-minute audit. The enclosed woodline above is the
   // start's own; these are what it expands to.
-  paintWoodlines(terrain, starts, { width: MAP_WIDTH, height: MAP_HEIGHT }, seed);
-  seedForestTrees(terrain, spawns, { width: MAP_WIDTH, height: MAP_HEIGHT });
+  paintWoodlines(terrain, starts, size, seed);
+  seedForestTrees(terrain, spawns, size);
   return {
     seed,
-    width: MAP_WIDTH,
-    height: MAP_HEIGHT,
+    width: size.width,
+    height: size.height,
     terrain,
     starts,
     spawns: spawns.toArray(),
@@ -153,19 +157,18 @@ export function createArenaMap(seed: string): PrototypeScenario {
 // Arena ring helper. Collects every cell whose distance from the center
 // sits between `innerRadius` and `outerRadius` inclusive. Iteration
 // order is deterministic (row-major) so the spawn list is stable.
-// Arena seats two, so its world is the two-player rung of the ladder — the
-// size travels with the call rather than being read from a global.
 function collectRingCells(
   center: Position,
   innerRadius: number,
   outerRadius: number,
+  size: MapSize,
 ): Position[] {
   const inner2 = innerRadius * innerRadius;
   const outer2 = outerRadius * outerRadius;
   const cells: Position[] = [];
   for (let y = center.y - outerRadius; y <= center.y + outerRadius; y += 1) {
     for (let x = center.x - outerRadius; x <= center.x + outerRadius; x += 1) {
-      if (!isInBounds(x, y, { width: MAP_WIDTH, height: MAP_HEIGHT })) {
+      if (!isInBounds(x, y, size)) {
         continue;
       }
       const dx = x - center.x;
@@ -183,9 +186,9 @@ function collectRingCells(
 // The Arena ring has a 2-cell-wide gap on the side of the ring that
 // faces the map center. Determined by whether the cell sits in the
 // direction of travel from `center` to the map midpoint.
-function isCellInArenaGap(center: Position, cell: Position): boolean {
-  const midX = MAP_WIDTH / 2;
-  const midY = MAP_HEIGHT / 2;
+function isCellInArenaGap(center: Position, cell: Position, size: MapSize): boolean {
+  const midX = size.width / 2;
+  const midY = size.height / 2;
   const dirX = Math.sign(midX - center.x);
   const dirY = Math.sign(midY - center.y);
   const dx = cell.x - center.x;

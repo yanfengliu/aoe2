@@ -45,10 +45,11 @@ async function readResourceLayout(page: Page) {
     const workers = readout.querySelector<HTMLElement>('.hud-resource-workers')!;
     const chip = readout.closest<HTMLElement>('.hud-chip')!;
     const a = total.getBoundingClientRect(), b = workers.getBoundingClientRect();
+    const label = chip.querySelector('.hud-label')!.getBoundingClientRect();
     const c = chip.getBoundingClientRect(), clip = chip.parentElement!.getBoundingClientRect();
     const next = chip.nextElementSibling!.getBoundingClientRect();
     const inside = (r: DOMRect) => r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom;
-    return { kind: chip.dataset.hudChip, overlap: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+    return { kind: chip.dataset.hudChip, labelGap: b.left - label.right, overlap: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
       contained: inside(a) && inside(b), neighborOverlap: Math.max(a.right, b.right) > next.left,
       visible: Math.min(a.left, b.left) >= clip.left && Math.max(a.right, b.right) <= clip.right,
       totalClipped: total.scrollWidth > total.clientWidth, ellipsis: getComputedStyle(total).textOverflow,
@@ -220,6 +221,7 @@ for (const viewport of [{ width: 800, height: 600 }, { width: 1280, height: 720 
       expect.soft(layout).toHaveLength(4);
       for (const item of layout) {
         expect.soft(item, `${amount} ${item.kind}`).toMatchObject({ overlap: false, contained: true, neighborOverlap: false, visible: true });
+        expect.soft(item.labelGap, `${item.kind} label and 100 workers`).toBeGreaterThanOrEqual(2);
         if (amount.length <= 7) expect.soft(item.totalClipped, `${amount} ${item.kind} exact inline value`).toBe(false);
         else expect.soft(item).toMatchObject({ totalClipped: true, ellipsis: 'ellipsis', overflow: 'hidden' });
       }

@@ -12,9 +12,13 @@ import type { ReplayBundle, ReplayController } from '../../game/replay/ReplayCon
 import type { RecordingService } from '../../game/recording/RecordingService';
 import type { PriorSessionDescriptor } from '../../game/recording/IndexedDBMirror';
 import { SchemaMismatchError } from '../../game/recording/IndexedDBMirrorErrors';
-import { loadCurrentSessionAsReplay } from '../../game/replay/loadCurrentSession';
+import { canOpenRecordedSession, loadCurrentSessionAsReplay } from '../../game/replay/loadCurrentSession';
 import { loadPriorSessionAsReplay } from '../../game/replay/loadPriorSession';
-import { parseSessionBundleFile } from '../../game/replay/parseSessionBundleFile';
+import { readSessionBundleFile, type ParseSessionBundleResult } from '../../game/replay/parseSessionBundleFile';
+import { parseScoreLimit, recordedTimer } from '../../game/replay/replayScoreTimer';
+import { formatTickLimit } from '../../game/simulation/matchTime';
+import { TPS } from '../../game/simulation/prototypeScenario';
+import { sessionSummary } from './sessionSummary';
 import { escapeHtml } from '../utils/escapeHtml';
 
 export type ReplayLoadSource = 'live' | 'prior' | 'file';
@@ -39,23 +43,34 @@ export interface ReplayLoadDialogHandle {
 const TEMPLATE = `
   <div class="replay-load-dialog" data-testid="replay-load-dialog">
     <h2 class="replay-load-dialog__title">Open replay</h2>
-    <div class="replay-load-dialog__tabs" role="tablist">
+    <div class="replay-load-dialog__tabs" role="tablist" aria-label="Recording source">
       <button type="button" data-testid="replay-load-tab-live" data-source="live" role="tab">Live session</button>
       <button type="button" data-testid="replay-load-tab-prior" data-source="prior" role="tab">Prior session</button>
       <button type="button" data-testid="replay-load-tab-file" data-source="file" role="tab">From file</button>
     </div>
     <div class="replay-load-dialog__panels">
-      <div class="replay-load-dialog__panel" data-source="live" data-testid="replay-load-panel-live">
+      <div class="replay-load-dialog__panel" role="tabpanel" data-source="live" data-testid="replay-load-panel-live">
         <p class="replay-load-dialog__hint" data-testid="replay-load-live-hint">Replay the in-progress live session.</p>
         <button type="button" class="replay-load-dialog__primary" data-testid="replay-load-live-confirm">Start replay</button>
       </div>
-      <div class="replay-load-dialog__panel" data-source="prior" data-testid="replay-load-panel-prior" hidden>
-        <p class="replay-load-dialog__hint" data-testid="replay-load-prior-hint">Replay a session persisted from a previous run.</p>
+      <div class="replay-load-dialog__panel" role="tabpanel" data-source="prior" data-testid="replay-load-panel-prior" hidden>
+        <p class="replay-load-dialog__hint" data-testid="replay-load-prior-hint">Choose a saved session. Older matches can play out differently after a game update.</p>
         <div class="replay-load-dialog__prior-list" data-testid="replay-load-prior-list"></div>
       </div>
-      <div class="replay-load-dialog__panel" data-source="file" data-testid="replay-load-panel-file" hidden>
-        <p class="replay-load-dialog__hint" data-testid="replay-load-file-hint">Open an exported session bundle (.json file).</p>
-        <input type="file" accept="application/json,.json" data-testid="replay-load-file-input" />
+      <div class="replay-load-dialog__panel" role="tabpanel" data-source="file" data-testid="replay-load-panel-file" hidden>
+        <p class="replay-load-dialog__hint" data-testid="replay-load-file-hint">Open an exported .json recording. Older matches can play out differently after a game update.</p>
+        <input type="file" aria-label="Choose a recording" accept="application/json,.json" data-testid="replay-load-file-input" />
+        <form class="replay-load-dialog__timer" data-testid="replay-score-timer" hidden>
+          <strong></strong>
+          <button type="button" class="replay-load-dialog__cancel">Change file</button>
+          <p class="replay-load-dialog__hint" id="replay-limit-hint">Enter the original time limit for this playtest. The recording doesn’t include it.</p>
+          <label for="replay-limit">Time limit in ticks</label>
+          <span>
+            <input id="replay-limit" type="text" inputmode="numeric" autocomplete="off" aria-describedby="replay-limit-hint" required />
+            <output for="replay-limit"></output>
+          </span>
+          <button type="submit" class="replay-load-dialog__primary" disabled>Start replay</button>
+        </form>
       </div>
     </div>
     <div class="replay-load-dialog__footer">
@@ -70,6 +85,7 @@ export function createReplayLoadDialog(config: ReplayLoadDialogConfig): ReplayLo
   const dialogEl = document.createElement('dialog');
   dialogEl.className = 'replay-load-dialog__root';
   dialogEl.dataset.testid = 'replay-load-dialog-root';
+  dialogEl.setAttribute('aria-label', 'Open replay');
   dialogEl.innerHTML = TEMPLATE;
   host.appendChild(dialogEl);
 
@@ -79,6 +95,13 @@ export function createReplayLoadDialog(config: ReplayLoadDialogConfig): ReplayLo
   const panels = Array.from(
     dialogEl.querySelectorAll<HTMLElement>('.replay-load-dialog__panel[data-source]'),
   );
+  for (const tab of tabButtons) {
+    const panel = panels.find(el => el.dataset.source === tab.dataset.source)!;
+    tab.id = tab.dataset.testid!;
+    panel.id = panel.dataset.testid!;
+    tab.setAttribute('aria-controls', panel.id);
+    panel.setAttribute('aria-labelledby', tab.id);
+  }
   const liveConfirmBtn = dialogEl.querySelector<HTMLButtonElement>('[data-testid="replay-load-live-confirm"]')!;
   const liveHintEl = dialogEl.querySelector<HTMLElement>('[data-testid="replay-load-live-hint"]')!;
   const priorListEl = dialogEl.querySelector<HTMLElement>('[data-testid="replay-load-prior-list"]')!;
@@ -87,24 +110,40 @@ export function createReplayLoadDialog(config: ReplayLoadDialogConfig): ReplayLo
 
   let priorSessionsCache: readonly PriorSessionDescriptor[] | null = null;
   let liveBundleHasPayloads = false;
-  // Reentrancy guard: rapid clicks on the HUD button can fire multiple
-  // `open()` calls; each awaits `listPriorSessions()` then calls
-  // `showModal()`. A second `showModal()` on an already-open native
-  // dialog throws InvalidStateError. The guard short-circuits the
-  // second call and any concurrent calls.
-  let opening = false;
-  // Generation token: incremented every time the dialog closes (either
-  // programmatically via `close()` or via Escape / form cancel). Async
-  // handlers capture the generation at entry; if it has changed by the
-  // time their await resolves, the user has dismissed the dialog and
-  // we must NOT proceed with `enterReplay`. Closes the cancel-during-
-  // await race for prior-row click + file-read paths.
+  // A new selection, tab switch or dismissal invalidates outstanding work
+  // immediately. Native close events can arrive after the dialog reopens.
   let generation = 0;
-  dialogEl.addEventListener('close', () => { generation += 1; });
+  const fileHint = dialogEl.querySelector<HTMLElement>('[data-testid="replay-load-file-hint"]')!;
+  const timer = dialogEl.querySelector<HTMLFormElement>('[data-testid="replay-score-timer"]')!;
+  const fileName = timer.querySelector('strong')!;
+  const limit = timer.querySelector('input')!;
+  const duration = timer.querySelector('output')!;
+  const start = timer.querySelector<HTMLButtonElement>('button[type=submit]')!;
+  let timedFile: ReplayBundle | undefined;
+
+  function invalidateSelection(): number {
+    // Do not retain a decoded recording, which can be hundreds of MB.
+    generation += 1;
+    timedFile = undefined;
+    timer.hidden = true;
+    fileName.textContent = '';
+    limit.value = duration.value = '';
+    start.disabled = true;
+    fileHint.hidden = fileInput.hidden = false;
+    return generation;
+  }
+
+  dialogEl.addEventListener('cancel', () => { invalidateSelection(); });
+  dialogEl.addEventListener('close', () => {
+    if (!dialogEl.open) invalidateSelection();
+  });
 
   const setActiveSource = (source: ReplayLoadSource): void => {
     for (const tab of tabButtons) {
-      tab.dataset.active = tab.dataset.source === source ? 'true' : 'false';
+      const active = tab.dataset.source === source;
+      tab.dataset.active = String(active);
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
     }
     for (const panel of panels) {
       panel.hidden = panel.dataset.source !== source;
@@ -112,26 +151,42 @@ export function createReplayLoadDialog(config: ReplayLoadDialogConfig): ReplayLo
   };
 
   const renderPriorList = (): void => {
-    if (priorSessionsCache === null || priorSessionsCache.length === 0) {
+    if (priorSessionsCache === null) {
+      priorListEl.innerHTML = '<div class="replay-load-dialog__empty" role="status">Loading saved replays…</div>';
+      return;
+    }
+    if (priorSessionsCache.length === 0) {
       priorListEl.innerHTML =
-        '<div class="replay-load-dialog__empty" data-testid="replay-load-prior-empty">No prior sessions persisted yet.</div>';
+        '<div class="replay-load-dialog__empty" data-testid="replay-load-prior-empty">No saved replays yet.</div>';
       return;
     }
     priorListEl.innerHTML = priorSessionsCache
       .map((s) => `
         <button type="button" class="replay-load-dialog__prior-row" data-testid="replay-load-prior-row" data-session-id="${escapeHtml(s.sessionId)}">
-          <span class="replay-load-dialog__prior-when">${escapeHtml(s.recordedAt)}</span>
-          <span class="replay-load-dialog__prior-id">${escapeHtml(s.sessionId.slice(0, 8))}</span>
-          <span class="replay-load-dialog__prior-ticks">${s.startTick}-${s.endTick}</span>
-          <span class="replay-load-dialog__prior-markers">${s.markerCount} markers</span>
+          ${sessionSummary(s)}
         </button>
       `)
       .join('');
   };
 
+  const loadPriorList = async (): Promise<void> => {
+    const myGen = generation;
+    let fetched: readonly PriorSessionDescriptor[];
+    try {
+      fetched = await recording.listPriorSessions();
+    } catch (err) {
+      if (myGen !== generation || !dialogEl.open) return;
+      toast.showToast(`Could not list prior sessions: ${err instanceof Error ? err.message : String(err)}`);
+      fetched = [];
+    }
+    if (myGen !== generation || !dialogEl.open) return;
+    priorSessionsCache = fetched;
+    renderPriorList();
+  };
+
   const refreshLiveAvailability = (): void => {
     const bundle = recording.bundle();
-    liveBundleHasPayloads = bundle != null && bundle.commands.length > 0;
+    liveBundleHasPayloads = bundle != null && canOpenRecordedSession(bundle);
     liveConfirmBtn.disabled = !liveBundleHasPayloads;
     liveHintEl.textContent = liveBundleHasPayloads
       ? 'Replay the in-progress live session.'
@@ -139,6 +194,7 @@ export function createReplayLoadDialog(config: ReplayLoadDialogConfig): ReplayLo
   };
 
   const handleLiveConfirm = (): void => {
+    invalidateSelection();
     const result = loadCurrentSessionAsReplay({ replayController, recording });
     if (result.status === 'no-bundle') {
       toast.showToast('No live recording yet — start a match before replaying.');
@@ -162,14 +218,14 @@ export function createReplayLoadDialog(config: ReplayLoadDialogConfig): ReplayLo
     if (!row) return;
     const sessionId = row.dataset.sessionId;
     if (!sessionId) return;
-    const myGen = generation;
+    const myGen = invalidateSelection();
     try {
       const result = await loadPriorSessionAsReplay(
         { replayController, recording },
         sessionId,
-        { isCancelled: () => myGen !== generation },
+        { isCancelled: () => myGen !== generation || !dialogEl.open || replayController.mode === 'replay' },
       );
-      if (result.status === 'cancelled') return;
+      if (myGen !== generation || result.status === 'cancelled') return;
       if (result.status === 'no-payloads') {
         toast.showToast('Replay failed: session has no recorded commands; nothing to replay forward');
         return;
@@ -193,34 +249,63 @@ export function createReplayLoadDialog(config: ReplayLoadDialogConfig): ReplayLo
     }
   };
 
+  const enterFile = (bundle: ReplayBundle, gameLength?: number): void => {
+    try {
+      if (gameLength === undefined) replayController.enterReplay(bundle);
+      else replayController.enterReplay(bundle, bundle.metadata.startTick, { gameLength });
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- event wiring precedes the returned handle
+      api.close();
+    } catch (err) {
+      toast.showToast(`Replay failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  timer.querySelector('button[type=button]')!.addEventListener('click', () => fileInput.click());
+  function previewLimit(): void {
+    const ticks = parseScoreLimit(limit.value);
+    start.disabled = ticks === undefined;
+    duration.value = ticks !== undefined ? formatTickLimit(ticks, TPS)
+      : limit.value ? 'Use whole ticks above zero' : '';
+  }
+  limit.addEventListener('input', previewLimit);
+  timer.addEventListener('submit', event => {
+    event.preventDefault();
+    const ticks = parseScoreLimit(limit.value);
+    if (!timedFile || ticks === undefined || !dialogEl.open || replayController.mode === 'replay') return;
+    enterFile(timedFile, ticks);
+  });
+
   const handleFileChange = async (): Promise<void> => {
     const file = fileInput.files?.[0];
     fileInput.value = '';
     if (!file) return;
-    const myGen = generation;
-    let text: string;
+    const myGen = invalidateSelection();
+    const isCancelled = () => myGen !== generation || !dialogEl.open || replayController.mode === 'replay';
+    let result: ParseSessionBundleResult | null;
     try {
-      text = await file.text();
+      result = await readSessionBundleFile(file, isCancelled);
     } catch (err) {
-      // Two cancel-checks: this one silences the "Could not read file"
-      // toast when the user already cancelled mid-read; the post-try
-      // check below silences the parse + enterReplay path on a
-      // successful read. Both are needed because the post-await branch
-      // is the dialog's only chance to bail before mutation.
-      if (myGen !== generation) return;
+      if (isCancelled()) return;
       toast.showToast(`Could not read file: ${err instanceof Error ? err.message : String(err)}`);
       return;
     }
-    if (myGen !== generation) return;
-    const result = parseSessionBundleFile(text);
+    if (!result || isCancelled()) return;
     if (!result.ok) {
       toast.showToast(`Invalid bundle file: ${result.reason}`);
       return;
     }
     try {
-      replayController.enterReplay(result.bundle as unknown as ReplayBundle);
-      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- pre-existing; see defect register 2026-08-31
-      api.close();
+      const bundle = result.bundle as unknown as ReplayBundle;
+      const clock = recordedTimer(bundle);
+      if (!clock) return enterFile(bundle);
+      timedFile = bundle;
+      limit.value = String(clock.defaultTicks ?? '');
+      previewLimit();
+      fileName.textContent = file.name;
+      fileHint.hidden = fileInput.hidden = true;
+      timer.hidden = false;
+      limit.focus();
+      limit.select();
     } catch (err) {
       toast.showToast(`Replay failed: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -234,6 +319,8 @@ export function createReplayLoadDialog(config: ReplayLoadDialogConfig): ReplayLo
     if (!tabEl) return;
     const source = tabEl.dataset.source as ReplayLoadSource | undefined;
     if (!source) return;
+    const changed = tabEl.dataset.active !== 'true';
+    if (changed) invalidateSelection();
     setActiveSource(source);
     if (source === 'live') {
       // Re-read bundle availability whenever the user switches TO the
@@ -241,28 +328,27 @@ export function createReplayLoadDialog(config: ReplayLoadDialogConfig): ReplayLo
       // that have arrived since the dialog opened.
       refreshLiveAvailability();
     }
-    if (source === 'prior' && priorSessionsCache === null) {
-      const myGen = generation;
-      let fetched: readonly PriorSessionDescriptor[];
-      try {
-        fetched = await recording.listPriorSessions();
-      } catch (err) {
-        if (myGen !== generation) return;
-        toast.showToast(`Could not list prior sessions: ${err instanceof Error ? err.message : String(err)}`);
-        priorSessionsCache = [];
-        renderPriorList();
-        return;
-      }
-      // A close-and-reopen sequence may have invalidated the cache while
-      // we awaited; in that case the fresh fetch in `open()` is
-      // authoritative and we must not stale-write here.
-      if (myGen !== generation) return;
-      priorSessionsCache = fetched;
-      renderPriorList();
-    }
+    if (changed && source === 'prior' && priorSessionsCache === null) await loadPriorList();
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-use-before-define -- pre-existing; see defect register 2026-08-31
+  const handleDialogKey = (event: KeyboardEvent): void => {
+    if (!dialogEl.open) return;
+    // Keep the document's game shortcuts out. Native activation, focus
+    // traversal and Escape dismissal still need their browser defaults.
+    event.stopPropagation();
+    const index = tabButtons.findIndex(tab => tab === event.target);
+    if (index < 0) return;
+    const count = tabButtons.length;
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1
+      : event.key === 'ArrowRight' ? (index + 1) % count
+        : event.key === 'ArrowLeft' ? (index + count - 1) % count : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    tabButtons[next].focus();
+    tabButtons[next].click();
+  };
+  dialogEl.addEventListener('keydown', handleDialogKey);
+  // eslint-disable-next-line @typescript-eslint/no-use-before-define -- calls the dialog handle after initialization
   const handleCancel = (): void => api.close();
 
   for (const tab of tabButtons) tab.addEventListener('click', handleTabClick);
@@ -273,45 +359,27 @@ export function createReplayLoadDialog(config: ReplayLoadDialogConfig): ReplayLo
 
   const api: ReplayLoadDialogHandle = {
     async open(): Promise<void> {
-      if (replayController.mode === 'replay') return;
-      if (opening || dialogEl.open) return;
-      opening = true;
-      const myGen = generation;
-      try {
-        // Always invalidate the prior-session cache on open so we pick
-        // up newly-persisted sessions from the live recorder (e.g.,
-        // sessions written between two opens, or a stack rebuild after
-        // save/load that changes the recorder identity).
-        priorSessionsCache = null;
-        refreshLiveAvailability();
-        const initial: ReplayLoadSource = liveBundleHasPayloads ? 'live' : 'prior';
-        setActiveSource(initial);
-        if (initial === 'prior') {
-          try {
-            const fetched = await recording.listPriorSessions();
-            // Dialog disposed or reopened while we were awaiting — skip
-            // the show + cache write so the detached dialog stays inert
-            // and the next open()'s fresh fetch wins.
-            if (myGen !== generation) return;
-            priorSessionsCache = fetched;
-          } catch (err) {
-            if (myGen !== generation) return;
-            toast.showToast(`Could not list prior sessions: ${err instanceof Error ? err.message : String(err)}`);
-            priorSessionsCache = [];
-          }
-          renderPriorList();
-        }
-        if (dialogEl.open) return;
-        if (typeof dialogEl.showModal === 'function') {
-          dialogEl.showModal();
-        } else {
-          dialogEl.setAttribute('open', '');
-        }
-      } finally {
-        opening = false;
+      if (replayController.mode === 'replay' || dialogEl.open) return;
+      invalidateSelection();
+      // The recorder can change between visits. Remove every old button
+      // before the prior tab is reachable, even when Live opens first.
+      priorSessionsCache = null;
+      renderPriorList();
+      refreshLiveAvailability();
+      const initial: ReplayLoadSource = liveBundleHasPayloads ? 'live' : 'prior';
+      setActiveSource(initial);
+      // Show before awaiting storage so the picker owns focus immediately.
+      // The open flag also guards repeated opens while the list is loading.
+      if (typeof dialogEl.showModal === 'function') {
+        dialogEl.showModal();
+      } else {
+        dialogEl.setAttribute('open', '');
       }
+      tabButtons.find(tab => tab.tabIndex === 0)?.focus();
+      if (initial === 'prior') await loadPriorList();
     },
     close(): void {
+      invalidateSelection();
       if (typeof dialogEl.close === 'function') {
         dialogEl.close();
       } else {
@@ -326,7 +394,8 @@ export function createReplayLoadDialog(config: ReplayLoadDialogConfig): ReplayLo
       // fetch, file-read, tab-click listPriorSessions) see a stale
       // capture and bail before reaching `enterReplay` or DOM writes
       // on the now-detached dialog.
-      generation += 1;
+      invalidateSelection();
+      dialogEl.removeEventListener('keydown', handleDialogKey);
       for (const tab of tabButtons) tab.removeEventListener('click', handleTabClick);
       liveConfirmBtn.removeEventListener('click', handleLiveConfirm);
       priorListEl.removeEventListener('click', handlePriorRowClick);

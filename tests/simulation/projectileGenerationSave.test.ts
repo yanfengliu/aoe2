@@ -10,17 +10,18 @@
 // old shot can still land on an entity that took its target's id. Every shot
 // loosed after the load carries both generations.
 //
-// BOUND: schema-2 saves. Schema 1 was last written on 2026-05-04 (e25e1454)
+// BOUND: schema-2 and current saves. Schema 1 was last written on 2026-05-04 (e25e1454)
 // and shots first flew on 2026-08-18 (7e3d206f), so no schema-1 save holds a
 // shot in the air. One scene, a Mangonel's stone at a House; the class of
 // entities a shot names is `projectileNamedEntities.test.ts`.
 
 import { describe, expect, it } from 'vitest';
 
-import { projectilesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { projectilesCodec, TIER_3_SLOTS } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
-import type { SaveBlob } from '../../src/game/simulation/saveSchema';
+import { SAVE_SCHEMA_VERSION, type SaveBlob } from '../../src/game/simulation/saveSchema';
 import type { UnitComponent } from '../../src/game/simulation/types';
+import { asSchema2Blob, worldStateOf } from './saveBlobTestUtils';
 import {
   buildingAtHouseSpot,
   buildingHp,
@@ -38,9 +39,16 @@ function writtenShots(save: SaveBlob): WrittenShot[] {
   return state[projectilesCodec.slot]!.inFlight;
 }
 
+/** Schema 2 predates the queue of human orders, including when it is empty. */
+function schemaTwo(save: SaveBlob): SaveBlob {
+  const old = asSchema2Blob(save);
+  delete worldStateOf(old)[TIER_3_SLOTS.pendingHumanCommands];
+  return old;
+}
+
 /** The same save, as one written before shots carried generations. */
 function withoutGenerations(save: SaveBlob): SaveBlob {
-  const old = structuredClone(save);
+  const old = schemaTwo(save);
   for (const shot of writtenShots(old)) {
     delete shot.attackerGeneration;
     delete shot.targetGeneration;
@@ -84,23 +92,27 @@ function saveMidFlight(options: { recycledTarget?: boolean } = {}) {
     expect(bridge.world.getEntityRef(scene.house)!.generation, 'the premise: the target stands on a recycled id').toBeGreaterThan(0);
   }
   const save = structuredClone(bridge.saveGame());
-  expect(save.schema, 'the premise: a save written now is schema 2').toBe(2);
+  expect(save.schema).toBe(SAVE_SCHEMA_VERSION);
   return { bridge, ...scene, save };
 }
 
-describe('a shot in the air across a save', () => {
+describe.each([2, SAVE_SCHEMA_VERSION])('a shot in the air across a schema-%i save', (schema) => {
+  function load(save: SaveBlob) {
+    return createSimulationBridge(STONE_SEED, { savedGame: schema === 2 ? schemaTwo(save) : save });
+  }
+
   it('is written with its shooter\'s and its target\'s generation, and loads with them', () => {
     const { bridge, house, mangonel, shot, save } = saveMidFlight({ recycledTarget: true });
     const written = writtenShots(save).find((s) => s.id === shot.id)!;
     expect(written.attackerGeneration).toBe(bridge.world.getEntityRef(mangonel)!.generation);
     expect(written.targetGeneration).toBe(bridge.world.getEntityRef(house)!.generation);
-    const loaded = createSimulationBridge(STONE_SEED, { savedGame: save });
+    const loaded = load(save);
     expect(loaded.getInFlightProjectiles()).toEqual(bridge.getInFlightProjectiles());
   });
 
   it('still lands on the target it was aimed at after the load, here a foundation on a recycled id', () => {
     const { house, shot, save } = saveMidFlight({ recycledTarget: true });
-    const loaded = createSimulationBridge(STONE_SEED, { savedGame: save });
+    const loaded = load(save);
     const hpBefore = buildingHp(loaded.world, house)!;
     landShot(loaded.world, () => loaded.step(100), shot);
     expect(buildingHp(loaded.world, house)!, 'the loaded stone missed the foundation it was aimed at').toBeLessThan(hpBefore);
@@ -109,7 +121,7 @@ describe('a shot in the air across a save', () => {
 
   it('still tells its target from a foundation that takes the target\'s id after the load', () => {
     const { house, shot, save } = saveMidFlight();
-    const loaded = createSimulationBridge(STONE_SEED, { savedGame: save });
+    const loaded = load(save);
     const step = () => loaded.step(100);
     const foundation = replaceHouse(loaded.world, step, house, shot);
     const hpBefore = buildingHp(loaded.world, foundation)!;

@@ -10,8 +10,10 @@
 // BOUND: the operations below, on a 40x40 grid; the game's use of the map is
 // tests/simulation/buildingVision.test.ts and visibilitySourceSync.test.ts.
 
-import { VisibilityMap } from 'civ-engine';
-import { describe, expect, it } from 'vitest';
+import { VisibilityMap, World } from 'civ-engine';
+import type { GameCommands, GameEvents } from '../../src/game/simulation/bridge/pureHelpers';
+import { createProjector } from '../../src/game/simulation/bridge/visibility';
+import { describe, expect, it, vi } from 'vitest';
 
 import { TIER_3_SLOTS } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { buildingSightKey, LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
@@ -85,6 +87,115 @@ describe('LayeredVisibilityMap', () => {
       expect(cells(layered.getExploredCells(owner)), `owner ${String(owner)} explored cells`).toEqual(union((key) => plain.getExploredCells(key)));
     }
     expect(problems.slice(0, 8)).toEqual([]);
+  });
+
+  it('returns independent visible and explored positions even for building-only cells', () => {
+    const map = new LayeredVisibilityMap(20, 15);
+    map.setSource(buildingSightKey(1), 1, { x: 4, y: 2, radius: 0 });
+    const visible = map.getVisibleCells(1);
+    const explored = map.getExploredCells(1);
+    visible[0]!.x = 12;
+    explored[0]!.y = 11;
+    expect(map.getVisibleCells(1)).toEqual([{ x: 4, y: 2 }]);
+    expect(map.getExploredCells(1)).toEqual([{ x: 4, y: 2 }]);
+    map.setSource(1, 2, { x: 2, y: 2, radius: 0 });
+    map.getVisibleCells(1)[1]!.x = 0;
+    map.getExploredCells(1)[1]!.y = 1;
+    expect(map.getVisibleCells(1)).toEqual([{ x: 2, y: 2 }, { x: 4, y: 2 }]);
+    expect(map.getExploredCells(1)).toEqual(map.getVisibleCells(1));
+  });
+
+  it('keeps edits to a building slot snapshot out of later visibility writes', () => {
+    const map = new LayeredVisibilityMap(20, 15);
+    map.setSource(buildingSightKey(1), 1, { x: 4, y: 2, radius: 0 });
+    const indices = () => map.getBuildingLayerState().players[0]![1].explored;
+    expect(indices()).toEqual([44]);
+    indices().splice(0, 1, 17);
+    expect(indices()).toEqual([44]);
+  });
+
+  it('reuses published exploration without sorting the unit layer twice or aliasing the save', () => {
+    const map = new LayeredVisibilityMap(20, 15);
+    const put = (x: number) => map.setSource(1, 1, { x, y: 3, radius: 0 });
+    put(9);
+    expect(map.getExploredCells(1)).toEqual([{ x: 9, y: 3 }]);
+    put(3);
+    const state = map.getUnitLayerState();
+    expect(state.players[0]![1].explored).toEqual([63, 69]);
+    state.players[0]![1].explored.splice(0, 2, 20);
+    const read = vi.spyOn(VisibilityMap.prototype, 'getExploredCells');
+    try {
+      expect(map.getExploredCells(1)).toEqual([{ x: 3, y: 3 }, { x: 9, y: 3 }]);
+      expect(read).not.toHaveBeenCalledWith(1);
+    } finally {
+      read.mockRestore();
+    }
+    // A read before publication must also observe a move and a player reset.
+    put(5);
+    expect(map.getExploredCells(1).map(({ x }) => x)).toEqual([3, 5, 9]);
+    map.clearPlayer(1);
+    expect(map.getExploredCells(1)).toEqual([]);
+    put(7);
+    map.getUnitLayerState();
+    expect(map.getExploredCells(1)).toEqual([{ x: 7, y: 3 }]);
+  });
+
+  it('projects shared sight in owner order without leaking previous frames into the map', () => {
+    const world = new World<GameEvents, GameCommands>({ gridWidth: 20, gridHeight: 15, tps: 10 });
+    const map = new LayeredVisibilityMap(20, 15);
+    const shared = [2];
+    const projector = createProjector(
+      map, 1, 'allies', () => false, () => null, () => [], () => [],
+      () => undefined, () => undefined, () => [], () => shared,
+    );
+    const draw = () => projector.projectFrame!(world, null)!;
+    map.setSource(1, 1, { x: 2, y: 6, radius: 0 });
+    map.setSource(buildingSightKey(1), 2, { x: 1, y: 3, radius: 0 });
+    map.setSource(2, 3, { x: 3, y: 1, radius: 0 });
+    map.setSource(buildingSightKey(2), 4, { x: 1, y: 3, radius: 0 });
+    const first = draw();
+    expect(first.visibleCells).toEqual([61, 122, 23]);
+    expect(first.exploredCells).toEqual(first.visibleCells);
+    first.visibleCells.fill(0);
+    first.exploredCells.fill(0);
+    map.removeSource(2, 3);
+    map.setSource(1, 1, { x: 1, y: 3, radius: 0 });
+    map.getUnitLayerState();
+    expect(draw().visibleCells).toEqual([61]);
+    expect(draw().exploredCells).toEqual([61, 122, 23]);
+    shared.pop();
+    expect(draw().exploredCells).toEqual([61, 122]);
+    map.clearPlayer(1);
+    expect(draw().exploredCells).toEqual([]);
+    shared.push(2);
+    expect(draw().exploredCells).toEqual([23, 61]);
+  });
+
+  it.each([20, 1024])('keeps repeated allied observations unique across frame changes on a %i-wide map', (width) => {
+    const height = 100;
+    const world = new World<GameEvents, GameCommands>({ gridWidth: width, gridHeight: height, tps: 10 });
+    const map = new LayeredVisibilityMap(width, height);
+    const allies = [3, 2, 2, 3];
+    const projector = createProjector(
+      map, 1, 'allies', () => false, () => null, () => [], () => [],
+      () => undefined, () => undefined, () => [], () => allies,
+    );
+    const last = width * height - 1;
+    map.setSource(3, 5, { x: width - 1, y: height - 1, radius: 0 });
+    map.setSource(3, 6, { x: 0, y: 0, radius: 0 });
+    map.setSource(2, 7, { x: 1, y: 0, radius: 0 });
+    map.setSource(2, 8, { x: 0, y: 0, radius: 0 });
+    const draw = () => projector.projectFrame!(world, null)!;
+    expect(draw().visibleCells).toEqual([0, last, 1]);
+    map.removeSource(3, 6);
+    allies.shift();
+    expect(draw().visibleCells).toEqual([0, 1, last]);
+    expect(draw().exploredCells).toEqual([0, 1, last]);
+    allies.splice(0, 2);
+    expect(draw().visibleCells).toEqual([last]);
+    expect(draw().exploredCells).toEqual([0, last]);
+    allies.length = 0;
+    expect(draw().exploredCells).toEqual([]);
   });
 
   it('rebuilds its cached cell lists when a building’s sight changes', () => {

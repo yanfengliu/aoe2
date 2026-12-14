@@ -215,17 +215,11 @@ describe('Phase 3B - ReplayController', () => {
   });
 
   it('emits the terminal playback tick after clearing playing state', () => {
-    const { bridge: liveBridge, bundle } = recordCommandReplayFixture();
+    // A real single recorded step. A longer log with a shortened header
+    // is a legacy export with recoverable steps after that header.
+    const { bridge: liveBridge, bundle: oneTickBundle } = recordCommandReplayFixture(1);
+    expect(oneTickBundle.metadata.endTick).toBe(oneTickBundle.metadata.startTick + 1);
     const scheduler = createFrameScheduler();
-    const oneTickBundle = {
-      ...bundle,
-      metadata: {
-        ...bundle.metadata,
-        endTick: bundle.metadata.startTick + 1,
-        persistedEndTick: bundle.metadata.startTick + 1,
-        durationTicks: 1,
-      },
-    };
     const controller = createController({
       bridgeCell: {
         current: () => liveBridge,

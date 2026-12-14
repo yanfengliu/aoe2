@@ -25,7 +25,7 @@ describe('world renderer incremental ingestion', () => {
   it('admits deltas, resyncs a rejected delta and restores an outgoing bridge before the next delta', () => {
     let runtime!: ThreeRenderRuntime;
     const renderer = new AoeVoxelWorldRenderer({
-      host: document.createElement('div'), width: 320, height: 200, artStyleId: 'de',
+      host: document.createElement('div'), width: 320, height: 200,
       createRuntime: (options) => {
         runtime = new ThreeRenderRuntime({ ...options, renderer: new DrawStub(), rendererFactory: undefined });
         return runtime;

@@ -31,6 +31,7 @@ import {
   monkCarriedRelicCodec,
   monkFaithCodec,
   monkTasksCodec,
+  patrolRoutesCodec,
   playerTeamsCodec,
   productionQueuesCodec,
   trebuchetPackStatesCodec,
@@ -93,7 +94,7 @@ export interface SelectionStateOpsDeps {
 export interface SelectionStateOps {
   getEntityHealth(id: number): { currentHp: number; maxHp: number } | null;
   getWildlifeAlive(id: number): boolean | undefined;
-  getUnitActiveVerb(id: number): import('../types').UnitActiveVerb | undefined;
+  getUnitWork(id: number): import('../types').ProjectedWork | undefined;
   getSelectionState(): SelectionState;
 }
 
@@ -117,7 +118,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     unavailableCommands,
     commandCosts,
   } = deps;
-  const { getEntityHealth, getWildlifeAlive, getUnitActiveVerb } =
+  const { getEntityHealth, getWildlifeAlive, getUnitWork } =
     createEntityReadProbes({ world, accessor });
 
   function getSelectionHealth(id: number): SelectionState['health'] {
@@ -256,6 +257,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       world,
       humanPlayerId,
       unitCommands: accessor.get(unitCommandsCodec),
+      patrolRoutes: accessor.get(patrolRoutesCodec),
       monkTasks: accessor.get(monkTasksCodec),
       monkFaith: accessor.get(monkFaithCodec),
       monkCarriedRelic: accessor.get(monkCarriedRelicCodec),
@@ -329,5 +331,5 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     };
   }
 
-  return { getEntityHealth, getWildlifeAlive, getUnitActiveVerb, getSelectionState };
+  return { getEntityHealth, getWildlifeAlive, getUnitWork, getSelectionState };
 }

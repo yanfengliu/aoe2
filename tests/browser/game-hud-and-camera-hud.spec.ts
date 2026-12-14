@@ -117,7 +117,7 @@ test.describe('browser gameplay smoke tests - game-hud-and-camera (hud)', () => 
     await page.keyboard.press('Escape');
 
     // `text` is what the row shows beside its icon. Until 2026-11-11 it was
-    // empty for the eight actions and the bare state for the two settings rows:
+    // empty for the eight actions and the bare state for the settings row:
     // the icon-only menu the owner asked for on 2026-07-19 (v0.3.8). The owner
     // reversed that on 2026-11-11 ("Yes, DE's labels", spec §14.1; work 148),
     // so each action shows its caption and each settings row its name before
@@ -142,7 +142,6 @@ test.describe('browser gameplay smoke tests - game-hud-and-camera (hud)', () => 
       // The live row, not the markup default: the label is republished on
       // mount from the persisted preference, so this also pins that the
       // default style really is the one the canvas is drawn in.
-      { hook: 'menu-art-style-cycle', name: 'Art style: Natural', icon: 'artStyle', text: 'Art style Natural' },
     ] as const;
 
     for (const action of actions) {
@@ -334,6 +333,8 @@ test.describe('browser gameplay smoke tests - game-hud-and-camera (hud)', () => 
     const bell = page.locator('[data-hud="idle-villager-bell"]');
     await expect(bell).toBeVisible();
     await expect(bell.locator('[data-idle-count]')).toHaveText('3');
+    await expect(bell).toHaveAccessibleDescription('3 idle villagers');
+    await expect(bell).toHaveAttribute('aria-keyshortcuts', '.');
     // A real mouse click through the DOM — the seam the modifier bug taught
     // us to keep watched.
     await bell.click();

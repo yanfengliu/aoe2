@@ -1,3 +1,4 @@
+import { visibleResourceSelection } from './selectionEntityDetails';
 import { currentEntityId } from './pureHelpers';
 import { defaultStanceFor } from '../unitStance';
 import { DEFAULT_FORMATION } from '../unitFormation';
@@ -20,6 +21,7 @@ import { wirePostSeedOps } from './wirePostSeedOps';
 import { createAiIntentionPushers } from './aiIntentionPushers';
 import { setReplayWorldContext } from '../replay/replayWorldContext';
 import { HUMAN_PLAYER_ID } from '../prototypeScenario';
+import { createHumanCommandBoundary } from './humanCommandBoundary';
 import { createTributeOps } from './tributeOps';
 import { MARKET_TRANSACTION_AMOUNT } from './bridgeConstants';
 
@@ -53,6 +55,8 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     markOutOfBandRenderChange,
     getSeed,
   } = deps;
+  // createReplayWorldOnly maps recordings without the human input slot to schema 2.
+  const legacyReplay = systemMode === 'replay' && savedGame?.schema === 2;
   const {
     visibilityCell,
     visibilityFingerprints,
@@ -101,11 +105,8 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     findBuildingSpawnPosition,
     clearGathererOrder,
   } = wirePreSeedOps({
-    world,
-    state,
-    accessor,
-    visibility,
-    matchState,
+    world, state, accessor,
+    legacyReplay, visibility, matchState,
     worldOccupancy,
     tiles,
     isBootstrappingScenarioRef,
@@ -144,8 +145,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
   }
 
   const postSeed = wirePostSeedOps({
-    world,
-    tiles,
+    world, tiles, legacyReplay,
     worldOccupancy,
     state,
     accessor,
@@ -220,7 +220,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     startConstructionWithBuildersDirect,
     findBuildPlacementNear,
   } = trainingMarketOps;
-  const { getEntityHealth, getWildlifeAlive, getUnitActiveVerb, getSelectionState } = selectionStateOps;
+  const { getEntityHealth, getWildlifeAlive, getUnitWork, getSelectionState } = selectionStateOps;
   // Tribute (spec §6.8): needs the Market query from trainingMarketOps and the
   // match gate, so it wires here rather than in registerBridgeSystems.
   const tributeOps = createTributeOps({
@@ -277,7 +277,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
   });
 
   const finalize = registerBridgeSystems({
-    selectUnitsByIds,
+    selectUnitsByIds, legacyReplay,
     popQueuedEntityOrder: queuedOrders.popQueuedEntityOrder,
     gatherKilledAnimal: setUnitGatherCommandDirect,
     hasQueuedEntityOrders: queuedOrders.hasQueuedEntityOrders,
@@ -312,7 +312,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     monkOps,
     transformOps,
     matchEndOps,
-    gameLength: scenario?.gameLength, disableAiAttacks: deps.disableAiAttacks, // harness knobs
+    gameLength: deps.gameLength, disableAiAttacks: deps.disableAiAttacks, // harness knobs
     findBuildPlacementNear,
     allocateGroupMoveTargets: worldOccupancy.allocateGroupMoveTargets.bind(worldOccupancy),
     getTrainOptions,
@@ -431,6 +431,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
   // Now register the output tail + run bootstrapFlush to populate the
   // Tier-3 slots before tick 1.
   initializeBridgeOutput({
+    prepareRender: deps.prepareRender,
     systemMode,
     world,
     accessor,
@@ -454,9 +455,12 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
   };
 
   return {
-    ...finalize,
-    assignControlGroup,
-    ungroupSelection,
+    ...finalize, isMatchRunning,
+    humanCommands: createHumanCommandBoundary({
+      world, systemMode, accessor, ai: state.pendingCommands, enqueueRejection,
+      clearMonkTask: monkOps.clearMonkTask, schema: savedGame?.schema,
+    }),
+    assignControlGroup, ungroupSelection,
     // These select, so the paused renderer's rings must hear of it (work 142).
     appendControlGroupToSelection: (group) => selectionMutation(() => appendControlGroupToSelection(group)),
     recallControlGroup: (group) => selectionMutation(() => recallControlGroup(group)),
@@ -465,10 +469,11 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     listTributeTargets: tributeOps.listTributeTargets,
     humanTributeFeeRate: tributeOps.humanTributeFeeRate,
     getPlayerAge,
-    getSelectionState,
+    getSelectionState: systemMode === 'replay' ? getSelectionState :
+      () => visibleResourceSelection(getSelectionState(), isEntityVisibleToHuman),
     getEntityHealth,
     getWildlifeAlive,
-    getUnitActiveVerb,
+    getUnitWork,
     selectEntityAtCell: (x, y) => selectionMutation(() => selectEntityAtCell(x, y)),
     selectEntityById: (id) => selectionMutation(() => selectEntityById(id)),
     selectOwnedUnitsByTypeInRect: (unitType, minX, minY, maxX, maxY) => selectionMutation(

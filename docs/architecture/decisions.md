@@ -996,3 +996,25 @@ The exact CI-pinned voxel runtime already accepts snapshot deltas, so the game c
 **A side table, not two lists.** The render state's list holds one entity per map cell and then everything else, and every reader that wanted one half filtered the whole list for it, on every frame. Handing the halves out as two fields would have been the plain fix, and would have changed what `getRenderState()` returns for every reader: the HUD, the minimap, the test API, the playtest's observations and about a hundred tests read one list in one order. So the list stays one array, and `src/game/simulation/projectedEntityLists.ts` remembers, for an array its writer joined, the two arrays it was joined from (a `WeakMap`, so nothing outlives its list). A reader that asks skips the cells; a reader that does not sees the list it always saw; a list nobody joined, or a copy of one, has no entry and is walked as before. The cost is a promise no type checks: a writer that joins a list says its first half is the terrain cells and nothing else is, and the join copies the cells' array once. The render state's read joins nothing when the store reports a terrain view that is not a cell, `tests/simulation/renderStateMatchesLegacy.test.ts` holds the joined list against the old algorithm at every tick, and the gates of plan 150's rank 1 hold what the halves are for.
 
 **The store keeps the rest in the order it held them.** The old sort was stable, so two entries that tie (one id held in two generations on one cell) came out in the order the store's map held them. The store now keeps the entries that are not terrain in a second map, where an entry that stops being a cell would have gone to the end; that map is rebuilt in the first map's order when it happens. It costs a walk of the rest on a transition no match has been seen to make, and buys a list that does not depend on the engine never sending the tie.
+
+## 2026-12-11 — Artwork, snapshots and pending orders
+
+The model library is compiled once. A match draws it through the voxel runtime's own Three scene and uses its displayed depth and camera. Keeping the editor, loader and external catalog out of the browser lets the lobby open without the simulation. We retained the shadow profiles for CPU rendering because the additional depth pass and textures belong on hardware. CPU hit tests read the actual instance and pose rows on a click. Testing only the old proxies made a visible berry issue an order to gather stone.
+
+A separate queue in schema 3 preserves player intent up to the first live step, including after save or export. The engine keeps authority over the outcome at submission. Playback consumes the recording once and discards the restored human shadow when the recorded commands run. A transient path cache can be reconstructed from deterministic tie order. Changing the tie rule for earlier recordings broke four of five test exports, so worlds with no recorded human slot keep their original order. See [work 155](../work/155_paused-human-commands/plan.md) and [work 156](../work/156_foundry-world/plan.md).
+
+## 2026-12-12 · One presentation for every game
+
+The owner chose Natural for all games and requested removal of the previous option. This supersedes the earlier decisions to keep multiple selectable presentations. Old preferences are inert. Reading or removing them would add a storage dependency to boot. The same scene now serves matches, replays, previews and screen captures. Keep a software sampling tier for the measured cost of ground blending on CPU rasterisers. See [work 156](../work/156_foundry-world/plan.md).
+
+## 2026-12-12 · Draw projected triangles together
+
+Software WebGL spent about a third of the opening frame dispatching individual shadow triangles. Keep the same lifted wedges, face passes, sRGB conversion, sort sphere and depth writes. Expand them into a reusable vertex buffer only in the game’s shared scene. Stage the lane beside the accepted model frame so a rejected snapshot or aborted bridge replacement cannot leave the wrong shadows visible. The ordinary Voxel snapshot remains complete for other consumers. Timing and pixel comparisons are in [work 156](../work/156_foundry-world/plan.md).
+
+## 2026-12-13 · Roll an axle pair as one part
+
+Reuse the same rigid batch, material, surface picker and occlusion pass as the body. Bake the combined bounds once, retaining off-center offsets even on asymmetrical carts. The two wheel diameters on one vehicle share a movement cycle of whole turns, so phase wrap preserves both rotations without a second motion history.
+
+## 2026-12-13 · One trader with two forms of motion
+
+The wagon has rigid axles. The draught horse has a separate weighted pose in the same unit. Keep the shafts fixed during the gait and use a stationary joint for the ends of the traces. Fit two walk cycles to one wheel revolution so animation wraps without a second saved phase. Both bodies participate in shadows, picking and cover. The inspection matrix still names the chassis.

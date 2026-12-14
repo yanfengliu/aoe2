@@ -1,10 +1,8 @@
-// Human-input command surface. Wraps the bridge's lower-level command
-// helpers (issueUnit*Command, issueSheepMoveCommand, ungarrisonBuilding)
-// + Phase 1B commandified facades (queueTrainUnit / queueResearch /
-// issueMarketAction submit through `world.submitWithResult`) with the
-// match-running gate, the rally-point branch for selected own buildings,
-// and the per-action affordability rejection messages.
+// Human commands check selection, ownership and the running match before
+// admission. The HUD gets an immediate answer. Engine submission, recording
+// and the authoritative gameplay checks happen at the next eligible tick.
 
+import { admitHumanCommand } from './humanCommandBoundary';
 import type { Position } from 'civ-engine';
 import type { UnitStance } from '../unitStance';
 import type { UnitFormation } from '../unitFormation';
@@ -23,7 +21,6 @@ import { ownerResearchCost, ownerTrainingCost } from './ownerCosts';
 import { createIdleVillagerOps } from './idleVillagerOps';
 import { createIdleMilitaryOps } from './idleMilitaryOps';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
-import { removePendingUnitCommands } from './pendingCommandQuery';
 import { constructionStatesCodec, playerResourcesCodec } from './bridgeStateSerialize';
 
 export interface HumanInputOpsDeps {
@@ -31,7 +28,6 @@ export interface HumanInputOpsDeps {
   humanPlayerId: number;
   mapWidth: number;
   mapHeight: number;
-  state: import('./bridgeState').BridgeState;
   // Phase 2D: constructionStates migrated to world.state.aoe2.* via accessor.
   accessor: BridgeStateAccessor;
   placementMode: { current: import('../types').BuildableBuildingType | null };
@@ -84,7 +80,7 @@ export interface HumanInputOps {
 
 export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
   const {
-    world, humanPlayerId, mapWidth, mapHeight, state, accessor, placementMode,
+    world, humanPlayerId, mapWidth, mapHeight, accessor, placementMode,
     isMatchRunning,
     getSelectedEntityId, getSelectedEntityIds, selectUnitsByIds, isGarrisonedUnit,
     getSelectedOwnedSheepIds, getSelectedHumanUnitIds, isEntityVisibleToHuman,
@@ -98,16 +94,6 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     issueSheepMoveCommand,
     allocateGroupMoveTargets,
   } = deps;
-
-  // M3: an ACCEPTED explicit human command for a unit evicts any stale
-  // auto-aggression intention queued for it, so the FIFO drain can't run the
-  // command then clobber it with the pending attack in the same step ("unit
-  // won't retreat"). Only drained ENGINE commands are recorded and replay
-  // clears pendingCommands each tick, so this is determinism/replay-safe.
-  function supersedeAutoAggression(unitId: number, accepted: boolean): boolean {
-    if (accepted) removePendingUnitCommands(state.pendingCommands, unitId);
-    return accepted;
-  }
 
   // A walk order the game cannot carry out used to be accepted and dropped in
   // silence — the standing loop lost a whole 93-minute match to it. Answered
@@ -136,10 +122,10 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
       const target: Position = { x: clamp(x, 0, mapWidth - 1), y: clamp(y, 0, mapHeight - 1) };
       let didQueue = false;
       for (const id of selectedUnitIds) {
-        const accepted = world.submitWithResult('unit.move', {
+        const accepted = admitHumanCommand(world, 'unit.move', {
           unitId: id, target, queue: true,
         }).accepted;
-        didQueue = supersedeAutoAggression(id, accepted) || didQueue;
+        didQueue = accepted || didQueue;
       }
       return didQueue;
     }
@@ -151,7 +137,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
       // cell"); the move-arrival handler applies the lazy-redirect rule
       // when the unit lands in a cell with no free slot.
       const id = selectedUnitIds[0]!;
-      didIssue = supersedeAutoAggression(id, issueUnitMoveCommand(id, { x, y })) || didIssue;
+      didIssue = issueUnitMoveCommand(id, { x, y }) || didIssue;
     } else if (selectedUnitIds.length > 1) {
       // Spec §12.7 group pre-reservation: one distinct spiral-fill cell per
       // unit, so a commanded band never piles into one cell and lazy-redirects.
@@ -166,7 +152,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
       for (let i = 0; i < orderedIds.length; i += 1) {
         const target = allocations[i] ?? targetCenter;
         const id = orderedIds[i]!;
-        didIssue = supersedeAutoAggression(id, issueUnitMoveCommand(id, target)) || didIssue;
+        didIssue = issueUnitMoveCommand(id, target) || didIssue;
       }
     }
     for (const sheepId of ownedSheepIds) {
@@ -185,10 +171,8 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
         const construction = accessor.get(constructionStatesCodec).get(selectedEntityId);
         if (construction && !construction.isComplete) return false;
 
-        // Phase 1B (building.setRallyPoint): submit instead of mutating
-        // synchronously. Validator does the structural check; handler
-        // applies the rallyPoints.set at start of next step.
-        const result = world.submitWithResult('building.setRallyPoint', {
+        // The handler applies this rally point at the next live tick.
+        const result = admitHumanCommand(world, 'building.setRallyPoint', {
           buildingId: selectedEntityId,
           target: {
             x: clamp(x, 0, mapWidth - 1),
@@ -214,7 +198,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     placementMode.current = null;
     let didIssue = false;
     for (const unitId of selectedUnitIds) {
-      didIssue = supersedeAutoAggression(unitId, issueUnitContextCommand(unitId, target, garrison)) || didIssue;
+      didIssue = issueUnitContextCommand(unitId, target, garrison) || didIssue;
     }
     for (const sheepId of ownedSheepIds) {
       didIssue = issueSheepMoveCommand(sheepId, target) || didIssue;
@@ -243,7 +227,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
 
       // Phase 1B (building.setRallyPoint): same shape as the cell-based
       // rally-point branch in issueContextCommand.
-      const result = world.submitWithResult('building.setRallyPoint', {
+      const result = admitHumanCommand(world, 'building.setRallyPoint', {
         buildingId: selectedEntityId,
         target: {
           x: clamp(targetPosition.x, 0, mapWidth - 1),
@@ -265,7 +249,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     let didIssue = false;
     for (const unitId of selectedUnitIds) {
       didIssue =
-        supersedeAutoAggression(unitId, issueUnitContextCommandAtEntity(unitId, entityId, garrison, forceAttack, queue)) || didIssue;
+        issueUnitContextCommandAtEntity(unitId, entityId, garrison, forceAttack, queue) || didIssue;
     }
     for (const sheepId of ownedSheepIds) {
       didIssue = issueSheepMoveCommand(sheepId, targetPosition) || didIssue;
@@ -273,11 +257,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     return didIssue;
   }
 
-  // Phase 1B (queue.train): bridge facade. Submits `queue.train`; the
-  // validator runs synchronously and rejects with a code that the facade
-  // translates to the same toast string the pre-1B body produced. The
-  // handler runs at start of next step's processCommands and re-checks
-  // affordability authoritatively (B2 fix).
+  // Report affordability now. Only the handler may charge the stockpile.
   function queueTrainUnit(unitType: TrainableUnitType): boolean {
     if (!isMatchRunning()) return false;
 
@@ -290,7 +270,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     const building = world.getComponent<BuildingComponent>(selectedEntityId, 'building');
     if (!building || building.owner !== humanPlayerId) return false;
 
-    const result = world.submitWithResult('queue.train', {
+    const result = admitHumanCommand(world, 'queue.train', {
       buildingId: selectedEntityId,
       unitType,
     });
@@ -313,9 +293,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     return true;
   }
 
-  // Phase 1B (queue.research): bridge facade. Submits `queue.research`;
-  // validator runs synchronously and rejects with a code that the facade
-  // translates to the same toast string the pre-1B body produced.
+  // A competing technology can still take the slot before execution.
   function queueResearch(technologyType: ResearchableTechnologyType): boolean {
     if (!isMatchRunning()) return false;
 
@@ -325,7 +303,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     const building = world.getComponent<BuildingComponent>(selectedEntityId, 'building');
     if (!building || building.owner !== humanPlayerId) return false;
 
-    const result = world.submitWithResult('queue.research', {
+    const result = admitHumanCommand(world, 'queue.research', {
       buildingId: selectedEntityId,
       technologyType,
     });
@@ -348,10 +326,6 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     return true;
   }
 
-  // Phase 1B (building.action): bridge facade. HUD-side selection +
-  // ownership guards (validator can't see humanPlayerId), then submits
-  // building.action via submitWithResult. Handler delegates to the
-  // action-specific direct helper.
   // M6 control: "go here and fight what you meet" for the whole selection.
   // Group targets are spiral-allocated exactly like a plain move, so a band
   // of units spreads out at the destination instead of stacking.
@@ -380,7 +354,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     for (let i = 0; i < orderedIds.length; i += 1) {
       const id = orderedIds[i]!;
       const target = allocations[i] ?? targetCenter;
-      didIssue = supersedeAutoAggression(id, perUnit(id, target)) || didIssue;
+      didIssue = perUnit(id, target) || didIssue;
     }
     return didIssue;
   }
@@ -393,7 +367,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
 
   const issueAttackGroundCommand = (x: number, y: number): boolean =>
     issueFormationOrderToSelection(x, y, (id) =>
-      world.submitWithResult('unit.attackGround', {
+      admitHumanCommand(world, 'unit.attackGround', {
         unitId: id,
         target: { x: clamp(x, 0, mapWidth - 1), y: clamp(y, 0, mapHeight - 1) },
       }).accepted);
@@ -404,7 +378,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     if (!isMatchRunning()) return false;
     const unitIds = getSelectedHumanUnitIds();
     if (unitIds.length === 0) return false;
-    return world.submitWithResult('unit.stance', { unitIds, stance }).accepted;
+    return admitHumanCommand(world, 'unit.stance', { unitIds, stance }).accepted;
   }
 
   // M6 control: set the formation of every owned unit in the selection. Same
@@ -414,9 +388,10 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     if (!isMatchRunning()) return false;
     const unitIds = getSelectedHumanUnitIds();
     if (unitIds.length === 0) return false;
-    return world.submitWithResult('unit.formation', { unitIds, formation }).accepted;
+    return admitHumanCommand(world, 'unit.formation', { unitIds, formation }).accepted;
   }
 
+  // The validator has no humanPlayerId, so enforce ownership here.
   function issueAction(actionType: ActionType): boolean {
     if (!isMatchRunning()) return false;
 
@@ -427,20 +402,14 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     if (!building || building.owner !== humanPlayerId) return false;
     const supported: ActionType[] = ['ungarrison', 'ring-town-bell', 'back-to-work'];
     if (!supported.includes(actionType)) return false;
-    return world.submitWithResult('building.action', {
+    return admitHumanCommand(world, 'building.action', {
       buildingId: selectedEntityId,
       actionType,
     }).accepted;
   }
 
-  // Phase 1B (market.action): bridge facade. Submits `market.action`;
-  // validator runs structural + affordability checks, handler re-checks
-  // at start of next step's processCommands.
-  //
-  // Pre-1B parity: a non-market selection (or no selection) emits the
-  // same 'Market trade rejected. ...' toast via the rejection queue.
-  // Existing test `commandRejection.test.ts` "drains FIFO" exercises this
-  // path with a no-selection click.
+  // Validate a completed Market now. The handler rechecks affordability
+  // at the exchange rate in force when the order reaches it.
   function issueMarketAction(actionType: MarketActionType): boolean {
     if (!isMatchRunning()) return false;
 
@@ -463,7 +432,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
       return false;
     }
 
-    const result = world.submitWithResult('market.action', {
+    const result = admitHumanCommand(world, 'market.action', {
       playerId: humanPlayerId,
       actionType,
     });

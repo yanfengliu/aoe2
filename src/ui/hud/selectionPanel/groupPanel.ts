@@ -22,6 +22,7 @@
 //   (`aoeVoxelOverlayParts.ts`: above 60% green, above 30% yellow, else red);
 //   DE's own panel colours are unsourced.
 
+import { portrait } from '../icons/portrait';
 import type { BuildingType, SelectionState, UnitType } from '../../../game/simulation/types';
 import { formatEntityIconAccent, formatEntityName, isUnitType } from '../displayNames';
 import { writeAttribute, writeData } from '../hudDomWrites';
@@ -136,7 +137,7 @@ function renderMember(member: GroupMember, kinds: number, health: GroupMemberHea
       data-tooltip="${groupMemberTooltip(member.kind, kinds)}"
       aria-label="${memberLabel(member.kind, health)}"
       style="--unit-icon-accent: ${formatEntityIconAccent(member.kind)}"
-    ><span class="hud-selection-member__portrait">${selectionGlyph(member.kind)}</span><span
+    ><span class="hud-selection-member__portrait">${portrait(member.kind, member.id)}${selectionGlyph(member.kind)}</span><span
       class="hud-selection-member__hp"
       data-selection-member-hp="${hpText(health)}"
       data-selection-member-hp-tone="${health?.tone ?? 'none'}"
@@ -151,7 +152,13 @@ export function renderGroupPanel(members: readonly GroupMember[], health: GroupH
   const icons = inGroupPanelOrder(members)
     .map((member) => renderMember(member, kinds, groupMemberHealth(health(member.id))))
     .join('');
-  return `<div class="hud-selection-group" data-selection-unit-icons data-selection-group role="group" aria-label="Selected units">${icons}</div>`;
+  // In 200px the four portrait sizes in hudCommandPanel.css fit 4, 6,
+  // 7 or 10 across. Share the portraits evenly between the required rows.
+  const count = members.length;
+  const across = count <= 6 ? 4 : count <= 14 ? 6 : count <= 30 ? 7 : 10;
+  const compact = Math.ceil(count / Math.max(1, Math.ceil(count / across)));
+  const rows = `--half-group: ${Math.ceil(count / 2)}; --third-group: ${Math.ceil(count / 3)}; --compact-group: ${compact}`;
+  return `<div class="hud-selection-group" data-selection-unit-icons data-selection-group role="group" aria-label="Selected units" style="${rows}">${icons}</div>`;
 }
 
 /** Brings every drawn icon's bar to its unit's hit points now, writing only

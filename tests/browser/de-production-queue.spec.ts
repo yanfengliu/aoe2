@@ -9,7 +9,7 @@
 // 1280x720 the fourth was below the screen, and at 800x600 all but the first.
 //
 // Bound: the default map (`aoe2-prototype`) at boot, the Dark Age, the Town
-// Center's Villager and Loom; three window sizes. No other building's queue.
+// Center's Villager and Loom; four window sizes. No other building's queue.
 
 import { expect, test, type Page } from '@playwright/test';
 
@@ -43,13 +43,20 @@ async function selectTownCenter(page: Page): Promise<void> {
   await expect(page.locator('[data-selection-name]')).toHaveText('Town Center');
 }
 
-for (const size of [{ width: 800, height: 600 }, { width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+for (const size of [
+  { width: 640, height: 560 }, { width: 800, height: 600 },
+  { width: 1280, height: 720 }, { width: 1920, height: 1080 },
+]) {
   test(`three villagers and Loom are two icons with one bar, all in view, at ${size.width}x${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
     await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
     await selectTownCenter(page);
     const train = page.locator('[data-command="train-villager"]');
     const trainBefore = await train.boundingBox();
+    await expect(train).toHaveAccessibleName('Train Villager');
+    const loom = page.locator('[data-command="research-loom"]');
+    await expect(loom).toHaveAccessibleName('Research Loom');
+    await expect(loom).toBeInViewport({ ratio: 1 });
 
     for (let i = 0; i < 3; i += 1) await clickCommand(page, 'train-villager');
     await clickCommand(page, 'research-loom');

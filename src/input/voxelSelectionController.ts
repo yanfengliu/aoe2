@@ -37,6 +37,7 @@ export interface VoxelSelectionControllerDeps {
     isoX: number,
     isoY: number,
     purpose: VoxelHitPurpose,
+    allowNearby?: boolean,
   ) => ProjectedEntityView[];
   /** The polygons the renderer presented for these entities (pose and
    *  animation time included), in iso pixels: the bodies a double-click
@@ -280,7 +281,7 @@ export function createVoxelSelectionController(
     );
     const voxelTargets = isoX === undefined || isoY === undefined
       ? []
-      : deps.getVoxelHitEntities(isoX, isoY, 'selection');
+      : deps.getVoxelHitEntities(isoX, isoY, 'selection', groundTargets.length === 0);
     return uniqueEntities([...voxelTargets, ...groundTargets]);
   }
 

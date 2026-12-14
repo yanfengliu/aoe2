@@ -3,7 +3,7 @@
 Status: active
 Owner: de-map-size worker for the Claude coordinator
 Created: 2026-11-06
-Updated: 2026-11-11
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -508,6 +508,8 @@ A read-only census of `tests/`, `scripts/` and the recorded baselines (2026-11-0
 The fixtures: about 150 fixtures paint `createGrassFixtureTerrain()` at `MAP_WIDTH` x `MAP_HEIGHT`, and the lobby generators read the same constants, so the boot map's size has to move off those constants to a size table rather than the constants changing; then every fixture is a map the step cannot reach, and by the map-generation rule it must come back byte-identical.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** Work 156 reuses terrain detail and sends sparse opaque changes. On two tested map sizes a 60-tick comparison kept the payloads equal. Its loaded eight-player profile also exposed minimap and textured-ground costs. The current work measures those independently. No default map size has changed.
 
 M1 (2026-11-06): landed on main as one docs-only commit, the squash of the reviewed revisions c4ec8036 (review 0), 4ad9a8ce (review 1) and 2b97690c (review 2), with review 2's wording fixes (27e20bba), main merged in (64a95272) and the landing edits (spec §12's order, the engine-feedback measurement, plan 106's four cards, this section and "M2 starting state"). Checks: `npx vitest run tests/architecture` and `npm run content:validate`. The plan stays open for M2 and the later steps.
 

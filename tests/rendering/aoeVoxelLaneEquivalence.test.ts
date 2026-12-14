@@ -13,7 +13,7 @@
 // and drawn three frames a tick through the presentation's own position smoother, as the frame loop does. (2) A
 // scripted sequence for what a short match may not reach: a boar's strike and the facing it keeps, trees turning to
 // fog memory and back, a building selected and damaged, a unit walking behind a building, deaths and shots in the
-// frame, fog lifting from cells, and both art styles' ground switches.
+// frame and fog lifting from cells.
 //
 // BOUND. One seed and 40 ticks of real play from tick 600; a scripted list of transitions. It compares snapshots,
 // not pixels: that the opaque order and lanes change no pixel rests on the depth test, and the captures of work
@@ -35,12 +35,11 @@ type Frame = {
   readonly overlays: AoeVoxelOverlayInput;
 };
 
-function drive(frames: Iterable<Frame>, setup?: (adapters: { current: AoeVoxelAdapter; legacy: LegacyAoeVoxelAdapter }, index: number) => void): number {
+function drive(frames: Iterable<Frame>): number {
   const current = new AoeVoxelAdapter();
   const legacy = new LegacyAoeVoxelAdapter();
   let index = 0;
   for (const frame of frames) {
-    setup?.({ current, legacy }, index);
     const actual = current.createSnapshot(frame.entities, frame.sampleTimeMs, frame.overlays);
     const expected = legacy.createSnapshot(frame.entities, frame.sampleTimeMs, frame.overlays);
     const label = `frame ${String(index)}`;
@@ -138,15 +137,7 @@ describe('the incremental presentation draws what the full rebuild drew', () => 
         }
       }
     }
-    const count = drive(frames(), ({ current, legacy }, index) => {
-      // Switch the art style's ground halfway: the voxel chunks and the shore surf come back with Moebius.
-      const voxelGround = index >= 10 && index < 16;
-      current.setVoxelGround(voxelGround);
-      legacy.setVoxelGround(voxelGround);
-      const explored = index >= 13 ? 0.5 : 0.35;
-      current.setExploredGround(explored);
-      legacy.setExploredGround(explored);
-    });
+    const count = drive(frames());
     expect(count).toBe(steps.length * 2);
   });
 });

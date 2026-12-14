@@ -2,7 +2,7 @@
 //
 // The defect, as a player met it on v0.3.280: Escape opened a menu titled
 // "Menu" whose eight actions were 71x66 tiles holding an icon and no text, and
-// whose two settings rows read only "off" and "Natural". The icon-only menu was
+// whose settings row initially displayed only "off". The icon-only menu was
 // the owner's own request of 2026-07-19 (v0.3.8); asked on 2026-11-11 whether it
 // should get text labels like DE's, the owner answered "Yes, DE's labels". DE's
 // menu is a dialog titled "Main Menu" holding a column of text buttons, and
@@ -22,19 +22,13 @@
 // pixels, so the room printed here is the same number on every platform, and
 // the print is there to show that it is.
 //
-// Bound: three window sizes (800x600, 1280x720, 1920x1080) on the boot map.
-// From a 692px window up nothing scrolls; at 800x600 the list does (ten 44px
-// rows are 440px of its 500px ceiling), which the 800x600 case holds by
-// reaching the last settings row with the wheel and with the keyboard. Not
-// measured: a window between 600px and 692px tall or of odd height, one
-// narrower than 364px, touch, and a real browser's scrollbar (this suite's
-// Chromium hides scrollbars; a player's draws a 10px bar on a panel that
-// scrolls, measured with the bars shown in plan 148).
+// The nine rows fit at 600px high, with the full title and 44px targets.
+// At 560px the wheel and keyboard can reach the last row. Include a
+// laptop, an odd-height window, and both sides of the change in spacing.
 import { expect, test } from '@playwright/test';
 
 import * as game from './helpers/gameTestHelpers';
 import {
-  ART_STYLE_LABELS,
   MENU_ACTIONS,
   MENU_ROW_HEIGHT,
   MENU_SETTINGS,
@@ -135,7 +129,7 @@ test.describe("the in-match menu is Definitive Edition's: a titled column of nam
     expect(await expectTooltipsOpenWithTheName(page)).toBe(rows);
   });
 
-  for (const size of MENU_SIZES) {
+  for (const size of [...MENU_SIZES, { width: 700, height: 560 }, { width: 995, height: 617 }, { width: 1024, height: 644 }]) {
     test(`at ${size.width}x${size.height} every row is reached and used, and the menu keeps its room`, async ({ page }) => {
       await openMenu(page, size);
       const menu = await readMenu(page);
@@ -158,7 +152,7 @@ test.describe("the in-match menu is Definitive Edition's: a titled column of nam
       expectWholePixels(menu, 'the open menu');
 
       const scrolls = menu.panelScrollHeight > menu.panelClientHeight;
-      if (size.height >= 720) {
+      if (size.height >= 600) {
         // Nothing scrolls: the whole menu is drawn, with room before the
         // panel would reach its ceiling. The room is arithmetic, not a font's:
         // every height in the menu is set in pixels, so it is the same number
@@ -170,7 +164,7 @@ test.describe("the in-match menu is Definitive Edition's: a titled column of nam
           + `${above.toFixed(1)}px, ${spare.toFixed(1)}px short of its ceiling; ${above.toFixed(1)}px above it and `
           + `${below.toFixed(1)}px between it and the tooltip lane; nothing scrolls`);
         expect(scrolls, 'nothing scrolls').toBe(false);
-        expect(spare, 'room before the ceiling').toBeGreaterThanOrEqual(12);
+        expect(spare, 'room before the ceiling').toBeGreaterThanOrEqual(size.height >= 720 ? 12 : 0);
         // The panel hangs from a fixed top that centres a CLOSED menu above the
         // lane; that top is computed from the menu's height as CSS states it
         // (`--hud-menu-height`), so a row added without it leaves this unequal.
@@ -182,7 +176,7 @@ test.describe("the in-match menu is Definitive Edition's: a titled column of nam
         }
       } else {
         // The list is taller than this window's ceiling: the title and the
-        // eight actions are in view, and the two settings rows are below it.
+        // eight actions are in view, and the settings row is below it.
         const visibleBottom = menu.panel.bottom;
         const spare = visibleBottom - lastAction.box.bottom;
         console.log(`[menu-room] ${size.width}x${size.height}: the menu holds ${menu.panelScrollHeight}px of rows in a view of `
@@ -210,15 +204,12 @@ test.describe("the in-match menu is Definitive Edition's: a titled column of nam
       const reached = rowOf(await readMenu(page), lastSetting.hook);
       expect(reached.takesPointer, 'the last settings row takes the pointer').toBe(true);
       await clickName(page, lastSetting.hook);
-      await expect(page.locator(`[data-hud="${lastSetting.stateHook}"]`)).toHaveText(ART_STYLE_LABELS[1]);
-      await expect(page.locator(`[data-hud="${lastSetting.hook}"]`)).toHaveAccessibleName(`Art style: ${ART_STYLE_LABELS[1]}`);
+      await expect(page.locator(`[data-hud="${lastSetting.stateHook}"]`)).toHaveText(DEBUG_OVERLAY_CYCLE[1]!);
+      await expect(page.locator(`[data-hud="${lastSetting.hook}"]`)).toHaveAccessibleName(`Debug overlay: ${DEBUG_OVERLAY_CYCLE[1]}`);
 
       // And from the keyboard: closed and opened again the list is at its top
       // with its title in view, focus on the first action; Shift+Tab wraps to
       // the last row, which comes into view under the focus, and Enter uses it.
-      // (Space does not: a game hotkey takes its keydown from a focused menu
-      // button, on v0.3.280 as now. That is a finding in plan 106, not this
-      // spec's claim.)
       await page.keyboard.press('Escape');
       await expect(page.locator('[data-hud="game-menu"]')).toBeHidden();
       await page.keyboard.press('Escape');
@@ -229,13 +220,13 @@ test.describe("the in-match menu is Definitive Edition's: a titled column of nam
       await page.keyboard.press('Shift+Tab');
       await expect(page.locator(`[data-hud="${lastSetting.hook}"]`)).toBeFocused();
       await expect.poll(async () => rowOf(await readMenu(page), lastSetting.hook).inView).toBe(true);
-      // The focused row's tooltip, the longest of the menu's, is outside the
+      // The focused row's tooltip, is outside the
       // panel and inside the window (game-hud-and-camera-hud.spec.ts holds
       // that at 800x600, 700x600 and 390x560). Where the window is too narrow
       // to seat it beside the panel it stacks in the lane kept under the
       // panel, which a panel at its ceiling leaves 76px of: the room is
       // printed so a platform's own line count can be read from its log.
-      await expect(page.locator('[data-hud="tooltip"]')).toContainText('Art style');
+      await expect(page.locator('[data-hud="tooltip"]')).toContainText('Debug overlay');
       await expect(page.locator('[data-hud="tooltip"]')).toHaveAttribute('data-hud-tooltip-active', 'true');
       const tooltip = await page.evaluate(() => {
         const element = document.querySelector<HTMLElement>('[data-hud="tooltip"]')!;
@@ -260,7 +251,7 @@ test.describe("the in-match menu is Definitive Edition's: a titled column of nam
           + `${(size.height - 8 - tooltip.panelBottom - 8).toFixed(1)}px, ${(size.height - 8 - tooltip.bottom).toFixed(1)}px to spare`
         : `[menu-room] ${size.width}x${size.height} the last row's tooltip sits beside the panel, ${tooltip.height.toFixed(1)}px tall and ${tooltip.width.toFixed(1)}px wide`);
       await page.keyboard.press('Enter');
-      await expect(page.locator(`[data-hud="${lastSetting.stateHook}"]`)).toHaveText(ART_STYLE_LABELS[0]);
+      await expect(page.locator(`[data-hud="${lastSetting.stateHook}"]`)).toHaveText(DEBUG_OVERLAY_CYCLE[2]!);
     });
   }
 });

@@ -8,6 +8,7 @@
 
 import { isMonasticUnit } from './monasticUnits';
 import type { EntityRef, World } from 'civ-engine';
+import type { PatrolRoute } from './patrolRoute';
 
 import { resourceKindToEconomyResource } from './prototypeEconomyRules';
 import { MONK_FAITH_MAX } from './bridge/bridgeConstants';
@@ -25,21 +26,15 @@ import type {
   UnitCommand,
 } from './createSimulationBridge';
 
-export interface ActivityTarget {
-  kind: 'unit' | 'building' | 'resource' | 'relic' | 'economy-resource' | 'technology';
-  type: string;
-}
-
-export interface ActivityPayload {
-  verb: string;
-  target: ActivityTarget | null;
-}
+import { activityPriority, type ActivityPayload, type ActivityTarget, type ActivityVerb } from './activityTypes';
+export type { ActivityPayload, ActivityTarget } from './activityTypes';
 
 export interface SelectionActivitySources {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   world: World<any, any, any>;
   humanPlayerId: number;
   unitCommands: Map<number, UnitCommand>;
+  patrolRoutes: ReadonlyMap<number, PatrolRoute>;
   monkTasks: Map<number, MonkTask>;
   /** Monk faith, monkId -> current. Absent means full (see monkFaithCodec). */
   monkFaith: Map<number, number>;
@@ -48,36 +43,6 @@ export interface SelectionActivitySources {
   productionQueues: Map<number, ProductionQueueEntry[]>;
   constructionStates: Map<number, ConstructionState>;
   getCurrentEntityId: (ref: EntityRef) => number | null;
-}
-
-// ─── Verb priority tiers (for multi-selection breakdown ordering) ──────────
-// Lower number = displayed first. Unknown verbs fall to tier 99 (sorted last).
-
-const VERB_PRIORITY: Record<string, number> = {
-  // Tier 0 — urgent / combat
-  attacking: 0,
-  // Tier 1 — productive economy
-  building: 1,
-  gathering: 1,
-  'dropping off': 1,
-  // Tier 2 — building production states
-  training: 2,
-  researching: 2,
-  // Tier 3 — specialists
-  healing: 3,
-  converting: 3,
-  retrieving: 3,
-  carrying: 3,
-  // Tier 4 — transitional
-  moving: 4,
-  packing: 4,
-  unpacking: 4,
-  // Tier 5 — slack
-  idle: 5,
-};
-
-function verbPriority(verb: string): number {
-  return VERB_PRIORITY[verb] ?? 99;
 }
 
 // ─── Private helper ────────────────────────────────────────────────────────
@@ -96,6 +61,31 @@ function resolveTargetEntityRef(
   const resource = sources.world.getComponent<ResourceComponent>(id, 'resource');
   if (resource) return { kind: 'resource', type: resource.resourceType };
   return null;
+}
+
+// An active order must never fall through to the idle state. Keeping
+// this switch exhaustive catches new command kinds during type checking.
+function orderActivity(sources: SelectionActivitySources, id: number, cmd: UnitCommand): ActivityPayload {
+  switch (cmd.type) {
+    case 'move':
+      return { verb: 'moving', target: null };
+    case 'attack-move':
+      // A patrol uses an attack-move for each leg. An actual encounter has
+      // an attack command and should still name its target.
+      return { verb: sources.patrolRoutes.has(id) ? 'patrolling' : 'attack move', target: null };
+    case 'attack-ground':
+      return { verb: 'attacking ground', target: null };
+    case 'attack':
+      return { verb: 'attacking', target: resolveTargetEntityRef(sources, cmd.targetEntityRef) };
+    case 'build':
+      return { verb: 'building', target: resolveTargetEntityRef(sources, cmd.buildingRef) };
+    case 'repair':
+      return { verb: 'repairing', target: resolveTargetEntityRef(sources, cmd.buildingRef ?? cmd.targetEntityRef) };
+    case 'garrison':
+      return { verb: 'garrisoning', target: resolveTargetEntityRef(sources, cmd.buildingRef) };
+    case 'trade':
+      return { verb: 'trading', target: resolveTargetEntityRef(sources, cmd.buildingRef) };
+  }
 }
 
 // ─── Public API ────────────────────────────────────────────────────────────
@@ -140,23 +130,7 @@ export function computeUnitActivity(
   }
 
   const cmd = sources.unitCommands.get(id);
-  if (cmd) {
-    if (cmd.type === 'attack') {
-      const target = resolveTargetEntityRef(sources, cmd.targetEntityRef);
-      return { verb: 'attacking', target };
-    }
-    if (cmd.type === 'build') {
-      const target = resolveTargetEntityRef(sources, cmd.buildingRef);
-      return { verb: 'building', target };
-    }
-    if (cmd.type === 'move') {
-      return { verb: 'moving', target: null };
-    }
-    if (cmd.type === 'trade') {
-      const target = resolveTargetEntityRef(sources, cmd.buildingRef);
-      return { verb: 'trading', target };
-    }
-  }
+  if (cmd) return orderActivity(sources, id, cmd);
 
   // A monk that has picked up a relic but has no current task or active
   // command is still "carrying" the relic — surface that state instead of
@@ -171,9 +145,8 @@ export function computeUnitActivity(
     return { verb: 'carrying', target: null };
   }
 
-  // Villager gathering state lives on GathererComponent, not unitCommands.
-  // `issueUnitGatherCommand` clears unitCommands and sets gatherer.task directly.
-  if (unit.unitType === 'villager') {
+  // Both kinds of gatherer keep their task after the walk order clears.
+  if (unit.unitType === 'villager' || unit.unitType === 'fishing-ship') {
     const gatherer = sources.world.getComponent<GathererComponent>(id, 'gatherer');
     if (gatherer) {
       if (gatherer.task === 'to-resource' || gatherer.task === 'gathering') {
@@ -223,21 +196,27 @@ export function getSelectionActivityBreakdown(
   sources: SelectionActivitySources,
   ids: number[],
 ): { entries: { label: string; count: number }[]; overflow: number } | null {
-  // Box-select returns only owned units; buildings never show in the breakdown.
-  const counts = new Map<string, number>();
+  // Owned sheep have portraits and contribute to the group size, but they
+  // are resources and do not have worker activities.
+  const counts = new Map<ActivityVerb, number>();
+  let sheep = 0;
   for (const id of ids) {
     const u = sources.world.getComponent<UnitComponent>(id, 'unit');
     if (u && u.owner === sources.humanPlayerId) {
       const v = computeUnitActivity(sources, id, u).verb;
       counts.set(v, (counts.get(v) ?? 0) + 1);
+    } else if (!u) {
+      const resource = sources.world.getComponent<ResourceComponent>(id, 'resource');
+      if (resource?.owner === sources.humanPlayerId && resource.resourceType === 'sheep') sheep++;
     }
   }
-  if (counts.size === 0) return null;
-  const sorted = [...counts.entries()]
+  if (counts.size === 0 && !sheep) return null;
+  const sorted: { label: string; count: number }[] = [...counts.entries()]
     .sort(([aLabel, aCount], [bLabel, bCount]) =>
-      verbPriority(aLabel) - verbPriority(bLabel) || bCount - aCount || aLabel.localeCompare(bLabel),
+      activityPriority[aLabel] - activityPriority[bLabel] || bCount - aCount || aLabel.localeCompare(bLabel),
     )
     .map(([label, count]) => ({ label, count }));
+  if (sheep) sorted.push({ label: 'sheep', count: sheep });
   const cap = 5;
   return sorted.length <= cap
     ? { entries: sorted, overflow: 0 }

@@ -1,6 +1,6 @@
 import type { ProjectedEntityView } from '../../game/simulation/types';
 
-export type VoxelSurface = 'matte' | 'metal' | 'water' | 'shadow' | 'memory' | 'ui';
+export type VoxelSurface = 'matte' | 'facet' | 'metal' | 'shadow' | 'memory' | 'ui';
 
 export interface VoxelPartAnimation {
   readonly periodMs: number;
@@ -71,10 +71,6 @@ export const VOXEL_COLORS = {
   steel: 0xb9c2c1,
   steelDark: 0x687473,
   gold: 0xd9ae3d,
-  waterDark: 0x315f72,
-  waterGlint: 0x70acc2,
-  waterReflection: 0xb8e2e8,
-  waterFoam: 0xddeef0,
   window: 0x76979b,
   berry: 0x8b3352,
 } as const;
@@ -121,11 +117,18 @@ export function memoryTint(tint: number): number {
   return (fade(16) << 16) | (fade(8) << 8) | fade(0);
 }
 
-export function hash01(x: number, z: number, salt = 0): number {
-  let hash = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263)
-    + Math.imul(salt | 0, -2048144789)) | 0;
-  hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
-  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
+export { hash01 } from '../../game/content/visualHash';
+
+// Validate scalars directly. Enumerating temporary records here creates
+// two arrays of entries for every slab in every visible unit.
+function requireFinite(name: string, value: number): void {
+  if (!Number.isFinite(value)) throw new RangeError(`${name} must be finite.`);
+}
+
+function requireExtent(name: string, value: number): void {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new RangeError(`${name} must be a positive finite number.`);
+  }
 }
 
 export function makePart(
@@ -143,23 +146,15 @@ export function makePart(
   rotation: { readonly yaw?: number; readonly pitch?: number; readonly roll?: number } = {},
 ): VoxelPart {
   if (identity.length === 0 || suffix.length === 0) throw new Error('Voxel part keys must not be empty.');
-  for (const [name, value] of Object.entries({ centerX, centerY, centerZ })) {
-    if (!Number.isFinite(value)) throw new RangeError(`${name} must be finite.`);
-  }
-  for (const [name, value] of Object.entries({ width, height, depth })) {
-    if (!Number.isFinite(value) || value <= 0) {
-      throw new RangeError(`${name} must be a positive finite number.`);
-    }
-  }
-  if (rotation.yaw !== undefined && !Number.isFinite(rotation.yaw)) {
-    throw new RangeError('yaw must be finite.');
-  }
-  if (rotation.pitch !== undefined && !Number.isFinite(rotation.pitch)) {
-    throw new RangeError('pitch must be finite.');
-  }
-  if (rotation.roll !== undefined && !Number.isFinite(rotation.roll)) {
-    throw new RangeError('roll must be finite.');
-  }
+  requireFinite('centerX', centerX);
+  requireFinite('centerY', centerY);
+  requireFinite('centerZ', centerZ);
+  requireExtent('width', width);
+  requireExtent('height', height);
+  requireExtent('depth', depth);
+  if (rotation.yaw !== undefined) requireFinite('yaw', rotation.yaw);
+  if (rotation.pitch !== undefined) requireFinite('pitch', rotation.pitch);
+  if (rotation.roll !== undefined) requireFinite('roll', rotation.roll);
   const resolvedTint = entity.isMemory ? memoryTint(tint) : requireTint(tint);
   return {
     key: `${identity}:${suffix}`,
@@ -213,7 +208,7 @@ function rotationZ(angle: number): Matrix3 {
   return [cosine, -sine, 0, sine, cosine, 0, 0, 0, 1];
 }
 
-/** Column-major transform for a centred unit cube: translation * yaw * pitch * roll * scale.
+/** Column-major transform for a mesh with centred unit bounds: translation * yaw * pitch * roll * scale.
  *  A part with `groundAxes` is a horizontal parallelogram instead: its X and
  *  Z columns are the given edge vectors and rotation fields are ignored. */
 export function matrixForPart(part: VoxelPart): readonly number[] {
@@ -229,6 +224,16 @@ export function matrixForPart(part: VoxelPart): readonly number[] {
   const yaw = part.yaw ?? 0;
   const pitch = part.pitch ?? 0;
   const roll = part.roll ?? 0;
+  if (pitch === 0 && roll === 0 && part.pitchHeadingRadians === undefined) {
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    return [
+      c * part.width, 0, s === 0 ? 0 : -s * part.width, 0,
+      0, part.height, 0, 0,
+      s === 0 ? 0 : s * part.depth, 0, c * part.depth, 0,
+      part.centerX, part.centerY, part.centerZ, 1,
+    ];
+  }
   const baseRotation = multiply3(rotationY(yaw), rotationZ(roll));
   const rotation = part.pitchHeadingRadians === undefined
     ? multiply3(multiply3(rotationY(yaw), rotationX(pitch)), rotationZ(roll))

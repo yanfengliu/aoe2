@@ -20,7 +20,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
-import type { SaveBlobV2 } from '../../src/game/simulation/saveSchema';
+import type { SaveBlobV3 } from '../../src/game/simulation/saveSchema';
 import { TIER_3_SLOTS } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import {
   ENEMY_TOWN_CENTER,
@@ -119,7 +119,7 @@ describe('a loaded match keeps the reveal it started with, and gains none', () =
     // the ground the player goes on knowing. (The spec states this bound.)
     const bridge = createVietnameseMatch();
     bridge.step(100);
-    const saved = structuredClone(bridge.saveGame()) as SaveBlobV2;
+    const saved = structuredClone(bridge.saveGame()) as SaveBlobV3;
     const state = saveState(saved);
     const width = (state[TIER_3_SLOTS.bridgeMeta] as { mapWidth: number }).mapWidth;
     const centred = cellsWithinOfFootprintCentre(ENEMY_TOWN_CENTER, TOWN_CENTER_SIZE, REVEAL_RADIUS);

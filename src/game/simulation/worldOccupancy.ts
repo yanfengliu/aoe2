@@ -61,7 +61,7 @@ export interface WorldOccupancy {
   /** Bumped on every building/resource/terrain change. Unit churn does not
    *  bump it — units never block `isCellPassableForUnit`, so REACHABILITY
    *  between two cells can only change when this number does (the fact the
-   *  unreachable-plan cache in movementPlanOps keys on).
+   *  approach-plan cache in movementPlanOps keys on).
    *
    *  KNOWN BOUNDARY: gate admittance (cellPassability.admitsThroughGate) also
    *  depends on completion, team membership, and the ASKING unit's owner —
@@ -73,8 +73,7 @@ export interface WorldOccupancy {
    *  mechanic, or any owner-keyed passability, must call
    *  notePassabilityChange(). Recycled ids are safe for RESOURCES and
    *  BUILDINGS (every structural death bumps); a UNIT's death does not bump,
-   *  so a recycled unit id can inherit its predecessor's entries until the
-   *  next bump (review C2, low — same cell, same target, different owner). */
+   *  so the live movement planner also checks its generation and owner. */
   structuralRevision(): number;
   /** Bump `structuralRevision` for a change that alters WHO may pass a cell
    *  without changing which cells are claimed — a gate finishing for its

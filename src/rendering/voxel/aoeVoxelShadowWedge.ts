@@ -1,6 +1,6 @@
 // The one primitive a cast shadow is drawn from: a flat triangle.
 //
-// Every other voxel part is a box, and a box can only ever be a parallelogram
+// A box can only ever cast a simple parallelogram decal when flattened
 // on the ground — which is why shadows used to be rectangles. A caster's real
 // silhouette is a polygon, and a polygon tiles exactly with triangles and not
 // with parallelograms, so the shadow lane gets its own geometry.
@@ -23,6 +23,7 @@
 // `makePart` refuses a degenerate one.
 import type { GeometryResourceV1 } from 'voxel/core';
 
+export const SHADOW_OPACITY = 0.22;
 export const SHADOW_WEDGE_GEOMETRY_KEY = 'aoe2:geometry:shadow-wedge';
 
 /** Local x/z of the three corners, at the pivot's own height. */

@@ -17,6 +17,17 @@ function variantAt(bridge: Bridge, x: number, y: number): string | undefined {
 }
 
 describe('building damage variants', () => {
+  it('shows damage on the very first projection, including a paused save', () => {
+    const world = createSimulationBridge('damage-showcase-fixture');
+    const reload = createSimulationBridge('damage-showcase-fixture', { savedGame: world.saveGame() });
+    for (const game of [world, reload]) {
+      expect(variantAt(game, 8, 10)).toBe('damaged');
+      expect(variantAt(game, 16, 12)).toBe('damaged');
+      expect(variantAt(game, 20, 10)).toBe('damaged');
+      expect(variantAt(game, 16, 16)).toBe('complete');
+    }
+  });
+
   it('wounded buildings render damaged; the healthy control stays complete', () => {
     const bridge = createSimulationBridge('damage-showcase-fixture');
     bridge.step(100); bridge.step(100); // two ticks for the variant sweep to land in render state
@@ -41,6 +52,7 @@ describe('building damage variants', () => {
     const entry = healths.find(([id]) => id === house.id)!;
     entry[1].currentHp = entry[1].maxHp;
     const healed = createSimulationBridge('damage-showcase-fixture', { savedGame: blob });
+    expect(variantAt(healed, 16, 12)).toBe('complete'); // before any sweep
     healed.step(100); healed.step(100);
     expect(variantAt(healed, 16, 12)).toBe('complete');
   });

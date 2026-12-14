@@ -20,7 +20,11 @@ export type MovementLaneAxis = 'horizontal' | 'vertical';
 
 export type MovementTrafficDecision =
   | { readonly kind: 'wait' }
-  | { readonly kind: 'proceed'; readonly laneAxis?: MovementLaneAxis };
+  | {
+    readonly kind: 'proceed';
+    readonly laneAxis?: MovementLaneAxis;
+    readonly preparedTransform?: UnitTransformComponent;
+  };
 
 interface TrafficUnitSnapshot {
   readonly id: number;
@@ -59,6 +63,9 @@ interface MovementTrafficOpsDeps {
   ) => boolean;
   /** Fired for every admission the starvation rule grants. Production wires
    *  nothing here; the boot-map relief gate injects a counter through it. */
+  /** The bridge commits an admitted mover's bookkeeping with its step.
+   * Standalone callers and waiting movers still publish it here. */
+  readonly deferTransformToStep?: boolean;
   readonly onStarvationRelief?: (event: TrafficReliefEvent) => void;
 }
 
@@ -78,8 +85,8 @@ function dominantDirection(from: Position, to: Position): Position | null {
     : { x: 0, y: Math.sign(dy) };
 }
 
-function samePosition(left: Position, right: Position): boolean {
-  return left.x === right.x && left.y === right.y;
+function laneKey(owner: number, cell: Position): string {
+  return `${owner}:${cell.x},${cell.y}`;
 }
 
 function projection(unit: TrafficUnitSnapshot, direction: Position): number {
@@ -95,7 +102,7 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
 } {
   const { world, accessor, isCellPassableForUnit, onStarvationRelief } = deps;
   let snapshotTick: number | null = null;
-  let snapshot: TrafficUnitSnapshot[] = [];
+  const lanes = new Map<string, TrafficUnitSnapshot[]>();
   const snapshotById = new Map<number, TrafficUnitSnapshot>();
   const attemptedDirections = new Map<number, Position>();
   const originReservations = new Map<string, number>();
@@ -151,16 +158,23 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
     return null;
   }
 
-  function snapshotForTick(activeWorld: GameWorld): readonly TrafficUnitSnapshot[] {
-    if (snapshotTick === activeWorld.tick) return snapshot;
-    snapshot = [];
+  function snapshotForTick(
+    activeWorld: GameWorld,
+    firstId: number,
+    firstTransform: UnitTransformComponent | undefined,
+  ): void {
+    if (snapshotTick === activeWorld.tick) return;
+    const snapshot: TrafficUnitSnapshot[] = [];
+    lanes.clear();
     snapshotById.clear();
     attemptedDirections.clear();
     originReservations.clear();
     for (const id of activeWorld.query('position', 'unit', 'unitTransform')) {
       const position = activeWorld.getComponent<Position>(id, 'position');
       const unit = activeWorld.getComponent<UnitComponent>(id, 'unit');
-      const transform = activeWorld.getComponent<UnitTransformComponent>(id, 'unitTransform');
+      const transform = id === firstId
+        ? firstTransform
+        : activeWorld.getComponent<UnitTransformComponent>(id, 'unitTransform');
       if (!position || !unit || !transform) continue;
       const intent = trafficIntentFor(id, activeWorld);
       const attemptAge = transform.trafficAttemptTick === undefined
@@ -196,7 +210,24 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
     snapshot.sort((left, right) => left.id - right.id);
     for (const unit of snapshot) snapshotById.set(unit.id, unit);
     snapshotTick = activeWorld.tick;
-    return snapshot;
+  }
+
+  // A town can have hundreds of movers, but only occupants of a queried
+  // cell can affect a turn. Build the index once on the first narrow lane
+  // each tick. Index positions, not activity. Even a unit idle at snapshot
+  // time can join the queue later, including from open ground.
+  function indexLanes(): void {
+    if (lanes.size > 0) return;
+    for (const unit of snapshotById.values()) {
+      const key = laneKey(unit.owner, unit.position);
+      const cell = lanes.get(key);
+      if (cell) cell.push(unit);
+      else lanes.set(key, [unit]);
+    }
+  }
+
+  function participating(unit: TrafficUnitSnapshot): boolean {
+    return unit.activeIntent || attemptedDirections.has(unit.id);
   }
 
   function narrowLaneAxis(
@@ -247,6 +278,7 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
   ): MovementTrafficDecision {
     const transform = activeWorld.getComponent<UnitTransformComponent>(unitId, 'unitTransform');
     const position = activeWorld.getComponent<Position>(unitId, 'position');
+    let prepared = transform;
     if (transform && position) {
       const clock = trafficProgressClock(transform, position, activeWorld.tick) ?? activeWorld.tick;
       if (
@@ -254,70 +286,70 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
         || transform.trafficProgressCellX !== position.x
         || transform.trafficProgressCellY !== position.y
       ) {
-        activeWorld.setComponent(unitId, 'unitTransform', {
+        prepared = {
           ...transform,
           trafficProgressTick: clock,
           trafficProgressCellX: position.x,
           trafficProgressCellY: position.y,
-        });
+        };
       }
     }
-    return resolveMovementTrafficInner(unitId, nextStep, activeWorld);
+
+    // The first caller's clock belongs to this snapshot. Its direction
+    // belongs to the attempt, after the snapshot, even on a wait.
+    snapshotForTick(activeWorld, unitId, prepared);
+    const mover = snapshotById.get(unitId);
+    const direction = mover && cardinalDirection(mover.position, nextStep);
+    if (direction) {
+      attemptedDirections.set(unitId, direction);
+      const intent = trafficIntentFor(unitId, activeWorld);
+      if (prepared && intent && (
+        prepared.trafficDirectionX !== direction.x
+        || prepared.trafficDirectionY !== direction.y
+        || prepared.trafficIntentKey !== intent.key
+        || prepared.trafficAttemptTick !== activeWorld.tick
+      )) {
+        prepared = {
+          ...prepared,
+          trafficDirectionX: direction.x,
+          trafficDirectionY: direction.y,
+          trafficIntentKey: intent.key,
+          trafficAttemptTick: activeWorld.tick,
+        };
+      }
+    }
+    const decision: MovementTrafficDecision = mover && direction
+      ? arbitrate(mover, direction, nextStep, activeWorld)
+      : { kind: 'proceed' };
+    if (prepared && prepared !== transform) {
+      if (deps.deferTransformToStep && decision.kind === 'proceed') {
+        return { ...decision, preparedTransform: prepared };
+      }
+      activeWorld.setComponent(unitId, 'unitTransform', prepared);
+    }
+    return decision;
   }
 
-  function resolveMovementTrafficInner(
-    unitId: number,
+  function arbitrate(
+    mover: TrafficUnitSnapshot,
+    direction: Position,
     nextStep: Position,
-    activeWorld: GameWorld = world,
+    activeWorld: GameWorld,
   ): MovementTrafficDecision {
-    const units = snapshotForTick(activeWorld);
-    const mover = snapshotById.get(unitId);
-    if (!mover) return { kind: 'proceed' };
-    const direction = cardinalDirection(mover.position, nextStep);
-    if (!direction) return { kind: 'proceed' };
-    // Record the actual caller-selected leg even when its task became active
-    // after this tick's snapshot. Later callers then see a stable reservation
-    // instead of slipping through because their prior task state was idle.
-    attemptedDirections.set(unitId, direction);
-    const liveIntent = trafficIntentFor(unitId, activeWorld);
-    const liveTransform = activeWorld.getComponent<UnitTransformComponent>(unitId, 'unitTransform');
-    if (
-      liveTransform
-      && liveIntent
-      && (
-        liveTransform.trafficDirectionX !== direction.x
-        || liveTransform.trafficDirectionY !== direction.y
-        || liveTransform.trafficIntentKey !== liveIntent.key
-        || liveTransform.trafficAttemptTick !== activeWorld.tick
-      )
-    ) {
-      activeWorld.setComponent(unitId, 'unitTransform', {
-        ...liveTransform,
-        trafficDirectionX: direction.x,
-        trafficDirectionY: direction.y,
-        trafficIntentKey: liveIntent.key,
-        trafficAttemptTick: activeWorld.tick,
-      });
-    }
+    const unitId = mover.id;
     const laneAxis = narrowLaneAxis(unitId, mover.position, nextStep, activeWorld);
     if (!laneAxis) return { kind: 'proceed' };
 
-    const trafficPeers = units.filter((unit) => (
-      unit.id !== mover.id
-      && unit.owner === mover.owner
-      && (unit.activeIntent || attemptedDirections.has(unit.id))
-    ));
+    indexLanes();
     const directionFor = (unit: TrafficUnitSnapshot): Position | null => (
       attemptedDirections.get(unit.id) ?? unit.direction
     );
-    const originKey = `${mover.owner}:${mover.position.x},${mover.position.y}`;
+    const originKey = laneKey(mover.owner, mover.position);
     const existingReservation = originReservations.get(originKey);
     if (existingReservation !== undefined && existingReservation !== mover.id) {
       return { kind: 'wait' };
     }
-    const nextCellPeers = trafficPeers.filter((unit) => samePosition(unit.position, nextStep));
-    if (nextCellPeers.length > 0) {
-      const trafficUnits = [mover, ...trafficPeers];
+    if (lanes.get(laneKey(mover.owner, nextStep))?.some(participating)) {
       const nextFor = (unit: TrafficUnitSnapshot): Position | null => {
         if (
           unit.id !== mover.id
@@ -339,23 +371,16 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
       // learned direction, or facing an empty cell, is not a closed jam — it
       // will move on its own, so the caller waits for it instead of pushing).
       const closeDependencies = (): ReadonlySet<number> | null => {
-        const byCell = new Map<string, TrafficUnitSnapshot[]>();
-        for (const unit of trafficUnits) {
-          const key = `${unit.position.x},${unit.position.y}`;
-          const cell = byCell.get(key);
-          if (cell) cell.push(unit);
-          else byCell.set(key, [unit]);
-        }
         const closedIds = new Set<number>([mover.id]);
         const queue: TrafficUnitSnapshot[] = [mover];
         while (queue.length > 0) {
           const current = queue.pop()!;
           const currentNext = nextFor(current);
           if (!currentNext) return null;
-          const occupants = byCell.get(`${currentNext.x},${currentNext.y}`);
-          if (!occupants || occupants.length === 0) return null;
+          const occupants = lanes.get(laneKey(mover.owner, currentNext));
+          if (!occupants?.some(participating)) return null;
           for (const occupant of occupants) {
-            if (closedIds.has(occupant.id)) continue;
+            if (closedIds.has(occupant.id) || !participating(occupant)) continue;
             closedIds.add(occupant.id);
             queue.push(occupant);
           }
@@ -387,39 +412,22 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
       return { kind: 'proceed', laneAxis };
     }
 
-    const coLocated = trafficPeers.filter((unit) => samePosition(unit.position, mover.position));
-    const crossFlow = coLocated.filter((unit) => {
-      const peerDirection = directionFor(unit);
-      return peerDirection !== null
-        && (peerDirection.x !== direction.x || peerDirection.y !== direction.y);
-    });
-    // Yielding is only meaningful to a peer that can actually take the turn it
-    // is being given. Deferring to a co-located peer that is itself blocked
-    // stalls both of them forever, which is how a villager with an empty cell
-    // ahead of it stood still for the last ten thousand ticks of a match.
-    const canTakeATurn = (unit: TrafficUnitSnapshot): boolean => {
-      const unitDirection = directionFor(unit);
-      if (!unitDirection) return false;
-      const ahead = {
-        x: unit.position.x + unitDirection.x,
-        y: unit.position.y + unitDirection.y,
-      };
-      if (!isCellPassableForUnit(unit.id, ahead.x, ahead.y, activeWorld)) return false;
-      return ![mover, ...trafficPeers].some((other) => (
-        other.id !== unit.id && samePosition(other.position, ahead)
-      ));
-    };
-    if (crossFlow.some((unit) => unit.id < mover.id && canTakeATurn(unit))) {
-      return { kind: 'wait' };
-    }
-    const sameFlow = coLocated.filter((unit) => !crossFlow.includes(unit));
     const moverProjection = projection(mover, direction);
-    const anotherHasPriority = sameFlow.some((unit) => {
-      const otherProjection = projection(unit, direction);
-      return otherProjection > moverProjection
-        || (otherProjection === moverProjection && unit.id < mover.id);
-    });
-    if (anotherHasPriority) return { kind: 'wait' };
+    // This bucket always contains the mover itself. Never yield to a
+    // crossing peer which is itself blocked by a wall or a queue.
+    for (const peer of lanes.get(originKey)!) {
+      if (peer.id === mover.id || !participating(peer)) continue;
+      const flow = directionFor(peer);
+      if (flow && (flow.x !== direction.x || flow.y !== direction.y)) {
+        if (peer.id >= mover.id) continue;
+        const ahead = { x: peer.position.x + flow.x, y: peer.position.y + flow.y };
+        if (!isCellPassableForUnit(peer.id, ahead.x, ahead.y, activeWorld)) continue;
+        if (!lanes.get(laneKey(mover.owner, ahead))?.some(participating)) return { kind: 'wait' };
+      } else {
+        const distance = projection(peer, direction) - moverProjection;
+        if (distance > 0 || (distance === 0 && peer.id < mover.id)) return { kind: 'wait' };
+      }
+    }
     originReservations.set(originKey, mover.id);
     return { kind: 'proceed', laneAxis };
   }

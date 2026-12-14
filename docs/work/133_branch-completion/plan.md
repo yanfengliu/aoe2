@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex integration owner
 Created: 2026-10-17
-Updated: 2026-11-04
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -35,6 +35,8 @@ Main af328ae6 and both hosted gates are green. Recover each original branch in p
 - Root: integrate in dependency order, reconcile shared self-play census and canonical docs, obtain pinned independent review, run serialized gates, merge/push, follow hosted gates, safely clean resources.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** The work 156 measurements use this Mac and archived production bundles. They are independent of the proposed compactor and have a different machine, workload and acceptance criterion. The original live comparison and any branch decisions remain open.
 
 Milestone 1 complete: Merged and pushed to main as 63443d0dfe9eaefe900be02b10f0e46e94235dbc (v0.3.258), including five-branch merge ec69a1e0. Independent reviews 0–7 accept the integrated implementation and repairs. Both full local gates pass natively (5,010 unit/271 browser passes; three unit/two browser skips); the clean certified receipt binds tree 661cf37ec42d514c09a976bc167e6e7dce6491c1 and verify-receipt check accepts it. Hosted CI 39079461802 and playtest-corpus 39079461875 are GREEN. All eight recovered/control worktrees and branches were safely retired after overlay, ancestry and evidence audits; former shared link targets lost nothing. The original stronger software criterion remains UNMET at 1.5015 versus 1.25; work 130 and this overall effort remain active.
 

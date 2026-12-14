@@ -13,13 +13,13 @@ Read this map first, then only the sections the work needs.
   - [`src/app/`](#srcapp): app startup, the sole browser world host and the hand-over between live and replay bridges.
   - [`src/game/`](#srcgame), the largest: content tables, `playtest/`, `replay/`, `recording/` and `simulation/` (the bridge, scenarios and command handlers). Find a sub-entry by searching for its opening words, such as ``- `simulation/` —``.
   - [`src/input/`](#srcinput): hit testing, unit classification, camera control and command dispatch.
-  - [`src/rendering/`](#srcrendering): projection, interpolation, view contracts, art styles and the voxel render treatments.
+  - [`src/rendering/`](#srcrendering): projection, interpolation, view contracts, lighting and model presentation.
   - [`src/ui/`](#srcui): the DOM HUD.
   - [Other folders](#other-folders): `tests/`, `scripts/`, `design/`, `generated/` and `docs/`.
 - [Runtime layers](#runtime-layers): who owns what at run time, from `civ-engine` through the simulation bridge and the voxel view to the HUD, and how content flows.
 - [Determinism contract](#determinism-contract): what may change state, seeds, render interpolation, unit domains and counter-based randomness.
 - [Test boundaries](#test-boundaries): what Vitest, Playwright, `tsc` and the build each cover.
-- [Where new work belongs](#where-new-work-belongs): where a new rule, art style, render treatment, input control, HUD element or content goes.
+- [Where new work belongs](#where-new-work-belongs): where a new rule, render treatment, input control, HUD element or content goes.
 
 ## Repository layout
 
@@ -132,11 +132,16 @@ Read this map first, then only the sections the work needs.
       the shared visible-simulation timing policy, and restores the live bridge on exit.
       Initial and resumed playback callbacks establish their timestamp with zero
       delta, so the checkpoint is displayed before later elapsed time advances it.
+      Keep the replay world's state accessor across ticks. A seek replaces the
+      world and derives its active research index from the restored queues.
       `TimelinePanel.ts` renders the replay-only bottom strip, marker pins,
       hotspot pins, and scrub controls against the controller boundary.
       `ReplayHotkeys.ts` binds replay navigation keys only while replay mode is
       active.
     - `recording/RecordingService.ts` — serializes start, stop and prior-session operations through one lifecycle queue. Each recording attempt owns a fresh sink; stop releases its database connection after queued reads/finalization, and prior-session access can lazily reopen it. Undefined snapshot interval uses the default; null disables periodic snapshots.
+    - `recording/recordedRows.ts` shares unchanged rows in nine state slots within a session. `recording/recordedComponents.ts` stores repeated worker and position rows as ordered templates plus double-precision values. Live recordings, prior sessions and files expose a writable tick diff on first access. The playtest host discards each inspected tick after sending it. Direct file export reads the private data without expanding the history. A file or browser playtest export adds a detached end checkpoint between regular snapshots. Ordinary reads retain the configured interval.
+    - `recording/IndexedDBMirrorReads.ts` reads the final key for an interrupted session in the list. Opening a session reads ticks in primary-key order, 32 at a time within one read transaction across all eight stores. Exports use the attachment bytes read in that transaction. `recording/bundleExport.ts` restores attachment bytes and writes the private history directly. Only public inspection creates independent tick views.
+    - `recording/bundleJson.ts` reads and writes top-level arrays incrementally. The browser and the inspector use `recording/replayJsonReader.ts` to share unchanged rows within a single large recording as it loads. Other JSON consumers keep independent objects. Alt+L opens the session list for Export. Watch a Replay → From file reads it back into the timeline. The in-memory decoded bundle and a single record must still fit.
     - `simulation/` — simulation bridge, scenario setup, command handlers.
       Top-level siblings of `createSimulationBridge.ts` include
       `worldOccupancy.ts` (the `OccupancyBinding` adapter that keeps the
@@ -219,7 +224,7 @@ Read this map first, then only the sections the work needs.
         - `registerAllSystems.ts` — bundles all 20 ECS system registrations + the 4 Tier-1 codec accessors threaded through them. In replay mode it keeps deterministic systems real, runs replay-safe AI-decision systems with real intention emitters into the replay-only pending queue, and registers `aoe2ReplayPendingCommandDrain` before `prototypeAi` so hydrated pending snapshots do not leak while AI-decision boundary state can still be reproduced.
         - `bootstrapFlush.ts` — once-at-construction writer for `aoe2.bridgeMeta` / `aoe2.matchState` / `aoe2.visibility` / `aoe2.pendingCommands` and, for live or already-new-format replay worlds, `aoe2.replayUnitAttacks`, so fresh recording snapshots taken before tick 1 are complete without changing legacy replay snapshot key sets.
         - `assembleBridgeApi.ts` — composes the `SimulationBridge` public surface from the ops + state.
-        - `scenarioSeedOps.ts`, `hydrateFromSavedGame.ts`, `hydrateFromWorldState.ts` — fresh-scenario seeding, schema-1 side-map hydration, and schema-2 world-state hydration. Schema-1 hydrate treats legacy `SaveBlob.sideMaps` as authoritative, while schema-2 hydrate reads pending commands and runtime cache rebuild inputs from `worldSnapshot.state.aoe2.*`. Both paths enforce the garrison cross-ref invariant and entity-id orphan pruning before the bridge resumes; schema-2 pruning only flushes slots that actually changed so replay construction does not add absent empty Tier-1 state keys.
+        - `scenarioSeedOps.ts`, `hydrateFromSavedGame.ts`, `hydrateFromWorldState.ts` — fresh-scenario seeding, schema-1 side-map hydration, and schema-2 and schema-3 world-state hydration. Schema-1 hydrate treats legacy `SaveBlob.sideMaps` as authoritative, while schema-2 hydrate reads pending commands and runtime cache rebuild inputs from `worldSnapshot.state.aoe2.*`. Both paths enforce the garrison cross-ref invariant and entity-id orphan pruning before the bridge resumes; schema-2 pruning only flushes slots that actually changed so replay construction does not add absent empty Tier-1 state keys.
 
         State + types tier:
         - `bridgeState.ts` — single `createBridgeState()` factory that owns bridge-only runtime caches and side maps that are intentionally not Tier-1 serialized state (`movePathCache`, `monksByOwner`, `monkConvertProcessedThisTick`, `pendingCommands`, `unitAttackFeed`, `playerHits`). Phase 2D moved the Tier-1 codec slots, including `monkTasks` and `unitCommands`, into `world.state.aoe2.<slot>` through `BridgeStateAccessor.mutate(codec, ...)`; Phase 2F persists `pendingCommands` through `aoe2.pendingCommands` at save time so AI intentions queued between ticks survive schema-2 save/load. The bounded attack feed is mirrored into `aoe2.replayUnitAttacks` only for recorder checkpoint fidelity and is stripped from ordinary user-save snapshots; hydration inspects only the final 1,024 candidates, validates and canonicalizes fresh in-bounds records, and retains only the latest record per attacker identity. `playerHits` (`playerHitFeed.ts`, v0.3.235) is the attack warning's source: every blow that lands on a player's unit or building, whatever dealt it, recorded where the damage is dealt (melee in `blastDamage.ts` and `attackDelivery.ts`, every landing shot in `projectileOps.ts`, every blast victim in `applyUnitBlast`, wildlife bites with no owner). The damage functions require the recorder, so a caller cannot omit it. It is transient with no codec: a load starts it empty, and a replay step holds the blows re-dealt since the snapshot it re-simulates from. The swing feed keeps the animation and still carries `participants`, which nothing reads since the warning moved: they stay because the swing feed is copied into replay snapshots, and dropping them would make bundles recorded before v0.3.235 diverge on re-simulation.
@@ -227,13 +232,13 @@ Read this map first, then only the sections the work needs.
         - `bridgeStateAccessor.ts` — per-tick cache layer with lazy-bound world reference. Public surface: `get<T>(codec)` (lazy deserialize from `world.state` + decoupled clone), `mutate(codec, fn)` (read-modify-write + automatic markDirty), `markDirty(codec)`, `flush()` (atomic — pre-pass throws on unknown slots OR uncached dirty marks before any write), `reset()` (post-load cache invalidation). Phase 2A + iter-1 R2 atomicity.
         - `visibilityCell.ts` — wraps `VisibilityMap` with a dirty bit so `tier3SyncSystem` skips the visibility re-publish when no source moved. `markDirty()` is called by `syncVisibilitySources` only when an actual fingerprint change happens (Phase 2E).
         - `tier3SyncSystem.ts` — output-phase system that writes `aoe2.visibility` (gated by cell dirty bit), `aoe2.matchState` (unconditional, small/flat), `aoe2.pendingCommands` (cloned queue snapshot), and the pruned `aoe2.replayUnitAttacks` checkpoint feed when that format is enabled. The attack slot is forced at bootstrap, then published only on add, change, or expiry; quiet output ticks do not dirty recorder state. Legacy replay worlds preserve the absent slot across construction and stepping. Exports focused flush helpers for construction, recording, and save-time use.
-        - `bridgeSnapshotSystem.ts` — output-phase system that calls `accessor.flush()`. Registered LAST in output phase via `registerOutputTail`.
+        - `bridgeSnapshotSystem.ts` — runs last in the output phase via `registerOutputTail`. Flushes dirty slots, calls the optional live presentation hook and then releases the recorder snapshot guard.
         - `registerOutputTail.ts` — registration site that bundles the two output-phase systems above with their ordering invariant pinned.
         - `initializeBridgeOutput.ts` — the shared bootstrap/output registration lifecycle. It derives whether replay attack and building-visibility slots may be written from the loaded recording, registers the output tail and flushes bootstrap state; older recordings keep exactly their recorded state keys.
         - `scripts/selfplayAuditMatch.mjs` (work 144) — one all-AI match measured per owner, as a plain record, shared by `selfplay-audit.mjs` (one seed a map, printed) and `selfplay-ab.mjs` (several seeds per map in two checkouts, a process each, summarized by `selfplayAbReport.mjs`); `loadGame(root)` imports the game from the checkout under test, so both arms are measured by one copy of the measurement.
         - `scripts/selfplayMeasurement.mjs` — the maintained A/B and profiler tools share successful-tick accounting. Both the bridge report and world counter must agree; refusals and empty samples fail instead of reporting a faster poisoned world, and profile labels use actual start/end ticks.
         - `targetScanIndex.ts` — candidate positions for one auto-aggression or tower-combat pass. It lazily lists only units/buildings, preserves the engine radius query's geometry and id order, and expires before any positioned entity can change. Owner, team, health and sight are still read by the search.
-        - `bridge/renderInvalidation.ts` — maintains mutable projection candidates from entity/component diffs and invalidates them plus old/new selected entities before the engine adapter receives that same tick. Destruction/reused IDs are reclassified; ordinary static component changes still follow the adapter. Between-tick full refresh and on-read projection remain separate. No simulation state is written.
+        - `bridge/renderInvalidation.ts` — queues live units, buildings and dynamic resources on external changes, plus both sides of a selection change. It reads current IDs at the end of output so only the render adapter subscribes to tick diffs for presentation. The adapter checks generations and handles component changes. Immediate reads between ticks and headless projection keep their separate paths.
         - `createSimulationBridgeOptions.renderProjection` — the game keeps the default per-tick render adapter. Headless self-play callers can request `on-read`, which projects a complete snapshot on render/HUD reads and otherwise remains disconnected, including after a reader sees a projection error. It adds no serialized state.
         - `pendingCommandQuery.ts` — pure exhaustive-switch `hasPendingUnitCommand(queue, unitId)` predicate. autoAggression uses it to skip units aiSystem already pushed an intention for. Adding a new GameCommands variant without a case is a TS compile error here (full-review iter-1 R2-M1).
         - `sharedTypes.ts` — `UnitCommand` / `MonkTask` / `ConstructionState` / `TrebuchetPackState` shared between the facade and the helper-ops modules.
@@ -290,40 +295,35 @@ Read this map first, then only the sections the work needs.
 
 ### `src/rendering/`
 
-  - `rendering/` — pure isometric projection/interpolation/view contracts and
-    AoE visual-role tables. `artStyles.ts` and `artStylePreference.ts` own the
-    display-only art-style layer (Moebius and the DE style): which resolve
-    tuning each style applies to the sibling `voxel` package's
-    `StylizedResolvePass`, which tone curve and exposure it sets on the WebGL
-    renderer AoE holds through the runtime's `rendererFactory`, how bright it
-    draws explored ground, and where the choice is remembered;
-    `src/app/artStyleSetting.ts` switches the live view and then stores the
-    choice. The pass itself is engine-owned because it reads only depth,
-    normals, and luminance; AoE owns the tuning, and every constant records the
-    frame measurement it was chosen against. Style is never world state and
-    never enters a save. How UNEXPLORED ground looks is not a style field: the
-    adapter names the unexplored cells and `aoeVoxelTerrain.ts` draws them
-    black without reading them. What draws the ground IS a style field:
-    `AoeVoxelWorldRenderer` lends the runtime a `Scene` of its own in every
-    style, and in the DE style `aoeDeGround.ts`'s textured mesh shows in it (surfaces baked by
-    `aoeDeGroundDetail.ts`, per-cell kind, dirt and fog bytes packed by
-    `aoeDeGroundData.ts` and kept for the frames between ticks by
-    `aoeDeGroundPacking.ts`, spliced into Three's Lambert program by
-    `aoeDeGroundShader.ts`), and the adapter leaves the terrain chunks and the
-    shore surf out of the snapshot while it shows. The ground draws in one of two
-    tiers (`aoeDeGroundTier.ts`): the renderer factory asks the WebGL context it
-    built which renderer it names, again on a restored context, and a CPU
-    rasteriser such as SwiftShader gets one surface sample per pixel while
-    everything else keeps the blend; the tier is a define in the ground's one
-    material, and `aoe2:de-ground-tier` in localStorage overrides it for a spec. `rendering/voxel/` owns the sole world adapter,
+  - `foundry/` supplies game geometry inside the existing scene. `scripts/foundry/build.mjs` bakes a sibling Form Foundry catalog and pinned free GLBs into local packs, animation samples and art credits. `artwork.ts` lists the packs. `postcards.mjs` renders setup art and a shared selection sheet in Chromium. The offline tools stay outside the runtime import graph. Normal builds consume the committed outputs.
+  - The game adapter supplies one prepared model frame alongside the voxel snapshot. `modelSelection.ts` chooses each body. The displayed layers share one camera, renderer, simulation clock and fog projection. `WorldModels` submits batches of posed actors, scenery, effects, previews, obscured silhouettes and memory. `rolling.ts` derives wheel travel and axle transforms from the same dimensions used to fit each chassis. The renderer, sun map, picking and occlusion cues share the wheel meshes. The trader combines a rigged horse and a rigid wagon in one selection. `placeBuilding.ts` submits building parts, sails, reflections and roof effects. `poseAtlas.ts` shares the sampled animation matrices between color, depth and selection. `SunShadows.ts` opts into the existing directional light on textured hardware ground. The built-in renderer expands the projected profiles for other tiers into one ordered triangle stream in `ProjectedShadows.ts`. It submits the remaining batches to Voxel. Standalone and injected runtimes still receive every batch. Previous procedural recipes below still cover construction, effects and fallback geometry.
+  - `shipSection.ts` fits the hull to five samples from the same wave field as the ground. Use this transform for rigging, oars, picking and cover. `ShipWakes.ts` draws contact, speed-dependent wash, spray at the posed blades and small disturbances around fish. Clip all of them to the current frame's visible water.
+  - On the sun map tier, `WaterReflections.ts` draws visible hulls, oars, standards, piers and nearby trees into one half-resolution target capped at 1,280 pixels on its longer axis. The ground invokes this pass with the current camera. The detached batch never enters the world scene or picking. The wave normal bends its image where the receiving tile is both visible and water. The target and batch belong to `WorldModels` and are released with it.
+  - `ModelSurfaces.ts` projects only eligible faces from current instance slots on demand. The renderer fences all interaction by the accepted and presented revisions and epoch. Procedural features keep their own shapes. No renderer data flows back into world state or recordings.
+  - `GroundContacts.ts` shares one alpha map and one instance list across visible land figures on the hardware sun path. A changed device invalidates the paused geometry once. A terrain neighbour mask keeps glints and tufts within the explored edge. See [world presentation and frame ownership](../design/world-presentation.md) for lighting, device recovery, time, cache invalidation, compact controls and replay constraints.
+
+  - `rendering/` owns isometric projection, interpolation, view contracts and
+    visual roles. `AoeVoxelWorldRenderer` shares a single Three.js scene with
+    the runtime. Natural uses ACES filmic tone mapping at exposure 1.5 and
+    an encoded explored-terrain brightness of 0.6. There is no switch or stored preference.
+    `aoeDeGround.ts` draws the ground on one textured plane. Surface textures
+    come from `aoeDeGroundDetail.ts`. `aoeDeGroundData.ts` packs per-cell kind,
+    dirt and fog, with reuse between ticks in `aoeDeGroundPacking.ts`.
+    `aoeDeGroundShader.ts` supplies the shader to Three's Lambert material.
+    Unexplored ground stays black. Never blend in the terrain type of a cell
+    the viewer has yet to discover. `aoeDeGroundTier.ts` detects the device
+    at initialisation and restoration. Software rasterisers sample one layer
+    per pixel. Other devices blend layers. The test override is
+    `aoe2:de-ground-tier` in local storage.
+    `rendering/voxel/` owns the sole world adapter,
     procedural art, feedback parts, and Three runtime integration.
     `aoeVoxelSnapshotDelta.ts` submits public runtime deltas for unchanged-object omission and sparse stable-order instance updates. `aoeVoxelTranslucentBounds.ts` forces a full batch when sparse conservative bounds would change transparent sorting; epoch, descriptor, layout or resynchronization changes use a full snapshot, retained for rollback.
     The adapter (`aoeVoxelAdapter.ts`) poses on each frame only what can have
     changed (work 130): `aoeVoxelEntityPrep.ts` keeps a still entity's parts
     (a building, a resource that is not wildlife, anything remembered) while its
     projected view is equal field by field, and poses units, wildlife and
-    anything striking every frame; `aoeVoxelTerrainFrame.ts` keeps the voxel
-    ground's chunk drafts and the visible terrain detail between frames; and
+    anything striking every frame. `aoeVoxelTerrainFrame.ts` keeps visible
+    detail between frames. The adapter submits no terrain chunks.
     `aoeVoxelLaneBatches.ts` splits the opaque surfaces into terrain, still and
     moving lanes that keep their revision while unchanged, so the runtime keeps
     those batches, while the translucent shadow and memory lanes stay one batch
@@ -369,13 +369,18 @@ Read this map first, then only the sections the work needs.
     drag marquee, placement, authored-height health, hit, and death feedback into
     normal rigid-instance lanes;
     `AoeVoxelWorldRenderer.ts` owns direct capture, metrics, context lifecycle,
-    disposal, and the monotonic animation clock supplied to both Voxel harmonic
+    disposal and snapshot ownership. The built-in runtime reads retained geometry,
+    materials and unchanged batches. Standalone snapshots and custom runtimes
+    get detached arrays. The monotonic animation clock is supplied to Voxel harmonic
     presentation and AoE hit geometry. It advances only on positive simulation
     display deltas, freezes on pause, and rebases without decrement on a bridge
-    swap or replay rewind. AoE semantics remain here rather than entering the
-    reusable package.
+    swap or replay rewind. Water uses displayed time directly. Its four phase
+    angles and wrapping texture offsets are part of the ground update and
+    roll back with it if a bridge swap fails.
 
 ### `src/ui/`
+
+  The HUD caches terrain and fog layers per minimap canvas. A detached comparison guards against a same-tick load, camera resize or a changed player. Markers, alerts and the viewport stay live. Portrait boxes have a stable size before their shared image arrives. The lobby loads only the current map illustration until play begins.
 
   - `ui/` — DOM HUD controller. `ui/hud/` hosts `createHudController.ts` (top-bar + side panels), `hudTemplate.ts` (extracted HTML template), `saveLoadPanel.ts`, `selectionPanel/` (render helpers, command buttons, `commandGroup.ts` for a card group's section, and — v0.3.187 — `buildPages.ts`/`buildPalette.ts` for DE's two-page command card, and — work 146 M2 — `groupPanel.ts`, DE's group panel of one icon per selected unit with its hit-point bar, its click rules and the bars written in place every frame, and `pressHold.ts`, which holds the panel's redraw from a press inside it to the release so the click lands, and — work 148 M1 — `productionQueue.ts`, DE's production queue as icons, a consecutive run stacked into one with its count, with one bar for the item in production and the housing message), `tooltips.ts` (the shared tooltip's controller; since work 148 M1 a control the panel redraws keeps its tooltip by its key while the pointer is still on it) and `tooltipCopy.ts` (the tooltips' copy, split from `tooltips.ts` in work 148 M1), `commandCardKeys.ts` and `buildingCardKeys.ts` (work 142: DE's default command-card keys, each cited to the install's `hotkeys.json`, which `app/bootstrap/commandCardHotkeys.ts` registers; a building's card is also drawn in DE's slot order), `minimap.ts`, `minimapInput.ts` (NEW v0.3.223 — both minimap mouse buttons, split out of `createHudController.ts` at 498 of the 500-line ceiling: left pans, right issues the selection's context order at that cell, both through the SAME diamond inversion so neither can act on a cell the other would reject, plus the `contextmenu` suppression the canvas's own `preventDefault` does not reach), etc. `ui/annotation/` hosts the annotation form + marker-list panel (Spec 2 v0.1.5 + replay-mode flips from v0.1.8). `ui/replay/` (NEW v0.1.12) hosts `replayLoadDialog.ts`, the unified `ReplayLoadDialog` modal that consolidates the three replay-load sources (live session, prior session, file import) under a single HUD entry point.
 
@@ -425,7 +430,7 @@ design/stats ──build──► generated/content.json ──load──► Sim
   chunk meshing, bounded injected-time rigid-instance playback, Three resource
   presentation, capture, metrics, and disposal.
   AoE concepts and authoritative state never cross that package boundary.
-- AoE keeps mixed terrain in opaque palette chunks (Moebius; the DE style draws its own textured ground mesh in the scene it lends the runtime, and no chunks) and layers deterministic low-profile detail through its own rigid-instance recipes. Water owns a dedicated low-roughness standard-material surface with static and animated batches; the static lane is the budget-overflow fallback, and neither lane enters entity hit state or changes ground-plane terrain picking.
+- One textured plane handles land, shore and water. Rigid instances provide low ground detail. The water surface in `seaSurfaceShader.ts` uses the directional waves in `seaState.ts` and one wind texture baked by `windRipples.ts`. A filtered distance field uses known land only. Water adds no instance lanes and has no picking geometry. Ship and fish picks use the models.
 - The DOM HUD is a pure consumer of render frames and selection state, prices
   included (`SelectionState.commandCosts`). It emits
   commands through the same seam as right-click orders from the voxel view.
@@ -434,6 +439,10 @@ design/stats ──build──► generated/content.json ──load──► Sim
   The generated file is not committed.
 
 ## Determinism contract
+
+- `bridge/humanCommandBoundary.ts` and `humanCommandCodec.ts` stage detached human gestures separately from autonomous intentions. `commandTransfer.ts` fences reentrant transfers. Live steps submit the human queue before AI. Schema 3 stores this queue in `aoe2.pendingHumanCommands`. Schema 1 and 2 hydrate without a queue. Only replay worlds with the historical layout keep the key absent and use the old walk tie order.
+- `moveDestinationSearch.ts` derives a stable remaining walk on a cold route cache. The goal, movement permissions and occupancy revision bound reuse. `worldOccupancyAllocators.ts` precomputes the fixed search order and iterates it only as needed. Transient route and graphics caches never become inputs to a replay.
+- `scripts/replay-inspect-lib.mjs` checks coverage, submitted and executed commands, and replayed results within the recording. `app/frameTimings.ts` reports recent scheduled frame intervals. `browserTestGlobals.ts` owns the active instance of the diagnostic browser hooks through teardown and hot reload.
 
 - Seeds are reproducible from `?seed=<name>` URL parameters for fixtures.
 - Commands and fixed-step ticks are the only sources of state change.
@@ -470,10 +479,6 @@ design/stats ──build──► generated/content.json ──load──► Sim
 - A new gameplay rule, unit behavior, or AI change → simulation bridge or
   `civ-engine` (flag an engine gap in `docs/engine-feedback/current.md` if the
   engine lacks the primitive).
-- A new art style → an entry in `src/rendering/artStyles.ts`; the menu row, the
-  persisted preference, and the renderer all read that list, so none of them
-  needs touching. A new *capability* the styles need (a further colour or edge
-  control) belongs in `voxel`'s `StylizedResolvePass`, not here.
 - A new AoE render treatment → `src/rendering/voxel/` as snapshot data/recipes;
   a new world input control → `src/input/` plus `AoeVoxelGameView`. Add a
   renderer-neutral diagnostic and visible browser evidence where needed.

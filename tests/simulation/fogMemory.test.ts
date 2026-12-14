@@ -124,6 +124,45 @@ describe('fog memory', () => {
     expect(revisitHouse!.isMemory).toBe(false);
   });
 
+  it('hides the state of the harvest when a partially picked bush leaves vision', () => {
+    const setup = createSimulationBridge('fog-memory-fixture');
+    // Use the isolated mine tile. Only our scout can see this patch.
+    const mine = setup.getEconomyState().resources.find(r => r.resourceType === 'gold-mine')!;
+    setup.world.runMaintenance(() => {
+      setup.world.setComponent(mine.id, 'resource', {
+        resourceType: 'berry-bush', amount: 40, maxAmount: 125, owner: null, baseOwner: null,
+      });
+    });
+    const bridge = createSimulationBridge(undefined, { savedGame: setup.saveGame() });
+    const plant = () => bridge.getRenderState().entities.find(e => e.id === mine.id);
+    const walkUntil = (x: number, y: number, memory: boolean) => {
+      expect(selectOwnedUnitDirect(bridge, 1, 'scout')).toBe(true);
+      expect(bridge.issueMoveCommand(x, y)).toBe(true);
+      expect(stepBridgeUntil(bridge, () => plant()?.isMemory === memory, { maxSteps: 400 })).toBe(true);
+      expect(plant()?.entityType).toBe('berry-bush');
+    };
+    walkUntil(12, 11, false);
+    expect(plant()?.berriesPerBunch).toBe(1);
+    expect(selectOwnedUnitDirect(bridge, 1, 'scout')).toBe(true);
+    expect(bridge.issueMoveCommand(4, 5)).toBe(true);
+    // The scout is already walking. Leave the card on the bush.
+    expect(bridge.selectEntityById(mine.id)).toBe(true);
+    expect(bridge.getSelectionState().resourceAmount).toBe(40);
+    const held = bridge.getSelectedEntityRefs();
+    expect(stepBridgeUntil(bridge, () => plant()?.isMemory === true, { maxSteps: 400 })).toBe(true);
+    expect(plant()?.berriesPerBunch).toBeUndefined();
+    expect(bridge.getSelectionState()).toMatchObject({
+      selectedCount: 0, resourceAmount: null, resourceMaxAmount: null, inventory: null,
+    });
+    expect(bridge.getSelectedEntityRefs()).toEqual(held);
+    const resume = createSimulationBridge(undefined, { savedGame: bridge.saveGame() });
+    const unseen = resume.getRenderState().entities.find(e => e.id === mine.id);
+    expect(unseen?.isMemory).toBe(true);
+    expect(unseen?.berriesPerBunch).toBeUndefined();
+    walkUntil(12, 11, false);
+    expect(plant()?.berriesPerBunch).toBe(1);
+  });
+
   it('also memorizes static resource patches that exit vision', () => {
     const bridge = createSimulationBridge('fog-memory-fixture');
 

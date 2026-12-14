@@ -15,6 +15,7 @@
 // the seam the placement charge reads), handed in as `costOf`; this file has
 // no price table to fall back on, so a card can only quote what it will cost.
 
+import { portrait } from '../icons/portrait';
 import type {
   BuildableBuildingType,
   PlayerResources,
@@ -139,7 +140,7 @@ export function renderBuildButtons(
             aria-label="${escapeHtml(`Build ${displayName}.${price} ${accessibleStatus}`)}"
             aria-pressed="${active}"
           >
-            <span class="hud-build-card__visual">${buildingGlyph(buildingType)}</span>
+            <span class="hud-build-card__visual">${portrait(buildingType)}${buildingGlyph(buildingType)}</span>
             <span class="hud-command-label hud-build-card__name"><span class="hud-build-card__verb">Build </span>${displayName}</span>
             <span class="hud-build-card__readiness" data-build-readiness>${readiness}</span>
             <span class="hud-build-card__costs" aria-hidden="true">

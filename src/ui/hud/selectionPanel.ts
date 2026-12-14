@@ -17,6 +17,7 @@ import type {
   TrainableUnitType,
 } from '../../game/simulation/types';
 
+import { createPortraitPainter } from './selectionPanel/portraitOwner';
 import {
   formatEntityName,
   formatSelectionName,
@@ -73,10 +74,12 @@ import {
   type GroupMember,
 } from './selectionPanel/groupPanel';
 import { trackPanelPress } from './selectionPanel/pressHold';
+import { listenForGroupPanelClicks } from './selectionPanel/groupPanelInput';
 import { renderProductionQueue } from './selectionPanel/productionQueue';
 
 export interface SelectionPanelDeps {
   getEconomyState(): EconomyState;
+  getRenderState?(): import('../../game/simulation/types').RenderState;
   issueAction(actionType: ActionType): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
@@ -120,6 +123,7 @@ export function createSelectionPanel(
     return { update: () => {}, destroy: () => {} };
   }
 
+  const paintPortraits = createPortraitPainter(selectionPanel, deps.getRenderState);
   let lastSelectionSignature = '';
   // What is selected, its page and its placement: a change of these is drawn
   // even under a press (`pressHold.ts`), since the card it pressed is gone.
@@ -129,18 +133,13 @@ export function createSelectionPanel(
   // its clicks act on (work 146 M2).
   let lastMembers: GroupMember[] = [];
   const health = (id: number) => deps.getEntityHealth(id);
-  // One listener on the panel itself, which outlives every redraw: an icon's
-  // click reaches it even when the HUD's capture listener has just redrawn the
-  // panel for the selection now (`commandCardHotkeys.ts`).
-  const onGroupClick = (event: MouseEvent): void => {
-    const icon = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-selection-member]') : null;
-    if (!icon) return;
+  // Delegate to the panel so icons can be redrawn during a click.
+  const stopGroupClicks = listenForGroupPanelClicks(selectionPanel, (icon, event) => {
     const next = selectionAfterGroupPanelClick(lastMembers, Number(icon.dataset.selectionMember), groupPanelGesture(event));
     const current = lastMembers.map((member) => member.id);
     if (next.length === current.length && next.every((id, index) => id === current[index])) return;
     deps.keepSelected(next);
-  };
-  selectionPanel.addEventListener('click', onGroupClick);
+  });
   // Which of DE's two build pages the player last chose. UI state, so it lives
   // in the closure rather than in the simulation's selection state — but it is
   // part of the render signature, because a page change has to redraw a
@@ -207,6 +206,7 @@ export function createSelectionPanel(
     if (signature === lastSelectionSignature
       || (press.held && !options.force && structureKey === lastStructureKey)) {
       refreshGroupPanelHealth(el, health);
+      paintPortraits(selectionState);
       return;
     }
     lastSelectionSignature = signature;
@@ -311,12 +311,17 @@ export function createSelectionPanel(
       ),
       renderCommandGroup('train', 'Train', trainButtons, selectionState.trainOptions.length),
       renderCommandGroup('market', 'Trade', marketButtons, selectionState.marketOptions.length),
-      renderCommandGroup('tribute', 'Tribute', tributeButtons, tributeTargetCount),
       renderCommandGroup(
         'research',
         'Research',
         researchButtons,
         selectionState.visibleResearchOptions.length,
+      ),
+      renderCommandGroup(
+        'tribute',
+        tribute.owners.length > 1 ? `Tribute · ${tribute.owners.length} players` : 'Tribute',
+        tributeButtons,
+        tributeTargetCount,
       ),
       renderCommandGroup(
         'build',
@@ -332,8 +337,9 @@ export function createSelectionPanel(
     // Who is selected and what they are — one block, so the command deck beside
     // it gets the rest of the bar. Grouping these three was what let the build
     // palette fit on screen at all once the panel became a bottom bar.
+    const empty = !selectionState.selectedEntityIds.length && !placementMarkup && !commandGroups && !productionQueue;
     el.innerHTML = `
-      <div class="hud-selection-summary${isGroup ? ' hud-selection-summary--group' : ''}">
+      <div class="hud-selection-summary${empty ? ' hud-selection-summary--empty' : ''}${isGroup ? ' hud-selection-summary--group' : ''}">
         <div class="hud-selection-heading">
           <div class="hud-label">Selection</div>
           <div class="hud-selection-name" data-selection-name${isGroup ? ` data-tooltip="${formatSelectionName(selectionState)}"` : ''}>${formatSelectionName(selectionState)}</div>
@@ -346,6 +352,7 @@ export function createSelectionPanel(
       ${commandGroups ? `<div class="hud-command-deck" data-command-deck>${commandGroups}</div>` : ''}
       ${productionQueue}
     `;
+    paintPortraits(selectionState);
 
     el.querySelectorAll<HTMLButtonElement>('[data-command^="train-"]').forEach((button) => {
       const unitType = button.dataset.command?.replace('train-', '') as TrainableUnitType | undefined;
@@ -472,7 +479,7 @@ export function createSelectionPanel(
     update,
     destroy() {
       press.dispose();
-      selectionPanel.removeEventListener('click', onGroupClick);
+      stopGroupClicks();
     },
   };
 }

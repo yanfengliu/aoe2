@@ -65,7 +65,7 @@ export {
   targetFarmCount,
   villagerTargetsEqual,
 } from './aiEconomyPlan';
-import { targetFarmCount } from './aiEconomyPlan';
+import { MINIMUM_FARMS, targetFarmCount } from './aiEconomyPlan';
 
 export const DEFAULT_DIFFICULTY: DifficultyLevel = 'standard';
 
@@ -154,9 +154,6 @@ export function pickUnitMix(age: AgeType): UnitMixEntry[] {
 // food, 866 unspent stone and no Castle, because two depleted farms put it back
 // under its farm target on every decision and the queue never got past them.
 const FARM_PRIORITY_FOOD = 500;
-// The farm count the AI keeps no matter how rich it is. A player with a full
-// stockpile and no farms is one raid away from no food income at all.
-const MINIMUM_FARMS = 2;
 
 /**
  * The owner's build order, in priority order, filtered to what it is still

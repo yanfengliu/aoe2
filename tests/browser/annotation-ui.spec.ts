@@ -48,6 +48,68 @@ test.describe('annotation UI — Alt+M / Alt+L flow', () => {
     await expect(rows.first()).toContainText('e2e: pathfinding stuck near barracks');
   });
 
+  test('Alt+L respects the menu and Escape closes the marker list before the replay', async ({ page }) => {
+    test.slow();
+    await game.waitForBoot(page);
+    await page.evaluate(async () => {
+      const a = window.__AOE2_TEST__!;
+      await a.advanceTicks(32, 100);
+      await a.replay.seedPriorSession();
+      a.setPaused(true);
+    });
+    const panel = page.getByTestId('marker-list-panel');
+    const menu = page.locator('[data-hud="game-menu"]');
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Alt+l');
+    await expect.soft(panel).toBeHidden({ timeout: 1500 });
+    await expect.soft(menu.locator('[data-hud="menu-resume"]')).toBeFocused({ timeout: 1500 });
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await page.keyboard.press('Alt+l');
+    await panel.getByTestId('marker-list-prior-toggle').click();
+    const play = panel.getByTestId('marker-list-prior-replay').first();
+    await play.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('timeline-range')).toBeVisible();
+    await expect.soft(panel.locator('button:focus')).toHaveCount(1, { timeout: 1500 });
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(page.getByTestId('timeline-range')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('timeline-range')).toBeHidden();
+  });
+
+  test('Navigate markers by keyboard and close without opening the match menu', async ({ page }) => {
+    test.slow();
+    await game.waitForBoot(page);
+    for (const message of ['Opening', 'First handoff']) {
+      await page.keyboard.press('Alt+m');
+      await page.getByTestId('annotation-form-text').fill(message);
+      await page.getByTestId('annotation-form-save').click();
+      await expect(page.getByTestId('annotation-form')).toBeHidden();
+    }
+    await page.keyboard.press('Alt+l');
+    const panel = page.getByTestId('marker-list-panel');
+    const rows = panel.getByTestId('marker-list-current-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.last()).toBeFocused();
+    await expect(rows.last()).toHaveCSS('outline-style', 'solid');
+    await expect(rows.last()).toHaveCSS('outline-width', '2px');
+    await page.keyboard.press('ArrowUp');
+    await expect(rows.first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    const menu = page.locator('[data-hud="game-menu"]');
+    await expect(menu).toHaveCount(1);
+    await expect(menu).toBeHidden();
+    await page.keyboard.press('Alt+l');
+    await panel.getByRole('button', { name: 'Close markers' }).click();
+    await expect(panel).toBeHidden();
+  });
+
   test('Cancel discards the marker; form closes; game resumes', async ({ page }) => {
     test.slow();
     await game.waitForBoot(page);

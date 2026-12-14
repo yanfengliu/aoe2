@@ -3,7 +3,7 @@
 Status: active
 Owner: the work 152 worker for the Claude coordinator. M1 is built on branch `ai-economy-research-1106` (its worktree of the same name) and waits on a second measurement. M1d is built, measured and reviewed on branch `ai-builder-walk-1111` (worktree of the same name, from main); the owner said on 2026-11-11 to land it with its measured cost written down ("Land it now"), and it landed on main that day as v0.3.281 (Outcome, "M1d: landed as v0.3.281"). Next is M1's second measurement, on the coordinator's word.
 Created: 2026-11-06
-Updated: 2026-11-11
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -68,6 +68,8 @@ M1d (the builder's walk, approved 2026-11-11; the owner's word to land it given 
 - [ ] M2: the Castle and Imperial technologies.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** The nearest-builder work is on main in c439cdc8. Work 156 checks placement access and reserved passages together with that choice, including restricted civilizations and Islands. These checks leave the other research questions and balance decisions open.
 
 **M1a: built, not measured (2026-11-06; branch `ai-economy-research-1106`, for the coordinator; not a landing request).**
 

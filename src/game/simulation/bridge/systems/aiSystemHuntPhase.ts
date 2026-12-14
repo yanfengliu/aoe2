@@ -53,6 +53,9 @@ export function runHuntPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
   for (const id of activeWorld.query('position', 'unit')) {
     const unit = activeWorld.getComponent<UnitComponent>(id, 'unit');
     if (!unit || unit.owner !== owner || unit.unitType !== 'villager') continue;
+    // An idle gatherer can be walking to shelter or already assigned
+    // a task that will reach the command handler on the next tick.
+    if (!deps.legacyReplay && (ctx.claimedVillagers.has(id) || ctx.unitCommands.has(id))) continue;
     const gatherer = activeWorld.getComponent<GathererComponent>(id, 'gatherer');
     if (!gatherer || gatherer.task !== 'idle') continue;
     const position = activeWorld.getComponent<Position>(id, 'position');

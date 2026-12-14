@@ -11,7 +11,6 @@ import { ownerResearchCost } from './ownerCosts';
 import type { BridgeState } from './bridgeState';
 import type {
   BuildableBuildingType,
-  BuildingType,
   ResearchableTechnologyType,
   ResourceComponent,
   UnitComponent,
@@ -62,6 +61,7 @@ type CreateCombatState = (owner: number, unitType: UnitType) => CombatStateLike;
 
 export interface WirePostSeedDeps {
   world: GameWorld;
+  legacyReplay: boolean;
   state: BridgeState;
   // Phase 2D — accessor for migrated slots (currently `villagerOrdinals`,
   // `gathererDropOffStuckSinceTick`).
@@ -99,11 +99,7 @@ export interface WirePostSeedDeps {
   addBuildingEntity: Parameters<typeof createTrainingMarketOps>[0]['addBuildingEntity'];
   addResourceEntity: Parameters<typeof createEntityDestroyOps>[0]['addResourceEntity'];
   findScenarioSpawnPosition: (origin: Position) => Position | null;
-  findBuildingSpawnPosition: (
-    anchor: Position,
-    buildingType: BuildingType,
-    preferForeground?: boolean,
-  ) => Position | null;
+  findBuildingSpawnPosition: import('./bridgeHelpers').FindBuildingSpawnPosition;
   clearGathererOrder: (id: number) => void;
   getTrainOptions: Parameters<typeof createSelectionStateOps>[0]['getTrainOptions'];
   getResearchOptions: Parameters<typeof createSelectionStateOps>[0]['getResearchOptions'];
@@ -268,6 +264,7 @@ export function wirePostSeedOps(deps: WirePostSeedDeps): WirePostSeedResult {
 
   const trainingMarketOps = createTrainingMarketOps({
     world,
+    legacyReplay: deps.legacyReplay,
     humanPlayerId: HUMAN_PLAYER_ID,
     mapWidth: world.grid.width,
     mapHeight: world.grid.height,
@@ -381,7 +378,6 @@ export function wirePostSeedOps(deps: WirePostSeedDeps): WirePostSeedResult {
     monkConvertFlipThreshold: MONK_CONVERT_FLIP_THRESHOLD,
   });
   const {
-    clearMonkTask,
     setMonkTask,
     findMonkContextTargetAtCell,
     issueMonkContextCommandAtEntity,
@@ -408,7 +404,6 @@ export function wirePostSeedOps(deps: WirePostSeedDeps): WirePostSeedResult {
     findOwnedConstructionSiteAtCell,
     findMonkContextTargetAtCell,
     issueMonkContextCommandAtEntity,
-    clearMonkTask,
     setMonkTask,
     findOwnedTransportAtCell,
     boardTransport: trainingMarketOps.boardTransport,

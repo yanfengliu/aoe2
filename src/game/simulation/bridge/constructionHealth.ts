@@ -61,3 +61,9 @@ export function constructionHealthAfterWork(
     currentHp + step,
   );
 }
+
+/** The live projection and the component sweep share the same boundary.
+ * A building at exactly forty percent has already stopped burning. */
+export function completedBuildingVariant(health: { currentHp: number; maxHp: number }): 'complete' | 'damaged' {
+  return health.currentHp / health.maxHp < 0.4 ? 'damaged' : 'complete';
+}

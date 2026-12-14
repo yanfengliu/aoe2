@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex integration owner
 Created: 2026-10-18
-Updated: 2026-11-04
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -28,6 +28,8 @@ Retain the allocator's ID/theme and existing integration ownership. Import no im
 - Leave implementation and release follow-up with the existing owner.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** Work 156 keeps the labeled menu on main, adds generated portraits and checks placement stability with delayed and failed image loads. The earlier icon-only release has not been applied. No retained branch or staging area was changed.
 
 Active and unmerged. The staged UI release remains parked in lean-ui-1017. Its code, release documents, closeout packet and staging are unchanged and excluded from this landing. This scoped documentation landing grants no art, UI or game acceptance.
 

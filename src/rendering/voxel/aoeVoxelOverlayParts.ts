@@ -3,7 +3,7 @@ import type {
   ProjectedFrameView,
 } from '../../game/simulation/types';
 import { createProjectileParts } from './aoeVoxelProjectileParts';
-import type { PlacementPreviewViewState } from '../viewTypes';
+import type { PlacementPreviewViewState, SelectionBoxState } from '../viewTypes';
 import { ISO_TILE_HEIGHT } from '../isometricProjection';
 import { VOXEL_VERTICAL_PIXELS_PER_WORLD_UNIT, staticVoxelPartsForEntity } from './aoeVoxelGeometry';
 import type { VoxelPart, VoxelSurface } from './aoeVoxelRecipeTypes';
@@ -21,6 +21,9 @@ export interface AoeVoxelOverlayInput {
   readonly frame: ProjectedFrameView | null;
   readonly placementPreview: PlacementPreviewViewState | null;
   readonly selectionPreviewEntityIds: readonly number[];
+  /** Live drag bounds in canvas CSS pixels. The camera can move during a drag. */
+  readonly selectionBox?: Readonly<SelectionBoxState> | null;
+  /** World-space edges for the standalone voxel adapter. */
   readonly selectionMarqueeWorldCorners?: readonly {
     readonly x: number;
     readonly z: number;
@@ -117,19 +120,16 @@ function healthParts(entities: readonly VoxelOverlayEntity[]): VoxelPart[] {
     const y = visualTop + 0.18;
     const fillTint = ratio > 0.6 ? 0x77d26a : ratio > 0.3 ? 0xdab85a : 0xd76464;
     const prefix = `ui:health:${identity}`;
+    // Screen right follows the map diagonal (+x, -z). Lift the fill
+    // along the camera ray so its screen height stays put.
+    const yaw = Math.PI / 4;
+    const left = (fillWidth - width) * .5 * Math.SQRT1_2;
+    const offset = .019;
+    const lift = offset * ISO_TILE_HEIGHT / VOXEL_VERTICAL_PIXELS_PER_WORLD_UNIT;
     return [
-      part(`${prefix}:background`, 'ui', 0x15191a, centerX, y, centerZ, width + 0.05, 0.055, 0.08),
-      part(
-        `${prefix}:fill`,
-        'ui',
-        fillTint,
-        centerX - width / 2 + fillWidth / 2,
-        y + 0.008,
-        centerZ - 0.003,
-        fillWidth,
-        0.06,
-        0.062,
-      ),
+      part(`${prefix}:background`, 'ui', 0x15242a, centerX, y, centerZ, width + .055, .099, .019, yaw),
+      part(`${prefix}:fill`, 'ui', fillTint, centerX + left + offset, y + lift,
+        centerZ - left + offset, fillWidth, .061, .011, yaw),
     ];
   });
 }
@@ -206,7 +206,7 @@ function placementParts(preview: PlacementPreviewViewState | null): VoxelPart[] 
 // pile. Deterministic: progress comes from (frame.tick - death.tick), the
 // fall heading from a hash of the death id, so the same death always falls
 // the same way in replays and saves alike.
-const DEATH_FEED_WINDOW_TICKS = 10;
+export const DEATH_FEED_WINDOW_TICKS = 10;
 
 function deathParts(frame: ProjectedFrameView | null): VoxelPart[] {
   if (!frame) return [];
@@ -286,14 +286,15 @@ function hitParts(
 export function createAoeVoxelOverlayParts(
   entities: readonly VoxelOverlayEntity[],
   input: AoeVoxelOverlayInput,
+  voxelFigures = true,
 ): VoxelPart[] {
   return [
-    ...selectionParts(entities, input.selectionPreviewEntityIds),
-    ...marqueeParts(input.selectionMarqueeWorldCorners),
-    ...healthParts(entities),
+    ...(voxelFigures ? selectionParts(entities, input.selectionPreviewEntityIds) : []),
+    ...(voxelFigures ? marqueeParts(input.selectionMarqueeWorldCorners) : []),
+    ...(voxelFigures ? healthParts(entities) : []),
     ...placementParts(input.placementPreview),
     ...hitParts(entities, input.hitEntityIdentities ?? []),
-    ...deathParts(input.frame),
+    ...(voxelFigures ? deathParts(input.frame) : []),
     // Spec §10.4: shots in the air, positioned for this frame's tick.
     ...createProjectileParts(input.frame),
   ];

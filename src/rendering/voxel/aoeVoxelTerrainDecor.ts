@@ -5,36 +5,16 @@
 import type { ProjectedEntityView, TerrainKind } from '../../game/simulation/types';
 import { hash01, makePart, shade, VOXEL_COLORS, type VoxelPart } from './aoeVoxelRecipeTypes';
 
-interface BladeSpec {
-  /** Offset from the cluster anchor before the cluster yaw is applied. */
-  readonly dx: number;
-  readonly dz: number;
-  readonly heightScale: number;
-}
-
-// Tuft cluster library: pair, fan, ring, tall sentinel, low patch. Offsets
-// stay within 0.16 of the anchor so leaned blades never leave the cell.
+// Each blade has a bearing around the root, a lean away from the stem,
+// and a height relative to its neighbours. Stagger the shorter leaves
+// between the taller ones so the same clump works from either diagonal.
+type BladeSpec = readonly [bearing: number, lean: number, length: number];
 const TUFT_VARIANTS: readonly (readonly BladeSpec[])[] = [
-  [{ dx: -0.07, dz: 0.02, heightScale: 1 }, { dx: 0.07, dz: -0.03, heightScale: 0.82 }],
-  [
-    { dx: -0.11, dz: 0.04, heightScale: 0.72 },
-    { dx: 0, dz: -0.02, heightScale: 1.05 },
-    { dx: 0.1, dz: 0.05, heightScale: 0.85 },
-  ],
-  [
-    { dx: -0.09, dz: -0.08, heightScale: 0.8 },
-    { dx: 0.1, dz: -0.06, heightScale: 0.95 },
-    { dx: 0.08, dz: 0.09, heightScale: 0.75 },
-    { dx: -0.06, dz: 0.1, heightScale: 0.9 },
-  ],
-  [{ dx: 0, dz: 0, heightScale: 1.2 }, { dx: 0.09, dz: 0.06, heightScale: 0.55 }],
-  [
-    { dx: -0.12, dz: 0, heightScale: 0.55 },
-    { dx: -0.02, dz: 0.06, heightScale: 0.62 },
-    { dx: 0.08, dz: -0.04, heightScale: 0.5 },
-    { dx: 0.14, dz: 0.06, heightScale: 0.58 },
-    { dx: 0.02, dz: -0.1, heightScale: 0.66 },
-  ],
+  [[.06,.49,1], [2.94,.66,.9], [1.65,.8,.66], [4.87,.4,.71]],
+  [[0,.89,.72], [.96,.57,.9], [1.86,.21,1.14], [3.26,.61,.91], [4.83,.7,.61]],
+  [[.1,.67,.8], [1.31,.48,.94], [2.21,.78,.83], [3.42,.55,.91], [4.62,.84,.62], [5.22,.24,1.08]],
+  [[0,.19,1.22], [1.73,.61,.85], [3.24,.7,.64], [5.44,.91,.7]],
+  [[.51,.9,.72], [1.65,.68,.71], [3.19,.82,.69], [4.45,.77,.79], [5.69,.33,.84]],
 ];
 
 interface StoneSpec {
@@ -65,7 +45,7 @@ const ROCK_VARIANTS: readonly (readonly StoneSpec[])[] = [
   ],
   [
     { dx: 0, dz: 0, width: 0.22, height: 0.14, depth: 0.18 },
-    { dx: 0.02, dz: -0.01, width: 0.14, height: 0.1, depth: 0.12, stacked: true },
+    { dx: 0.004, dz: 0.012, width: 0.14, height: 0.1, depth: 0.12, stacked: true },
   ],
 ];
 
@@ -93,13 +73,13 @@ function pebbleParts(
     // Salt block 300+ is reserved for pebbles: it must stay disjoint from the
     // 131-262 land/rock streams so co-resident decorations never correlate.
     const salt = 300 + index * 11;
-    const size = 0.05 + hash01(x, z, salt) * 0.08;
+    const size = 0.035 + hash01(x, z, salt) * 0.046;
     const grey = STONE_TINTS[Math.floor(hash01(x, z, salt + 1) * STONE_TINTS.length)]!;
     parts.push(makePart(
       entity,
       identity,
       `${prefix}-${String(index)}`,
-      'matte',
+      'facet',
       shade(grey, 0.92 + hash01(x, z, salt + 2) * 0.16),
       x + anchorX + (hash01(x, z, salt + 3) - 0.5) * 0.24,
       size * 0.3,
@@ -129,14 +109,16 @@ function grassParts(
         entity,
         identity,
         `grass-fleck-${String(index)}`,
-        'matte',
+        'facet',
         shade(entity.tint, light ? 1.1 + hash01(x, z, salt + 1) * 0.12 : 0.82),
         x + 0.18 + hash01(x, z, salt + 2) * 0.64,
-        0.018,
+        // Sparse instance swaps can change submission order. Keep co-cell
+        // flecks off the same plane, even when their footprints touch.
+        0.007 + index * 0.002,
         z + 0.18 + hash01(x, z, salt + 3) * 0.64,
-        0.16 + hash01(x, z, salt + 4) * 0.18,
-        0.022,
-        0.03 + hash01(x, z, salt + 5) * 0.03,
+        0.052 + hash01(x, z, salt + 4) * 0.07,
+        0.006,
+        0.021 + hash01(x, z, salt + 5) * 0.031,
         { yaw: (hash01(x, z, salt + 6) - 0.5) * 0.72 },
       ));
     }
@@ -147,34 +129,41 @@ function grassParts(
     const anchorX = 0.28 + hash01(x, z, 149) * 0.44;
     const anchorZ = 0.28 + hash01(x, z, 151) * 0.44;
     const clusterYaw = hash01(x, z, 157) * Math.PI * 2;
-    const heightJitter = 0.85 + hash01(x, z, 163) * 0.3;
+    const heightJitter = 0.62 + hash01(x, z, 163) * 0.25;
     const palette = [
-      VOXEL_COLORS.foliageDark,
-      VOXEL_COLORS.foliage,
-      VOXEL_COLORS.foliageLight,
-      shade(entity.tint, 1.22),
-      shade(entity.tint, 0.78),
+      0x94b841,
+      0x83af49,
+      0xb9ce5b,
+      shade(entity.tint, 1.29),
+      shade(entity.tint, 1.14),
     ] as const;
-    for (const [index, blade] of blades.entries()) {
+    for (const [index, [bearing, lean, length]] of blades.entries()) {
       const salt = 167 + index * 17;
-      const offset = rotated(blade.dx, blade.dz, clusterYaw);
-      const height = Math.min(0.42, 0.22 * blade.heightScale * heightJitter
-        + hash01(x, z, salt) * 0.06);
+      const height = Math.min(0.225, 0.128 * length * heightJitter
+        + hash01(x, z, salt) * 0.042);
+      const width = 0.011 + hash01(x, z, salt + 2) * 0.007;
+      const yaw = clusterYaw + bearing + (hash01(x, z, salt + 4) - 0.5) * 0.37;
+      const roll = -(lean + (hash01(x, z, salt + 5) - 0.5) * 0.23);
+      // Rotate about the root rather than the centre of the blade.
+      const radial = 0.008 + 0.009 * lean - Math.sin(roll) * height * 0.5;
+      const offset = rotated(radial, 0, yaw);
+      // Keep part of the five-sided base in the ground even at full lean.
+      const foot = height * 0.5 * Math.cos(roll) + width * 0.33 * Math.abs(Math.sin(roll));
       parts.push(makePart(
         entity,
         identity,
         `grass-tuft-v${String(variant)}-${String(index)}`,
-        'matte',
+        'facet',
         palette[Math.floor(hash01(x, z, salt + 1) * palette.length)]!,
         x + anchorX + offset.dx,
-        height * 0.45,
+        Math.min(height * 0.45, foot - 0.001),
         z + anchorZ + offset.dz,
-        0.032 + hash01(x, z, salt + 2) * 0.01,
+        width,
         height,
-        0.032 + hash01(x, z, salt + 3) * 0.01,
+        0.004 + hash01(x, z, salt + 3) * 0.005,
         {
-          yaw: clusterYaw + (hash01(x, z, salt + 4) - 0.5) * 0.5,
-          roll: (hash01(x, z, salt + 5) - 0.5) * 0.56,
+          yaw,
+          roll,
         },
       ));
     }
@@ -196,15 +185,15 @@ function hillParts(
       entity,
       identity,
       'hill-strata-dark',
-      'matte',
-      shade(entity.tint, 0.72),
-      x + 0.5,
-      0.021,
-      z + 0.5,
-      0.55,
-      0.026,
-      0.045,
-      { yaw: (hash01(x, z, 89) - 0.5) * 0.72 },
+      'facet',
+      shade(entity.tint, 0.98 + hash01(x, z, 81) * 0.17),
+      x + 0.28 + hash01(x, z, 82) * 0.44,
+      0.006,
+      z + 0.28 + hash01(x, z, 83) * 0.44,
+      0.065 + noise * 0.23,
+      0.006,
+      0.036 + hash01(x, z, 84) * 0.025,
+      { yaw: hash01(x, z, 89) * Math.PI },
     ));
   }
   if (hash01(x, z, 211) < 0.3) {
@@ -212,19 +201,21 @@ function hillParts(
     const anchorX = 0.3 + hash01(x, z, 227) * 0.4;
     const anchorZ = 0.3 + hash01(x, z, 229) * 0.4;
     const formationYaw = hash01(x, z, 233) * Math.PI;
-    let baseTopY = 0;
+    let seatY = 0;
     for (const [index, stone] of ROCK_VARIANTS[variant]!.entries()) {
       const salt = 239 + index * 19;
       const scale = 0.85 + hash01(x, z, salt) * 0.3;
       const offset = rotated(stone.dx, stone.dz, formationYaw);
-      const height = stone.height * scale;
-      const centerY = stone.stacked ? baseTopY + height * 0.42 : height * 0.46;
-      if (!stone.stacked) baseTopY = Math.max(baseTopY, height * 0.92);
+      const height = stone.height * scale * .66;
+      // The crown slopes away from its peak. Seat the upper stone inside
+      // that slope through the whole range of scale and rotation jitter.
+      const centerY = stone.stacked ? seatY + height * 0.42 : height * 0.46;
+      if (index === 0) seatY = height * 0.7;
       parts.push(makePart(
         entity,
         identity,
         `hill-rock-v${String(variant)}-${String(index)}`,
-        'matte',
+        'facet',
         shade(
           STONE_TINTS[Math.floor(hash01(x, z, salt + 1) * STONE_TINTS.length)]!,
           0.9 + hash01(x, z, salt + 2) * 0.2,
@@ -232,7 +223,7 @@ function hillParts(
         x + anchorX + offset.dx,
         centerY,
         z + anchorZ + offset.dz,
-        Math.min(0.26, stone.width * scale),
+        Math.min(0.26, stone.width * scale * .828),
         height,
         Math.min(0.2, stone.depth * scale),
         { yaw: formationYaw + (hash01(x, z, salt + 3) - 0.5) * 0.4 },
@@ -257,10 +248,10 @@ function forestParts(
       entity,
       identity,
       'forest-leaf-litter',
-      'matte',
+      'facet',
       accent < 0.5 ? VOXEL_COLORS.soilDark : VOXEL_COLORS.foliageDark,
       x + 0.5,
-      0.018,
+      0.01,
       z + 0.5,
       0.26,
       0.022,
@@ -269,7 +260,7 @@ function forestParts(
     ));
   }
   if (accent < 0.16) {
-    parts.push(makePart(entity, identity, 'forest-log', 'matte', VOXEL_COLORS.timberDark, x + 0.5, 0.09, z + 0.5, 0.42, 0.14, 0.13, { yaw: noise * Math.PI }));
+    parts.push(makePart(entity, identity, 'forest-log', 'facet', VOXEL_COLORS.timberDark, x + 0.5, 0.065, z + 0.5, 0.42, 0.14, 0.13, { yaw: noise * Math.PI }));
   }
   return parts;
 }

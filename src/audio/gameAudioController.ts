@@ -268,10 +268,7 @@ export function createGameAudioController(deps: GameAudioControllerDeps): GameAu
       try {
         storage.setItem(MUTED_KEY, next ? '1' : '0');
       } catch {
-        // Private browsing or a full quota must never break the game; the
-        // choice just does not persist. (The art-style preference set this
-        // precedent, was withdrawn in v0.3.196 with the second style, and came
-        // back with the DE style in v0.3.227; `artStylePreference.ts`.)
+        // Keep playing at the chosen volume if storage is unavailable or full.
       }
     },
   };

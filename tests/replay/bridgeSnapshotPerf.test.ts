@@ -5,7 +5,7 @@ import { BridgeStateAccessor } from '../../src/game/simulation/bridge/bridgeStat
 import { TIER_1_CODECS } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 
 const ALL_SLOT_FLUSH_BUDGET_MS = 250;
-const SCHEMA_2_SAVE_BUDGET_MS = 250;
+const SAVE_BUDGET_MS = 250;
 
 function makeWarmedBridge(): ReturnType<typeof createSimulationBridge> {
   const bridge = createSimulationBridge('feudal-age-fixture');
@@ -37,7 +37,7 @@ describe('Phase 2G — bridge snapshot performance gate', () => {
     expect(durationMs).toBeLessThan(ALL_SLOT_FLUSH_BUDGET_MS);
   });
 
-  it('serializes schema-2 saves within the Windows full-suite budget', () => {
+  it('serializes schema-3 saves within the Windows full-suite budget', () => {
     const bridge = makeWarmedBridge();
     bridge.saveGame();
 
@@ -45,7 +45,7 @@ describe('Phase 2G — bridge snapshot performance gate', () => {
     const blob = bridge.saveGame();
     const durationMs = performance.now() - start;
 
-    expect(blob.schema).toBe(2);
-    expect(durationMs).toBeLessThan(SCHEMA_2_SAVE_BUDGET_MS);
+    expect(blob.schema).toBe(3);
+    expect(durationMs).toBeLessThan(SAVE_BUDGET_MS);
   });
 });

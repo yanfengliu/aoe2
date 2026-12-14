@@ -83,7 +83,7 @@ describe('the frame\'s phases', () => {
       if (phase.roots !== undefined) several[phase.key] = phase.roots;
     }
     expect(several).toEqual({
-      'tick.engine-diff': 4, 'tick.projection': 3, ground: 2, 'snapshot.terrain': 2, 'snapshot.hit': 2, ingest: 2, 'renderer-frame': 2,
+      'tick.engine-diff': 4, 'tick.projection': 3, ground: 2, 'snapshot.hit': 2, ingest: 2, 'renderer-frame': 2,
     });
     expect(FRAME_PHASES.filter((phase) => phase.text === undefined).map((phase) => phase.key), 'the phases that are whole files').toEqual(['json', 'recording']);
     for (const phase of FRAME_PHASES) {

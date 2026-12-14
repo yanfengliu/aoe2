@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { validateAndCopySnapshotV1 } from 'voxel/core';
-import { DensePaletteChunk, meshVisibleFaces } from 'voxel/meshing';
 
 import type { ProjectedEntityView } from '../../src/game/simulation/types';
 import {
-  AOE_TERRAIN_CHUNK_SIZE,
   AoeVoxelAdapter,
 } from '../../src/rendering/voxel/aoeVoxelAdapter';
-import { terrainCellColor } from '../../src/rendering/voxel/aoeVoxelTerrainColor';
 
 function view(overrides: Partial<ProjectedEntityView> = {}): ProjectedEntityView {
   return {
@@ -42,32 +39,6 @@ function terrain(
   return view({ id, x, y, ...overrides });
 }
 
-function chunkSampler(chunks: ReturnType<AoeVoxelAdapter['createSnapshot']>['chunks']) {
-  const records = chunks.map((resource) => ({
-    resource,
-    chunk: new DensePaletteChunk({
-      origin: resource.origin,
-      size: resource.size,
-      voxels: resource.voxels,
-    }),
-  }));
-
-  return {
-    records,
-    sample(worldX: number, worldY: number, worldZ: number): number | undefined {
-      for (const { chunk } of records) {
-        const localX = worldX - chunk.origin.x;
-        const localY = worldY - chunk.origin.y;
-        const localZ = worldZ - chunk.origin.z;
-        if (chunk.containsLocal(localX, localY, localZ)) {
-          return chunk.getLocal(localX, localY, localZ);
-        }
-      }
-      return undefined;
-    },
-  };
-}
-
 type AdapterSnapshot = ReturnType<AoeVoxelAdapter['createSnapshot']>;
 
 function allInstanceKeys(snapshot: AdapterSnapshot): string[] {
@@ -92,87 +63,18 @@ function partRecord(snapshot: AdapterSnapshot, key: string) {
   };
 }
 
-describe('AoeVoxelAdapter terrain projection', () => {
-  it('builds flat palette-indexed 16-cell chunks while the composed host retains ground-plane input', () => {
+describe('AoeVoxelAdapter textured terrain', () => {
+  it('submits only surface detail, without duplicating the ground in the runtime', () => {
     const snapshot = new AoeVoxelAdapter().createSnapshot([
-      terrain(1, 0, 0, { tint: 0x112233 }),
-      terrain(2, AOE_TERRAIN_CHUNK_SIZE - 1, 0, { tint: 0x445566 }),
-      terrain(3, AOE_TERRAIN_CHUNK_SIZE, 0, {
-        entityType: 'hill',
-        elevation: 1,
-        tint: 0x778899,
-      }),
+      terrain(1, 15, 0),
+      // A full patch of water should add no instance geometry.
+      ...Array.from({ length: 16 }, (_, i) => terrain(2 + i, 16 + i % 4, Math.floor(i / 4), { entityType: 'water' })),
     ]);
-
-    expect(snapshot.chunks).toHaveLength(2);
-    const left = snapshot.chunks.find((chunk) => chunk.origin.x === 0);
-    const right = snapshot.chunks.find(
-      (chunk) => chunk.origin.x === AOE_TERRAIN_CHUNK_SIZE,
-    );
-    expect(left?.origin).toEqual({ x: 0, y: -1, z: 0 });
-    expect(left?.size).toEqual({ x: 16, y: 1, z: 16 });
-    expect(right?.origin).toEqual({ x: 16, y: -1, z: 0 });
-    expect(right?.size).toEqual({ x: 16, y: 1, z: 16 });
-
-    const palette = snapshot.resources.find((resource) => resource.kind === 'palette');
-    const cellAt = (x: number, z: number) => (
-      x === 0 && z === 0 ? { kind: 'grass' as const, tint: 0x112233 }
-      : x === 15 && z === 0 ? { kind: 'grass' as const, tint: 0x445566 }
-      : x === 16 && z === 0 ? { kind: 'hill' as const, tint: 0x778899 }
-      : undefined
-    );
-    const expectedTints = [
-      terrainCellColor(0x112233, 'grass', 0, 0, cellAt),
-      terrainCellColor(0x445566, 'grass', 15, 0, cellAt),
-      terrainCellColor(0x778899, 'hill', 16, 0, cellAt),
-    ].sort((a, b) => a - b);
-    expect(palette?.entries.map((entry) => entry.color)).toEqual([
-      { r: 0, g: 0, b: 0, a: 0 },
-      ...expectedTints.map((tint) => ({
-        r: (tint >>> 16) & 0xff,
-        g: (tint >>> 8) & 0xff,
-        b: tint & 0xff,
-        a: 255,
-      })),
-    ]);
-
-    const rightChunk = new DensePaletteChunk({
-      origin: right!.origin,
-      size: right!.size,
-      voxels: right!.voxels,
-    });
-    expect(rightChunk.getLocal(0, 0, 0)).toBe(3);
-  });
-
-  it('allows the mesher to cull a shared face across a chunk boundary', () => {
-    const snapshot = new AoeVoxelAdapter().createSnapshot([
-      terrain(1, AOE_TERRAIN_CHUNK_SIZE - 1, 0),
-      terrain(2, AOE_TERRAIN_CHUNK_SIZE, 0),
-    ]);
-    const { records, sample } = chunkSampler(snapshot.chunks);
-    const faces = records.reduce(
-      (sum, { chunk }) => sum + meshVisibleFaces(chunk, { sampleNeighbor: sample }).faceCount,
-      0,
-    );
-
-    expect(faces).toBe(10);
-  });
-
-  it('uses floor-based chunks for negative cells and culls cross-boundary seams', () => {
-    const snapshot = new AoeVoxelAdapter().createSnapshot([
-      terrain(1, -1, -1),
-      terrain(2, 0, -1, { elevation: 1, entityType: 'hill' }),
-    ]);
-    expect(snapshot.chunks.map((chunk) => chunk.origin)).toEqual([
-      { x: -16, y: -1, z: -16 },
-      { x: 0, y: -1, z: -16 },
-    ]);
-    const { records, sample } = chunkSampler(snapshot.chunks);
-    const faces = records.reduce(
-      (sum, { chunk }) => sum + meshVisibleFaces(chunk, { sampleNeighbor: sample }).faceCount,
-      0,
-    );
-    expect(faces).toBe(10);
+    expect(snapshot.chunks).toEqual([]);
+    expect(snapshot.descriptor.capabilities).not.toContain('voxel-chunks');
+    expect(snapshot.resources.some(resource => resource.kind === 'palette')).toBe(false);
+    expect(allInstanceKeys(snapshot).every(key => !key.includes('water'))).toBe(true);
+    expect(validateAndCopySnapshotV1(snapshot).ok).toBe(true);
   });
 });
 
@@ -223,8 +125,7 @@ describe('AoeVoxelAdapter instance projection', () => {
     // The opaque surfaces come in lanes by where their parts come from (work 130, aoeVoxelLaneBatches.ts); the
     // translucent shadow and memory lanes stay one batch each.
     expect(snapshot.batches.map((batch) => batch.key)).toEqual([
-      'aoe2:batch:terrain-matte-parts', 'aoe2:batch:terrain-water-parts',
-      'aoe2:batch:terrain-water-animated-parts',
+      'aoe2:batch:terrain-facet-parts',
       'aoe2:batch:still-matte-parts', 'aoe2:batch:still-metal-parts',
       'aoe2:batch:moving-matte-parts', 'aoe2:batch:moving-matte-animated-parts',
       'aoe2:batch:moving-metal-parts', 'aoe2:batch:moving-metal-animated-parts',
@@ -374,23 +275,23 @@ describe('AoeVoxelAdapter lifecycle', () => {
       revisionOf(second, 'aoe2:batch:moving-matte-parts'),
     ]).toEqual([1, 2]);
     expect([
-      revisionOf(first, 'aoe2:batch:terrain-matte-parts'),
-      revisionOf(second, 'aoe2:batch:terrain-matte-parts'),
+      revisionOf(first, 'aoe2:batch:terrain-facet-parts'),
+      revisionOf(second, 'aoe2:batch:terrain-facet-parts'),
     ]).toEqual([1, 1]);
-    expect(second.chunks[0]!.revision).toBe(first.chunks[0]!.revision);
+    expect(second.chunks).toEqual([]);
 
     const changed = adapter.createSnapshot([
       terrain(1, 0, 0, { tint: 0x123456 }),
       entities[1]!,
     ]);
-    expect(changed.chunks[0]!.revision).toBeGreaterThan(second.chunks[0]!.revision);
+    expect(changed.chunks).toEqual([]);
 
     adapter.resetForBridgeSwap();
     const reset = adapter.createSnapshot(entities);
     expect(reset.descriptor.epoch).not.toBe(changed.descriptor.epoch);
     expect(reset.revision).toBe(1);
     expect(reset.batches.every((batch) => batch.revision === 1)).toBe(true);
-    expect(reset.chunks[0]!.revision).toBe(1);
+    expect(reset.chunks).toEqual([]);
   });
 
   it('starts new generations and bridge epochs from idle animation history', () => {
@@ -451,16 +352,6 @@ describe('AoeVoxelAdapter lifecycle', () => {
       .toEqual(partRecord(freshAfterMemory, '30:2:villager-boot-left').matrix);
   });
 
-  it('increments a terrain chunk incarnation when its key is removed and recreated', () => {
-    const adapter = new AoeVoxelAdapter();
-    const first = adapter.createSnapshot([terrain(1, 0, 0)]);
-    adapter.createSnapshot([]);
-    const recreated = adapter.createSnapshot([terrain(1, 0, 0)]);
-    expect(first.chunks[0]!.incarnation).toBe(1);
-    expect(recreated.chunks[0]!.incarnation).toBe(2);
-    expect(recreated.chunks[0]!.revision).toBe(1);
-  });
-
   it('canonicalizes input order and produces identical output from fresh adapters', () => {
     const entities = [
       terrain(2, 16, 0, { tint: 0x778899 }),
@@ -482,7 +373,6 @@ describe('AoeVoxelAdapter lifecycle', () => {
     const geometry = first.resources.find((resource) => resource.kind === 'geometry')!;
     (material.color as { r: number }).r = 0;
     geometry.positions[0] = 99;
-    first.chunks[0]!.voxels[0] = 0;
     first.batches[0]!.matrices[0] = 99;
     if (first.batches[0]!.animation) first.batches[0]!.animation.periodsMs[0] = 99;
 

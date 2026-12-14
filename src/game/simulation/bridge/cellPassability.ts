@@ -3,7 +3,7 @@
 // subsystem owns the answer. Pure read-only.
 
 import type { OccupancyCellClaim, OccupancyCellStatus, Position } from 'civ-engine';
-import { gateAdmits } from '../gates';
+import { gateAdmits, isGateBuilding } from '../gates';
 import type {
   ActionType,
   BuildingComponent,
@@ -22,7 +22,6 @@ import {
   type UnitDomain,
 } from '../unitDomain';
 import { buildingGarrisonCapacity } from '../prototypeBuildingRules';
-import { civHouseGarrisonCapacity } from '../civBuildingBonuses';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
   constructionStatesCodec,
@@ -42,6 +41,7 @@ export type { PlacementBlockReport } from './placementBlockReport';
 export type { PlacementCellView } from './placementFootprint';
 
 interface WorldOccupancyLike {
+  structuralRevision?(): number;
   isCellBlockedByBuilding(x: number, y: number): boolean;
   isCellBlockedByResource(x: number, y: number, ignoredResourceId?: number | null): boolean;
   isCellPassableForSpawn(x: number, y: number): boolean;
@@ -255,9 +255,12 @@ export function createCellPassability(deps: CellPassabilityDeps): CellPassabilit
     // A ship and a villager disagree about every cell on the map, so the
     // occupancy answer (buildings, resources, bounds) is shared but the
     // TERRAIN answer is per-domain.
-    if (!isTerrainPassableForUnitId(unitId, x, y, activeWorld)) return false;
+    const kind = terrainKindAt(x, y, activeWorld);
+    if (!kind) return false;
     const unit = activeWorld.getComponent<UnitComponent>(unitId, 'unit');
-    if (unit && unitDomain(unit.unitType) === 'water') {
+    const domain = unit ? unitDomain(unit.unitType) : 'land';
+    if (!terrainPassableForDomain(kind, domain)) return false;
+    if (domain === 'water') {
       // Open water is clear (the spawn check rejects it merely for being
       // water), but a Fish Trap is a BUILDING on water — ships route around.
       return !worldOccupancy.isCellBlockedByBuilding(x, y);
@@ -269,7 +272,11 @@ export function createCellPassability(deps: CellPassabilityDeps): CellPassabilit
     return admitsThroughGate(unit?.owner ?? null, x, y, activeWorld);
   }
 
-  // Whether whatever blocks this cell is a finished gate belonging to `owner`.
+  // A path search may hit the same tree or wall from hundreds of directions.
+  // Remember only the absence of a gate until a claim changes. A real gate
+  // always checks completion, owner and allies, including in overflow claims.
+  const nonGate = new Uint8Array(mapWidth * mapHeight);
+  let nonGateRevision: number | undefined;
   function admitsThroughGate(
     owner: number | null,
     x: number,
@@ -277,14 +284,26 @@ export function createCellPassability(deps: CellPassabilityDeps): CellPassabilit
     activeWorld: CivWorld,
   ): boolean {
     if (owner === null) return false;
+    const revision = activeWorld === world ? worldOccupancy.structuralRevision?.() : undefined;
+    const index = y * mapWidth + x;
+    if (revision !== undefined) {
+      if (revision !== nonGateRevision) {
+        nonGate.fill(0);
+        nonGateRevision = revision;
+      }
+      if (nonGate[index]) return false;
+    }
+    let sawGate = false;
     for (const claim of worldOccupancy.getCellStatus(x, y).blockedBy) {
       if (claim.entity === null) continue;
       const building = activeWorld.getComponent<BuildingComponent>(claim.entity, 'building');
-      if (!building) continue;
+      if (!building || !isGateBuilding(building.buildingType)) continue;
+      sawGate = true;
       // v0.3.161: completion is the FIELD (a built gate keeps its entry).
       const isComplete = accessor.get(constructionStatesCodec).get(claim.entity)?.isComplete ?? true;
       if (gateAdmits(building.buildingType, building.owner, isComplete, owner, accessor.get(playerTeamsCodec))) return true;
     }
+    if (!sawGate && revision !== undefined) nonGate[index] = 1;
     return false;
   }
 
@@ -389,11 +408,7 @@ export function createCellPassability(deps: CellPassabilityDeps): CellPassabilit
     const options: ActionType[] = [];
     if (
       owner === humanPlayerId
-      && buildingGarrisonCapacity(buildingType)
-        + civHouseGarrisonCapacity(
-          accessor.get(playerCivilizationsCodec).get(owner),
-          buildingType,
-        ) > 0
+      && buildingGarrisonCapacity(buildingType, accessor.get(playerCivilizationsCodec).get(owner)) > 0
       && (accessor.get(garrisonedByBuildingCodec).get(buildingId)?.length ?? 0) > 0
     ) {
       options.push('ungarrison');

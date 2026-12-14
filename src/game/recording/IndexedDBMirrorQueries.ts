@@ -19,19 +19,15 @@ export function _readAll<T>(db: IDBDatabase, storeName: string): Promise<T[]> {
   });
 }
 
+// Caller owns the transaction. Queue all streams together and read
+// these requests' results only when the whole transaction completes.
 export function _readAllByPrefix<T>(
-  db: IDBDatabase,
+  tx: IDBTransaction,
   storeName: string,
   sessionId: string,
-): Promise<T[]> {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readonly');
-    const store = tx.objectStore(storeName);
-    const range = IDBKeyRange.bound([sessionId], [sessionId, '￿']);
-    const req = store.getAll(range);
-    req.onsuccess = () => resolve((req.result ?? []) as T[]);
-    req.onerror = () => reject(req.error ?? new Error('readAllByPrefix failed'));
-  });
+): IDBRequest<T[]> {
+  const range = IDBKeyRange.bound([sessionId], [sessionId, '\uffff']);
+  return tx.objectStore(storeName).getAll(range);
 }
 
 export function _countByPrefix(

@@ -1,13 +1,9 @@
 // Which of its two shaders the Natural ground draws with (spec §14.5): the full blend of surfaces, or one surface
 // sample per pixel when the WebGL renderer is a CPU rasteriser.
 //
-// WHY. SwiftShader, the CPU rasteriser CI's browser suite draws with, runs every branch of a shader and calls a
-// routine for every texture read, and on the default map most known ground genuinely blends two surfaces
-// (docs/debugging/2026-09-24-de-ground-swiftshader-cost.md). With Natural the default in v0.3.233, CI's live frame
-// doubled (233.3 ms against Moebius's 116.6) and two frame-timed specs failed. On CI's four vCPUs the opening view's
-// frame costs 2.12 of Moebius's with the blend and 0.85-0.87 with one sample per pixel
-// (tests/browser/de-ground-frame-cost.spec.ts, run 36100866192). On an RTX 4090 every arm took 2.2 to 2.7 ms, so a
-// graphics card keeps the blend.
+// SwiftShader evaluates both sides of many branches and does extra work for
+// each texture read. Choose one detail layer per explored pixel.
+// Keep the full blend on hardware. See tests/browser/de-ground-frame-cost.spec.ts.
 //
 // DETECTED, NOT CONFIGURED. The tier comes from the renderer the game's own WebGL context names, never from a
 // build flag or a URL: Chromium falls back to SwiftShader on its own when a GPU is blocklisted or its GPU process
@@ -18,8 +14,8 @@
 // a browser spec can draw the blend on SwiftShader, which is what CI draws with: without it CI would never run
 // the shader a player with a graphics card sees (tests/browser/de-ground-full-blend.spec.ts).
 
-/** `blend`: the four nearest cells' surfaces blended, as a graphics card draws it. `single-sample`: each
- *  fragment's own cell's surface (or sand or dirt), from one read of the surface texture. */
+/** `blend`: the four nearest cells' surfaces blended, as a graphics card draws it. `single-sample`: the dominant
+ *  surface with filtered colours at layer transitions, from one read of the surface texture. */
 export type DeGroundTier = 'blend' | 'single-sample';
 
 export const DE_GROUND_TIERS: readonly DeGroundTier[] = ['blend', 'single-sample'];

@@ -2,23 +2,16 @@
 // every batch took the snapshot's new revision. Kept verbatim (only its imports and names changed) as the oracle the
 // incremental presentation is held to: aoeVoxelLaneEquivalence.test.ts drives both through the same frames and
 // requires the same instances, and the frame-work gate swaps it in to prove it goes red. Not product code.
-import type { RenderSnapshotV1, VoxelChunkV1 } from 'voxel/core';
+import type { RenderSnapshotV1 } from 'voxel/core';
 
 import type { ProjectedEntityView } from '../../../src/game/simulation/types';
-import { artStyleById, DEFAULT_ART_STYLE_ID } from '../../../src/rendering/artStyles';
 import { createBuildingParts } from '../../../src/rendering/voxel/aoeVoxelBuildingRecipes';
 import { createResourceParts } from '../../../src/rendering/voxel/aoeVoxelResourceRecipes';
-import { shade, type VoxelPart } from '../../../src/rendering/voxel/aoeVoxelRecipeTypes';
+import type { VoxelPart } from '../../../src/rendering/voxel/aoeVoxelRecipeTypes';
 import { copyAoeVoxelResources, makePartBatches } from '../../../src/rendering/voxel/aoeVoxelResources';
 import {
-  AOE_TERRAIN_CHUNK_SIZE,
-  draftTerrainChunks,
   elevationOf,
-  makeTerrainPalette,
-  TERRAIN_MATERIAL_KEY,
-  terrainCells,
   createTerrainDetailParts,
-  type IsUnexplored,
 } from '../../../src/rendering/voxel/aoeVoxelTerrain';
 import { createUnitParts } from '../../../src/rendering/voxel/aoeVoxelUnitRecipes';
 import {
@@ -45,13 +38,6 @@ import {
   resolveWildlifeFacing,
   type WildlifeFacing,
 } from '../../../src/rendering/voxel/aoeVoxelWildlifePose';
-
-interface ChunkState {
-  active: boolean;
-  incarnation: number;
-  revision: number;
-  signature: string;
-}
 
 interface KeyedEntity {
   readonly entity: ProjectedEntityView;
@@ -99,29 +85,6 @@ function compositionGround(entity: ProjectedEntityView): number {
   return 0;
 }
 
-/** Ground under fog: explored-but-unseen cells dimmed to the art style's
- *  level, and the cells the player has never explored named, so the terrain
- *  pipeline draws them black and never reads what they hold. */
-function terrainWithVoxelFog(
-  entities: readonly ProjectedEntityView[],
-  frame: AoeVoxelOverlayInput['frame'],
-  exploredGround: number,
-): { readonly entities: readonly ProjectedEntityView[]; readonly isUnexplored?: IsUnexplored } {
-  if (!frame) return { entities };
-  const visible = new Set(frame.visibleCells);
-  const explored = new Set(frame.exploredCells);
-  const cellIndex = (x: number, y: number) => Math.floor(y) * frame.mapWidth + Math.floor(x);
-  return {
-    entities: entities.map((entity) => {
-      if (entity.layer !== 'terrain') return entity;
-      const index = cellIndex(entity.x, entity.y);
-      if (visible.has(index) || !explored.has(index)) return entity;
-      return { ...entity, tint: shade(entity.tint, exploredGround) };
-    }),
-    isUnexplored: (x, y) => !explored.has(cellIndex(x, y)),
-  };
-}
-
 function partsFor(
   entity: EntityRecipeInput,
   sampleTimeMs: number,
@@ -153,9 +116,6 @@ export class LegacyAoeVoxelAdapter {
   private readonly epochPrefix: string;
   private epochIndex = 0;
   private revision = 0;
-  private paletteSignature = '';
-  private paletteRevision = 0;
-  private readonly chunkStates = new Map<string, ChunkState>();
   private readonly fallbackIdentities = new Map<string, FallbackIdentityState>();
   private readonly unitMotionHistories = new Map<string, AoeUnitMotionHistory>();
   private readonly wildlifeFacings = new Map<string, WildlifeFacing>();
@@ -164,30 +124,10 @@ export class LegacyAoeVoxelAdapter {
   private lastFeedbackTimeMs = 0;
   private currentHitState: PreparedVoxelHitState | null = null;
   private currentOccludedUnits: readonly OccludedUnitState[] = [];
-  private exploredGround = artStyleById(DEFAULT_ART_STYLE_ID).exploredGround;
-  private voxelGround = true;
 
   constructor(options: LegacyAoeVoxelAdapterOptions = {}) {
     this.worldId = requireName('worldId', options.worldId ?? 'aoe2');
     this.epochPrefix = requireName('epochPrefix', options.epochPrefix ?? 'aoe2:bridge', 230);
-  }
-
-  /** How bright explored-but-unseen ground is drawn, from the next snapshot
-   *  on. It is the art style's; unexplored ground is black whatever it is. */
-  setExploredGround(level: number): void {
-    if (!Number.isFinite(level) || level < 0 || level > 1) {
-      throw new RangeError(
-        `Explored ground brightness must be a number from 0 to 1; got ${String(level)}.`,
-      );
-    }
-    this.exploredGround = level;
-  }
-
-  /** Whether snapshots carry the voxel terrain chunks and the shore surf that follows their tile edges, from
-   *  the next snapshot on. The Natural style draws its own ground (aoeDeGround.ts) and leaves both out; turned
-   *  back on, the chunks return as new incarnations. */
-  setVoxelGround(enabled: boolean): void {
-    this.voxelGround = enabled;
   }
 
   get epoch(): string {
@@ -217,16 +157,8 @@ export class LegacyAoeVoxelAdapter {
     if (!Number.isFinite(sampleTimeMs) || sampleTimeMs < 0) {
       throw new RangeError('AoE voxel sample time must be a non-negative finite number.');
     }
-    const fogged = this.voxelGround
-      ? terrainWithVoxelFog(entities, overlays.frame, this.exploredGround)
-      : null;
-    const cells = fogged ? terrainCells(fogged.entities, fogged.isUnexplored) : [];
     const nextRevision = this.revision + 1;
     if (!Number.isSafeInteger(nextRevision)) throw new RangeError('AoE voxel revision overflow.');
-    const nextPaletteSignature = [...new Set(cells.map((cell) => cell.tint))]
-      .sort((a, b) => a - b)
-      .join(',');
-    const drafts = draftTerrainChunks(cells, nextPaletteSignature);
     const prepared = this.prepareInstanceEntities(entities, sampleTimeMs);
     const hitEntityIdentities = this.updateHitFeedback(prepared.entities, sampleTimeMs);
     const overlayFrame = overlays.frame;
@@ -242,7 +174,7 @@ export class LegacyAoeVoxelAdapter {
     const occlusion = computeOcclusionSilhouettes(prepared.entities);
     this.currentOccludedUnits = occlusion.occluded;
     const parts = [
-      ...createTerrainDetailParts(terrainDetailEntities, { shoreSurf: this.voxelGround }),
+      ...createTerrainDetailParts(terrainDetailEntities),
       ...prepared.entities.flatMap((entity) => entity.parts),
       ...createAoeVoxelOverlayParts(prepared.entities, {
         ...overlays,
@@ -269,51 +201,6 @@ export class LegacyAoeVoxelAdapter {
     };
     this.replaceFallbackIdentities(prepared.fallbacks);
 
-    if (nextPaletteSignature !== this.paletteSignature) {
-      this.paletteSignature = nextPaletteSignature;
-      this.paletteRevision += 1;
-    }
-    if (this.paletteRevision === 0) this.paletteRevision = 1;
-
-    const activeKeys = new Set(drafts.map((draft) => draft.key));
-    const chunks = drafts.map((draft): VoxelChunkV1 => {
-      const existing = this.chunkStates.get(draft.key);
-      let state: ChunkState;
-      if (!existing) {
-        state = { active: true, incarnation: 1, revision: 1, signature: draft.signature };
-      } else if (!existing.active) {
-        state = {
-          active: true,
-          incarnation: existing.incarnation + 1,
-          revision: 1,
-          signature: draft.signature,
-        };
-      } else {
-        state = {
-          ...existing,
-          active: true,
-          revision: existing.signature === draft.signature
-            ? existing.revision
-            : existing.revision + 1,
-          signature: draft.signature,
-        };
-      }
-      this.chunkStates.set(draft.key, state);
-      return {
-        key: draft.key,
-        incarnation: state.incarnation,
-        revision: state.revision,
-        origin: draft.origin,
-        size: draft.size,
-        voxels: draft.voxels,
-        paletteKey: 'aoe2:palette:terrain',
-        materialKey: TERRAIN_MATERIAL_KEY,
-      };
-    });
-    for (const [key, state] of this.chunkStates) {
-      if (!activeKeys.has(key)) state.active = false;
-    }
-
     this.revision = nextRevision;
     return {
       schemaVersion: 'voxel.render-snapshot/1',
@@ -330,13 +217,13 @@ export class LegacyAoeVoxelAdapter {
           worldUnitsPerVoxel: { x: 1, y: 1, z: 1 },
         },
         colorEncoding: 'srgb8-straight-alpha',
-        capabilities: ['voxel-chunks', 'geometry-resources', 'instance-batches'],
+        capabilities: ['geometry-resources', 'instance-batches'],
         limits: {
           maxResources: 16,
-          maxPaletteEntries: 4_096,
-          maxChunks: 4_096,
+          maxPaletteEntries: 1,
+          maxChunks: 1,
           maxBatches: 9,
-          maxVoxelsPerChunk: AOE_TERRAIN_CHUNK_SIZE * AOE_TERRAIN_CHUNK_SIZE * 64,
+          maxVoxelsPerChunk: 1,
           maxGeometryVertices: 1_024,
           maxGeometryIndices: 3_072,
           maxInstancesPerBatch: 200_000,
@@ -344,8 +231,8 @@ export class LegacyAoeVoxelAdapter {
         },
       },
       revision: this.revision,
-      resources: [makeTerrainPalette(cells, this.paletteRevision), ...copyAoeVoxelResources()],
-      chunks,
+      resources: copyAoeVoxelResources(),
+      chunks: [],
       batches,
     };
   }
@@ -458,9 +345,6 @@ export class LegacyAoeVoxelAdapter {
   resetForBridgeSwap(): void {
     this.epochIndex += 1;
     this.revision = 0;
-    this.paletteSignature = '';
-    this.paletteRevision = 0;
-    this.chunkStates.clear();
     this.fallbackIdentities.clear();
     this.unitMotionHistories.clear();
     this.healthByIdentity.clear();

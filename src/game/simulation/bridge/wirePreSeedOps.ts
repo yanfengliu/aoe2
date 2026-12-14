@@ -33,6 +33,8 @@ import { createUnitRangeReach } from './unitRangeReach';
 import { createSiteBuilderWalk } from './siteBuilderWalk';
 import { createDropOffWalkFields, type DropOffWalkFieldStats } from './dropOffWalkField';
 import { collectDropOffBuildings, preferSafeDropOffs } from './dropOffBuildings';
+import { createGatherDangerLookup } from './gatherRouteSafety';
+import { createWorkExits } from './aiTownExit';
 import { createEnemyDefenceLookup } from './enemyDefenceRange';
 import { createOptionsRules } from './optionsRules';
 import { createPlayerQueries } from './playerQueries';
@@ -56,7 +58,7 @@ export type WirePreSeedOpsDeps = Pick<
   | 'ensurePlayerScoreCounters'
   | 'getEntityRef'
   | 'enqueueRejection'
->;
+> & { legacyReplay: boolean };
 
 export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   const {
@@ -115,15 +117,6 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   const setAiSitePlacementStats = (stats: PlacementSearchStats): void => {
     aiSitePlacementStats = stats;
   };
-  const { getDebugSnapshot } = createDebugSnapshotOps({
-    world,
-    accessor,
-    walkFieldStats: () => walkFieldStats,
-    builderReachStats: () => builderReachStats,
-    placementKnowledgeStats: () => placementKnowledgeStats,
-    aiSitePlacementStats: () => aiSitePlacementStats,
-  });
-
   const matchEndOps = createMatchEndOps({
     world,
     matchState,
@@ -258,12 +251,26 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
     getActionOptions,
   } = placementOccupancy;
 
+  const { getDebugSnapshot } = createDebugSnapshotOps({
+    world,
+    worldOccupancy,
+    isCellPassableForUnit,
+    pendingSystemCommands: () => state.pendingCommands.length,
+    accessor,
+    walkFieldStats: () => walkFieldStats,
+    builderReachStats: () => builderReachStats,
+    placementKnowledgeStats: () => placementKnowledgeStats,
+    aiSitePlacementStats: () => aiSitePlacementStats,
+  });
+
   // The gather comparator's walk metric (dropOffWalkField.ts; register entry
   // 2026-09-01) rides on the movement-plan ops object, which every system dep
   // bag already spreads. Its drop-offs are exactly the ones the nearest-
   // drop-off lookup would return: complete, and the safe ones first.
   const enemyStaticDefences = createEnemyDefenceLookup(accessor);
+  const gatherDangerFor = deps.legacyReplay ? undefined : createGatherDangerLookup(accessor, enemyStaticDefences);
   const dropOffWalkFields = createDropOffWalkFields({
+    gatherDangerFor,
     mapWidth: world.grid.width,
     mapHeight: world.grid.height,
     isCellPassableForUnit,
@@ -276,7 +283,9 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   const { fieldFor: findDropOffWalkField } = dropOffWalkFields;
   walkFieldStats = dropOffWalkFields.stats;
   const planOps = createMovementPlanOps({
+      gatherDangerFor,
       world,
+      legacyReplay: deps.legacyReplay,
       mapWidth: world.grid.width,
       mapHeight: world.grid.height,
       movePathCache,
@@ -387,6 +396,10 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   });
 
   const { findScenarioSpawnPosition, findBuildingSpawnPosition } = createSpawnFinders({
+    workExits: gatherDangerFor && createWorkExits({
+      world, accessor, isHarvestableResource, isCellPassableForUnit, enemyStaticDefences, gatherDangerFor,
+      isVisible: (owner, id) => playerKnowledge.isEntityDrawnFor(owner, id),
+    }),
     uniquePositions,
     getApproachCellsForFootprint,
     getNearestMoveCandidates,

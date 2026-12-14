@@ -163,6 +163,9 @@ export function villagerCapForAge(age: AgeType): number {
 // prerequisites and their absence shouldn't delay the Castle-Age gate.
 // Feudal-prereq buildings (Blacksmith / Archery Range / Stable / Market)
 // are always a priority for age-up gating.
+// Keep this floor even when the next age is already funded.
+export const MINIMUM_FARMS = 2;
+
 /**
  * How many farms an AI of this age should be keeping, given its villager count.
  *
@@ -185,7 +188,7 @@ export function villagerCapForAge(age: AgeType): number {
  */
 export function targetFarmCount(age: AgeType, villagerCount: number): number {
   if (age === 'dark-age') return 0;
-  return Math.max(2, Math.min(8, Math.floor(villagerCount / 3)));
+  return Math.max(MINIMUM_FARMS, Math.min(8, Math.floor(villagerCount / 3)));
 }
 
 // Shallow-equal check used by the bridge when deciding whether to

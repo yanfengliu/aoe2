@@ -26,7 +26,7 @@ export function applyBuildingVisionDelta(
     if (!building || !vision || building.owner !== owner) {
       continue;
     }
-    vision.radius += delta;
+    world.setComponent(id, 'visionSource', { ...vision, radius: vision.radius + delta });
   }
 }
 
@@ -44,6 +44,6 @@ export function applyOutpostVisionDelta(
     const vision = world.getComponent<VisionSourceComponent>(id, 'visionSource');
     if (!building || !vision || building.owner !== owner) continue;
     if (building.buildingType !== 'outpost') continue;
-    vision.radius += delta;
+    world.setComponent(id, 'visionSource', { ...vision, radius: vision.radius + delta });
   }
 }

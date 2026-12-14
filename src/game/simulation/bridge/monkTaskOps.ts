@@ -16,6 +16,7 @@
 // factories; the shape is named (`MonkTaskDeps`) so readers can navigate it
 // in one jump.
 
+import { admitHumanCommand } from './humanCommandBoundary';
 import { canCarryRelics, isMonasticUnit } from '../monasticUnits';
 import type { EntityRef, Position } from 'civ-engine';
 
@@ -131,8 +132,8 @@ export interface MonkTaskOps {
   clearMonkTask(monkId: number): void;
   // Human-side click routing.
   findMonkContextTargetAtCell(x: number, y: number, monkOwner: number): number | null;
-  // Phase 1B (DESIGN v17 §6.4) bridge facade: submits `monk.contextAtEntity`.
-  // Validator runs synchronously inside `submitWithResult`; handler runs at
+  // Admit a human `monk.contextAtEntity` order (DESIGN v17 §6.4).
+  // The validator runs on admission and again before the tick. The handler runs at
   // start of NEXT step's `processCommands` and delegates to
   // `routeMonkContextAtEntityCommandDirect` (in unitCommandOps).
   issueMonkContextCommandAtEntity(monkId: number, targetEntityId: number): boolean;
@@ -388,14 +389,14 @@ export function createMonkTaskOps(deps: MonkTaskDeps): MonkTaskOps {
     return null;
   }
 
-  // Phase 1B (DESIGN v17 §6.4) bridge facade. Submits `monk.contextAtEntity`.
+  // The live command drain submits the admitted `monk.contextAtEntity`.
   // The pre-1B body lives as `routeMonkContextAtEntityCommandDirect` in
   // unitCommandOps.ts; the handler delegates to it at start of next step.
   function issueMonkContextCommandAtEntity(
     monkId: number,
     targetEntityId: number,
   ): boolean {
-    const result = world.submitWithResult('monk.contextAtEntity', {
+    const result = admitHumanCommand(world, 'monk.contextAtEntity', {
       unitId: monkId,
       targetEntityId,
     });

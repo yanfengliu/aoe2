@@ -35,6 +35,7 @@ export interface SelectionBoxState {
 }
 
 export interface PlacementPreviewViewState {
+  architecture?: ProjectedEntityView['architecture'];
   active: boolean;
   buildingType: PlacementPreviewState['buildingType'];
   cellX: number;

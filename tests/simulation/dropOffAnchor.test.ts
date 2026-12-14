@@ -13,7 +13,7 @@ import {
   isDropOffBuilding,
 } from '../../src/game/simulation/bridge/systems/dropOffAnchor';
 
-type Res = { id: number; x: number; y: number; kind: string; amount: number };
+type Res = { id: number; x: number; y: number; kind: string; amount: number; baseOwner?: number };
 
 function worldWith(resources: Res[]) {
   return {
@@ -24,7 +24,7 @@ function worldWith(resources: Res[]) {
       const r = resources.find((x) => x.id === id);
       if (!r) return undefined;
       if (kind === 'position') return { x: r.x, y: r.y };
-      if (kind === 'resource') return { resourceType: r.kind, amount: r.amount };
+      if (kind === 'resource') return { resourceType: r.kind, amount: r.amount, baseOwner: r.baseOwner };
       return undefined;
     },
   };
@@ -47,6 +47,19 @@ describe('where a drop-off building belongs', () => {
       { id: 2, x: 13, y: 10, kind: 'tree', amount: 100 },
       { id: 3, x: 11, y: 10, kind: 'gold-mine', amount: 800 },
     ]);
+    expect(dropOffAnchorFor(world as never, 'lumber-camp', TC)).toEqual({ x: 13, y: 10 });
+  });
+
+  it('puts a lumber camp on the home woodline its workers prefer, nearest first within that tier', () => {
+    const world = worldWith([
+      { id: 1, x: 13, y: 10, kind: 'tree', amount: 80 },
+      { id: 2, x: 10, y: 23, kind: 'tree', amount: 90, baseOwner: 2 },
+      { id: 3, x: 10, y: 19, kind: 'tree', amount: 40, baseOwner: 2 },
+      { id: 4, x: 10, y: 13, kind: 'tree', amount: 0, baseOwner: 2 },
+      { id: 5, x: 10, y: 31, kind: 'tree', amount: 70, baseOwner: 1 },
+    ]);
+    expect(dropOffAnchorFor(world as never, 'lumber-camp', TC, 2)).toEqual({ x: 10, y: 19 });
+    expect(dropOffAnchorFor(world as never, 'lumber-camp', TC, 1)).toEqual({ x: 13, y: 10 });
     expect(dropOffAnchorFor(world as never, 'lumber-camp', TC)).toEqual({ x: 13, y: 10 });
   });
 

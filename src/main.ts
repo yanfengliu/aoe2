@@ -1,12 +1,20 @@
 import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-500.css';
 import '@fontsource/ibm-plex-sans/latin-600.css';
 import '@fontsource/ibm-plex-sans/latin-700.css';
 import './styles.css';
+import './hudGameMenu.css';
+import './setup.css';
+import './replay.css';
+import './replayTimeline.css';
 import './hudChrome.css';
+import './hudResult.css';
 import './hudIcons.css';
 import './hudCommandPanel.css';
+import './hudCounters.css';
+import './hudAtelier.css';
+import './hudProduction.css';
 
-import { createApp } from './app/bootstrap/createApp';
 import { renderFatalStartupError } from './app/bootstrap/renderFatalStartupError';
 import { mountSetupScreen, shouldShowSetupScreen } from './app/bootstrap/setupScreen';
 
@@ -17,7 +25,7 @@ import { mountSetupScreen, shouldShowSetupScreen } from './app/bootstrap/setupSc
 if (shouldShowSetupScreen(window.location.href)) {
   mountSetupScreen(document.body);
 } else {
-  void createApp().catch((error: unknown) => {
+  void import('./app/bootstrap/createApp').then(({ createApp }) => createApp()).catch((error: unknown) => {
     console.error('[aoe2] startup failed', error);
     renderFatalStartupError(error);
   });

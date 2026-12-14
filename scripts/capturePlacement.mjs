@@ -10,11 +10,12 @@
 // the verdict and the footprint's screen rectangle are printed, to read a
 // pixel diff against.
 //
-// PLACE_CLICK=1 then clicks the cell with the real mouse, so a refused site's
+// PLACE_CLICK=1 clicks once. Use 2 or 3 for repeat clicks. A refused site's
 // toast is in the frame; the toast's words and its rectangle are printed. It
 // refuses a click the game accepts (a foundation, not a refusal, would be in
 // the frame) and a click that raises no toast.
-export async function placeGhost(page, place, click) {
+export async function placeGhost(page, place, click = 0) {
+  if (!Number.isInteger(click) || click < 0 || click > 3) throw new Error('PLACE_CLICK expects 0, 1, 2 or 3.');
   if (!place) {
     if (click) throw new Error('PLACE_CLICK=1 needs PLACE="<building>@x,y" to click');
     return;
@@ -56,7 +57,7 @@ export async function placeGhost(page, place, click) {
     + `footprint on screen x ${ghost.rect[0]}..${ghost.rect[2]}, y ${ghost.rect[1]}..${ghost.rect[3]} (a red marker rises above it)`);
   if (!click) return;
   if (ghost.isValid) throw new Error(`PLACE_CLICK: ${place} can be placed, so a click would found it and raise no refusal`);
-  await page.mouse.click(placed.point.x, placed.point.y);
+  for (let n = 0; n < click; n++) await page.mouse.click(placed.point.x, placed.point.y);
   const toast = page.locator('[data-hud="toast"]:not([data-hud-toast-kind])').first();
   await toast.waitFor({ state: 'visible', timeout: 2000 }).catch(() => {
     throw new Error(`PLACE_CLICK: the click on ${place} raised no toast`);

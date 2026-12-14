@@ -7,6 +7,8 @@ import type { BrowserTestAdvanceResult, BrowserTestBridge, BrowserTestSnapshot }
 export interface BrowserTestTicks {
   getSnapshot(): BrowserTestSnapshot;
   setPaused(paused: boolean): void;
+  isTestPaused(): boolean;
+  advanceTime(simulationMs: number): StepRunTally;
   advanceTicks(count: number, deltaMs?: number): BrowserTestAdvanceResult;
   stepTicks(count: number, deltaMs?: number): StepRunTally;
 }
@@ -25,12 +27,13 @@ function snapshotOf(bridge: BrowserTestBridge, view: AoeVoxelGameView): BrowserT
 export function makeBrowserTestTicks(
   getBridge: () => BrowserTestBridge,
   view: AoeVoxelGameView,
+  isPlayerPaused: () => boolean,
+  testPauses = new WeakSet<BrowserTestBridge>(),
 ): BrowserTestTicks {
-  let pausedThroughTestApi = false;
   const warnedRefusals = new Set<StepRefusal>(); // said out loud already
 
   function step(
-    method: 'advanceTicks' | 'stepTicks',
+    method: 'advanceTicks' | 'stepTicks' | 'advanceTime',
     liveBridge: BrowserTestBridge,
     count: number,
     deltaMs: number,
@@ -39,7 +42,8 @@ export function makeBrowserTestTicks(
     const safeDeltaMs = Number.isFinite(deltaMs) ? Math.max(0, deltaMs) : 100;
     // Only the pause THIS api applied is lifted. A pause set through the game
     // menu stays on, every step below refuses, and THAT was the silent zero.
-    if (pausedThroughTestApi) liveBridge.setPaused(false);
+    const liftPause = testPauses.has(liveBridge) && !isPlayerPaused();
+    if (liftPause) liveBridge.setPaused(false);
     let ticksAdvanced = 0;
     let stepsRun = 0;
     let refusedBecause: StepRefusal | null = null;
@@ -55,7 +59,7 @@ export function makeBrowserTestTicks(
         stepsRun += 1;
       }
     } finally {
-      if (pausedThroughTestApi) liveBridge.setPaused(true);
+      if (liftPause) liveBridge.setPaused(true);
     }
     // For a caller that ignores the return value. Once per reason, not per
     // call, or a poll loop around a finished match prints thousands of lines;
@@ -74,8 +78,25 @@ export function makeBrowserTestTicks(
   return {
     getSnapshot: () => snapshotOf(getBridge(), view),
     setPaused: (paused: boolean) => {
-      pausedThroughTestApi = paused;
-      getBridge().setPaused(paused);
+      const bridge = getBridge();
+      if (paused) testPauses.add(bridge);
+      else testPauses.delete(bridge);
+      bridge.setPaused(paused || isPlayerPaused());
+    },
+    isTestPaused: () => testPauses.has(getBridge()),
+    // Simulation milliseconds match stepTicks' delta exactly, including
+    // partial ticks. For a deterministic series the client pauses via the
+    // API first. Installing these hooks never replaces the real frame loop.
+    advanceTime: (ms) => {
+      if (!Number.isFinite(ms) || ms <= 0 || ms > Number.MAX_SAFE_INTEGER) {
+        return { stepsRequested: 0, stepsRun: 0, ticksAdvanced: 0, refusedBecause: null };
+      }
+      if (view.getFrameHalt()) {
+        return { stepsRequested: 1, stepsRun: 0, ticksAdvanced: 0, refusedBecause: 'halted' };
+      }
+      const tally = step('advanceTime', getBridge(), 1, ms);
+      view.drawTestFrame(ms);
+      return tally;
     },
     advanceTicks: (count: number, deltaMs = 100) => {
       const liveBridge = getBridge();

@@ -1,4 +1,4 @@
-// Spec 2 (annotation-ui v0.1.5) AO-11: MarkerListPanel — bottom-right
+// Spec 2 (annotation-ui v0.1.5) AO-11: MarkerListPanel — upper-right
 // HTML overlay listing the current session's markers + a collapsible
 // Prior Sessions section. Per DESIGN §7:
 //
@@ -17,12 +17,14 @@
 //     - schema-mismatched sessions: disabled Export + tooltip
 //     - closedNormally:false: warning icon + tooltip
 
+import { markerListNavigation } from './markerListNavigation';
 import type { EntityRef, Marker, Position, World } from 'civ-engine';
 
 import type { RecordingService } from '../../game/recording/RecordingService';
 import type { PauseControl } from '../../game/control/PauseControl';
 import type { PriorSessionDescriptor } from '../../game/recording/IndexedDBMirror';
 import { SchemaMismatchError } from '../../game/recording/IndexedDBMirrorErrors';
+import { sessionSummary } from '../replay/sessionSummary';
 import { escapeHtml } from '../utils/escapeHtml';
 
 export type MarkerListPanelMode = 'live' | 'replay';
@@ -48,6 +50,14 @@ const SEVERITY_ICONS: Record<string, string> = {
 // returns the inherited Object constructor, which is truthy and would bypass
 // the intended fallback). Iter-2 review finding.
 const ALLOWED_SEVERITIES: ReadonlySet<string> = new Set(Object.keys(SEVERITY_ICONS));
+
+// Marker data is free-form JSON. An object can shadow toString and fail
+// coercion when a visible list refreshes during a replay mode change.
+function markerLabel(data: Marker['data'], key: 'author' | 'severity', fallback: string): string {
+  if (!data || typeof data !== 'object' || !Object.hasOwn(data, key)) return fallback;
+  try { return String((data as Record<string, unknown>)[key]); }
+  catch { return fallback; }
+}
 
 export interface MarkerListPanelConfig {
   readonly recording: RecordingService;
@@ -99,6 +109,7 @@ export function createMarkerListPanel(config: MarkerListPanelConfig): MarkerList
   let priorSessionsToggle: HTMLButtonElement | null = null;
   let priorSessionsListEl: HTMLDivElement | null = null;
   let priorSessionsContainerEl: HTMLDivElement | null = null;
+  let navigation: ReturnType<typeof markerListNavigation> | null = null;
   let visible = false;
   let priorSessionsExpanded = false;
   let priorSessionsCache: readonly PriorSessionDescriptor[] | null = null;
@@ -109,11 +120,16 @@ export function createMarkerListPanel(config: MarkerListPanelConfig): MarkerList
     const root = document.createElement('div');
     root.className = 'marker-list-panel marker-list-panel--hidden';
     root.dataset.testid = 'marker-list-panel';
+    root.setAttribute('role', 'region');
+    root.setAttribute('aria-label', 'Markers');
     root.innerHTML = `
-      <h2 class="marker-list-panel__title">Markers</h2>
+      <div class="marker-list-panel__header">
+        <h2 class="marker-list-panel__title">Markers</h2>
+        <button type="button" class="marker-list-panel__close" aria-label="Close markers" title="Close markers (Alt+L)">×</button>
+      </div>
       <div class="marker-list-panel__current" data-testid="marker-list-current"></div>
       <div class="marker-list-panel__prior">
-        <button type="button" class="marker-list-panel__prior-toggle" data-testid="marker-list-prior-toggle">
+        <button type="button" class="marker-list-panel__prior-toggle" aria-expanded="false" data-testid="marker-list-prior-toggle">
           Prior Sessions <span data-testid="marker-list-prior-chevron">▸</span>
         </button>
         <div class="marker-list-panel__prior-list" data-testid="marker-list-prior" hidden></div>
@@ -142,42 +158,41 @@ export function createMarkerListPanel(config: MarkerListPanelConfig): MarkerList
     if (!currentSessionListEl) return;
     const markers = collectMarkersForCurrentMode();
     if (markers.length === 0) {
-      currentSessionListEl.innerHTML =
-        '<div class="marker-list-panel__empty" data-testid="marker-list-current-empty">No markers yet.</div>';
+      navigation?.update(currentSessionListEl,
+        '<div class="marker-list-panel__empty" data-testid="marker-list-current-empty">No markers yet.</div>');
       return;
     }
-    currentSessionListEl.innerHTML = markers
+    const rows = markers
       .map((m, i) => {
-        const author =
-          m.data && typeof m.data === 'object' && 'author' in (m.data as Record<string, unknown>)
-            ? String((m.data as { author: unknown }).author)
-            : 'unknown';
-        const severityRaw =
-          m.data && typeof m.data === 'object' && 'severity' in (m.data as Record<string, unknown>)
-            ? String((m.data as { severity: unknown }).severity)
-            : 'info';
+        const author = markerLabel(m.data, 'author', 'unknown');
+        const severityRaw = markerLabel(m.data, 'severity', 'info');
         const severity = ALLOWED_SEVERITIES.has(severityRaw) ? severityRaw : 'info';
         const icon = SEVERITY_ICONS[severity];
         const tickValue = Number.isFinite(m.tick) ? Math.trunc(m.tick).toString() : '0';
         return `
-          <div class="marker-list-panel__row" data-testid="marker-list-current-row" data-marker-index="${i}" data-marker-id="${escapeHtml(m.id)}">
+          <button type="button" class="marker-list-panel__row" data-testid="marker-list-current-row" data-marker-index="${i}" data-marker-id="${escapeHtml(m.id)}">
             <span class="marker-list-panel__tick">${escapeHtml(tickValue)}</span>
-            <span class="marker-list-panel__sev marker-list-panel__sev--${escapeHtml(severity)}">${icon}</span>
+            <span role="img" aria-label="${escapeHtml(severity)}" class="marker-list-panel__sev marker-list-panel__sev--${escapeHtml(severity)}">${icon}</span>
             <span class="marker-list-panel__text">${escapeHtml(truncateText(m.text))}</span>
             <span class="marker-list-panel__author">${escapeHtml(author)}</span>
-          </div>
+          </button>
         `;
       })
       .join('');
+    navigation?.update(currentSessionListEl, rows);
   };
 
   const applyPriorSectionVisibility = (): void => {
     if (!priorSessionsContainerEl) return;
-    priorSessionsContainerEl.hidden = currentMode() === 'replay';
+    const hidden = currentMode() === 'replay';
+    if (hidden) navigation?.beforeHiding(priorSessionsContainerEl);
+    priorSessionsContainerEl.hidden = hidden;
   };
 
   const renderPriorSessions = (): void => {
     if (!priorSessionsListEl) return;
+    // Replacing the list must not leave a keyboard user on the page body.
+    if (priorSessionsListEl.contains(document.activeElement)) priorSessionsToggle?.focus();
     priorSessionsListEl.hidden = !priorSessionsExpanded;
     if (!priorSessionsExpanded || priorSessionsCache === null) return;
     if (priorSessionsCache.length === 0) {
@@ -185,13 +200,9 @@ export function createMarkerListPanel(config: MarkerListPanelConfig): MarkerList
         '<div class="marker-list-panel__empty" data-testid="marker-list-prior-empty">No prior sessions.</div>';
       return;
     }
-    priorSessionsListEl.innerHTML = priorSessionsCache
+    priorSessionsListEl.innerHTML = '<div class="marker-list-panel__empty">Older matches can play out differently after a game update.</div>'
+      + priorSessionsCache
       .map((s) => {
-        const sidPrefix = s.sessionId.slice(0, 8);
-        const tickRange = `${s.startTick}-${s.endTick}`;
-        const warn = s.closedNormally
-          ? ''
-          : '<span class="marker-list-panel__warn" title="session ended abnormally — likely browser refresh or crash">⚠</span>';
         // eslint-disable-next-line @typescript-eslint/no-use-before-define -- pre-existing; see defect register 2026-08-31
         const exportDisabled = s.schemaVersion !== getCurrentSchemaVersion();
         const exportTitle = exportDisabled
@@ -217,11 +228,7 @@ export function createMarkerListPanel(config: MarkerListPanelConfig): MarkerList
           : '';
         return `
           <div class="marker-list-panel__prior-row" data-testid="marker-list-prior-row" data-session-id="${escapeHtml(s.sessionId)}">
-            <span class="marker-list-panel__prior-when">${escapeHtml(s.recordedAt)}</span>
-            <span class="marker-list-panel__prior-id">${escapeHtml(sidPrefix)}</span>
-            <span class="marker-list-panel__prior-ticks">${tickRange}</span>
-            <span class="marker-list-panel__prior-markers">${s.markerCount} markers</span>
-            ${warn}
+            ${sessionSummary(s)}
             <button type="button" data-testid="marker-list-prior-export" data-session-id="${escapeHtml(s.sessionId)}" ${exportDisabled ? 'disabled' : ''} title="${escapeHtml(exportTitle)}">Export</button>
             ${replayHtml}
             <button type="button" data-testid="marker-list-prior-discard" data-session-id="${escapeHtml(s.sessionId)}">Discard</button>
@@ -306,6 +313,7 @@ export function createMarkerListPanel(config: MarkerListPanelConfig): MarkerList
       const rowButtons = row ? row.querySelectorAll<HTMLButtonElement>('button') : null;
       // Disable every button in the row while the async load runs so
       // double-clicks / interleaved Export + Discard cannot race.
+      if (row?.contains(document.activeElement)) priorSessionsToggle?.focus();
       rowButtons?.forEach((btn) => { btn.disabled = true; });
       try {
         await onReplayPriorSession(sessionId);
@@ -343,6 +351,7 @@ export function createMarkerListPanel(config: MarkerListPanelConfig): MarkerList
 
   const handlePriorToggle = async (): Promise<void> => {
     priorSessionsExpanded = !priorSessionsExpanded;
+    priorSessionsToggle?.setAttribute('aria-expanded', String(priorSessionsExpanded));
     if (priorSessionsExpanded && priorSessionsCache === null) {
       try {
         priorSessionsCache = await recording.listPriorSessions();
@@ -368,6 +377,13 @@ export function createMarkerListPanel(config: MarkerListPanelConfig): MarkerList
     }
   };
 
+  const hidePanel = (): void => {
+    navigation?.close();
+    visible = false;
+    panelEl?.classList.add('marker-list-panel--hidden');
+    stopPolling();
+  };
+
   return {
     mount(host: HTMLElement): void {
       if (mounted) return;
@@ -378,6 +394,7 @@ export function createMarkerListPanel(config: MarkerListPanelConfig): MarkerList
       priorSessionsListEl = panelEl.querySelector<HTMLDivElement>('[data-testid="marker-list-prior"]');
       priorSessionsContainerEl = panelEl.querySelector<HTMLDivElement>('.marker-list-panel__prior');
       host.appendChild(panelEl);
+      navigation = markerListNavigation(panelEl, hidePanel);
 
       currentSessionListEl?.addEventListener('click', handleCurrentRowClick);
       priorSessionsListEl?.addEventListener('click', handlePriorActionClick);
@@ -394,15 +411,12 @@ export function createMarkerListPanel(config: MarkerListPanelConfig): MarkerList
 
     toggleVisibility(): void {
       if (!panelEl) return;
-      visible = !visible;
-      if (visible) {
-        panelEl.classList.remove('marker-list-panel--hidden');
-        renderCurrentSession();
-        startPolling();
-      } else {
-        panelEl.classList.add('marker-list-panel--hidden');
-        stopPolling();
-      }
+      if (visible) return hidePanel();
+      visible = true;
+      panelEl.classList.remove('marker-list-panel--hidden');
+      renderCurrentSession();
+      navigation?.open();
+      startPolling();
     },
 
     isVisible(): boolean {
@@ -422,7 +436,9 @@ export function createMarkerListPanel(config: MarkerListPanelConfig): MarkerList
     },
 
     dispose(): void {
-      stopPolling();
+      hidePanel();
+      navigation?.dispose();
+      navigation = null;
       currentSessionListEl?.removeEventListener('click', handleCurrentRowClick);
       priorSessionsListEl?.removeEventListener('click', handlePriorActionClick);
       priorSessionsToggle?.removeEventListener('click', handlePriorToggle);

@@ -1,10 +1,6 @@
-import {
-  createSimulationBridge,
-  type SimulationBridge,
-} from '../../game/simulation/createSimulationBridge';
+import { createSimulationBridge, type SimulationBridge } from '../../game/simulation/createSimulationBridge';
 import type { SaveBlob } from '../../game/simulation/saveSchema';
 import { AoeVoxelGameView } from '../AoeVoxelGameView';
-import { artStyleLabel, cycleArtStyle } from '../artStyleSetting';
 import { createHudController, type HudController } from '../../ui/hud/createHudController';
 import { installBrowserTestApi } from './browserTestApi';
 import { parseDisableAiParam } from './disableAiParam';
@@ -18,24 +14,16 @@ import {
   parseSpeedParam,
   parseVictoryParam,
 } from './matchOptionParams';
-import { createPauseControl } from '../../game/control/PauseControl';
+import { createLiveClock } from './liveClock';
 import { createHotkeyRegistry } from '../../game/control/HotkeyRegistry';
 import { createRecordingService, type RecordingService } from '../../game/recording/RecordingService';
 import {
   createAnnotationController,
   type AnnotationController,
 } from '../../game/recording/AnnotationController';
-import {
-  createAnnotationForm,
-  type AnnotationFormView,
-} from '../../ui/annotation/AnnotationForm';
-import {
-  createMarkerListPanel,
-  type MarkerListPanel,
-} from '../../ui/annotation/MarkerListPanel';
-import {
-  createReplayController,
-} from '../../game/replay/ReplayController';
+import { createAnnotationForm, type AnnotationFormView } from '../../ui/annotation/AnnotationForm';
+import { createMarkerListPanel, type MarkerListPanel } from '../../ui/annotation/MarkerListPanel';
+import { createReplayController } from '../../game/replay/ReplayController';
 import { createTimelinePanel } from '../../game/replay/TimelinePanel';
 import { createIdleVillagerBell } from '../../ui/hud/idleVillagerBell';
 import { showGameSpeed } from '../../ui/hud/gameSpeedReadout';
@@ -48,7 +36,7 @@ import { mountGameAudio, WORLD_LOADED_EVENT } from '../../audio/mountGameAudio';
 import { registerReplayHotkeys } from '../../game/replay/ReplayHotkeys';
 import { replaceLiveBridgeAfterReplayExit } from './replaceBridgeForLoad';
 import { gateAnnotationHotkeyOnReplayMode } from './replayAnnotationGate';
-import { loadPriorSessionAsReplay } from '../../game/replay/loadPriorSession';
+import { createMarkerReplayRequests } from '../../game/replay/loadPriorSession';
 import { createReplayLoadDialog } from '../../ui/replay/replayLoadDialog';
 import { mountEngineHaltSurface } from './engineHaltSurface';
 
@@ -127,27 +115,12 @@ export async function createApp(): Promise<AoeVoxelGameView> {
   });
   const bridgeRef = (): SimulationBridge => bridge;
 
-  // hudController is needed by the annotation stack (toastHandle), so
-  // create it BEFORE the first stack rebuild. It receives `handleLoadGame`
-  // (defined further down) via the loadGame field.
-  // Forward declarations: `view` and `hudController` are assigned once
-  // before the first `chainRebuild` call but the assignment must happen
-  // AFTER `rebuildAnnotationStack` is defined (the helper closes over them).
   let view: AoeVoxelGameView;
   let hudController: HudController;
-  // Slice 5 (v0.1.12): the ReplayLoadDialog's `recording` config closes
-  // over `stack` lazily (its `bundle()`, `listPriorSessions()`, and
-  // `loadPriorSessionBundle()` thunks all read `stack?.recording.X`).
-  // The dialog is constructed BEFORE the first `await chainRebuild(undefined)`
-  // resolves, so the closures must observe `stack === undefined` until the
-  // initial annotation stack lands. Declaring the binding here with an
-  // `undefined` initial value gives the closures a defined slot to read
-  // (no TDZ) and lets `handleLoadGame` reassign `stack` on save/load.
   let stack: AnnotationStack | undefined;
-
-  // Spec 2 AO-3: PauseControl + HotkeyRegistry shared across rebuilds.
-  // Both work against the live bridge via bridgeRef indirection.
-  const pauseControl = createPauseControl(bridgeRef);
+  let replayLoadDialog: ReturnType<typeof createReplayLoadDialog>;
+  const markerReplay = createMarkerReplayRequests();
+  const liveClock = createLiveClock(bridgeRef, isLive);
   const hotkeyRegistry = createHotkeyRegistry();
   const replayController = createReplayController({
     bridgeCell: {
@@ -157,8 +130,11 @@ export async function createApp(): Promise<AoeVoxelGameView> {
         bridge = nextBridge;
       },
     },
-    isLivePaused: () => pauseControl.isPaused(),
+    isLivePaused: () => liveClock.isPaused() || liveClock.testPauses.has(bridge),
   });
+  function isLive(): boolean {
+    return replayController.mode === 'live';
+  }
 
   // Spec 2 AO-12 single-flight cell — closure-scoped per design-5 review.
   let _pendingRebuild: Promise<AnnotationStack> | null = null;
@@ -198,7 +174,7 @@ export async function createApp(): Promise<AoeVoxelGameView> {
       form.mount(hudRoot!);
       annotationController = createAnnotationController({
         recording,
-        pauseControl,
+        pauseControl: liveClock.annotation,
         form,
         worldRef: () => bridgeRef().world,
         selection: { getSelectedEntityRefs: () => bridgeRef().getSelectedEntityRefs() },
@@ -207,7 +183,7 @@ export async function createApp(): Promise<AoeVoxelGameView> {
       });
       markerListPanel = createMarkerListPanel({
         recording,
-        pauseControl,
+        pauseControl: liveClock.player,
         toast: hudController.toastHandle,
         bridge: {
           panCameraTo: (target) => view.panCameraTo(target),
@@ -221,13 +197,9 @@ export async function createApp(): Promise<AoeVoxelGameView> {
           onModeChange: (listener) => replayController.onModeChange(listener),
         },
         onReplayPriorSession: async (sessionId: string) => {
-          const result = await loadPriorSessionAsReplay({ replayController, recording }, sessionId);
-          if (result.status === 'no-payloads') {
-            throw new Error('session has no recorded commands; nothing to replay forward');
-          }
-          if (result.status === 'error') {
-            throw result.error ?? new Error('unknown replay error');
-          }
+          if (liveClock.isLoading() || recording !== stack?.recording) return;
+          replayLoadDialog.close();
+          await markerReplay.open({ replayController, recording }, sessionId);
         },
       });
       markerListPanel.mount(hudRoot!);
@@ -246,12 +218,8 @@ export async function createApp(): Promise<AoeVoxelGameView> {
       form,
       unsubscribePersistenceError,
       async dispose() {
-        // Claude FR-1 MINOR M1: reset PauseControl so the new stack
-        // starts unpaused. PauseControl tracks `paused` locally; if
-        // dispose happens while the form is open, the local cache is
-        // stale and the next pause() short-circuits, leaving the new
-        // bridge ticking with a phantom-paused indicator.
-        try { pauseControl.resume(); } catch { /* best-effort */ }
+        markerReplay.cancel();
+        liveClock.annotation.resume();
         unsubscribePersistenceError();
         annotationController.dispose();
         markerListPanel.dispose();
@@ -273,21 +241,35 @@ export async function createApp(): Promise<AoeVoxelGameView> {
   }
 
   async function handleLoadGame(blob: SaveBlob): Promise<void> {
-    replaceLiveBridgeAfterReplayExit({
+    const next = replaceLiveBridgeAfterReplayExit({
       replayController,
       createBridge: () => createSimulationBridge(seed, { savedGame: blob }),
       replaceBridge: (nextBridge) => {
+        markerReplay.cancel();
+        replayLoadDialog.close();
         view.setBridge(nextBridge);
         bridge = nextBridge;
+        liveClock.holdForRecording(nextBridge);
+        // A menu opened over a replay didn't own the live clock. Loading
+        // exits replay but leaves that menu up until the user resumes.
+        if (hudController.isGameMenuOpen()) liveClock.menu.pause();
       },
     });
-    hudRoot!.dispatchEvent(new Event(WORLD_LOADED_EVENT)); // the audio forgets the old world (v0.3.229)
-    // Chain off any in-flight rebuild OR the live stack — whichever is
-    // most recent. handleLoadGame only runs after the initial stack lands,
-    // so `stack` is always defined here in practice; the explicit check
-    // satisfies TS narrowing now that `stack` is `AnnotationStack | undefined`.
-    const priorPromise = _pendingRebuild ?? (stack ? Promise.resolve(stack) : undefined);
-    stack = await chainRebuild(priorPromise);
+    try {
+      hudController.toastHandle.clear();
+      hudRoot!.dispatchEvent(new Event(WORLD_LOADED_EVENT));
+      // The new world must not spend a pending order while the old recording
+      // flushes, even if the user dismisses the menu during that await.
+      stack = await chainRebuild(_pendingRebuild ?? undefined);
+    } finally {
+      liveClock.recordingReady(next);
+    }
+  }
+
+  function openReplayLoadDialog() {
+    if (liveClock.isLoading()) return;
+    markerReplay.cancel();
+    void replayLoadDialog.open();
   }
 
   try {
@@ -348,37 +330,33 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     humanTributeFeeRate: () => bridge.humanTributeFeeRate(),
     beginBuildingPlacement: (buildingType) => bridge.beginBuildingPlacement(buildingType),
     consumeCommandRejection: () => bridge.consumeCommandRejection(),
-    getDebugSnapshot: () => bridge.getDebugSnapshot(),
+    getDebugSnapshot: (focus) => bridge.getDebugSnapshot(focus),
+    getDebugPerformance: () => ({
+      timing: view.getFrameTiming(),
+      renderer: view.getWorldRendererState(),
+      replay: replayController.mode === 'replay'
+        ? { playing: replayController.isPlaying(), fogOwner: replayController.fogOwner } : null,
+    }),
     saveGame: () => bridge.saveGame(),
     loadGame: handleLoadGame,
     isReplayMode: () => replayController.mode === 'replay',
     subscribeReplayModeChange: (listener) => replayController.onModeChange(() => listener()),
-    // Slice 5 (v0.1.12): unified replay-load entry point. The dialog is
-    // initialized AFTER createHudController returns; this closure is
-    // only invoked from a user click on the "Replay…" button, so the
-    // `replayLoadDialog` binding is always defined by the time we read
-    // it. (Same TDZ-safe pattern documented for slice 4's file-import
-    // closure — moved here.)
-    // eslint-disable-next-line @typescript-eslint/no-use-before-define -- pre-existing; see defect register 2026-08-31
-    openReplayLoadDialog: () => { void replayLoadDialog.open(); },
+    openReplayLoadDialog,
     // v0.1.95: game-menu wiring. Pause the sim while the menu overlays it; Restart
     // reloads the same scenario. Quit drops the URL params — and a bare URL is
     // exactly what shouldShowSetupScreen accepts, so since v0.3.79 Quit lands
     // on the match setup screen (setupScreen.test.ts pins the composition).
-    setPaused: (paused: boolean) => { if (paused) { pauseControl.pause(); } else { pauseControl.resume(); } },
-    isPaused: () => pauseControl.isPaused(),
+    setPaused: (paused: boolean) => paused ? liveClock.menu.pause() : liveClock.menu.resume(),
+    isPaused: liveClock.menu.isPaused,
+    isPlayerPaused: () => isLive() && liveClock.player.isPaused(),
     onRestart: () => { window.location.reload(); },
     onQuit: () => { window.location.href = window.location.origin + window.location.pathname; },
-    // Art style is a display preference, not world state: it never enters a
-    // save, and switching it re-resolves the frame rather than the world.
-    cycleArtStyle: () => cycleArtStyle(view),
-    artStyleLabel: () => artStyleLabel(view),
   });
   cleanupCallbacks.push(() => hudController.destroy());
   const timelinePanel = createTimelinePanel({ controller: replayController });
   timelinePanel.mount(hudRoot);
   cleanupCallbacks.push(() => timelinePanel.dispose());
-  const replayLoadDialog = createReplayLoadDialog({
+  replayLoadDialog = createReplayLoadDialog({
     host: hudRoot,
     replayController,
     recording: {
@@ -409,7 +387,10 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     { key: 'm', alt: true },
     gateAnnotationHotkeyOnReplayMode(replayController, () => stack?.annotationController.onHotkey()),
   );
-  hotkeyRegistry.register({ key: 'l', alt: true }, () => stack?.markerListPanel.toggleVisibility());
+  hotkeyRegistry.register({ key: 'l', alt: true }, () => {
+    if (hudController.isGameMenuOpen() || replayLoadDialog.isOpen() || stack?.form.isOpen()) return;
+    stack?.markerListPanel.toggleVisibility();
+  });
   // DE's command-card keys, and A, P and G's ground orders where a card has none yet (work 142).
   cleanupCallbacks.push(registerCommandCardHotkeys({ hotkeyRegistry, view, bridgeRef, hudRoot, syncSelectionPanel: () => hudController.refreshSelectionPanel() }));
   const selectNextIdleVillagerAndCenter = registerSelectionRecallHotkeys(hotkeyRegistry, bridgeRef, view);
@@ -432,9 +413,12 @@ export async function createApp(): Promise<AoeVoxelGameView> {
   cleanupCallbacks.push(() => idleBell.dispose());
   const showSpeed = (): void => showGameSpeed(hudRoot, view.getSimulationSpeed(), replayController.mode === 'replay');
   showSpeed();
-  cleanupCallbacks.push(replayController.onModeChange(showSpeed));
+  cleanupCallbacks.push(replayController.onModeChange(() => {
+    hudController.toastHandle.clear();
+    showSpeed();
+  }));
   registerDePlayHotkeys({
-    hotkeyRegistry, view, pauseControl, replayController, bridgeRef,
+    hotkeyRegistry, view, pauseControl: liveClock.player, replayController, bridgeRef,
     getLastHomeAttackPosition: () => gameAudio.getLastHomeAttackPosition(),
     onSpeedChange: showSpeed,
   });
@@ -452,10 +436,12 @@ export async function createApp(): Promise<AoeVoxelGameView> {
   cleanupCallbacks.push(() => replayHotkeys.dispose());
 
   const disposeBrowserTestApi = installBrowserTestApi(window, () => bridge, view, {
+    testPauses: liveClock.testPauses,
+    isPaused: () => replayController.mode === 'replay' ? !replayController.isPlaying() : liveClock.isPaused(),
     replay: {
       getReplayMode: () => replayController.mode,
       getReplayCurrentTick: () => replayController.currentTick,
-      openReplayLoadDialog: () => { void replayLoadDialog.open(); },
+      openReplayLoadDialog,
       // Deferred follow-up (v0.1.15): rolls a save+load round-trip so
       // the live recorder closes its current session (becoming a prior
       // session in IDB) and starts a fresh one. After this resolves,

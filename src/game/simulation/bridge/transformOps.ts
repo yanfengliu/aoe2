@@ -67,6 +67,7 @@ export interface TransformOps {
     activeWorld?: CivWorld,
     stepUnits?: number,
     laneAxis?: import('./movementTrafficOps').MovementLaneAxis,
+    preparedTransform?: UnitTransformComponent,
   ): Position | null;
   isUnitAtTarget(id: number, target: Position, activeWorld?: CivWorld): boolean;
   /** See worldOccupancy.notePassabilityChange. */ notePassabilityChange(): void;
@@ -295,8 +296,9 @@ export function createTransformOps(deps: TransformOpsDeps): TransformOps {
     activeWorld: CivWorld = world,
     stepUnits?: number,
     laneAxis?: import('./movementTrafficOps').MovementLaneAxis,
+    preparedTransform?: UnitTransformComponent,
   ): Position | null {
-    const transform = getUnitTransform(id, activeWorld);
+    const transform = preparedTransform ?? getUnitTransform(id, activeWorld);
     if (!transform) return null;
 
     // Movement-speed model (spec §12.5, clock retuned §12.4.2 v0.3.160): an

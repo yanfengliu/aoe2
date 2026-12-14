@@ -1,33 +1,14 @@
-// Fog of war on the world canvas: nothing about an unexplored cell may reach
-// the picture, in any art style.
-//
-// The defect (register, 2026-09-23): unexplored ground was drawn at 12% of its
-// colour, so raising a screen's contrast showed every lake and forest on the
-// map. Definitive Edition draws unexplored ground black. A second path leaked
-// the same thing one cell deep: the terrain colour pipeline blends each cell
-// toward neighbours of a DIFFERENT kind (seams, wet sand, the shallow-water
-// band), and it read the true kind of an unexplored neighbour, so the rim of
-// the explored area outlined what lay past it.
-//
-// The class this gates is "the drawn world depends on the content of an
-// unexplored cell", so the main case is NON-INTERFERENCE: change any one
-// unexplored cell to every other terrain kind and the whole render snapshot
-// (chunks, palette, batches) must come out identical. That catches the dim
-// ground, the rim blend, and any future path (a decor part, a shore stroke)
-// that reads unexplored terrain, without naming any of them.
-//
-// Bound: one 8x8 map with one fog frame, terrain only. Entities in unexplored
-// cells are the bridge's to withhold (it never projects them), so they are not
-// exercised here; the browser suite's art-style spec checks the drawn pixels.
+// A tiny brightness difference in black fog, or a colour blended across a
+// hidden edge, reveals the map. Vary every unknown tile one at a time.
+// Compare both texture channels and the submitted world, including detail.
+// The unexplored-ground browser test also reads back the rendered pixels.
 import { describe, expect, it } from 'vitest';
-import type { PaletteResourceV1, RenderSnapshotV1 } from 'voxel/core';
 
 import { TERRAIN_TINTS } from '../../src/game/simulation/terrainTints';
 import type { ProjectedEntityView, TerrainKind } from '../../src/game/simulation/types';
-import { ART_STYLES } from '../../src/rendering/artStyles';
+import { packDeGround } from '../../src/rendering/voxel/aoeDeGroundData';
 import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
 import type { AoeVoxelOverlayInput } from '../../src/rendering/voxel/aoeVoxelOverlayParts';
-import { AOE_TERRAIN_CHUNK_SIZE } from '../../src/rendering/voxel/aoeVoxelTerrain';
 
 const SIZE = 8;
 const KINDS: readonly TerrainKind[] = ['grass', 'forest', 'water', 'hill'];
@@ -109,39 +90,20 @@ const OVERLAYS: AoeVoxelOverlayInput = {
 
 // A second frame where VISIBLE ground touches unexplored ground, as it does at
 // the edge of first sight: every cell of the 5x5 block is visible and there is
-// no explored ring between it and the dark. Detail parts (grass tufts, shore
-// surf) are built only for visible cells, so this is the frame in which a
+// no explored ring between it and the dark. Detail parts (grass tufts and
+// pebbles) are built only for visible cells, so this is the frame in which a
 // detail part that read an unexplored neighbour would show.
 const EDGE_OVERLAYS: AoeVoxelOverlayInput = {
   ...OVERLAYS,
   frame: { ...OVERLAYS.frame!, visibleCells: [...EXPLORED] },
 };
 
-function snapshotFor(
-  exploredGround: number,
-  entities: readonly ProjectedEntityView[],
-  overlays: AoeVoxelOverlayInput = OVERLAYS,
-): RenderSnapshotV1 {
-  const adapter = new AoeVoxelAdapter();
-  adapter.setExploredGround(exploredGround);
-  return adapter.createSnapshot(entities, 1_000, overlays);
-}
-
-// The colour the ground voxel of cell (x, y) is drawn with.
-function groundColour(snapshot: RenderSnapshotV1, x: number, y: number) {
-  const chunkX = Math.floor(x / AOE_TERRAIN_CHUNK_SIZE);
-  const chunkZ = Math.floor(y / AOE_TERRAIN_CHUNK_SIZE);
-  const chunk = snapshot.chunks.find((candidate) => (
-    candidate.origin.x === chunkX * AOE_TERRAIN_CHUNK_SIZE
-    && candidate.origin.z === chunkZ * AOE_TERRAIN_CHUNK_SIZE
-  ))!;
-  const localX = x - chunk.origin.x;
-  const localZ = y - chunk.origin.z;
-  const index = (chunk.voxels as Uint16Array)[localX + chunk.size.x * localZ]!;
-  const palette = snapshot.resources.find(
-    (resource): resource is PaletteResourceV1 => resource.kind === 'palette',
-  )!;
-  return palette.entries[index]!.color;
+function snapshotFor(entities: readonly ProjectedEntityView[], overlays: AoeVoxelOverlayInput = OVERLAYS) {
+  const adapter = new AoeVoxelAdapter({ models: true });
+  return {
+    ground: packDeGround(entities, overlays.frame, 0.6),
+    snapshot: adapter.createSnapshot(entities, 1_000, overlays),
+  };
 }
 
 describe('fog of war on the world canvas', () => {
@@ -172,7 +134,7 @@ describe('fog of war on the world canvas', () => {
     expect(rimKinds.size, [...rimKinds].join(' ')).toBeGreaterThanOrEqual(9);
     expect(wetSand).toBeGreaterThan(0);
     // In the edge frame, visible water borders unexplored land: that is where
-    // surf would grow if the detail parts read unexplored neighbours.
+    // surf would grow if the chart read unexplored neighbours.
     let visibleWaterByUnexploredLand = 0;
     for (const index of EXPLORED) {
       const x = index % SIZE;
@@ -191,56 +153,45 @@ describe('fog of war on the world canvas', () => {
     expect(UNEXPLORED.length).toBe(SIZE * SIZE - 25);
   });
 
-  for (const style of ART_STYLES) {
-    describe(`in the ${style.id} style`, () => {
-      it('draws every unexplored cell exactly black', () => {
-        const snapshot = snapshotFor(style.exploredGround, map());
-        for (const { x, y } of UNEXPLORED) {
-          expect(groundColour(snapshot, x, y), `cell ${String(x)},${String(y)}`)
-            .toEqual({ r: 0, g: 0, b: 0, a: 255 });
-        }
-      });
+  it('leaves unknown cells empty and black in the ground textures', () => {
+    const { ground } = snapshotFor(map());
+    // Red carries a constant dim level for the edge filter. The known,
+    // dirt and water masks must all be zero, as must the terrain kind.
+    for (const { x, y } of UNEXPLORED) {
+      const offset = 4 * cellIndex(x, y);
+      expect(ground.cells[offset]).toBe(0);
+      expect(ground.fields.slice(offset, offset + 4)).toEqual(new Uint8Array([153, 0, 0, 0]));
+    }
+  });
 
-      const frames = [
-        ['behind an explored ring', OVERLAYS],
-        ['beside visible ground', EDGE_OVERLAYS],
-      ] as const;
-      for (const [frameName, overlays] of frames) {
-        it(`draws the same world whatever an unexplored cell holds, ${frameName}`, () => {
-          const baseline = snapshotFor(style.exploredGround, map(), overlays);
-          const leaks: string[] = [];
-          for (const { x, y } of UNEXPLORED) {
-            for (const kind of KINDS) {
-              if (kind === kindAt(x, y)) continue;
-              const changed = snapshotFor(style.exploredGround, map({ x, y, kind }), overlays);
-              try {
-                expect(changed).toEqual(baseline);
-              } catch {
-                leaks.push(`${String(x)},${String(y)} ${kindAt(x, y)}->${kind}`);
-              }
-            }
+  const frames = [
+    ['behind an explored ring', OVERLAYS],
+    ['beside visible ground', EDGE_OVERLAYS],
+  ] as const;
+  for (const [frameName, overlays] of frames) {
+    it(`draws the same world whatever an unexplored cell holds, ${frameName}`, () => {
+      const baseline = snapshotFor(map(), overlays);
+      const leaks: string[] = [];
+      for (const { x, y } of UNEXPLORED) {
+        for (const kind of KINDS) {
+          if (kind === kindAt(x, y)) continue;
+          const changed = snapshotFor(map({ x, y, kind }), overlays);
+          try {
+            expect(changed).toEqual(baseline);
+          } catch {
+            leaks.push(`${String(x)},${String(y)} ${kindAt(x, y)}->${kind}`);
           }
-          expect(leaks, 'unexplored cells whose content changed the snapshot').toEqual([]);
-        });
-      }
-
-      it('still draws explored and visible ground in colour', () => {
-        const snapshot = snapshotFor(style.exploredGround, map());
-        for (const index of EXPLORED) {
-          const colour = groundColour(snapshot, index % SIZE, Math.floor(index / SIZE));
-          expect(Math.max(colour.r, colour.g, colour.b), `cell ${String(index)}`).toBeGreaterThan(8);
         }
-      });
+      }
+      expect(leaks, 'unexplored cells whose content changed the snapshot').toEqual([]);
     });
   }
 
-  it('dims explored ground by the style\'s own level', () => {
-    // Cell (1, 1) is explored and not visible, and every known neighbour it
-    // blends with is too, so its colour scales with the level: the ratio
-    // between two levels is the ratio of levels, within per-channel rounding.
-    const luma = (c: { r: number; g: number; b: number }) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-    const dim = luma(groundColour(snapshotFor(0.32, map()), 1, 1));
-    const bright = luma(groundColour(snapshotFor(0.5, map()), 1, 1));
-    expect(Math.abs(bright / dim / (0.5 / 0.32) - 1)).toBeLessThan(0.06);
+  it('keeps terrain kind and the correct brightness on every known tile', () => {
+    const { ground } = snapshotFor(map());
+    for (const id of EXPLORED) {
+      expect(ground.cells[id * 4]).toBeGreaterThan(0);
+      expect(ground.fields[id * 4]).toBe(VISIBLE.has(id) ? 255 : Math.round(.6 * 255));
+    }
   });
 });

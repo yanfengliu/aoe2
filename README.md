@@ -1,6 +1,6 @@
 # aoe2
 
-An AoE2-style RTS prototype built on `civ-engine`.
+A single-player, real-time strategy game built on `civ-engine`.
 
 ## Requirements
 
@@ -10,12 +10,12 @@ An AoE2-style RTS prototype built on `civ-engine`.
 
 ## Setup
 
-From the repo root:
+Run these commands in the game folder. Windows PowerShell users can substitute `npm.cmd` for `npm`.
 
-1. Install and build the reusable renderer package at the pinned revision: `npm.cmd --prefix ../voxel ci`
-2. Install this project's dependencies: `npm.cmd ci --ignore-scripts` (voxel was built above; this avoids rerunning its prepare hook)
-3. Install the Playwright Chromium runtime (one-time, used by browser gameplay tests): `npm.cmd run test:browser:install`
-4. Start the dev server: `npm.cmd run dev`
+1. Install and build the reusable renderer package at the pinned revision: `npm --prefix ../voxel ci`
+2. Install this project's dependencies: `npm ci --ignore-scripts` (voxel was built above; this avoids rerunning its prepare hook)
+3. Install the Playwright Chromium runtime (one-time, used by browser gameplay tests): `npm run test:browser:install`
+4. Start the dev server: `npm run dev`
 
 Then open the local Vite URL printed in the terminal. By default this is `http://127.0.0.1:5173`.
 
@@ -23,13 +23,34 @@ The development, test, typecheck, lint, and build commands verify the installed 
 
 Engine upgrades update the exact commit-named release URL and verified SHA512 in the pin and npm lock together, followed by clean installation, both audits and the full verify gate. The guard checks the manifest, lock, physical package location and both compiled runtime versions; npm checks archive bytes against the lock integrity. GitHub release administrators can remove retained archives, and the rolling download is not an upgrade input.
 
-## Renderer
+## Playing a skirmish
 
-AoE2 has one graphics path: an antialiased, daylight-lit Three.js voxel world backed by the reusable sibling `voxel` package. No renderer URL flag is required, and legacy `?renderer=...` values are ignored rather than selecting a fallback. The application creates one interactive WebGL canvas; terrain, fog shading, units, buildings, resources, selection rings, placement feedback, health cues, hit sparks, and death debris all come from voxel snapshots. The minimap and HUD remain DOM/Canvas UI rather than a second world renderer.
+Choose a landscape in **Skirmish**, then your civilization, opponents and match rules. The nine maps support two to eight players. **Two sides** puts players on opposing teams. To go straight to the default opening, visit [the standard map](http://127.0.0.1:5173/?seed=aoe2-prototype) on the running dev server.
 
-The original procedural art uses role-specific building masses with concrete-type facade and equipment details, varied resources, sun-cast ground shadows, material palettes, and terrain-specific surface grammar: grass flecks and tufts, forest litter and logs, hill strata and rocks, plus water with moving wave crests, shoreline foam, and low-roughness sky-and-sun reflection cues. All 34 unit types select an exhaustive armor, headgear, shield, mount, weapon, and signature-detail profile through seven shared body families; matching attack rigs chop, slash, cleave, thrust, draw, cast, recoil, or release the concrete equipment that is shown. Unit and moving-wildlife roots interpolate from the exact preceding simulation tick, including when one browser frame spans multiple ticks. Grounded feet, paired limbs, cavalry legs, and siege wheels advance by displayed travel distance so cadence follows visible speed. Travel direction eases through path corners, the complete actor body turns through the shortest arc to face that direction, feet flex in the travel plane, and simulation pause freezes gait, water, identity-phased breathing, secondary motion, and attack geometry on one monotonic display-progress clock. A perspective-eligible successful unit hit produces an immediate target-facing rigid-part strike and smooth recovery; simultaneous attackers animate independently, while units still approaching retain locomotion. Simulation state, saves, replays, commands, damage, reloads, roots, terrain occupancy, and hit rules remain authoritative outside the renderer.
+Natural combines textured terrain, daylight and animated low-poly models on one WebGL canvas. The HUD and minimap stay in screen space. The top strip shows current resources and worker counts. Select a unit or building to open its commands. The map remains clickable in the gaps between panels. Matching refusals share a repeat count. Each attack warning has its own timer.
 
-The current adapter still presents terrain on an elevation-zero plane even though the projected contract carries elevation. Clicks on raised or moving units, resources, walls, and roofs use an AoE-owned silhouette proxy generated from the same presented voxel recipes, so visible entity geometry remains interactive without importing Three.js into input code. Input pauses during WebGL context loss or an accepted/presented revision mismatch rather than targeting stale pixels. True raised terrain, cliffs, and a generic engine-level presented-state ray query remain future voxel work; none is backed by a hidden 2-D renderer.
+## Renderer and artwork
+
+The game draws a 3d-maker model library inside the existing Three.js voxel renderer. Regional town centers, castles and monuments identify different building traditions. Workers change tools by task, riders move with their mounts and ships have distinct silhouettes. The selection panel uses portraits rendered from the same models. Player colors, moving poses, roof fires and occlusion cues derive from the current player's view.
+
+The camera is isometric. Elevation still renders on a level plane. Clicks use the posed triangles of the last presented models and the matching shapes for procedural objects. Input waits during WebGL recovery or a pending revision. Supported graphics cards cast sunlight shadows from the moving models. Software rendering uses projected shadows. The renderer ignores old `?renderer=` options.
+
+The game ships the baked meshes and illustrations. Normal installation, testing and play need no 3d-maker checkout or model download. [Art credits](public/world-art.txt) list free Polyfork works under CC BY 4.0, source pages, modifications, motion credits and the Form Foundry license. The same file opens from **Art credits** on the setup screen. Keep it with builds and redistributed art.
+
+### Optional art rebuild
+
+To change the models, prepare [3d-maker](https://github.com/yanfengliu/3d-maker) in the sibling folder `../3d-maker`. The tested revision is `ac9763e679cd6d2bcde9b973961ce1c333930a44`. From this game folder run the following commands after setup.
+
+```sh
+npm --prefix ../3d-maker ci
+npm --prefix ../3d-maker run build
+npm --prefix ../3d-maker run dataset
+npm run art:refresh
+```
+
+The sibling build and dataset commands create `dist/studio-sdk.js` and `dataset/polyfork/free-assets.json`. The first bake needs curl and network access for uncached free GLBs. It checks their SHA-256 digests against [the input pins](scripts/foundry/sources.json) before caching or parsing. A stale source fails the bake. Verify its origin before changing any pin.
+
+The refresh command runs both steps. `npm run art:build` writes the mesh packs and credits. `npm run art:previews` then renders all setup illustrations, portrait sheets and player colors in Playwright Chromium. To verify them without writing files, run `npm run art:previews -- --check` on the same graphics backend. Different GPUs can produce different pixels. Run `npm run build` after changing the generated resources.
 
 ## Controls
 
@@ -39,12 +60,13 @@ Selection:
 - Repeated left click at the same visible overlap cycles the distinct unit, building, and resource groups currently under the pointer
 - Double click a friendly unit to select all visible friendly units of the same type on screen
 - Left click and drag to box-select friendly units
+- In a group, click a portrait to select just that unit. Ctrl+click removes it. Shift+click keeps that type. Ctrl+Shift+click removes that type.
 
 Orders:
 
 - Right click to issue a context-sensitive order to the current selection
 - Villagers right-click resources to gather; `Alt`+right-click an owned Town Center, Watch Tower, or Castle to garrison, while ordinary right-click moves to the clicked ground position
-- Villager build cards show each structure's cost and live Ready/Short status; choose a card, then choose a clear map tile
+- Hover or focus a building to see its purpose, price and availability. Choose a card, then a clear map tile.
 - DE's default command keys: with a villager selected, `Q` opens the Economic buildings and `W` the Military ones, and the next key builds (`Q` `Q` a House, `W` `Q` a Barracks); with the Town Center selected, `Q` trains a Villager, `A` researches Loom and `B` rings the Town Bell; with soldiers selected, `R` arms attack-move, `Q` patrol and `T` attack-ground (siege that throws stones), `A` `S` `D` `F` set the stance and `Z` `X` `C` `V` the formation; a Fishing Ship builds a Fish Trap on `Q`
 - Military units right-click enemy units and buildings to attack
 
@@ -58,17 +80,24 @@ Camera:
 Annotations:
 
 - `Alt+M` opens the annotation form for the current selection or tick
-- `Alt+L` toggles the marker list for the current and prior recorded sessions
+- `Alt+L` opens the marker list. Choose a prior session and **Export** to keep a local replay file.
+
+## Saves and diagnostics
+
+- **F3** pauses live play. Orders accepted while paused are saved in order and submitted on the next live tick, before computer orders. The game checks them again then. An order can fail if its unit has disappeared or conditions changed.
+- Version 0.4 writes schema 3 saves. It opens schema 1 and 2 saves with an empty human order queue. Keep your old file if you need to play on an earlier build. Older readers cannot read schema 3.
+- **F2** cycles the debug overlay. Performance mode shows frames per second and the 95th percentile of the last 120 frame intervals, rendering counts and commands waiting for a tick.
+- For a reproducible issue, note the map, game speed and tick. Save the match or export the recording. `window.render_game_to_text()` returns a JSON summary of the current view. `window.advanceTime(ms)` reports how many ticks ran or why stepping was refused. A replay has its own clock.
 
 ## Test fixtures
 
-The dev server accepts a `?seed=<name>` URL parameter to load deterministic test scenarios. See the devlog under `docs/devlog/` for the current list of seeds.
+A URL parameter such as `?seed=aoe2-prototype` starts the deterministic opening. Try `?seed=unit-showcase-fixture` to inspect the roster. See the [scenario registry](src/game/simulation/prototypeScenario/scenarioRegistry.ts) and [fixture sources](src/game/simulation/fixtures).
 
 Add `?civ=<name>` to choose your (the human player's) civilization — e.g. `?civ=Goths` for cheaper infantry, `?civ=Britons` for faster shepherds. The name is case-insensitive and matched against the 30 AoE2 civilizations; an unknown name falls back to the default (Britons).
 
 ## Watching replays (including LLM playtest campaigns)
 
-Every recorded session — including the bundles exported by `npm run playtest:llm` campaign runs — can be replayed bit-exact in the app:
+Use the in-game timeline for the live session, a stored session or an imported recording.
 
 1. Find the session bundle. Campaign runs write it next to their `--out` prefix as `<out>.json` (e.g. `output/campaign-2/envelope.json.json`); the small `<out>.envelope.json` sibling is run stats, and `<out>.llm-trace.jsonl` holds the agent's per-decision reasoning — worth reading alongside the replay, since each line carries the tick range it played out in.
 2. Start the app (`npm run dev`), open the **☰ game menu** (or press Esc), and choose **Watch a Replay…**.
@@ -76,7 +105,18 @@ Every recorded session — including the bundles exported by `npm run playtest:l
 4. Drive playback with the bottom timeline panel (scrub bar) or hotkeys: `Space` play/pause, `←`/`→` step one tick, `Home`/`End` jump to start/end, `Alt+T` toggle the timeline panel, `Esc` exit replay.
 5. To spectate a specific player, cycle the fog-of-war perspective with the timeline panel's **Fog: P\<n\>** button (or `Alt+F`). LLM-playtest agents play as player 1 (the human slot, so player 2's in-game AI is a real opponent), so `Fog: P1` — the default — already shows the agent's base and army. The toggle changes only the rendered fog — the HUD's resource panels stay on player 1, and replays default back to player 1's view on entry.
 
-Caveat: bundle replay is same-engine-major tooling (civ-engine policy) — bundles recorded under engine 0.x (e.g. the 2026-06-11 campaign-2 bundle) replay only with 0.x tooling; bundles recorded from engine 1.0 onward replay in the current app.
+A replay can exceed the browser's single-string limit. The exporter and **From file** handle large recordings in parts. Playback still needs enough memory for the decoded match. The [renderer and recording notes](docs/design/world-presentation.md) explain the limits and how to compare builds.
+
+Recordings depend on the engine and game rules used to make them. Older matches can play out differently after an update. Keep the original bundle. Use its matching build to reproduce a historical result when possible.
+
+```sh
+npm run replay:inspect -- recording.json --verify
+npm run replay:inspect -- recording.json --ticks 0,500,900 --detail 900 1
+```
+
+The first command checks replay consistency over the available interval, including missing rows and rejected submissions. It exits with an error on divergence or incomplete evidence. A successful check covers the evidence in that file. The second shows economy snapshots and details for player 1 at tick 900. The inspector can see all players regardless of fog.
+
+For a timed playtest, pass the original score limit from the run configuration, for example `npm run replay:inspect -- recording.json --verify --game-length 20000`. The value is the absolute tick in the match. A recording can stop early or begin after a save. Its duration does not tell you the limit. The inspector checks for timer registration and requires this value for custom timers. For the three fixed scenarios, change the suggested limit if the original playtest overrode it. Recordings without an active timer stay untimed, even on those maps. A pass only establishes consistency through the recorded interval. In **Watch a Replay… → From file**, enter the same limit when asked. Only the selected recording uses this value. The browser cannot recover a custom timer from a save.
 
 ## See also
 

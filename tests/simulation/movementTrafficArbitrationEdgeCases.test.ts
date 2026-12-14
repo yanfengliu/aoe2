@@ -128,6 +128,62 @@ describe('movement traffic arbitration edge cases', () => {
     expect(resolver(world, accessor)(callerId, { x: 2, y: 2 }).kind).toBe('wait');
   });
 
+  it('sees a late attempt in an open cell after a different lane was checked', () => {
+    const world = createTrafficWorld();
+    const rear = addUnit(world, { x: 1, y: 2 });
+    const front = addUnit(world, { x: 2, y: 2 });
+    const outsider = addUnit(world, { x: 2, y: 2 }, 2);
+    const accessor = new BridgeStateAccessor(() => world);
+    accessor.mutate(unitCommandsCodec, commands => {
+      commands.set(rear, { type: 'move', target: { x: 6, y: 2 } });
+      commands.set(outsider, { type: 'move', target: { x: 5, y: 2 } });
+    });
+    // The rear unit is in a choke. The next two cells each have an open
+    // flank. Standing idle and moving for another owner both leave room.
+    const resolve = resolver(world, accessor, new Set(['2,1', '3,1', '2,2', '3,2']));
+    const enter = () => resolve(rear, { x: 2, y: 2 }).kind;
+    expect(enter()).toBe('proceed');
+    expect(resolve(front, { x: 3, y: 2 })).toEqual({ kind: 'proceed' });
+    expect(enter()).toBe('wait');
+    world.step();
+    // The previous attempt alone cannot block the lane on another tick.
+    world.runMaintenance(() => expect(enter()).toBe('proceed'));
+  });
+
+  it('keeps the same occupants until the next tick even if one moves before arbitration', () => {
+    const world = createTrafficWorld();
+    const rear = addUnit(world, { x: 1, y: 2 });
+    const front = addUnit(world, { x: 2, y: 2 });
+    const third = addUnit(world, { x: 3, y: 2 });
+    const accessor = new BridgeStateAccessor(() => world);
+    accessor.mutate(unitCommandsCodec, commands => {
+      for (const id of [rear, front, third]) commands.set(id, { type: 'move', target: { x: 6, y: 2 } });
+    });
+    const resolve = resolver(world, accessor);
+    expect(resolve(third, { x: 4, y: 2 }).kind).toBe('proceed');
+    world.setPosition(front, { x: 5, y: 2 });
+    expect(resolve(rear, { x: 2, y: 2 }).kind).toBe('wait');
+    world.step();
+    world.runMaintenance(() => expect(resolve(rear, { x: 2, y: 2 }).kind).toBe('proceed'));
+  });
+
+  it('includes every active branch of a jam and excludes only the parked units', () => {
+    const world = createTrafficWorld();
+    const a = addUnit(world, { x: 2, y: 2 });
+    const b = addUnit(world, { x: 3, y: 2 });
+    const bystander = addUnit(world, { x: 3, y: 2 });
+    const accessor = new BridgeStateAccessor(() => world);
+    const resolve = resolver(world, accessor);
+    // Two opposing attempts close the cycle. A late third attempt changes
+    // its closure even though its heading and its cell were idle at first.
+    expect(resolve(b, { x: 2, y: 2 }).kind).toBe('proceed');
+    expect(resolve(a, { x: 3, y: 2 }).kind).toBe('proceed');
+    resolve(bystander, { x: 4, y: 2 });
+    expect(resolve(a, { x: 3, y: 2 }).kind).toBe('wait');
+    resolve(bystander, { x: 2, y: 2 });
+    expect(resolve(a, { x: 3, y: 2 }).kind).toBe('proceed');
+  });
+
   it('keeps co-located origin reservations independent between owners', () => {
     const world = createTrafficWorld();
     const playerOneId = addUnit(world, { x: 1, y: 2 }, 1);

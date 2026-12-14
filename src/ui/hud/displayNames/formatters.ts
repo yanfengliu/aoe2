@@ -340,17 +340,7 @@ export function formatAgeName(age: AgeType): string {
   }
 }
 
-export function formatMatchTime(tick: number, ticksPerSecond: number): string {
-  if (ticksPerSecond <= 0) {
-    return '00:00';
-  }
-
-  const totalSeconds = Math.max(0, Math.floor(tick / ticksPerSecond));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-}
+export { formatMatchTime } from '../../../game/simulation/matchTime';
 
 export function formatCountdownTicks(ticks: number, ticksPerSecond: number): string {
   if (ticksPerSecond <= 0) {

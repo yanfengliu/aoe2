@@ -33,6 +33,57 @@ const hover = (element: Element | null): void => {
 };
 
 describe('a tooltip on a control the panel redraws', () => {
+  it('does not recall an offscreen keyboard hint after wheeling to another recipient', () => {
+    const { root, panel, tooltip, handle } = scene(
+      '<button data-tooltip="Send to Player 2">P2</button><button data-tooltip="Send to Player 8">P8</button>',
+    );
+    const [first, last] = Array.from(panel.querySelectorAll('button'));
+    const original = document.elementFromPoint;
+    try {
+      document.elementFromPoint = () => first;
+      first.focus();
+      expect(tooltip.textContent).toBe('Send to Player 2');
+      document.elementFromPoint = () => last;
+      panel.dispatchEvent(new Event('scroll'));
+      expect(document.activeElement).toBe(first);
+      expect(tooltip.dataset.hudTooltipActive).toBe('false');
+      expect(first.getAttribute('aria-describedby')).toBeNull();
+      hover(last);
+      expect(tooltip.textContent).toBe('Send to Player 8');
+      last.dispatchEvent(new MouseEvent('pointerout', { bubbles: true, relatedTarget: root }));
+      expect(tooltip.dataset.hudTooltipActive).toBe('false');
+      last.focus();
+      expect(tooltip.textContent).toBe('Send to Player 8');
+    } finally {
+      document.elementFromPoint = original;
+      handle.destroy();
+      root.remove();
+    }
+  });
+
+  it('tracks the button now under a stationary pointer after a scroll', () => {
+    const { root, panel, tooltip, handle } = scene(
+      '<button data-tooltip="First">P2</button><button data-tooltip="Last"><span>P8</span></button>',
+    );
+    const original = document.elementFromPoint;
+    try {
+      panel.querySelector('button')!.dispatchEvent(new MouseEvent('pointerover', {
+        bubbles: true, clientX: 44, clientY: 25,
+      }));
+      expect(tooltip.textContent).toBe('First');
+      document.elementFromPoint = (x, y) => x === 44 && y === 25 ? panel.querySelector('span') : null;
+      panel.dispatchEvent(new Event('scroll'));
+      expect(tooltip.textContent).toBe('Last');
+      document.elementFromPoint = () => null;
+      panel.dispatchEvent(new Event('scroll'));
+      expect(tooltip.dataset.hudTooltipActive).toBe('false');
+    } finally {
+      document.elementFromPoint = original;
+      handle.destroy();
+      root.remove();
+    }
+  });
+
   it('stays on a command button drawn again with the same command', async () => {
     const button = '<button data-command="train-villager" data-tooltip="Queue a Villager.">Train Villager</button>';
     const { panel, tooltip, handle } = scene(button);

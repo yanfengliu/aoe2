@@ -1,24 +1,18 @@
+import { FrameTimings } from './frameTimings';
 import { ArmedGroundOrder } from './armedGroundOrder';
 import { replacePresentedBridge } from './replacePresentedBridge';
 import { isCameraKey, isEditableTarget, placementGhostCell } from './voxelGameViewHelpers';
 import type { EntityRef, Position } from 'civ-engine';
 import type { ThreeCaptureResult } from 'voxel/three';
 
-import {
-  createVoxelCameraController,
-  type VoxelCameraController,
-} from '../input/voxelCameraController';
-import {
-  createVoxelPointerInputController,
-  type VoxelPointerInputController,
-} from '../input/voxelPointerInputController';
-import {
-  createVoxelSelectionController,
-  type VoxelSelectionController,
-} from '../input/voxelSelectionController';
+import { createVoxelCameraController, type VoxelCameraController } from '../input/voxelCameraController';
+import { createVoxelPointerInputController, type VoxelPointerInputController } from '../input/voxelPointerInputController';
+import { createVoxelSelectionController, type VoxelSelectionController } from '../input/voxelSelectionController';
+import { architectureStyleFor } from '../game/simulation/architectureStyles';
+import { HUMAN_PLAYER_ID } from '../game/simulation/prototypeScenario';
 import type { SimulationBridge } from '../game/simulation/createSimulationBridge';
-import { isoToWorld, worldToIso } from '../rendering/isometricProjection';
-import type { ArtStyleId } from '../rendering/artStyles';
+import type { ProjectedEntityView } from '../game/simulation/types';
+import { worldToIso } from '../rendering/isometricProjection';
 import { AoeVoxelWorldRenderer, type AoeVoxelRendererState, type PresentedVoxelPartMatrix } from '../rendering/voxel/AoeVoxelWorldRenderer';
 import {
   createAoeVoxelPresentationCoordinator,
@@ -64,6 +58,7 @@ export class AoeVoxelGameView {
   private readonly destroyListeners = new Set<() => void>();
   private resizeObserver: ResizeObserver | null = null;
   private animationFrameId: number | null = null;
+  private readonly timings = new FrameTimings();
   private lastFrameTimeMs: number | null = null;
   private booted = false;
   private disposed = false;
@@ -104,9 +99,7 @@ export class AoeVoxelGameView {
       isActive: () => this.booted && !this.disposed,
       getBridge: () => this.bridge,
       getDisplayedEntities: () => this.presentation?.displayedEntities() ?? [],
-      getVoxelHitEntities: (isoX, isoY, purpose) => (
-        this.renderer.findPresentedEntitiesAtIsoPoint(isoX, isoY, purpose)
-      ),
+      getVoxelHitEntities: (...args) => this.renderer.findPresentedEntitiesAtIsoPoint(...args),
       getViewIsoBounds: () => this.viewIsoBounds(),
       getDrawnPolygons: (ids) => this.renderer.presentedHitPolygons(ids),
     });
@@ -139,15 +132,11 @@ export class AoeVoxelGameView {
       });
       pointerToDispose = this.pointer;
       this.presentation = createAoeVoxelPresentationCoordinator({
+      needsSnapshot: () => this.renderer.needsSnapshot,
       getBridge: () => this.bridge,
       isActive: () => this.booted && !this.disposed,
       getPlacementPreviewState: () => this.getPlacementPreviewState(),
       getSelectionBoxState: () => this.getSelectionBoxState(),
-      screenToWorldPosition: (screenX, screenY) => {
-        const iso = this.camera.screenToIso(screenX, screenY);
-        const world = isoToWorld(iso.x, iso.y);
-        return { x: world.cellX, z: world.cellY };
-      },
       centerCameraOnWorldPosition: (x, y) => this.camera.centerOnWorldPosition(x, y),
       present: (entities, displayTimeMs, overlays) => this.renderer.present(entities, displayTimeMs, overlays),
       });
@@ -199,6 +188,8 @@ export class AoeVoxelGameView {
       renderer: this.renderer,
       sync: () => this.syncFromBridge(true),
     });
+    const { width, height } = bridge.getMapSize();
+    this.camera.setMapSize(width, height);
     this.pointer.reset();
     this.camera.resetEdgePanState();
     this.selection.clearRecentSelectionClicks();
@@ -215,13 +206,16 @@ export class AoeVoxelGameView {
     return this.camera.getState();
   }
 
-  getWorldRendererState(): AoeVoxelRendererState {
-    return this.renderer.state();
-  }
+  getWorldRendererState(): AoeVoxelRendererState { return this.renderer.state(); }
+  getFrameTiming() { return this.timings.read(); }
 
-  /** Art style: a player setting, not world state (§14.5); the forced sync re-fogs a paused frame. */
-  artStyleId(): ArtStyleId { return this.renderer.artStyleId(); }
-  setArtStyle(id: ArtStyleId): void { this.renderer.setArtStyle(id); this.syncFromBridge(true); }
+  /** One explicit test draw. Leave the real frame clock and input listeners alone. */
+  drawTestFrame(ms: number): void {
+    this.assertActive();
+    this.camera.update(performance.now(), ms);
+    this.syncFromBridge();
+    this.renderer.frame(this.camera.getState(), ms);
+  }
 
   getWorldCanvasRect(): { x: number; y: number; width: number; height: number } {
     this.assertActive();
@@ -337,24 +331,21 @@ export class AoeVoxelGameView {
     );
     if (cell === null) return null;
     const preview = this.bridge.getPlacementPreview(cell.cellX, cell.cellY);
-    return preview ? { ...preview } : null;
+    return preview ? {
+      ...preview, architecture: architectureStyleFor(this.bridge.getPlayerCivilization(HUMAN_PLAYER_ID)),
+    } : null;
   }
 
   getPlacementPreviewVisualState(): PlacementPreviewVisualState | null {
     return this.presentation.getPlacementPreviewVisualState();
   }
 
-  getBuildingVisualStates(): BuildingVisualState[] {
-    return this.presentation.getBuildingVisualStates();
-  }
+  getBuildingVisualStates(): BuildingVisualState[] { return this.presentation.getBuildingVisualStates(); }
 
-  getEntityHealthBarStates(): EntityHealthBarState[] {
-    return this.presentation.getEntityHealthBarStates();
-  }
+  getEntityHealthBarStates(): EntityHealthBarState[] { return this.presentation.getEntityHealthBarStates(); }
 
-  getDisplayedEntities(): DisplayedEntityState[] {
-    return this.presentation.getDisplayedEntities();
-  }
+  getDisplayedEntities(): DisplayedEntityState[] { return this.presentation.getDisplayedEntities(); }
+  getDisplayedProjection(): readonly ProjectedEntityView[] { return this.presentation.displayedEntities(); }
 
   onDestroy(listener: () => void): () => void {
     if (this.disposed) {
@@ -398,6 +389,7 @@ export class AoeVoxelGameView {
       this.camera.update(timeMs, cameraDeltaMs);
       if (!halted) this.syncFromBridge();
       this.renderer.frame(this.camera.getState(), simulationDeltaMs);
+      this.timings.record(elapsedMs);
     } catch (error) {
       // The reschedule below was this callback's LAST statement, so a throw
       // above it ended the loop with nothing said. A second failure stops it.
@@ -422,6 +414,7 @@ export class AoeVoxelGameView {
   };
 
   private readonly handleVisibilityChange = (): void => {
+    this.timings.reset();
     this.lastFrameTimeMs = null;
     this.pressedKeys.clear();
     this.pointer.reset();

@@ -78,26 +78,22 @@ function mergePlayers(left: readonly SavedPlayer[], right: readonly SavedPlayer[
   return merged;
 }
 
-/** Two cell lists, each sorted by cell index as the engine returns them, merged
- *  without repeats. `right` is a cached list, so it is never handed back itself. */
-function mergeSortedCells(left: Position[], right: Position[], width: number): Position[] {
-  if (right.length === 0) return left;
-  if (left.length === 0) return right.slice();
-  const merged: Position[] = [];
+/** Merge row-major cell IDs without duplicates. Neither cached input escapes. */
+function mergeSortedCells(left: readonly number[], right: readonly number[]): number[] {
+  if (!right.length) return left.slice();
+  if (!left.length) return right.slice();
+  const merged: number[] = [];
   let i = 0;
   let j = 0;
-  while (i < left.length || j < right.length) {
-    const a = i < left.length ? left[i]!.y * width + left[i]!.x : Number.POSITIVE_INFINITY;
-    const b = j < right.length ? right[j]!.y * width + right[j]!.x : Number.POSITIVE_INFINITY;
-    if (a <= b) {
-      merged.push(left[i]!);
-      i += 1;
-      if (a === b) j += 1;
-    } else {
-      merged.push(right[j]!);
-      j += 1;
-    }
+  while (i < left.length && j < right.length) {
+    const a = left[i]!;
+    const b = right[j]!;
+    merged.push(Math.min(a, b));
+    if (a <= b) i++;
+    if (b <= a) j++;
   }
+  while (i < left.length) merged.push(left[i++]!);
+  while (j < right.length) merged.push(right[j++]!);
   return merged;
 }
 
@@ -108,8 +104,11 @@ export class LayeredVisibilityMap extends VisibilityMap {
   // sources changes. A changed source is the only thing that changes that
   // layer's visible or explored cells, because only a changed source makes the
   // engine recompute it.
-  private buildingVisibleCache = new Map<number, Position[]>();
-  private buildingExploredCache = new Map<number, Position[]>();
+  private readonly buildingVisibleCache = new Map<number, number[]>();
+  private readonly buildingExploredCache = new Map<number, number[]>();
+  // Only owners whose explored cells were drawn. Null means a source
+  // changed since that draw. Headless simulation never fills this cache.
+  private readonly unitExploredCache = new Map<number, number[] | null>();
   // The world's building slot as last computed (getBuildingLayerState), each
   // building-layer player's cells as sorted indices, dropped when one of that
   // layer's sources changes. The players are tracked here rather than read
@@ -138,7 +137,12 @@ export class LayeredVisibilityMap extends VisibilityMap {
   }
 
   private layerFor(playerId: VisibilityPlayerId): VisibilityMap {
-    if (!isBuildingLayer(playerId)) return this.units;
+    if (!isBuildingLayer(playerId)) {
+      if (typeof playerId === 'number' && this.unitExploredCache.has(playerId)) {
+        this.unitExploredCache.set(playerId, null);
+      }
+      return this.units;
+    }
     this.buildingVisibleCache.clear();
     this.buildingExploredCache.clear();
     this.buildingSlotCache = null;
@@ -160,6 +164,7 @@ export class LayeredVisibilityMap extends VisibilityMap {
     this.layerFor(playerId).clearPlayer(playerId);
     this.buildingKeys.delete(playerId);
     if (typeof playerId === 'number') {
+      this.unitExploredCache.delete(playerId);
       const key = buildingSightKey(playerId);
       this.layerFor(key).clearPlayer(key);
       this.buildingKeys.delete(key);
@@ -198,28 +203,42 @@ export class LayeredVisibilityMap extends VisibilityMap {
       || (typeof playerId === 'number' && this.buildings.isExplored(buildingSightKey(playerId), x, y));
   }
 
+  private positions(cells: number[]): Position[] {
+    return cells.map((cell) => ({ x: cell % this.width, y: Math.floor(cell / this.width) }));
+  }
+
   override getVisibleCells(playerId: VisibilityPlayerId): Position[] {
     if (isBuildingLayer(playerId)) return this.buildings.getVisibleCells(playerId);
-    const own = this.units.getVisibleCells(playerId);
-    if (typeof playerId !== 'number') return own;
-    let buildingCells = this.buildingVisibleCache.get(playerId);
-    if (buildingCells === undefined) {
-      buildingCells = this.buildings.getVisibleCells(buildingSightKey(playerId));
-      this.buildingVisibleCache.set(playerId, buildingCells);
-    }
-    return mergeSortedCells(own, buildingCells, this.width);
+    if (typeof playerId !== 'number') return this.units.getVisibleCells(playerId);
+    return this.positions(this.getCellIndices(playerId, 'visible'));
   }
 
   override getExploredCells(playerId: VisibilityPlayerId): Position[] {
     if (isBuildingLayer(playerId)) return this.buildings.getExploredCells(playerId);
-    const own = this.units.getExploredCells(playerId);
-    if (typeof playerId !== 'number') return own;
-    let buildingCells = this.buildingExploredCache.get(playerId);
-    if (buildingCells === undefined) {
-      buildingCells = this.buildings.getExploredCells(buildingSightKey(playerId));
-      this.buildingExploredCache.set(playerId, buildingCells);
+    if (typeof playerId !== 'number') return this.units.getExploredCells(playerId);
+    return this.positions(this.getCellIndices(playerId, 'explored'));
+  }
+
+  /** The live frame needs cell IDs, in the engine's order, without a round
+   * trip through positions. A direct read before output still sees new land. */
+  getCellIndices(owner: number, kind: 'visible' | 'explored'): number[] {
+    const visible = kind === 'visible';
+    const read = (layer: VisibilityMap, id: VisibilityPlayerId) => {
+      const cells = visible ? layer.getVisibleCells(id) : layer.getExploredCells(id);
+      return cells.map(({ x, y }) => y * this.width + x);
+    };
+    const cache = visible ? this.buildingVisibleCache : this.buildingExploredCache;
+    let buildings = cache.get(owner);
+    if (!buildings) {
+      buildings = read(this.buildings, buildingSightKey(owner));
+      if (buildings.length) cache.set(owner, buildings);
     }
-    return mergeSortedCells(own, buildingCells, this.width);
+    let units = visible ? undefined : this.unitExploredCache.get(owner);
+    if (!units) {
+      units = read(this.units, owner);
+      if (!visible && units.length) this.unitExploredCache.set(owner, units);
+    }
+    return mergeSortedCells(units, buildings);
   }
 
   override getSources(playerId: VisibilityPlayerId): Array<[VisionSourceId, VisionSource]> {
@@ -238,7 +257,17 @@ export class LayeredVisibilityMap extends VisibilityMap {
 
   /** The units' layer alone: the world's `aoe2.visibility` slot. */
   getUnitLayerState(): VisibilityMapState {
-    return this.units.getState();
+    const state = this.units.getState();
+    // The engine has already sorted these IDs for the state slot. Keep a
+    // private copy for the frame instead of sorting the same set again.
+    if (this.unitExploredCache.size) {
+      for (const [owner, layer] of state.players) {
+        if (typeof owner === 'number' && this.unitExploredCache.get(owner) === null) {
+          this.unitExploredCache.set(owner, layer.explored.slice());
+        }
+      }
+    }
+    return state;
   }
 
   /** What a load cannot rebuild of every owner's building layer, as of now,
@@ -265,7 +294,7 @@ export class LayeredVisibilityMap extends VisibilityMap {
     } else {
       this.buildingSlotCache = this.buildingSlotCache.map(([key, cells]) => [key, cells.filter(unexploredBy(key))]);
     }
-    const players = this.buildingSlotCache.map(([key, explored]): SavedPlayer => [key, { sources: [], explored }]);
+    const players = this.buildingSlotCache.map(([key, explored]): SavedPlayer => [key, { sources: [], explored: explored.slice() }]);
     return { width: this.width, height: this.height, players };
   }
 }

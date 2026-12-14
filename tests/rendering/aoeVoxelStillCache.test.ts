@@ -78,7 +78,6 @@ describe('the still-entity cache', () => {
   for (const [field, value] of changes) {
     it(`poses the building afresh when ${String(field)} changes`, () => {
       const adapter = new AoeVoxelAdapter();
-      adapter.setVoxelGround(false);
       const before = building();
       const after = building({ [field]: value } as Partial<ProjectedEntityView>);
       adapter.createSnapshot([before], 100);
@@ -90,7 +89,6 @@ describe('the still-entity cache', () => {
       );
       expect(revisions(changed), `a lane rebuilt after ${String(field)} changed`).not.toEqual(revisions(kept));
       const fresh = new AoeVoxelAdapter();
-      fresh.setVoxelGround(false);
       const expected = fresh.createSnapshot([after], 132);
       expect(partsOf(changed, '40:2'), `parts after ${String(field)} changed`).toEqual(partsOf(expected, '40:2'));
       expect(Object.keys(partsOf(changed, '40:2')).length).toBeGreaterThan(0);
@@ -99,7 +97,6 @@ describe('the still-entity cache', () => {
 
   it('keeps a still building\'s parts across frames where its view is unchanged, as a new equal view object', () => {
     const adapter = new AoeVoxelAdapter();
-    adapter.setVoxelGround(false);
     const first = adapter.createSnapshot([building()], 100);
     const second = adapter.createSnapshot([building()], 116);
     const lane = (snapshot: typeof first) => snapshot.batches.find((batch) => batch.key === 'aoe2:batch:still-matte-parts')!;
@@ -109,7 +106,6 @@ describe('the still-entity cache', () => {
 
   it('hits a moved building where it now stands and misses it where it stood, in the next snapshot\'s revision', () => {
     const adapter = new AoeVoxelAdapter();
-    adapter.setVoxelGround(false);
     const at = (x: number, y: number) => projectVoxelPointToIso({ x: x + 1, y: 0.6, z: y + 1 });
     const hits = (point: { x: number; y: number }) => findPreparedVoxelEntitiesAtIsoPoint(
       adapter.latestHitState()!.entities, point.x, point.y, 'selection', 0,

@@ -29,9 +29,8 @@
 // BOUND: one map of open grass, so the pathfinder's own rules are not under
 // test. Whether a relic on the ground should block its cell at all is the
 // game's existing rule; it is held here only so that a drop cannot quietly
-// change it. The recorded walks follow the one shortest route there is
-// (STRAIGHT_WEST says why), and the walk onto the carrier's cell is played
-// before the recording starts. A unit standing on a relic in a save made
+// change it. The carrier test follows a direct route. Separate villager
+// cases in the same fixture exercise checkpoints on equal-length routes. A unit standing on a relic in a save made
 // before work 128 is on blocked ground until the relic is picked up, as it was
 // then. A carrier that leaves the map alive lets its relic go too
 // (monkBehaviorSystem's follow step), but no order reaches that today: both
@@ -50,6 +49,7 @@ import type { GameCommands, GameEvents } from '../../src/game/simulation/bridge/
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import {
   CARRIED_FARM_CELL,
+  CARRIED_VILLAGER_CELL,
   CARRIED_MONK_CELL,
   CARRIED_SECOND_MONK_CELL,
   CROSS_COMPUTER_MONK_CELL,
@@ -67,10 +67,7 @@ type Cell = { x: number; y: number };
 const OWNER = 1;
 /** Open grass 14 cells from the Monk, where the player sends it. */
 const WALK_TARGET: Cell = { x: 24, y: 16 };
-/** Six cells due west of the carrier on open grass: one shortest route, so a
- *  recording of the walk re-simulates. A walk with routes of equal length can
- *  re-plan another way when a replay starts mid-walk, on main as here and with
- *  no relic anywhere (work 128's probe; the OPEN 2026-09-30 register entry). */
+/** Six cells due west of the carrier on open grass. */
 const STRAIGHT_WEST: Cell = { x: 26, y: 10 };
 
 function unitById(bridge: Bridge, id: number) {
@@ -197,6 +194,22 @@ function recordAndSelfCheck(bridge: Bridge, play: () => void) {
 }
 
 describe('a relic in a Monk\'s hands stands on no ground (work 128)', () => {
+  // Work 128's equal-length walks failed in 0.3.283 at the first
+  // mid-journey checkpoint (20 to 40), without any relic interaction.
+  it.each([31, 32])('replays both legs of a villager walk toward (%i, 10)', (x) => {
+    const bridge = createSimulationBridge(MONK_CARRIED_RELIC_SEED);
+    const unit = ownUnitAt(bridge, 'villager', CARRIED_VILLAGER_CELL);
+    const check = recordAndSelfCheck(bridge, () => {
+      expect(bridge.selectUnitsByIds([unit.id])).toBe(true);
+      expect(bridge.issueMoveCommand(x, 10)).toBe(true);
+      for (let i = 0; i < 70; i++) expect(bridge.step(100).ticks).toBe(1);
+      expect(unitById(bridge, unit.id)?.y).toBe(10);
+      expect(walkTo(bridge, unit.id, WALK_TARGET, false)).toBe(true);
+    });
+    expect(check).toMatchObject({ ok: true, skippedSegments: [] });
+    expect(check.checkedSegments).toBeGreaterThanOrEqual(8);
+  }, 60_000);
+
   it('walks where the player sends it, with the relic in its hands', () => {
     const bridge = createSimulationBridge(MONK_CARRIED_RELIC_SEED);
     const { monkId, relicId } = pickUp(bridge);

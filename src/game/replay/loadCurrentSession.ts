@@ -1,5 +1,7 @@
 import type { SessionBundle } from 'civ-engine';
 
+import { TIER_3_SLOTS } from '../simulation/bridge/bridgeStateSerialize';
+
 import type { ReplayBundle, ReplayController } from './ReplayController';
 
 export type LoadCurrentSessionStatus =
@@ -18,6 +20,17 @@ export interface LoadCurrentSessionDeps {
   readonly recording: { bundle(): SessionBundle | null };
 }
 
+// The engine needs submissions to replay forward. A recording that never
+// advanced can still show its initial checkpoint with pending player input.
+export function canOpenRecordedSession(bundle: SessionBundle): boolean {
+  if (bundle.commands.length) return true;
+  const { metadata, initialSnapshot } = bundle;
+  if (metadata.startTick !== metadata.endTick || metadata.persistedEndTick > metadata.startTick
+      || !initialSnapshot || !('state' in initialSnapshot)) return false;
+  const pending = initialSnapshot.state[TIER_3_SLOTS.pendingHumanCommands];
+  return Array.isArray(pending) && pending.length > 0;
+}
+
 export function loadCurrentSessionAsReplay(
   deps: LoadCurrentSessionDeps,
 ): LoadCurrentSessionResult {
@@ -25,12 +38,7 @@ export function loadCurrentSessionAsReplay(
   if (!bundle) {
     return { status: 'no-bundle' };
   }
-  // Per civ-engine SessionReplayer.openAt: a target tick > startTick with
-  // empty `commands` throws `no_replay_payloads`. Match that contract here
-  // so the helper only succeeds when forward replay is actually possible —
-  // an elapsed bundle with zero recorded commands cannot be replayed even
-  // though `endTick > startTick`.
-  if (bundle.commands.length === 0) {
+  if (!canOpenRecordedSession(bundle)) {
     return { status: 'no-payloads' };
   }
   try {

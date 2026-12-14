@@ -20,6 +20,7 @@ import {
   replaySelfCheckEvidenceFromResult,
 } from '../src/game/playtest/selfImprovementLoop.ts';
 import { createReplayWorldOnly } from '../src/game/simulation/replay/createReplayWorldOnly.ts';
+import { createReplayAdvance } from '../src/game/replay/createReplayAdvance.ts';
 
 function parseArgs(argv) {
   const args = {
@@ -125,6 +126,7 @@ function verifyBundleWithReplaySelfCheck(bundle) {
   try {
     const replayer = SessionReplayer.fromBundle(bundle, {
       worldFactory: (snapshot) => createReplayWorldOnly(snapshot),
+      advance: createReplayAdvance(bundle),
       skipRegistrationCheck: true,
     });
     const result = replayer.selfCheck({ stopOnFirstDivergence: true });

@@ -22,12 +22,13 @@ export const SELECTION_CAP_WOUNDED = [
   { cell: { x: 22, y: 20 }, hp: 30 },
 ] as const;
 
-export function createSelectionCapFixture(seed: string): PrototypeScenario {
-  const militia = [];
+// The builder variant exercises the same cap with a three-row palette.
+export function createSelectionCapFixture(seed: string, kind: 'militia' | 'villager' = 'militia'): PrototypeScenario {
+  const units = [];
   for (let y = SELECTION_CAP_BLOCK.minY; y <= SELECTION_CAP_BLOCK.maxY; y += 1) {
     for (let x = SELECTION_CAP_BLOCK.minX; x <= SELECTION_CAP_BLOCK.maxX; x += 1) {
       const wounded = SELECTION_CAP_WOUNDED.find(({ cell }) => cell.x === x && cell.y === y);
-      militia.push(ownedSpawn('militia', 1, x, y, { vision: 4, ...(wounded ? { startHp: wounded.hp } : {}) }));
+      units.push(ownedSpawn(kind, 1, x, y, { vision: 4, ...(kind === 'militia' && wounded ? { startHp: wounded.hp } : {}) }));
     }
   }
   return {
@@ -39,6 +40,7 @@ export function createSelectionCapFixture(seed: string): PrototypeScenario {
       {
         owner: 1,
         townCenter: { x: 8, y: 8 },
+        ...(kind === 'villager' ? { startingAge: 'imperial-age' as const } : {}),
         startingResources: { food: 200, wood: 200, gold: 100, stone: 200 },
         disableAi: true,
       },
@@ -51,7 +53,8 @@ export function createSelectionCapFixture(seed: string): PrototypeScenario {
     ],
     spawns: [
       ownedSpawn('town-center', 1, 8, 8, { vision: 8 }),
-      ...militia,
+      ...(kind === 'villager' ? [ownedSpawn('barracks', 1, 14, 13, { vision: 5 })] : []),
+      ...units,
       ownedSpawn('town-center', 2, 50, 28, { vision: 7 }),
     ],
   };

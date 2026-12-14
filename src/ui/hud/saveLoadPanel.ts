@@ -1,3 +1,4 @@
+import type { ToastHandle } from './toast';
 import type { SaveBlob } from '../../game/simulation/saveSchema';
 
 // FU5: Save / Load HUD plumbing.
@@ -31,7 +32,7 @@ export interface SaveLoadDeps {
   // start() call inside `rebuildAnnotationStack`. The panel awaits this
   // promise and toasts success on resolve / failure on reject.
   loadGame(blob: SaveBlob): Promise<void>;
-  showToast(text: string): void;
+  showToast: ToastHandle['showToast'];
   // Full-review H2: saving resolves the CURRENT bridge, which in replay is
   // the historical replay bridge — persisting it would clobber the player's
   // single live save. When this returns true the save is refused.
@@ -186,11 +187,8 @@ export function createSaveLoadPanel(
       console.warn('Could not write save to localStorage:', error);
     }
     triggerBlobDownload(json);
-    showToast(
-      storedToLocalStorage
-        ? 'Game saved.'
-        : 'Storage unavailable; save downloaded.',
-    );
+    if (storedToLocalStorage) showToast('Game saved.', { kind: 'success' });
+    else showToast('Storage unavailable; save downloaded.');
     refreshLoadSourceAvailability();
   }
 
@@ -254,7 +252,7 @@ export function createSaveLoadPanel(
       if (loadButton) loadButton.disabled = false;
     }
 
-    showToast('Game loaded.');
+    showToast('Game loaded.', { kind: 'success' });
     closeLoadPanel();
   }
 

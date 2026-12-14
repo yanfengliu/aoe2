@@ -64,7 +64,7 @@ export default defineConfig({
       width: 800,
       height: 600,
     },
-    // The GPU on Windows (ANGLE Direct3D 11), SwiftShader everywhere else —
+    // Native GPU on macOS and Windows, SwiftShader elsewhere —
     // so CI's command line is what it always was. `--use-angle=swiftshader`
     // stood here for every platform from 2026-04-11 and drew every spec on the
     // CPU; the measurements and the reasons are in the helper.

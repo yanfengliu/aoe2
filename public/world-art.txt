@@ -1,0 +1,187 @@
+World art and animation
+=======================
+
+Original buildings, scenes, character animation, materials and model adaptation by the game project.
+Meshes compiled with Form Foundry (3d-maker), https://github.com/yanfengliu/3d-maker
+3d-maker recipes used in this game
+  african-savanna-elephant
+  alchemist-guildhall
+  archery-target-stand
+  bald-golden-eagle
+  bamboo-shishi-odoshi-basin
+  blacksmith-forge
+  brass-armillary-sundial
+  canal-boathouse
+  castle-gatehouse
+  castle-moat-portcullis
+  cedar-bonsai-rock
+  cedar-raised-garden-bed
+  chief-concierge
+  clockwork-stagecoach
+  coastal-sailboat
+  desert-adobe-house
+  desert-bazaar-caravanserai
+  desert-nomad
+  desert-silk-caravan-tent
+  dromedary-desert-camel
+  english-tudor-tavern
+  falconer-armored-gauntlet
+  fanning-peacock
+  fire-watchtower
+  fishmonger-ice-table
+  floor-weaving-loom
+  forest-druid-shaman
+  forest-ranger
+  gilded-royal-carriage
+  greek-doric-temple
+  grimoire-bookshelf
+  harbor-bell-tower
+  harvest-farmer
+  harvest-wicker-garden-trug
+  himalayan-snow-leopard
+  horned-samurai-kabuto
+  hydrangea-planter-trough
+  japanese-maple-planter
+  jeweled-crown-cushion
+  knight-broadsword-rack
+  koi-fish
+  korean-hanok-pavilion
+  kyoto-tiered-pagoda
+  lantern-signpost
+  lavender-barrel-planter
+  leather-medic-satchel
+  market-pavilion
+  mayan-stepped-pyramid
+  medieval-knight
+  mediterranean-olive-urn
+  mossy-stone-keep
+  mountain-stag
+  nordic-timber-cabin
+  olive-oil-amphora-rack
+  orchard-tripod-ladder
+  ornamental-grass-planter
+  pirate-galleon-sloop
+  plague-apothecary
+  plumed-knight-helm
+  quartz-crystal-outcrop
+  ranger-quiver-harness
+  red-barn-hayloft
+  ronin-wanderer
+  roofed-village-well
+  royal-guard
+  royal-heraldic-cape
+  runic-lantern-staff
+  rural-sawmill-shed
+  sakura-blossom-tree
+  samurai-warden
+  siege-catapult
+  slate-quarry-crane
+  stone-campfire-clearing
+  stone-parish-chapel
+  strawberry-clay-tower
+  swiss-alpine-chalet
+  taos-terraced-pueblo
+  temple-monk
+  tiered-spice-stall
+  timber-fishing-pier
+  timber-windmill
+  torii-shrine
+  town-clock-tower
+  trestle-workbench
+  turkish-domed-hammam
+  tuscan-stone-villa
+  venetian-canal-palazzo
+  venetian-handcart-porter
+  viking-dragon-longship
+  viking-round-shield
+  viking-shieldmaiden
+  viking-turf-longhouse
+  vintage-garden-wheelbarrow
+  winged-kite-shield
+  winged-pegasus
+  wooden-soil-sifter-bench
+
+Polyfork artwork
+----------------
+
+Each of the following models is by Polyfork, https://polyfork.dev/
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+https://polyfork.dev/licensing
+
+Changes include rescaling, combining scenes, repainting, surface shading,
+team colors, mesh indexing and quantization, reducing skin weights,
+retargeting and sampling poses and blending new actions.
+
+Armoured Knight Hero — https://polyfork.dev/asset/armoured-knight-hero-07121f
+Ashigaru Foot Soldier — https://polyfork.dev/asset/ashigaru-foot-soldier-806707
+Barded War Horse — https://polyfork.dev/asset/barded-war-horse-6e921e
+Bay Fishing Boat — https://polyfork.dev/asset/bay-fishing-boat-16e9df
+Berry Bush — https://polyfork.dev/asset/berry-bush-ee4812
+Birch Tree — https://polyfork.dev/asset/birch-tree-181b33
+Blacksmith Forge — https://polyfork.dev/asset/blacksmith-forge-09fa85
+Boulder Field Cluster — https://polyfork.dev/asset/boulder-field-cluster-08e364
+Broadleaf Oak — https://polyfork.dev/asset/broadleaf-oak-997c22
+Bucket-Helmed Broad Knight — https://polyfork.dev/asset/broad-knight-base
+Buddhist Monk — https://polyfork.dev/asset/buddhist-monk-39f498
+Camel — https://polyfork.dev/asset/camel-base
+Climbable Stone Wall — https://polyfork.dev/asset/climbable-stone-wall-0052e0
+Crossbowman — https://polyfork.dev/asset/crossbowman-base
+Deer — https://polyfork.dev/asset/deer-base
+Dragon Boat — https://polyfork.dev/asset/dragon-boat-1c79b1
+Elephant — https://polyfork.dev/asset/elephant-base
+Farmer — https://polyfork.dev/asset/farmer-304a43
+Gold Ore Deposit — https://polyfork.dev/asset/gold-ore-deposit-9965a4
+Horse Archer — https://polyfork.dev/asset/horse-archer-44924e
+Horse — https://polyfork.dev/asset/horse-base
+Human knight — https://polyfork.dev/asset/human-knight-base
+Human priest — https://polyfork.dev/asset/human-priest-base
+Human warrior — https://polyfork.dev/asset/human-warrior-base
+Lancer Rider — https://polyfork.dev/asset/lancer-rider-12d854
+Male Villager — https://polyfork.dev/asset/villager-40255c
+Maple Tree — https://polyfork.dev/asset/maple-tree-65fa12
+Market Stall — https://polyfork.dev/asset/market-stall-94937d
+Oak Tree — https://polyfork.dev/asset/oak-tree-50ee7c
+Older woman with a basket — https://polyfork.dev/asset/older-woman-with-a-basket-base
+Open Stable — https://polyfork.dev/asset/open-stable-dbf2d5
+Palisade Wall — https://polyfork.dev/asset/palisade-wall-621e29
+Pig — https://polyfork.dev/asset/pig-base
+Saddled Horse — https://polyfork.dev/asset/saddled-horse-da86d3
+Samurai Warrior — https://polyfork.dev/asset/samurai-warrior-f2ebbe
+Sheep — https://polyfork.dev/asset/sheep-base
+Silver-Crested Order Knight — https://polyfork.dev/asset/slim-knight-base
+Spear soldier — https://polyfork.dev/asset/spear-soldier-base
+Tall Pine Tree — https://polyfork.dev/asset/tall-pine-tree-ab4108
+Thatched Cottage — https://polyfork.dev/asset/thatched-cottage-0e63f5
+Trireme Warship — https://polyfork.dev/asset/trireme-warship-f15a0e
+Village Gatehouse — https://polyfork.dev/asset/village-gatehouse-181a9e
+Village Guard — https://polyfork.dev/asset/village-guard-5f0f6f
+Wolf — https://polyfork.dev/asset/wolf-base
+Young Lancer — https://polyfork.dev/asset/young-lancer-104dc9
+
+Motion sources include Quaternius Universal Animation Library (CC0).
+https://quaternius.com/packs/universalanimationlibrary.html
+
+Form Foundry
+------------
+MIT License
+
+Copyright (c) 2026 Yanfeng Liu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

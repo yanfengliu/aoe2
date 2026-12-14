@@ -25,7 +25,7 @@ export const FRAME_SLOT = /^saveFrameRate(Even|Odd)Frame$/;
 export const FRAME_PHASES = Object.freeze([
   { key: 'frame', label: 'world frame: its own code, the camera', file: /^src\/app\/AoeVoxelGameView\.ts$/, text: /^private readonly frame = \(/ },
 
-  { key: 'step', label: '  bridge.step outside a tick', file: /^src\/game\/simulation\/createSimulationBridge\.ts$/, text: /^step\(deltaMs: number\)/ },
+  { key: 'step', label: '  bridge.step outside a tick', file: /^src\/game\/simulation\/createSimulationBridge\.ts$/, text: /^(?:step\(deltaMs: number\)|step: guardLiveStep\(world, \(deltaMs: number\): StepReport =>)/ },
   { key: 'tick', label: '  simulation tick: systems', file: /^src\/game\/simulation\/bridge\/tickHaltGuard\.ts$/, text: /^export function tryTick\(/ },
   { key: 'tick.ai', label: '    the computer\'s decisions', file: /^src\/game\/simulation\/bridge\/systems\/aiSystem\.ts$/, text: /^execute\(activeWorld\)/ },
   { key: 'tick.engine-diff', label: '    engine: the tick\'s diff and dirty flags', roots: 4, file: /^civ-engine\/dist\/world-tick\.js$/, text: /^(buildDiff|clearComponentDirty|clearStateDirty|getStateDirty)\(/ },
@@ -38,13 +38,13 @@ export const FRAME_PHASES = Object.freeze([
 
   { key: 'render-state', label: '  getRenderState: filter, fog memory, sort', file: /^src\/game\/simulation\/bridge\/renderStateOps\.ts$/, text: /^function getRenderState\(\)/ },
   { key: 'coordinator', label: '  presentation coordinator: its own code', file: /^src\/rendering\/voxel\/AoeVoxelPresentationCoordinator\.ts$/, text: /^function syncFromBridge\(/ },
-  { key: 'smoother', label: '    displayed-position smoother', file: /^src\/rendering\/displayedPositionSmoother\.ts$/, text: /^apply\(entities, tick, interpolationAlpha\)/ },
+  { key: 'smoother', label: '    displayed-position smoother', file: /^src\/rendering\/displayedPositionSmoother\.ts$/, text: /^apply\(entities, tick, interpolationAlpha, sight\)/ },
   { key: 'present', label: '    renderer.present: its own code', file: /^src\/rendering\/voxel\/AoeVoxelWorldRenderer\.ts$/, text: /^present\($/ },
   { key: 'ground', label: '      textured ground: pack and upload', roots: 2, file: /^src\/rendering\/voxel\/(aoeDeGroundPacking|aoeDeGround)\.ts$/, text: /^(pack\(entities|update\(data: DeGroundData\))/ },
   { key: 'snapshot', label: '      createSnapshot: its own code', file: /^src\/rendering\/voxel\/aoeVoxelAdapter\.ts$/, text: /^createSnapshot\($/ },
   { key: 'snapshot.prepare', label: '        posing entities', file: /^src\/rendering\/voxel\/aoeVoxelEntityPrep\.ts$/, text: /^prepare\(entities/ },
   { key: 'snapshot.cast-shadows', label: '          casting each entity\'s shadow', file: /^src\/rendering\/voxel\/aoeVoxelCastShadows\.ts$/, text: /^export function castShadowParts\(/ },
-  { key: 'snapshot.terrain', label: '        terrain detail and ground draft', roots: 2, file: /^src\/rendering\/voxel\/aoeVoxelTerrainFrame\.ts$/, text: /^(detailParts|groundDraft)\($/ },
+  { key: 'snapshot.terrain', label: '        terrain detail', file: /^src\/rendering\/voxel\/aoeVoxelTerrainFrame\.ts$/, text: /^detailParts\($/ },
   { key: 'snapshot.lanes', label: '        lanes: opaque batches', file: /^src\/rendering\/voxel\/aoeVoxelLaneBatches\.ts$/, text: /^batches\(input/ },
   { key: 'snapshot.lanes.shadow', label: '          shadow lane', file: /^src\/rendering\/voxel\/aoeVoxelLaneBatches\.ts$/, text: /^emit\(SHADOW_BATCH_KEY/ },
   { key: 'snapshot.lanes.memory', label: '          memory lane', file: /^src\/rendering\/voxel\/aoeVoxelLaneBatches\.ts$/, text: /^emit\(MEMORY_BATCH_KEY/ },
@@ -58,7 +58,7 @@ export const FRAME_PHASES = Object.freeze([
   { key: 'writes', label: '    instance matrix and colour writes', file: /^voxel\/dist\/three\/instanceBatchPresenter\.js$/, text: /^reconcile\(batches, resolvers\)/ },
   { key: 'draw', label: '    the draw: three.js and WebGL calls', file: /^voxel\/dist\/three\/ThreeRenderRuntime\.js$/, text: /^renderCurrent\(\)/ },
 
-  { key: 'hud', label: 'HUD update', file: /^src\/ui\/hud\/createHudController\.ts$/, text: /^function update\(\): void/ },
+  { key: 'hud', label: 'HUD update', file: /^src\/ui\/hud\/createHudController\.ts$/, text: /^function update\((?:nowMs: number)?\): void/ },
   { key: 'hud.minimap', label: '  minimap', file: /^src\/ui\/hud\/minimap\.ts$/, text: /^export function drawMinimap\(/ },
   { key: 'recording', label: 'recording mirror (IndexedDB)', file: /^src\/game\/recording\// },
 ]);

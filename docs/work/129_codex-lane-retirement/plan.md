@@ -3,7 +3,7 @@
 Status: active
 Owner: Claude coordinator (Game orchestrator todos); M1 worker codex-retire-m1 (done 2026-10-15); M2 worker to be named
 Created: 2026-10-15
-Updated: 2026-11-04
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -41,6 +41,8 @@ Every claim that a file is superseded is checked before anything is discarded: b
 - [x] M2: replaced on 2026-11-04 by [work 138](../138_worktree-retirement/plan.md), which retired the five checkouts. The 107 and 108 decisions are in its decision table; 97, 113 and the primary `tmp/` stay with the coordinator.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** This downloaded clone has only local main and its primary checkout. No retained checkout or branch on another machine was inspected or removed. Its disposition remains with the original owner.
 
 **M1, done 2026-10-15.** Commits on main: `8b476022` (the review rounds, their snapshots and plan 107's manifest, pushed before anything was deleted) and the commit that carries this paragraph (plan and register closures, the thread move, the cards and this record). Checks: the architecture suite on each of the two trees (16 files, 152 tests, exit 0 read from a file); `npm run ci:status` after the first push (main's CI GREEN on eight consecutive runs, latest `83b6ffa3`, and the run for `8b476022` still going; the corpus GREEN on 20+); the siege base-stats gate at `83b6ffa3` (2 files, 37 tests, exit 0). No product code changed, so no full gate ran.
 

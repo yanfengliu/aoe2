@@ -10,12 +10,8 @@
 // scheme exists to prevent. There is no error and no warning: it degrades into
 // the artifact, on that device only, silently.
 //
-// So this asserts the number instead of assuming it. It reads the buffer the
-// SCENE ACTUALLY DRAWS INTO, which is not necessarily the canvas: an art style
-// with a stylized resolve pass renders the scene into an offscreen target
-// first, and a Three render target's depth attachment is allocated
-// independently of the canvas's. Reading `DEPTH_BITS` off the default
-// framebuffer alone would answer a question nobody asked.
+// Measure the buffers Three draws into. An offscreen depth attachment is
+// allocated independently of the canvas.
 import { expect, test } from '@playwright/test';
 
 /** Depth bits of every framebuffer the scene's draw calls target in one frame. */

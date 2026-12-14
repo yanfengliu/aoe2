@@ -162,6 +162,11 @@ function shardList(key: string, job: Job): number[] {
 }
 
 describe('ci.yml: the browser suite is split with nothing left over', () => {
+  it('uses a Chromium dependency target supported by the locked Playwright', () => {
+    const browser = ciJobs().browser!;
+    expect(browser['runs-on']).toBe('ubuntu-24.04');
+    expect(browser.name).toContain(browser['runs-on']);
+  });
   it('runs shards 1..N, each passing its own index over strategy.job-total', () => {
     const browser = ciJobs().browser!;
     shardList('browser', browser);

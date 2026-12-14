@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex
 Created: 2026-11-08
-Updated: 2026-11-08
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -33,6 +33,8 @@ Keep civ-engine RenderAdapter and its JSON validation, generation tracking and t
 - [ ] Review, gate, land and record the observed result.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** The selected invalidation implementation is present in main at 2502de9ef0e535c5f09f2f08661208c7e7c2f5fb. The previous dirty-tree receipt is historical. Work 156 extends the presentation caches, with a new receipt and hosted checks required for this release.
 
 Implementation, bounded contracts, independent source/performance review, matching-state retained-map profiles and native GPU comparisons pass. Version0.3.278 passed the complete precommit verify; clean committed verification and hosted delivery remain pending. Work153 canonical-path correction is delivered at main a0e10435912d97078ee033112d49926a36807fde. Clean verify on tree3cc8351b01dc04fe07dc971a02946467eed7cc0c passed5,504 unit tests/3 existing skips and345 browser tests/2 existing skips, all stages and receipt check, from2026-11-08 02:39:00–02:53:35 UTC;400 tracked owned processes,0 cleanup stops/leftovers. CI42440504621 finished successfully in all10 jobs, including Windows, and corpus42440504564 succeeded. Actual physical runtime remains engine2.9.0. No work154/155 gameplay change was included.
 

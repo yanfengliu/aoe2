@@ -111,6 +111,8 @@ export interface AssignNearestResourceOptions {
   // honoured ONLY under `requireReachable` (its sole caller passes both).
   requireReachable?: boolean;
   excludeResourceId?: number | null;
+  /** First step shared by a stalled queue. A preference on bounded safe recovery only. */
+  avoidStep?: Position;
   // When true, a node under enemy static defences is never chosen, even when
   // it is all that is left of the kind: the gatherer is parked instead and the
   // outcome says why, so the caller can try another kind first.
@@ -339,18 +341,33 @@ export function assignNearestResource(
   // requireReachable recovery path, never on the hot default path.
   let target: Candidate | undefined;
   if (options.requireReachable) {
+    // Both safe passes can leave a blocked queue. Dangerous fallback
+    // occurs only when requireSafe is false and keeps its usual ordering.
+    const avoid = options.requireSafe ? options.avoidStep : undefined;
     const probeFrom = (candidates: readonly Candidate[]): Candidate | undefined => {
       const probeOrder = [...candidates].sort((l, r) => compareCandidates(l, r, false));
+      let firstReachable: Candidate | undefined;
       let probes = 0;
       for (const candidate of probeOrder) {
         if (candidate.id === excludeId) continue;
         if (probes >= MAX_REACHABILITY_PROBES) break;
         probes += 1;
-        if (deps.findResourceApproachPlan(villagerId, candidate.id, activeWorld) !== null) {
-          return candidate;
-        }
+        const plan = deps.findResourceApproachPlan(villagerId, candidate.id, activeWorld);
+        if (!plan) continue;
+        if (!avoid) return candidate;
+        firstReachable ??= candidate;
+        if (plan.nextStep.x === avoid.x && plan.nextStep.y === avoid.y) continue;
+        if (candidate === firstReachable) return candidate;
+        // Changing trees in the same queue buys no progress. Within the
+        // existing probe budget prefer other work only if it is no farther,
+        // has room and costs no more to carry home.
+        if ((gatherTargetCounts.get(candidate.id) ?? 0) >= spreadCap || candidate.haul > firstReachable.haul) continue;
+        if (manhattanDistance(candidate.position, villagerPosition)
+          > manhattanDistance(firstReachable.position, villagerPosition)) continue;
+        if (candidate.resource.baseOwner !== null && candidate.resource.baseOwner !== owner) continue;
+        return candidate;
       }
-      return undefined;
+      return firstReachable;
     };
     // Home first. Widening only when nothing at home can be reached is what
     // keeps a villager beside a reachable resource from starving behind a

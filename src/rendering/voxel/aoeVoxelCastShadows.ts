@@ -273,7 +273,7 @@ export function casterShadowParts(
   identity: string,
   suffix: string,
   ground: number,
-  bands: readonly ShadowCasterBand[],
+  bands: readonly ShadowCasterBand[] | { readonly fan: readonly ShadowTriangle[] },
   pad: ShadowCasterBand | null = null,
   projection: ShadowProjection = SHADOW_PROJECTION,
 ): VoxelPart[] {
@@ -291,6 +291,10 @@ export function casterShadowParts(
     const part = shadowTrianglePart(entity, identity, pieceSuffix, height, triangle);
     if (part) parts.push(part);
   };
+  if ('fan' in bands) {
+    for (const triangle of bands.fan) push(triangle, centerY);
+    return parts;
+  }
   for (const triangle of silhouetteTriangles(bands, projection)) push(triangle, centerY);
   if (!pad) return parts;
   const top = pad.lift + pad.height;

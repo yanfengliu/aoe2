@@ -1,0 +1,481 @@
+/* Only the painted counters and the menu button intercept clicks across
+   the top. The gap between them belongs to the world. */
+.hud-chips,
+.hud-panel {
+  border-radius: 8px;
+  background-image: linear-gradient(to bottom, var(--hud-surface-wash), transparent 55%);
+  box-shadow: 0 4px 14px var(--hud-surface-shade);
+}
+
+.hud-toast[data-hud-toast-count]::after {
+  content: '×' attr(data-hud-toast-count);
+  display: inline-block;
+  margin-left: 9px;
+  padding-left: 9px;
+  border-left: 1px solid var(--hud-brass);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-toast[data-hud-toast-kind="success"] {
+  background: var(--hud-solid);
+  color: var(--hud-text);
+  border: 1px solid var(--hud-hairline);
+  border-left: 3px solid var(--hud-food);
+  box-shadow: 0 4px 14px var(--hud-surface-shade);
+}
+
+.hud-panel--map > .hud-label,
+.hud-selection-heading > .hud-label {
+  display: none;
+}
+
+.hud-panel--map .hud-minimap {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--hud-hairline);
+}
+
+.hud-panel--selection {
+  padding-block: 8px;
+}
+
+/* Keep the anchored layout even with no selection. */
+.hud-panel--selection:has(> .hud-selection-summary--empty) {
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+}
+
+.hud-panel--selection > .hud-selection-summary--empty {
+  align-self: flex-start;
+  clip-path: inset(50%);
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.hud-panel--selection > .hud-selection-summary--empty > .hud-selection-heading {
+  align-self: start;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* Keep one height and a fixed command origin. The selection, command deck
+   and queue paint only their own surfaces. A short deck exposes live ground
+   above it. Safe end alignment lets long cards scroll from their first row. */
+@media (min-width: 1121px) {
+  .hud-panel--selection {
+    padding: 0;
+    gap: 8px;
+    background: none;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    pointer-events: none;
+  }
+
+  .hud-panel--selection:not(:has(> .hud-selection-summary--empty)) > * {
+    box-sizing: border-box;
+    padding: 12px;
+    align-self: safe end;
+    border-radius: 8px;
+    border: 1px solid var(--hud-hairline);
+    background: var(--hud-surface);
+    pointer-events: auto;
+  }
+
+  /* Three rows of five keep the 44px targets in the same 174px band.
+     Empty slots count too, so a page switch leaves the tabs in place. */
+  .hud-panel--selection > .hud-command-deck:has(.hud-build-menu > :nth-child(11)) {
+    padding-block: 5px;
+    & .hud-command-group__heading { padding-bottom: 3px; }
+    & .hud-build-menu { row-gap: 3px; }
+  }
+
+  .hud-panel--selection > .hud-selection-summary:not(.hud-selection-summary--empty) {
+    width: 326px;
+    gap: 6px 12px;
+    align-self: stretch;
+  }
+
+  .hud-panel--selection .hud-selection-name {
+    font: 500 20px/22px var(--hud-display);
+  }
+
+  .hud-panel--selection .hud-selection-activity {
+    color: var(--hud-accent);
+  }
+
+  .hud-panel--selection .hud-selection-details {
+    display: grid;
+    grid-template-columns: 1.12fr 1fr;
+    gap: 3px 20px;
+  }
+
+  .hud-panel--selection .hud-selection-detail {
+    justify-content: space-between;
+    padding: 0;
+  }
+
+  .hud-panel--selection .hud-selection-detail-value {
+    font-weight: 500;
+    line-height: 17px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Remaining food and capacity need a full line even when the
+     preceding stat (usually Civ) is alone on the left. */
+  .hud-selection-detail:last-child:nth-child(odd),
+  .hud-selection-detail[data-selection-detail="inventory"] {
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-width: 148px;
+    max-width: 100%;
+  }
+
+  .hud-panel--selection > .hud-command-deck {
+    gap: 12px;
+  }
+
+  .hud-panel--selection .hud-command-deck > .hud-command-group {
+    padding: 0;
+    border: none;
+    gap: 2px;
+  }
+
+  .hud-panel--selection .hud-command-group--action .hud-command-list:has(> :only-child) {
+    grid-template-columns: var(--hud-command-tile);
+  }
+
+  .hud-command-group__heading {
+    padding: 0 0 7px;
+    border: 0;
+  }
+
+  .hud-command-group__title {
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  .hud-command-group:not(.hud-command-group--build) .hud-command-group__count {
+    display: none;
+  }
+
+  .hud-panel--selection .hud-command-button:not(.hud-command-button--icon):not(.hud-build-card) {
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .hud-panel--selection > .hud-queue-list {
+    min-height: 94px;
+    max-height: 100%;
+  }
+}
+
+@media (min-width: 1121px) and (prefers-reduced-transparency: reduce) {
+  .hud-panel--selection:not(:has(> .hud-selection-summary--empty)) > * {
+    background: var(--hud-solid);
+  }
+}
+
+/* Roster tiles use the same image for the selection, the command, the
+   members of a group and the items in a production queue. */
+.hud-portrait,
+.hud-has-portraits .hud-portrait + svg {
+  display: none;
+}
+
+.hud-has-portraits {
+  --portrait-sheet: url('/scenes/portraits.webp');
+}
+
+.hud-has-portraits .hud-portrait {
+  display: block;
+  flex-shrink: 0;
+  width: 100%;
+  height: 100%;
+  background-repeat: no-repeat;
+  background-image: var(--team-paint, var(--portrait-sheet));
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* Only the selected player's markings load. A missing layer leaves
+   the full base portrait underneath. Zero marks unclaimed sheep. */
+.hud-panel--selection [data-portrait-owner="0"] { --team-paint: url('/scenes/team-0.webp'), var(--portrait-sheet); }
+.hud-panel--selection [data-portrait-owner="2"] { --team-paint: url('/scenes/team-2.webp'), var(--portrait-sheet); }
+.hud-panel--selection [data-portrait-owner="3"] { --team-paint: url('/scenes/team-3.webp'), var(--portrait-sheet); }
+.hud-panel--selection [data-portrait-owner="4"] { --team-paint: url('/scenes/team-4.webp'), var(--portrait-sheet); }
+.hud-panel--selection [data-portrait-owner="5"] { --team-paint: url('/scenes/team-5.webp'), var(--portrait-sheet); }
+.hud-panel--selection [data-portrait-owner="6"] { --team-paint: url('/scenes/team-6.webp'), var(--portrait-sheet); }
+.hud-panel--selection [data-portrait-owner="7"] { --team-paint: url('/scenes/team-7.webp'), var(--portrait-sheet); }
+.hud-panel--selection [data-portrait-owner="8"] { --team-paint: url('/scenes/team-8.webp'), var(--portrait-sheet); }
+
+/* Visible buildings use the same roof and team colours as the map. */
+.hud-has-facades [data-facade] {
+  --facade-sheet: url('/scenes/facades.webp');
+  --tile-position: var(--facade-position);
+  --tile-size: var(--facade-size);
+  background-image: var(--facade-sheet);
+}
+.hud-has-facades [data-portrait-owner]:not([data-portrait-owner="1"]) [data-facade] {
+  background-image: var(--facade-sheet), var(--facade-sheet);
+}
+
+/* A remembered or missing member keeps its symbol without displaying a
+   current player colour. */
+.hud-has-portraits [data-portrait-owner="unknown"] .hud-portrait { display: none; }
+.hud-has-portraits [data-portrait-owner="unknown"] .hud-portrait + svg { display: block; }
+
+.hud-selection-unit-chip:has(.hud-portrait) {
+  position: relative;
+  padding: 0;
+  width: 62px;
+  height: 62px;
+  justify-content: center;
+  border-radius: 7px;
+  border-color: var(--hud-glow);
+  background: radial-gradient(ellipse at 50% 56%, var(--hud-portrait-light), var(--hud-portrait-mid) 63%, var(--hud-portrait-dark));
+}
+
+.hud-panel--selection .hud-selection-unit-chip:has(.hud-portrait) .hud-selection-unit-meta {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.hud-selection-unit-chip:has(.hud-portrait) .hud-selection-unit-badge {
+  position: absolute;
+  bottom: -2px;
+  right: -3px;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border-color: var(--hud-brass);
+  background: var(--hud-portrait-badge);
+  color: var(--hud-text);
+  font-size: 10px;
+}
+
+.hud-has-portraits .hud-build-card__visual .hud-portrait {
+  width: calc(var(--hud-command-tile) - 4px);
+  height: calc(var(--hud-command-tile) - 4px);
+}
+
+.hud-has-portraits .hud-queue-icon__portrait .hud-portrait {
+  width: calc(var(--hud-queue-tile) - 3px);
+  height: calc(var(--hud-queue-tile) - 3px);
+}
+
+/* The embedded symbol and its replacement take the same space, even
+   when the image arrives after the user has started giving orders. */
+.hud-command-button > .hud-portrait + .hud-command-glyph,
+.hud-has-portraits .hud-command-button > .hud-portrait {
+  width: calc(var(--hud-command-tile) - 12px);
+  height: calc(var(--hud-command-tile) - 12px);
+  border-radius: 3px;
+}
+
+.hud-panel--selection .hud-command-button {
+  border-radius: 5px;
+}
+
+.hud-has-portraits .hud-build-card:not(:disabled),
+.hud-has-portraits .hud-selection-member__portrait,
+.hud-has-portraits .hud-queue-icon__portrait {
+  background-image: radial-gradient(ellipse at 50% 30%, var(--hud-portrait-halo), var(--hud-portrait-rim));
+}
+
+/* Narrow screens keep the same fixed band and command origin. Only the
+   surfaces intercept the pointer. A production card retains the space
+   and button positions that it needs as the queue grows. */
+@media (min-width: 640px) and (max-width: 1120px) {
+  .hud-panel--selection:not(:has(.hud-selection-summary--empty, .hud-queue-list,
+     .hud-command-group--train, .hud-command-group--research)) {
+    width: 100%;
+    padding: 0;
+    gap: 6px;
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    pointer-events: none;
+
+    & > * {
+      pointer-events: auto;
+      background: var(--hud-surface);
+      border: 1px solid var(--hud-hairline);
+      border-radius: 8px;
+      padding: 8px 13px;
+      max-width: 100%;
+    }
+
+    & > .hud-selection-summary {
+      max-width: min(100%, 660px);
+    }
+
+    /* Orders beside a single unit or a group. In Imperial Age
+       both build pages need three rows. Keep their shared origin even
+       when the group fills the selection limit. */
+    &:has([data-selection-unit-icon]):has(> .hud-command-deck),
+    &:has(> .hud-selection-summary--group) {
+      align-content: safe end;
+
+      & > * { align-self: safe end; padding-inline: 9px; }
+
+      & > .hud-selection-summary {
+        display: grid;
+        flex: 0 0 min(clamp(266px, 50vw - 134px, 320px), 100% - 218px);
+        gap: 4px 10px;
+      }
+
+      /* At 640px the 214px summary has room for ten 18px portraits
+         across. Six rows fit below a single-line name and activity. */
+      & > .hud-selection-summary--group {
+        padding-inline: 6px;
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 2px;
+
+        & > .hud-selection-heading { max-width: none; }
+        /* A second line would displace the fifth portrait row.
+           The entire group name remains available in its tooltip. */
+        & .hud-selection-name {
+          display: block;
+          line-height: 20px;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+        }
+        & .hud-selection-group {
+          --group-columns: var(--compact-group);
+          width: 100%;
+          min-height: 0;
+        }
+      }
+
+      & .hud-selection-unit-chip { width: 48px; height: 48px; }
+      & .hud-selection-details {
+        display: grid;
+        grid-template-columns: 1.08fr 1fr;
+        gap: 1px 16px;
+      }
+      & .hud-selection-detail { justify-content: space-between; }
+      & [data-selection-detail="inventory"] { grid-column: 1 / -1; justify-self: start; }
+      & .hud-selection-detail-value { font-variant-numeric: tabular-nums; }
+
+      & > .hud-command-deck {
+        min-width: 212px;
+        gap: 10px;
+      }
+
+      /* Leave the full order name next to both page tabs, even when
+         placing a Siege Workshop. The tiles keep their five columns. */
+      & .hud-build-pages { margin-right: 5px; }
+      & .hud-build-page-tab { padding-inline: 4px; letter-spacing: normal; }
+      & .hud-build-page-glyph { display: none; }
+      & .hud-placement-status { padding-inline: 3px; font-size: 10px; }
+    }
+
+    & > .hud-selection-summary:has([data-selection-unit-icon]) {
+      align-items: center;
+      gap: 10px;
+
+      & > .hud-selection-unit-list { order: -1; }
+
+      & > .hud-selection-heading {
+        flex: 0 0 clamp(156px, 18vw, 184px);
+        max-width: none;
+      }
+
+      & .hud-selection-name {
+        font: 500 18px/20px var(--hud-display);
+      }
+
+      & .hud-selection-activity { color: var(--hud-accent); }
+
+      & .hud-selection-details { gap: 3px 12px; }
+
+      & .hud-selection-detail {
+        padding: 0;
+        line-height: 16px;
+      }
+    }
+
+    /* Three portrait rows are 14px taller than a single portrait. */
+    &:has(> .hud-selection-summary--group) > * {
+      padding-block: 4px;
+    }
+
+    &:has(> .hud-selection-summary:only-child) {
+      align-content: safe end;
+    }
+
+    & > .hud-command-deck {
+      flex: 0 1 max-content;
+      min-width: min(350px, 100%);
+    }
+
+    & .hud-command-group:not(.hud-command-group--build) .hud-command-group__count {
+      display: none;
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      & > * { background: var(--hud-solid); }
+    }
+  }
+}
+
+@media (max-width: 1120px) {
+  .hud-selection-unit-chip:has(.hud-portrait) {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+/* A resource with only a supply reading can leave the rest of the bar
+   open to the map. Keep the band, commands and minimap anchored. */
+@media (min-width: 640px) {
+  .hud-panel--selection > .hud-selection-summary:only-child:has(> [data-selection-supply]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-self: safe end;
+    flex: 0 1 316px;
+    width: 316px;
+    max-width: 100%;
+    padding: 10px 12px;
+    gap: 4px 13px;
+
+    & > .hud-selection-unit-list { grid-row: 1 / 3; align-self: center; }
+    & > .hud-selection-heading { max-width: none; align-self: end; }
+    & .hud-selection-name { font: 500 19px/22px var(--hud-display); }
+    & > [data-selection-supply] {
+      display: block;
+      grid-area: 2 / 2;
+      --supply: var(--hud-food);
+
+      &[data-selection-supply="wood"] { --supply: var(--hud-wood); }
+      &[data-selection-supply="gold"] { --supply: var(--hud-gold); }
+      &[data-selection-supply="stone"] { --supply: var(--hud-stone); }
+      &::after {
+        content: "";
+        display: block;
+        height: 3px;
+        margin-top: 6px;
+        border-radius: 3px;
+        background: linear-gradient(90deg, var(--supply) var(--supply-left), var(--hud-hairline) 0);
+      }
+    }
+    & .hud-selection-detail { justify-content: flex-start; padding: 0; gap: 7px; }
+    & .hud-selection-detail-value { font: 500 13px/16px var(--font-ui); }
+  }
+}

@@ -46,6 +46,8 @@ test.describe('DE control hotkeys', () => {
       () => window.__AOE2_TEST__!.getSnapshot().hudState.tick,
     );
     const t1 = await tick();
+    const label = page.locator('[data-hud-chip="time"] .hud-label');
+    await expect(label).toHaveText('Paused');
     // FRAMES, not a bare sleep: the clock advances per rendered frame, so a
     // sleep that contained none would report a paused world for a world that
     // was simply never asked to run.
@@ -53,6 +55,7 @@ test.describe('DE control hotkeys', () => {
     const t2 = await tick();
     expect(t2, 'F3 pauses: the tick stands still while frames keep rendering').toBe(t1);
     await page.keyboard.press('F3');
+    await expect(label).toHaveText('Time');
     // POLL, not a sleep: asserting after a fixed window asks whether one tick
     // fits in 700ms on THIS host, which is what failed CI run 34041883943 in
     // play-opening. Nothing else moves the clock, so a world that never

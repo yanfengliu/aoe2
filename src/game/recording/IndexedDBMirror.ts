@@ -23,6 +23,7 @@ import type {
 import { SESSION_BUNDLE_SCHEMA_VERSION } from 'civ-engine';
 
 import {
+  exportStoredBundle,
   listSessions as listSessionsFromDb,
   readAttachmentBytes as readAttachmentBytesFromDb,
   reconstructBundle as reconstructBundleFromDb,
@@ -292,6 +293,11 @@ export class IndexedDBMirror {
   async reconstructBundle(sessionId: string): Promise<SessionBundle> {
     const db = await this._ensureOpen();
     return reconstructBundleFromDb(db, sessionId);
+  }
+
+  /** Make a self-contained file from private rows without expanding every diff. */
+  async exportBundle(sessionId: string): Promise<Blob> {
+    return exportStoredBundle(await this._ensureOpen(), sessionId);
   }
 
   /** AO-7d: delete a session's rows from all 8 stores. */

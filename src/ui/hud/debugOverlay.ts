@@ -1,13 +1,58 @@
 import type {
+  DebugSnapshotReader,
   HudState,
   RenderState,
   SelectionState,
   SimulationDebugSnapshot,
 } from '../../game/simulation/types';
 
-// Slice 11: debug-overlay modes cycle in order via F2. The 'off' mode
-// hides the overlay element entirely; every other mode requests a
-// snapshot and renders a matching summary.
+import { writeUnitTraffic } from './unitTrafficText';
+import { writeText } from './hudDomWrites';
+
+// The HUD consumes only the counters it labels. A headless HUD can run
+// without a renderer or replay controller.
+export interface DebugPerformance {
+  timing: { samples: number; fps: number; p95Ms: number } | null;
+  renderer: {
+    metrics: { state: string; drawCalls: number; triangles: number };
+    models: { actors: number; scenery: number; silhouettes: number; memory: number; preview: number };
+  };
+  replay: { playing: boolean; fogOwner: number } | null;
+}
+
+function performanceText(
+  hud: HudState,
+  snapshot: SimulationDebugSnapshot,
+  performance?: DebugPerformance,
+): string {
+  const replay = performance?.replay;
+  const status = replay ? `Replay ${replay.playing ? 'playing' : 'paused'} · P${replay.fogOwner}` : 'Live';
+  const lines = [`Debug: perf (F2)  ${status}`];
+  if (performance) {
+    const { timing, renderer: { metrics, models } } = performance;
+    if (metrics.state === 'running') {
+      lines.push(
+        timing
+          ? `FPS ${timing.fps.toFixed(1)}  p95 ${timing.p95Ms.toFixed(1)} ms  (${timing.samples} frames)`
+          : 'Collecting frame times…',
+        `Draw calls ${metrics.drawCalls}   Triangles ${metrics.triangles}`,
+        `Actors ${models.actors}   Scenery ${models.scenery}`,
+        `Silhouettes ${models.silhouettes}  Memory ${models.memory}  Preview ${models.preview}`,
+      );
+    } else {
+      lines.push(`Renderer ${metrics.state}`);
+    }
+  }
+  lines.push(
+    `Tick ${snapshot.tick}   ${snapshot.tickDurationMs.toFixed(2)} ms`,
+    `Entities ${snapshot.entityCount}   Projected ${hud.visibleEntities}`,
+    `Pending orders   Player ${snapshot.pendingHumanCommands}  System ${snapshot.pendingSystemCommands}`,
+  );
+  return lines.join('\n');
+}
+
+const SNAPSHOT_INTERVAL_MS = 250;
+
 export type DebugOverlayMode =
   | 'off'
   | 'selection-bounds'
@@ -41,14 +86,33 @@ export interface DebugOverlayHandle {
     hudState: HudState,
     selectionState: SelectionState,
     renderState: RenderState | null,
-    getSnapshot: () => SimulationDebugSnapshot,
+    getSnapshot: DebugSnapshotReader,
+    nowMs: number,
   ): void;
   destroy(): void;
 }
 
 export function createDebugOverlayController(
   debugOverlay: HTMLElement | null,
+  getPerformance?: () => DebugPerformance,
 ): DebugOverlayHandle {
+  let nextSnapshotMs = 0;
+  let lastFocus: { unitId: number; render: RenderState; count: number } | undefined;
+  // An owned sheep can precede a villager. Use the same viewing player's
+  // projection for both orders, without reordering the actual selection.
+  const unitsByProjection = new WeakMap<RenderState, Set<number>>();
+  function firstVisibleUnit(render: RenderState, ids: number[]): number | undefined {
+    if (!render.frame || ids.length === 0) return;
+    let units = unitsByProjection.get(render);
+    if (!units) {
+      units = new Set();
+      for (const e of render.entities) {
+        if (e.kind === 'unit' && !e.isMemory && e.owner === render.frame.playerId) units.add(e.id);
+      }
+      unitsByProjection.set(render, units);
+    }
+    return ids.find(id => units.has(id));
+  }
   let debugOverlayMode: DebugOverlayMode = 'off';
   const modeListeners = new Set<(mode: DebugOverlayMode) => void>();
 
@@ -57,6 +121,9 @@ export function createDebugOverlayController(
       return;
     }
     debugOverlay.dataset.hudDebugMode = debugOverlayMode;
+    nextSnapshotMs = 0;
+    lastFocus = undefined;
+    writeText(debugOverlay, '');
   }
 
   function cycleMode(): DebugOverlayMode {
@@ -97,55 +164,51 @@ export function createDebugOverlayController(
   };
   window.addEventListener('keydown', onKeyDown);
 
-  // Slice 11: render a short text summary inside the debug overlay. The
-  // off and selection-bounds modes leave the text empty; pathing /
-  // fog-state modes show a single line with counts; ai-state and perf
-  // modes show a small table.
   function render(
     hudState: HudState,
     selectionState: SelectionState,
     renderState: RenderState | null,
-    getSnapshot: () => SimulationDebugSnapshot,
+    getSnapshot: DebugSnapshotReader,
+    nowMs: number,
   ): void {
-    if (!debugOverlay) {
-      return;
-    }
-
-    if (debugOverlayMode === 'off') {
-      debugOverlay.textContent = '';
-      return;
-    }
+    if (!debugOverlay || debugOverlayMode === 'off') return;
 
     if (debugOverlayMode === 'selection-bounds') {
       const count = selectionState.selectedEntityIds.length;
-      debugOverlay.textContent = `Debug: selection-bounds (F2)\nSelected: ${count}`;
-      return;
-    }
-
-    const snapshot = getSnapshot();
-
-    if (debugOverlayMode === 'pathing') {
-      debugOverlay.textContent =
-        `Debug: pathing (F2)\n`
-        + `Active commands: ${snapshot.unitPaths.length}`;
+      writeText(debugOverlay, `Debug: selection-bounds (F2)\nSelected: ${count}`);
       return;
     }
 
     if (debugOverlayMode === 'fog-state') {
-      const frame = renderState?.frame ?? null;
+      const frame = renderState?.frame;
       const visible = frame?.visibleCells.length ?? 0;
       const explored = frame?.exploredCells.length ?? 0;
       const total = frame ? frame.mapWidth * frame.mapHeight : 0;
-      const neverSeen = Math.max(0, total - explored);
-      debugOverlay.textContent =
-        `Debug: fog-state (F2)\n`
-        + `Visible: ${visible}\n`
-        + `Explored (not visible): ${Math.max(0, explored - visible)}\n`
-        + `Never seen: ${neverSeen}`;
+      writeText(debugOverlay, [
+        'Debug: fog-state (F2)',
+        `Visible: ${visible}`,
+        `Explored (not visible): ${Math.max(0, explored - visible)}`,
+        `Never seen: ${Math.max(0, total - explored)}`,
+      ].join('\n'));
       return;
     }
 
-    if (debugOverlayMode === 'ai-state') {
+    // A unit sample belongs to exactly one projection. Refresh on a new
+    // selection, tick, seek, or change of fog owner, never per animation
+    // frame. Keep the aggregate counters on their slower four-Hz clock.
+    const mode = debugOverlayMode;
+    const inspect = mode === 'pathing' || mode === 'coarse-vs-fine';
+    const unitId = inspect && renderState ? firstVisibleUnit(renderState, selectionState.selectedEntityIds) : undefined;
+    const focus = unitId !== undefined && renderState ? { unitId, render: renderState } : undefined;
+    if (focus && lastFocus?.render === focus.render && lastFocus.unitId === focus.unitId
+      && lastFocus.count === selectionState.selectedCount) return;
+    if (!focus && !lastFocus && nowMs < nextSnapshotMs) return;
+    lastFocus = focus && { ...focus, count: selectionState.selectedCount };
+    nextSnapshotMs = nowMs + SNAPSHOT_INTERVAL_MS;
+    const snapshot = getSnapshot(focus);
+    if (inspect) {
+      writeUnitTraffic(debugOverlay, mode, snapshot, selectionState);
+    } else if (debugOverlayMode === 'ai-state') {
       const lines = ['Debug: ai-state (F2)'];
       for (const entry of snapshot.aiSummaries) {
         const targets = Object.entries(entry.villagerTargets)
@@ -155,26 +218,10 @@ export function createDebugOverlayController(
           `P${entry.owner} [${entry.difficulty}] ${entry.plan} attack=${entry.attackGroupSize} ${targets}`,
         );
       }
-      debugOverlay.textContent = lines.join('\n');
-      return;
+      writeText(debugOverlay, lines.join('\n'));
+    } else {
+      writeText(debugOverlay, performanceText(hudState, snapshot, getPerformance?.()));
     }
-
-    if (debugOverlayMode === 'coarse-vs-fine') {
-      // Slice 12 Task D: report how many coarse/fine transform pairs the
-      // simulation exposes without introducing a second world renderer.
-      debugOverlay.textContent =
-        `Debug: coarse-vs-fine (F2)\n`
-        + `Units tracked: ${snapshot.coarseVsFine?.length ?? 0}`;
-      return;
-    }
-
-    // perf
-    const tickMs = hudState.tickDurationMs.toFixed(2);
-    debugOverlay.textContent =
-      `Debug: perf (F2)\n`
-      + `Tick: ${hudState.tick} (${tickMs}ms)\n`
-      + `Entities: ${hudState.entityCount}\n`
-      + `Visible entities: ${hudState.visibleEntities}`;
   }
 
   return {

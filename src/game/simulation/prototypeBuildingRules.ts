@@ -5,6 +5,7 @@ import {
   isSiegeUnit,
   unitAttackRange,
 } from './prototypeUnitRules';
+import { civGarrisonCapacityBonus, civHouseGarrisonCapacity } from './civBuildingBonuses';
 import { isMonasticUnit } from './monasticUnits';
 import { isWaterUnit } from './unitDomain';
 import type {
@@ -309,8 +310,10 @@ export function createBuildingCombatState(
   return profile ? { ...profile } : null;
 }
 
-export function buildingGarrisonCapacity(buildingType: BuildingType): number {
-  return BUILDING_GARRISON_CAPACITY.get(buildingType) ?? 0;
+export function buildingGarrisonCapacity(buildingType: BuildingType, civilization?: string): number {
+  return (BUILDING_GARRISON_CAPACITY.get(buildingType) ?? 0)
+    + civHouseGarrisonCapacity(civilization, buildingType)
+    + civGarrisonCapacityBonus(civilization, buildingType);
 }
 
 // AoE2 DE garrison rules: villagers shelter anywhere that garrisons; foot
@@ -324,14 +327,9 @@ export function canGarrisonAt(
   unitType: UnitType,
   civilization?: string,
 ): boolean {
-  // Khmer only: "Villagers can garrison in Houses" — villagers alone, and
-  // BEFORE the capacity gate, because a house's base capacity is zero.
-  if (buildingType === 'house') {
-    return civilization === 'Khmer' && unitType === 'villager';
-  }
-  if (buildingGarrisonCapacity(buildingType) <= 0) {
-    return false;
-  }
+  if (buildingGarrisonCapacity(buildingType, civilization) <= 0) return false;
+  // Only Khmer Houses have room, and only for villagers.
+  if (buildingType === 'house') return unitType === 'villager';
   if (unitType === 'villager') {
     return true;
   }

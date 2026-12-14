@@ -19,8 +19,8 @@ export interface GameMenuCaption {
   readonly deString: number | null;
 }
 
-/** The settings rows: a setting's name, shown before its state. */
-export type GameMenuSettingKind = 'debug' | 'artStyle';
+/** The setting name appears before its state. */
+export type GameMenuSettingKind = 'debug';
 
 /** The actions: one row each, a glyph and a caption. */
 export type GameMenuActionKind = Exclude<GameMenuIconKind, GameMenuSettingKind>;
@@ -46,9 +46,6 @@ export const GAME_MENU_CAPTIONS: Record<GameMenuActionKind, GameMenuCaption> = {
   quit: { caption: 'Quit Current Game', deString: 9273 },
 };
 
-// DE names every one of its 108 options rows (`widgetui/screenoptions.json`);
-// these two settings are this game's own, so their names are too.
 export const GAME_MENU_SETTING_NAMES: Record<GameMenuSettingKind, string> = {
   debug: 'Debug overlay',
-  artStyle: 'Art style',
 };

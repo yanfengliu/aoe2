@@ -117,10 +117,24 @@ interface OccluderRegion {
   readonly polygons: readonly (readonly VoxelIsoPoint[])[];
 }
 
-function buildOccluderRegions(entities: readonly VoxelOverlayEntity[]): OccluderRegion[] {
+// The preparer owns each immutable set of parts. Keep its projection only
+// while the shape exists. Camera pan and zoom act after this iso transform.
+export type OccluderCache = WeakMap<readonly VoxelPart[], OccluderRegion | null>;
+
+function buildOccluderRegions(entities: readonly VoxelOverlayEntity[], cache?: OccluderCache): OccluderRegion[] {
   const regions: OccluderRegion[] = [];
   for (const { entity, parts } of entities) {
     if (entity.kind !== 'building' || entity.isMemory) continue;
+    // Compare against the far footprint corner. A wall on the high x+y
+    // flank can cover a unit beyond the depth of the building origin.
+    const maxCornerDepth = (entity.x + entity.footprintWidth - 1)
+      + (entity.y + entity.footprintHeight - 1);
+    const kept = cache?.get(parts);
+    if (kept === null) continue;
+    if (kept && kept.maxCornerDepth === maxCornerDepth) {
+      regions.push(kept);
+      continue;
+    }
     const polygons = parts
       .filter((part) => part.surface !== 'shadow' && part.surface !== 'memory'
         // Hairline accents (flag poles, banners, scaffold rails/posts — the
@@ -130,7 +144,10 @@ function buildOccluderRegions(entities: readonly VoxelOverlayEntity[]): Occluder
         // horizontal mass may occlude.
         && Math.min(part.width, part.depth) >= MIN_OCCLUDER_HORIZONTAL_EXTENT)
       .map((part) => voxelPartIsoPolygon(part));
-    if (polygons.length === 0) continue;
+    if (polygons.length === 0) {
+      cache?.set(parts, null);
+      continue;
+    }
     let minX = Infinity;
     let maxX = -Infinity;
     let minY = Infinity;
@@ -143,19 +160,9 @@ function buildOccluderRegions(entities: readonly VoxelOverlayEntity[]): Occluder
         if (point.y > maxY) maxY = point.y;
       }
     }
-    // Max footprint-corner depth, not origin depth: on the building's
-    // high-(x+y) flank, deeper wall cells genuinely paint over a unit whose
-    // depth exceeds the origin's. Containment against the projected regions
-    // excludes buildings that are wholly behind the unit.
-    regions.push({
-      maxCornerDepth: (entity.x + entity.footprintWidth - 1)
-        + (entity.y + entity.footprintHeight - 1),
-      minX,
-      maxX,
-      minY,
-      maxY,
-      polygons,
-    });
+    const region = { maxCornerDepth, minX, maxX, minY, maxY, polygons };
+    cache?.set(parts, region);
+    regions.push(region);
   }
   return regions;
 }
@@ -253,8 +260,10 @@ function mirrorSilhouetteParts(parts: readonly VoxelPart[], tint: number): Voxel
  */
 export function computeOcclusionSilhouettes(
   entities: readonly VoxelOverlayEntity[],
+  mirrorParts = true,
+  cache?: OccluderCache,
 ): OcclusionSilhouetteResult {
-  const regions = buildOccluderRegions(entities);
+  const regions = buildOccluderRegions(entities, cache);
   if (regions.length === 0) return { occluded: [], parts: [] };
   const occluded: OccludedUnitState[] = [];
   const parts: VoxelPart[] = [];
@@ -275,7 +284,7 @@ export function computeOcclusionSilhouettes(
       y: entity.y,
       entityType: entity.entityType,
     });
-    parts.push(...mirrorSilhouetteParts(
+    if (mirrorParts) parts.push(...mirrorSilhouetteParts(
       candidate.parts,
       occlusionSilhouetteTint(entity.owner),
     ));

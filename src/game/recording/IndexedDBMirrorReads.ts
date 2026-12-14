@@ -5,7 +5,6 @@
 import type {
   CommandExecutionResult,
   Marker,
-  RecordedCommand,
   SessionBundle,
   SessionMetadata,
   SessionSnapshotEntry,
@@ -19,6 +18,8 @@ import {
   SchemaMismatchError,
   SessionNotFoundError,
 } from './IndexedDBMirrorErrors';
+import { reembedBundle } from './bundleExport';
+import { createRecordedRows, inspectRecordedTick } from './recordedRows';
 import {
   _countByPrefix,
   _read,
@@ -32,6 +33,59 @@ import {
   type SessionMetaRow,
 } from './IndexedDBMirrorSchema';
 
+// Tick rows have a compound [sessionId, tick] primary key. A session may
+// have gigabytes of diff payloads. Listing it only needs the last key.
+function lastTick(db: IDBDatabase, sessionId: string, start: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAMES.ticks, 'readonly');
+    const range = IDBKeyRange.bound([sessionId], [sessionId, Number.MAX_SAFE_INTEGER]);
+    const request = tx.objectStore(STORE_NAMES.ticks).openKeyCursor(range, 'prev');
+    let end = start;
+    request.onsuccess = () => {
+      const key = request.result?.primaryKey;
+      if (Array.isArray(key) && typeof key[1] === 'number') end = Math.max(start, key[1]);
+    };
+    tx.oncomplete = () => resolve(end);
+    tx.onabort = () => reject(tx.error ?? new Error('Could not read the last recorded tick'));
+  });
+}
+
+// Queue each page inside the success handler to keep one consistent
+// transaction. The last key is excluded from the next page. In particular
+// the keys need not start at zero or be consecutive after an interruption.
+const TICKS_PER_PAGE = 32;
+type TickRow = { tick: number; entry: SessionTickEntry };
+
+function queueTickReads(
+  tx: IDBTransaction,
+  sessionId: string,
+  fail: (error: unknown) => void,
+): SessionTickEntry[] {
+  const store = tx.objectStore(STORE_NAMES.ticks);
+  const ticks: SessionTickEntry[] = [];
+  const retain = createRecordedRows();
+
+  function page(previous?: number): void {
+    const lower = previous === undefined ? [sessionId] : [sessionId, previous];
+    const range = IDBKeyRange.bound(lower, [sessionId, '\uffff'], previous !== undefined);
+    const request = store.getAll(range, TICKS_PER_PAGE);
+    request.onsuccess = () => {
+      try {
+        const rows = request.result as TickRow[];
+        for (const { entry } of rows) {
+          if (entry?.diff?.state?.set) retain(entry);
+          ticks.push(entry);
+        }
+        if (rows.length === TICKS_PER_PAGE) page(rows[rows.length - 1]!.tick);
+      } catch (error) {
+        fail(error);
+      }
+    };
+  }
+  page();
+  return ticks;
+}
+
 /** AO-7c: list all sessions in IDB with descriptor metadata. */
 export async function listSessions(
   db: IDBDatabase,
@@ -39,34 +93,12 @@ export async function listSessions(
   const metaRows = await _readAll<SessionMetaRow>(db, STORE_NAMES.meta);
   const result: PriorSessionDescriptor[] = [];
   for (const row of metaRows) {
-    // impl-1 review fix (Codex MAJOR): use the persisted metadata's
-    // endTick directly. RecordingService.stop() finalizes the metadata
-    // (writes the final endTick / durationTicks) via updateMeta before
-    // markClosed, so by the time a session shows up in listSessions
-    // for a SECOND launch, metadata.endTick is correct. For the
-    // currently-running session (read mid-flight), endTick reflects
-    // whatever the recorder last wrote — caller may see a stale value
-    // until stop() finalizes; that's acceptable because mid-flight
-    // sessions aren't in the prior-sessions panel anyway (RecordingService
-    // filters them out via listPriorSessions).
     const markerCount = await _countByPrefix(db, STORE_NAMES.markers, row.sessionId);
-    // Full-review iter-2 (Codex H4): a crash-recovered (`!closed`) session's
-    // `session_meta` is frozen at `endTick == startTick`, so the marker panel's
-    // Replay gate (`!closedNormally && endTick === startTick`) would stay
-    // disabled even though the session recorded ticks and is replayable. Repair
-    // the descriptor's `endTick` from the persisted ticks (the same recompute
-    // `reconstructBundle` applies), so the gate reflects reality. Closed
-    // sessions keep their finalized metadata; only the rare crash session pays
-    // the extra read.
-    let endTick = row.metadata.endTick;
-    if (!row.closed) {
-      const tickRows = await _readAllByPrefix<{ tick: number }>(
-        db,
-        STORE_NAMES.ticks,
-        row.sessionId,
-      );
-      endTick = tickRows.reduce((max, r) => Math.max(max, r.tick), row.metadata.startTick);
-    }
+    // A clean stop finalizes metadata. An interrupted session still has
+    // its opening time, so read the last persisted tick from the index.
+    const endTick = row.closed
+      ? row.metadata.endTick
+      : await lastTick(db, row.sessionId, row.metadata.startTick);
     result.push({
       sessionId: row.sessionId,
       recordedAt: row.createdAt,
@@ -112,85 +144,103 @@ export async function reconstructBundle(
   db: IDBDatabase,
   sessionId: string,
 ): Promise<SessionBundle> {
-  const metaRow = await _read<SessionMetaRow>(db, STORE_NAMES.meta, sessionId);
+  const { bundle } = await readStoredBundle(db, sessionId);
+  // Only public readers get writable, independent views. Export serializes
+  // the compact entries directly, without materializing a second history.
+  return { ...bundle, ticks: bundle.ticks.map(entry => entry?.diff?.state?.set ? inspectRecordedTick(entry) : entry) };
+}
+
+export async function exportStoredBundle(db: IDBDatabase, sessionId: string): Promise<Blob> {
+  const { bundle, attachmentRows } = await readStoredBundle(db, sessionId);
+  // Reuse bytes from the same transaction, even if another tab has
+  // overwritten or discarded the attachment since we finished reading.
+  const sidecars = new Map(attachmentRows.map(row => [row.attachmentId, row.bytes]));
+  return reembedBundle(bundle, (id) => {
+    const bytes = sidecars.get(id);
+    if (!bytes) throw new Error(`exportPriorSession: attachment ${id} bytes not found in IDB`);
+    return bytes;
+  });
+}
+
+interface StoredSession {
+  bundle: SessionBundle;
+  attachmentRows: AttachmentRow[];
+}
+
+function checkedMeta(sessionId: string, metaRow: SessionMetaRow | undefined): SessionMetaRow {
   if (!metaRow) throw new SessionNotFoundError(sessionId);
   if (metaRow.schemaVersion !== SESSION_BUNDLE_SCHEMA_VERSION) {
-    throw new SchemaMismatchError(
-      sessionId,
-      metaRow.schemaVersion,
-      SESSION_BUNDLE_SCHEMA_VERSION,
-    );
+    throw new SchemaMismatchError(sessionId, metaRow.schemaVersion, SESSION_BUNDLE_SCHEMA_VERSION);
   }
   if (!metaRow.initialSnapshot) {
     throw new IncompleteSessionError(sessionId, 'initial_snapshot_missing');
   }
+  return metaRow;
+}
 
-  // Per DESIGN §5: ticks tick-asc, commands sequence-asc, executions
-  // sequence-asc, failures tick-asc, snapshots tick-asc, markers
-  // tick-asc-then-markerId-asc.
-  const ticks = (await _readAllByPrefix<{ sessionId: string; tick: number; entry: SessionTickEntry }>(db, STORE_NAMES.ticks, sessionId))
-    .sort((a, b) => a.tick - b.tick)
-    .map((r) => r.entry);
+// Match the writer's all-store flush. Keeping the requests, including
+// every page of ticks, in this transaction prevents concurrent appends
+// or discards from splitting the history across two points in time.
+function readStoredBundle(db: IDBDatabase, sessionId: string): Promise<StoredSession> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(Object.values(STORE_NAMES), 'readonly');
+    const meta = tx.objectStore(STORE_NAMES.meta).get(sessionId);
+    tx.onabort = () => reject(tx.error ?? new Error('Could not read the recording'));
+    function fail(error: unknown): void {
+      reject(error);
+      tx.abort();
+    }
+    meta.onsuccess = () => {
+      try {
+        const row = checkedMeta(sessionId, meta.result);
+        const finish = queueSessionReads(tx, sessionId, row, fail);
+        tx.oncomplete = () => {
+          try { resolve(finish()); } catch (error) { reject(error); }
+        };
+      } catch (error) {
+        fail(error);
+      }
+    };
+  });
+}
 
-  const commands = (await _readAllByPrefix<{ sessionId: string; sequence: number; cmd: RecordedCommand }>(db, STORE_NAMES.commands, sessionId))
-    .sort((a, b) => a.sequence - b.sequence)
-    .map((r) => r.cmd);
+function queueSessionReads(
+  tx: IDBTransaction,
+  sessionId: string,
+  metaRow: SessionMetaRow,
+  fail: (error: unknown) => void,
+): () => StoredSession {
+  const ticks = queueTickReads(tx, sessionId, fail);
+  const commands = _readAllByPrefix<{ cmd: SessionBundle['commands'][number] }>(tx, STORE_NAMES.commands, sessionId);
+  const executions = _readAllByPrefix<{ exec: CommandExecutionResult }>(tx, STORE_NAMES.executions, sessionId);
+  const failures = _readAllByPrefix<{ failure: TickFailure }>(tx, STORE_NAMES.failures, sessionId);
+  const checkpoints = _readAllByPrefix<{ snapshot: SessionSnapshotEntry }>(tx, STORE_NAMES.snapshots, sessionId);
+  const markers = _readAllByPrefix<{ marker: Marker }>(tx, STORE_NAMES.markers, sessionId);
+  const attachments = _readAllByPrefix<AttachmentRow>(tx, STORE_NAMES.attachments, sessionId);
 
-  const executions = (await _readAllByPrefix<{ sessionId: string; sequence: number; exec: CommandExecutionResult }>(db, STORE_NAMES.executions, sessionId))
-    .sort((a, b) => a.sequence - b.sequence)
-    .map((r) => r.exec);
-
-  const failures = (await _readAllByPrefix<{ sessionId: string; tick: number; failure: TickFailure }>(db, STORE_NAMES.failures, sessionId))
-    .sort((a, b) => a.tick - b.tick)
-    .map((r) => r.failure);
-
-  const snapshots = (await _readAllByPrefix<{ sessionId: string; tick: number; snapshot: SessionSnapshotEntry }>(db, STORE_NAMES.snapshots, sessionId))
-    .sort((a, b) => a.tick - b.tick)
-    .map((r) => r.snapshot);
-
-  const markers = (await _readAllByPrefix<{ sessionId: string; markerId: string; marker: Marker }>(db, STORE_NAMES.markers, sessionId))
-    .sort((a, b) => {
-      if (a.marker.tick !== b.marker.tick) return a.marker.tick - b.marker.tick;
-      return a.markerId.localeCompare(b.markerId);
-    })
-    .map((r) => r.marker);
-
-  const attachmentRows = await _readAllByPrefix<AttachmentRow>(
-    db,
-    STORE_NAMES.attachments,
-    sessionId,
-  );
-  const attachments = attachmentRows.map((r) => r.descriptor);
-
-  // Per-stream readers carry generic <Record<string, unknown>> for
-  // commands/executions which is wider than SessionBundle's default
-  // <Record<string, never>>. Cast through unknown — the bundle is
-  // structurally compatible (we wrote it with a narrower type and
-  // are reading it back into the wider one).
-  // Full-review H4: a crash-recovered session (never stop()'d → `closed` is
-  // false) had its session_meta written once at the first snapshot with
-  // endTick == startTick / durationTicks == 0, and this returned it verbatim.
-  // The engine's replayableUpperBound then stayed at startTick, so openAt(t >
-  // startTick) threw `too_high` and the panel disabled Replay for the whole
-  // (durably recoverable) session. Recompute the extent from what actually
-  // persisted. Closed sessions keep their finalized meta untouched.
-  const metadata = metaRow.closed
-    ? metaRow.metadata
-    : recomputeCrashRecoveredMeta(metaRow.metadata, ticks, snapshots);
-
-  const bundle: SessionBundle = {
-    schemaVersion: SESSION_BUNDLE_SCHEMA_VERSION,
-    metadata,
-    initialSnapshot: metaRow.initialSnapshot,
-    ticks: ticks as unknown as SessionBundle['ticks'],
-    commands: commands as unknown as SessionBundle['commands'],
-    executions: executions as unknown as SessionBundle['executions'],
-    failures,
-    snapshots,
-    markers,
-    attachments,
+  return () => {
+    // Primary keys already sort by sequence or tick, except markers,
+    // which are keyed by ID and presented in time order.
+    const snapshots = checkpoints.result.map(r => r.snapshot);
+    const metadata = metaRow.closed
+      ? metaRow.metadata
+      : recomputeCrashRecoveredMeta(metaRow.metadata, ticks, snapshots);
+    // A no-step disconnect can supersede the initial frame at the same tick.
+    const first = snapshots[0]?.tick === metadata.startTick ? snapshots[0] : undefined;
+    const bundle: SessionBundle = {
+      schemaVersion: SESSION_BUNDLE_SCHEMA_VERSION,
+      metadata,
+      initialSnapshot: first?.snapshot ?? metaRow.initialSnapshot,
+      ticks,
+      commands: commands.result.map(r => r.cmd),
+      executions: executions.result.map(r => r.exec),
+      failures: failures.result.map(r => r.failure),
+      snapshots: first ? snapshots.slice(1) : snapshots,
+      markers: markers.result.map(r => r.marker).sort((a, b) => a.tick - b.tick || a.id.localeCompare(b.id)),
+      attachments: attachments.result.map(r => r.descriptor),
+    };
+    return { bundle, attachmentRows: attachments.result };
   };
-  return bundle;
 }
 
 /** AO-7d: read sidecar attachment bytes by id. */

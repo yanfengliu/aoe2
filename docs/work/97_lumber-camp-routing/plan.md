@@ -3,7 +3,7 @@
 Status: active
 Owner: Unknown (historical record; original ownership remains in the imported records)
 Created: Unknown (historical record; the allocated ID records migration order)
-Updated: 2026-11-04
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -29,6 +29,8 @@ Preserve existing work-unit grouping and every imported source. Review numbers u
 The original planning documents linked above contain the historical implementation steps. This migration imported and checked their files; it did not repeat or approve the original work.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** The wood supply on larger Islands openings changed. The new reserve trees are reachable, and all eight players saw combat in the 24,000-tick run. Camp placement still needs its own coastal safety check. The earlier owner-one reading remains open.
 
 The September 5 status in the retained review leaves the owner-1 boot-map reading open. The camp-siting candidate was never retried. The shipped walk-field changes did not establish the original search outcome.
 

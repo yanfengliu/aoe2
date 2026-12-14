@@ -35,6 +35,7 @@ export interface VoxelCameraController {
   readonly minimumBaseZoom: number;
   update(timeMs: number, deltaMs: number): void;
   resize(width: number, height: number): void;
+  setMapSize(width: number, height: number): void;
   panByMiddleDrag(deltaScreenX: number, deltaScreenY: number): void;
   setZoom(zoom: number): void;
   centerOnWorldPosition(cellX: number, cellY: number): void;
@@ -64,12 +65,12 @@ export function createVoxelCameraController(
   let centerY = 0;
   let edgePanState: EdgePanState | null = null;
 
-  function worldExtent(): { minX: number; minY: number; maxX: number; maxY: number } {
+  function worldExtent(mapWidth: number, mapHeight: number): { minX: number; minY: number; maxX: number; maxY: number } {
     const corners = [
       worldToIso(0, 0),
-      worldToIso(deps.mapWidth, 0),
-      worldToIso(0, deps.mapHeight),
-      worldToIso(deps.mapWidth, deps.mapHeight),
+      worldToIso(mapWidth, 0),
+      worldToIso(0, mapHeight),
+      worldToIso(mapWidth, mapHeight),
     ];
     return {
       minX: Math.min(...corners.map((point) => point.x)),
@@ -79,8 +80,11 @@ export function createVoxelCameraController(
     };
   }
 
+  // A frame may query the camera many times for picking and drawing.
+  // Only a world replacement changes the four projected corners.
+  let extent = worldExtent(deps.mapWidth, deps.mapHeight);
+
   function minimumZoom(): number {
-    const extent = worldExtent();
     return Math.max(
       MIN_CAMERA_ZOOM,
       width / Math.max(1, extent.maxX - extent.minX),
@@ -90,7 +94,6 @@ export function createVoxelCameraController(
 
   function clampToWorld(): void {
     zoom = clamp(zoom, minimumZoom(), MAX_CAMERA_ZOOM);
-    const extent = worldExtent();
     const viewWidth = width / zoom;
     const viewHeight = height / zoom;
     centerX = viewWidth >= extent.maxX - extent.minX
@@ -201,6 +204,10 @@ export function createVoxelCameraController(
     maxZoom: MAX_CAMERA_ZOOM,
     minimumBaseZoom: MIN_CAMERA_ZOOM,
     update,
+    setMapSize(mapWidth, mapHeight) {
+      extent = worldExtent(mapWidth, mapHeight);
+      clampToWorld();
+    },
     resize(nextWidth, nextHeight) {
       width = Math.max(1, nextWidth);
       height = Math.max(1, nextHeight);

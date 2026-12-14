@@ -1,21 +1,5 @@
-// Deferred follow-up (v0.1.16): replay timeline scrub workflow e2e.
-// Drives the timeline scrubber + step buttons against a real replay
-// session and asserts on `__AOE2_TEST__.replay.getReplayCurrentTick()`.
-// The timeline uses a native `<input type="range">` element so the
-// "drag synthesis" referenced in the v0.1.12 thread close becomes a
-// straightforward value-set + change-event dispatch — no
-// `page.mouse.down/move/up` choreography needed.
-//
-// Coverage caveat: `getReplayCurrentTick()` exposes the controller's
-// `displayedTick`, which `scrubTo(tick, { coalesce: true })` (called
-// by the `input` listener) updates synchronously. So strictly the
-// assertions below verify the `input` (coalesced-scrub) path. The
-// `change` event dispatch exercises the commit path (which advances
-// the underlying replay state machine), but its side effect lives
-// outside the public test surface — flagged in the v0.1.16 review
-// thread (`docs/work/14_replay-deferred-followups/reviews/6_legacy.md`).
-// A future task will expose `getReplayCommittedTick()` or similar so
-// the commit phase has a dedicated observable.
+// Exercise the visible thumb, keyboard controls and simulated input separately.
+// The controller previews a drag before the replay world commits on release.
 
 import { expect, test, type Locator } from '@playwright/test';
 import * as game from './helpers/gameTestHelpers';
@@ -66,6 +50,50 @@ test.describe('replay-scrub timeline — Phase 3C+ e2e', () => {
       () => page.evaluate(() => window.__AOE2_TEST__!.replay.getReplayMode()),
       { timeout: 5000 },
     ).toBe('replay');
+  });
+
+  test('the replay strip stays on one row and a real drag commits the visible world', async ({ page }) => {
+    const bar = page.getByTestId('timeline-panel');
+    const seek = page.getByRole('slider', { name: 'Replay timeline' });
+    const max = Number(await seek.getAttribute('max'));
+    expect(max).toBeGreaterThan(100);
+    for (const [width, height] of [[640, 560], [760, 600], [761, 600], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      const layout = await bar.evaluate(panel => {
+        const bounds = panel.getBoundingClientRect();
+        const map = document.querySelector('.hud-panel--map')!.getBoundingClientRect();
+        const controls = Array.from(panel.querySelectorAll(
+          'button:not([data-testid$="-pin"]), input, [data-testid="timeline-clock"]',
+        ), el => el.getBoundingClientRect());
+        return {
+          height: bounds.height, clearance: bounds.top - map.bottom,
+          narrowest: Math.min(...controls.map(box => box.width)),
+          contained: controls.every(box => box.left >= bounds.left && box.right <= bounds.right
+            && box.top >= bounds.top && box.bottom <= bounds.bottom),
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      expect.soft(layout.height, String(width)).toBeLessThanOrEqual(60);
+      expect.soft(layout.clearance).toBeGreaterThanOrEqual(6);
+      expect.soft(layout.narrowest).toBeGreaterThanOrEqual(30);
+      expect.soft(layout.contained).toBe(true);
+      expect.soft(layout.overflow).toBeLessThanOrEqual(0);
+      const rail = (await seek.boundingBox())!;
+      expect(rail.width).toBeGreaterThan(width * 0.28);
+      await seek.press('Home');
+      const y = rail.y + rail.height / 2;
+      await page.mouse.move(rail.x + 6, y);
+      await page.mouse.down();
+      await page.mouse.move(rail.x + rail.width / 2, y, { steps: 6 });
+      await page.mouse.up();
+      const tick = Number(await seek.inputValue());
+      expect(Math.abs(tick - max / 2)).toBeLessThanOrEqual(2);
+      await expect.poll(() => page.evaluate(() => window.__AOE2_TEST__!.getRenderState().tick)).toBe(tick);
+      await expect(seek).toHaveAttribute('aria-valuetext', new RegExp('tick ' + tick + ' of ' + max));
+    }
+    await expect(page.getByRole('group', { name: 'Replay controls' })).toBeVisible();
+    await expect(page.getByTestId('timeline-play-toggle')).toHaveAttribute('aria-keyshortcuts', 'Space');
+    await expect(page.getByTestId('timeline-exit')).toHaveAttribute('aria-keyshortcuts', 'Escape');
   });
 
   test('Timeline range scrub commits to the requested tick', async ({ page }) => {
@@ -125,6 +153,24 @@ test.describe('replay-scrub timeline — Phase 3C+ e2e', () => {
       () => page.evaluate(() => window.__AOE2_TEST__!.replay.getReplayCurrentTick()),
       { timeout: 2000 },
     ).toBe(seedTick - 1);
+  });
+
+  test('Space toggles the visible replay controls and the clock returns to live shortcuts on exit', async ({ page }) => {
+    const chip = page.locator('[data-hud-chip="time"]');
+    const play = page.getByTestId('timeline-play-toggle');
+    const clock = page.getByTestId('timeline-clock');
+    const title = await page.getByTestId('timeline-source').getAttribute('title');
+    expect(title).toBeTruthy();
+    await expect(clock).toHaveAttribute('title', title!);
+    await expect(chip).toHaveAttribute('data-tooltip', /Space/);
+    await expect(chip).not.toHaveAttribute('data-tooltip', /F3/);
+    await page.locator('.voxel-world-canvas').focus();
+    await page.keyboard.press('Space');
+    await expect(play).toHaveAccessibleName('Pause replay playback');
+    await page.keyboard.press('Space');
+    await expect(play).toHaveAccessibleName('Play replay playback');
+    await page.getByTestId('timeline-exit').click();
+    await expect(chip).toHaveAttribute('data-tooltip', /F3/);
   });
 
   test('Exit button leaves replay mode', async ({ page }) => {

@@ -5,6 +5,9 @@
 // Every button keeps the `data-command="<kind>-<id>"` hook and the text label:
 // the click handler and the browser reachability suite both key on them.
 
+import { portrait } from '../icons/portrait';
+import { ownerTint } from '../../../game/simulation/playerColors';
+import { tintToCss } from '../minimapLayers';
 import type {
   ActionType,
   CommandCost,
@@ -56,16 +59,12 @@ export function commandCostsByHook(costs: readonly CommandCost[]): CommandCosts 
   return new Map(costs.map((entry) => [`${entry.kind}-${entry.id}`, entry.cost]));
 }
 
-/**
- * The reason goes in two places, for two readers. `data-tooltip` is what
- * the player sees on hover — the only channel a DISABLED control has,
- * since it can never be clicked into a rejection toast. `data-command-reason`
- * is the same text as a stable DOM hook, so a check (and the play-test
- * panel reader) can read it without parsing tooltip prose.
- */
-function reasonMarkup(reason: string | undefined, tooltip: string): string {
+// Native disabled controls never receive keyboard focus. Include the
+// refusal in their accessible name even before a tooltip is visible.
+function commandMarkup(name: string, reason: string | undefined, tooltip: string): string {
+  const label = reason ? `${name}. ${reason}` : name;
   const hook = reason ? ` data-command-reason="${escapeHtml(reason)}"` : '';
-  return `data-tooltip="${escapeHtml(tooltip)}"${hook}`;
+  return `aria-label="${escapeHtml(label)}" data-tooltip="${escapeHtml(tooltip)}"${hook}`;
 }
 
 // M7 UI-icons (v0.1.74): the command-card "Research <Name>" buttons get the
@@ -83,6 +82,7 @@ export function renderResearchButtons(
 ): string {
   return visibleResearchOptions
     .map((technologyType) => {
+      const name = formatTechnologyName(technologyType);
       const isAvailable = availableResearchOptions.includes(technologyType);
       const reason = reasons.get(`research-${technologyType}`);
       const tooltip = formatResearchTooltip(technologyType, costs.get(`research-${technologyType}`), reason);
@@ -90,11 +90,11 @@ export function renderResearchButtons(
           <button
             class="hud-command-button"
             data-command="research-${technologyType}"
-            ${reasonMarkup(reason, tooltip)}
+            ${commandMarkup(`Research ${name}`, reason, tooltip)}
             type="button"
             ${isAvailable ? '' : 'disabled aria-disabled="true" data-command-locked="true"'}
           >
-            ${researchGlyph()}<span class="hud-command-label">Research ${formatTechnologyName(technologyType)}</span>
+            ${researchGlyph()}<span class="hud-command-label"><span class="hud-command-verb">Research </span>${name}</span>
           </button>
         `;
     })
@@ -141,18 +141,20 @@ export function renderMarketButtons(
   reasons: CommandReasons = NO_REASONS,
 ): string {
   return marketOptions
-    .map(
-      (actionType) => `
+    .map((actionType) => {
+      const name = formatMarketActionName(actionType);
+      const reason = reasons.get(`market-${actionType}`);
+      return `
           <button
             class="hud-command-button"
             data-command="market-${actionType}"
-            ${reasonMarkup(reasons.get(`market-${actionType}`), marketTooltip(actionType, reasons.get(`market-${actionType}`)))}
+            ${commandMarkup(name, reason, marketTooltip(actionType, reason))}
             type="button"
           >
-            ${marketActionGlyph(actionType)}<span class="hud-command-label">${formatMarketActionName(actionType)}</span>
+            ${marketActionGlyph(actionType)}<span class="hud-command-label">${name}</span>
           </button>
-        `,
-    )
+        `;
+    })
     .join('');
 }
 
@@ -170,16 +172,17 @@ export function renderTrainButtons(
   return trainOptions
     .map(
       (unitType) => {
+        const name = formatEntityName(unitType);
         const reason = reasons.get(`train-${unitType}`);
         const tooltip = withRefusal(formatTrainTooltip(unitType, costs.get(`train-${unitType}`)), reason);
         return `
           <button
             class="hud-command-button"
             data-command="train-${unitType}"
-            ${reasonMarkup(reason, tooltip)}
+            ${commandMarkup(`Train ${name}`, reason, tooltip)}
             type="button"
           >
-            ${unitRoleGlyph(unitGlyphRole(unitType), 'hud-command-glyph')}<span class="hud-command-label">Train ${formatEntityName(unitType)}</span>
+            ${portrait(unitType)}${unitRoleGlyph(unitGlyphRole(unitType), 'hud-command-glyph')}<span class="hud-command-label"><span class="hud-command-verb">Train </span>${name}</span>
           </button>
         `;
       },
@@ -197,18 +200,29 @@ const TRIBUTE_RESOURCES: readonly EconomyResourceKind[] = ['food', 'wood', 'gold
 export function renderTributeButtons(targets: readonly number[], feeRate: number): string {
   const cost = tributeCost(TRIBUTE_AMOUNT, feeRate);
   const feeLabel = feeRate > 0 ? `costs ${String(cost)} (${String(Math.round(feeRate * 100))}% fee)` : 'no fee';
-  return targets
-    .flatMap((toOwner) => TRIBUTE_RESOURCES.map(
-      (resource) => `
-          <button
-            class="hud-command-button"
-            data-command="tribute-${String(toOwner)}-${resource}"
-            data-tooltip="Send ${String(TRIBUTE_AMOUNT)} ${resource} to Player ${String(toOwner)} — ${feeLabel}."
-            type="button"
-          >
-            ${resourceGlyph(resource, 'hud-command-glyph')}<span class="hud-command-label">${String(TRIBUTE_AMOUNT)} ${resource} → P${String(toOwner)}</span>
-          </button>
-        `,
-    ))
-    .join('');
+  return targets.map((owner) => {
+    const buttons = TRIBUTE_RESOURCES.map((resource) => {
+      const action = `Send ${TRIBUTE_AMOUNT} ${resource} to Player ${owner}`;
+      return `
+        <button
+          class="hud-command-button"
+          data-command="tribute-${owner}-${resource}"
+          aria-label="${action}"
+          data-tooltip="${action} — ${feeLabel}."
+          type="button"
+        >
+          ${resourceGlyph(resource, 'hud-command-glyph')}<span class="hud-command-label">${TRIBUTE_AMOUNT} ${resource}<span class="hud-tribute-target"> → P${owner}</span></span>
+        </button>
+      `;
+    }).join('');
+    if (targets.length === 1) return buttons;
+
+    const tint = tintToCss(ownerTint({ human: 0x6eb8ff, enemy: 0xff8069 }, owner));
+    return `
+      <div class="hud-tribute-row" role="group" aria-label="Player ${owner}">
+        <strong style="color: ${tint}" aria-hidden="true">P${owner}</strong>
+        ${buttons}
+      </div>
+    `;
+  }).join('');
 }

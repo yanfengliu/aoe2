@@ -1,35 +1,14 @@
 import type { Position } from 'civ-engine';
 
 /**
- * Remembers a SUCCEEDING approach search so it is not repeated every tick.
+ * Memoize an approach from one start cell, including failed searches.
+ * A worker takes about 12.5 ticks to walk one cell. Reusing the plan during
+ * that time avoids running A* every tick. A stationary worker can reuse a
+ * failure until the terrain or a gate changes. After a ferry trip the same
+ * target can be reachable from a new start without any such change.
  *
- * The negative cache in `movementPlanOps` only spares a FAILING search. A
- * succeeding one re-ran in full on every tick: measured on `default-seed`
- * warmed 33,000 ticks, 32.8 resource + 7.9 building A* per tick at 50 units —
- * about one per unit per tick — while `movePathCache`, the pre-existing
- * positive cache, recorded ZERO hits in that window. It covers explicit move
- * commands only; the AI does issue those (rally points walk units by move
- * command), but not on a warmed `default-seed` where nothing trains, so the
- * zero is the window's, not a rule. Pathfinding was 23% of tick self time.
- *
- * Behaviour-preserving for everything the key pins. A* is deterministic, and
- * the approach search reads the unit's start CELL, the target's approach
- * cells, durable topology, and — through gate admittance — the asking unit's
- * OWNER and movement domain; never other units, which do not block
- * passability. Topology changes bump `structuralRevision`; the one in-place
- * owner change, monk conversion, announces itself through
- * `notePassabilityChange` (review C1 — before it did, a converted villager
- * replayed a step into its old side's gate). So for an unchanged (unit, start
- * cell, target, structuralRevision) a fresh search returns exactly what the
- * previous one did, and replaying the stored answer cannot change a decision.
- *
- * Keying on the start CELL is what bounds an entry's life for a MOVING unit:
- * it stops applying the moment the unit crosses into a new cell, every ~12.5
- * ticks at the base 0.32 fine units per tick (4 per cell — 0.08 tiles/tick),
- * so the hit rate on a walk is over 90%. A STATIONARY unit's entry lives
- * until the next revision bump, measured in play at a median of 97-746 ticks
- * between bumps and up to ~2,000 (review I2) — which is why every input the
- * search reads has to be either in the key or announced as a bump.
+ * Callers include the mover, its gate access and the target in the key.
+ * Mobility or ownership can change between structural revisions.
  */
 export interface ApproachPlanCache<TPlan> {
   /** The stored answer, or null when nothing applies to this exact state. */
@@ -39,27 +18,33 @@ export interface ApproachPlanCache<TPlan> {
   readonly size: number;
 }
 
-/** Entries kept before the cache is dropped wholesale. Matches the sibling
- *  unreachable-plan cache; a full clear is correct because every entry is a
- *  pure memo that will be recomputed on demand. */
+// Dropping all entries at the limit bounds memory. Every entry can be
+// recomputed from the current grid, except the historical replay rule below.
 export const APPROACH_CACHE_LIMIT = 4096;
 
-export function createApproachPlanCache<TPlan>(): ApproachPlanCache<TPlan> {
-  const entries = new Map<string, { revision: number; cell: string; plan: TPlan | null }>();
-  const cellKey = (position: Position): string => `${position.x},${position.y}`;
+export function createApproachPlanCache<TPlan>(options?: { legacyReplay?: boolean }): ApproachPlanCache<TPlan> {
+  const entries = new Map<string, { revision: number; x: number; y: number; plan: TPlan | null }>();
+  // Schema 2 recordings remembered failed pairs independently of their
+  // start cells. Preserve the separate eviction order for those replays.
+  const failures = options?.legacyReplay ? new Map<string, number>() : null;
   return {
     get(key, revision, position) {
-      // No revision source means no way to know whether topology moved, so
-      // never answer from the cache rather than risk a stale path.
       if (revision === undefined) return null;
+      if (failures?.get(key) === revision) return { plan: null };
       const entry = entries.get(key);
-      if (!entry || entry.revision !== revision || entry.cell !== cellKey(position)) return null;
+      if (!entry || entry.revision !== revision || entry.x !== position.x || entry.y !== position.y) return null;
       return entry;
     },
     set(key, revision, position, plan) {
       if (revision === undefined) return;
+      if (failures) {
+        if (plan === null) {
+          if (failures.size >= APPROACH_CACHE_LIMIT) failures.clear();
+          failures.set(key, revision);
+        } else failures.delete(key);
+      }
       if (entries.size >= APPROACH_CACHE_LIMIT) entries.clear();
-      entries.set(key, { revision, cell: cellKey(position), plan });
+      entries.set(key, { revision, x: position.x, y: position.y, plan });
     },
     get size() {
       return entries.size;

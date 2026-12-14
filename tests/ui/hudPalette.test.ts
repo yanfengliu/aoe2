@@ -9,7 +9,13 @@ const STYLES = readFileSync(join(process.cwd(), 'src/styles.css'), 'utf8');
 const CHROME = readFileSync(join(process.cwd(), 'src/hudChrome.css'), 'utf8');
 const COMMAND_PANEL = readFileSync(join(process.cwd(), 'src/hudCommandPanel.css'), 'utf8');
 const ICONS = readFileSync(join(process.cwd(), 'src/hudIcons.css'), 'utf8');
-const ALL_SHEETS = [STYLES, CHROME, COMMAND_PANEL, ICONS];
+const COUNTERS = readFileSync(join(process.cwd(), 'src/hudCounters.css'), 'utf8');
+const ATELIER = readFileSync(join(process.cwd(), 'src/hudAtelier.css'), 'utf8');
+const REPLAY = readFileSync(join(process.cwd(), 'src/replay.css'), 'utf8');
+const TIMELINE = readFileSync(join(process.cwd(), 'src/replayTimeline.css'), 'utf8');
+const RESULTS = readFileSync(join(process.cwd(), 'src/hudResult.css'), 'utf8');
+const MENU = readFileSync(join(process.cwd(), 'src/hudGameMenu.css'), 'utf8');
+const ALL_SHEETS = [STYLES, MENU, CHROME, COMMAND_PANEL, ICONS, COUNTERS, ATELIER, REPLAY, TIMELINE, RESULTS];
 
 function token(name: string): string {
   const match = new RegExp(`--${name}:\\s*([^;]+);`).exec(STYLES);
@@ -66,13 +72,13 @@ function panelOver(backdrop: Rgb): Rgb {
 describe('HUD palette', () => {
   it('declares every token the chassis and component sheets consume', () => {
     const used = new Set<string>();
-    for (const sheet of [CHROME, COMMAND_PANEL, ICONS, STYLES]) {
+    for (const sheet of ALL_SHEETS) {
       for (const match of sheet.matchAll(/var\(--(hud-[a-z0-9-]+)/g)) {
         used.add(match[1]!);
       }
     }
     const declared = new Set(
-      [...STYLES.matchAll(/--(hud-[a-z0-9-]+):/g), ...CHROME.matchAll(/--(hud-[a-z0-9-]+):/g)]
+      [STYLES, CHROME, MENU].flatMap((sheet) => [...sheet.matchAll(/--(hud-[a-z0-9-]+):/g)])
         .map((match) => match[1]!),
     );
     const missing = [...used].filter((name) => !declared.has(name));

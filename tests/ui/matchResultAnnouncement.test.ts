@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { HUMAN_PLAYER_ID } from '../../src/game/simulation/prototypeScenario';
 import type { MatchState } from '../../src/game/simulation/types';
 import { renderMatchSummary } from '../../src/ui/hud/postGameSummary';
-import { renderMatchResult } from '../../src/ui/hud/matchResultOverlay';
+import { createMatchResultOverlay, renderMatchResult } from '../../src/ui/hud/matchResultOverlay';
 
 // A finished match must SAY which way it finished. Before this gate the HUD
 // built its only end-of-match label out of `winCondition` alone
@@ -183,6 +183,52 @@ describe('the end-of-match announcement names the WINNER', () => {
     for (const { name, text } of surfaces(state)) {
       expect(text, `${name}: a missing score table must not swallow the result`).toMatch(/defeat/i);
     }
+  });
+});
+
+describe('the closing score card', () => {
+  it('uses one headline, a readable timer and a flag for each player', () => {
+    const state = matchState({
+      winCondition: 'score', scores: { 1: 50, 2: 180, 3: 100 },
+      summary: 'The game timer expired at tick 371; highest score wins (top score 180).',
+    });
+    for (const { text } of surfaces(state)) {
+      expect(text.match(/defeat/gi)).toHaveLength(1);
+      expect(text).toContain('00:37.1');
+      expect(text).not.toContain('tick 371');
+    }
+    const host = document.createElement('div');
+    host.innerHTML = renderMatchResult(state, HUMAN_PLAYER_ID);
+    const flags = [...host.querySelectorAll<HTMLElement>('[data-hud="match-result-score"]')]
+      .map(row => row.style.getPropertyValue('--flag'));
+    expect(flags).toHaveLength(3);
+    expect(new Set(flags).size).toBe(3);
+    for (const flag of flags) expect(flag).toMatch(/^#[0-9a-f]{6}$/i);
+  });
+
+  it('keeps an unfamiliar summary as plain text', () => {
+    const custom = 'Final score <strong>recorded</strong>.';
+    for (const { text } of surfaces(matchState({ winCondition: 'score', summary: custom }))) {
+      expect(text).toContain(custom);
+    }
+  });
+
+  it('updates the score rows on a different result with the same headline and summary', () => {
+    const root = document.createElement('div');
+    const result = createMatchResultOverlay(root, HUMAN_PLAYER_ID);
+    const state = matchState({ scores: { 1: 50, 2: 10 } });
+    result.update(state);
+    const scores = () => root.querySelectorAll('[data-hud="match-result-score"]');
+    expect(scores()).toHaveLength(2);
+    expect(root.querySelector('[data-match-result-winner="true"]')!.textContent).toContain('Player 2');
+    const same = scores()[0];
+    result.update({ ...state, scores: { 1: 50, 2: 10 } });
+    expect(scores()[0]).toBe(same);
+    result.update({ ...state, scores: { 1: 40, 2: 15, 3: 5 } });
+    expect(scores()).toHaveLength(3);
+    expect(root.querySelector('[data-match-result-winner="true"]')).toBeNull();
+    expect(root.textContent).toContain('Winner: your opponents');
+    result.destroy();
   });
 });
 

@@ -394,5 +394,6 @@ export const TIER_3_SLOTS = {
   matchState: 'aoe2.matchState',
   bridgeMeta: 'aoe2.bridgeMeta',
   pendingCommands: 'aoe2.pendingCommands',
+  pendingHumanCommands: 'aoe2.pendingHumanCommands',
   replayUnitAttacks: 'aoe2.replayUnitAttacks',
 } as const;

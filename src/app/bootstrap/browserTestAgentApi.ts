@@ -57,7 +57,7 @@ export interface BrowserTestAgentApi {
     command: unknown,
     options?: { expectedOwner?: number },
   ): Promise<CommandDispatchResult>;
-  /** Live RecordingService.bundle(). For large bundles the runner
+  /** Recording with a detached end checkpoint. For large bundles the runner
    *  pulls JSON.stringify(...) of this through chunked page.evaluate
    *  slices (playtest-fixes D) — Playwright's apiRequestContext cannot
    *  fetch blob: URLs, so the old blob-export path was removed. */
@@ -244,7 +244,7 @@ export function makeAgentApi(
 
     getRecorderBundle: () => {
       const recording = getRecording();
-      const bundle = recording.bundle();
+      const bundle = recording.bundle({ includeEndSnapshot: true });
       if (!bundle) {
         throw new Error('No recorder bundle yet — start() must complete before getRecorderBundle().');
       }

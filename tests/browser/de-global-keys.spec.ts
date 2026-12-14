@@ -190,7 +190,10 @@ test.describe("DE's global keys", () => {
     const log = await page.evaluate(() => (window as unknown as { keyLog: Array<{ code: string; prevented: boolean }> }).keyLog);
     expect(log.filter((entry) => !['ControlLeft', 'ShiftLeft'].includes(entry.code)), 'a game key took a key typed into a text field')
       .toEqual(['Backspace', 'Space', 'NumpadAdd', 'NumpadSubtract', 'Delete', 'Equal', 'Minus', 'Home'].map((code) => ({ code, prevented: false })));
-    await expect(field).toHaveValue('alpha  +-');
+    // Chromium edits a plain textarea differently on macOS. Control+Backspace
+    // removes one character there, a whole word on Linux and Windows. The
+    // game must leave that native editing behavior intact on every platform.
+    await expect(field).toHaveValue(process.platform === 'darwin' ? 'alpha bet +-' : 'alpha  +-');
     expect(await field.evaluate((element: HTMLTextAreaElement) => element.selectionStart), 'Home did not reach the field').toBe(0);
     expect({ zoom: await zoom(page), speed: await speed(page), camera: await cameraState(page) }).toEqual(before);
 

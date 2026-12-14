@@ -37,14 +37,16 @@ const PAD_MAX_HEIGHT = 0.45;
  *  is no exposed rim for a shadow to land on. */
 const PAD_MIN_AREA_RATIO = 1.15;
 
-// `water` is deliberately absent: a water-surfaced part is a wake, a splash or
-// a reflective sheet, and letting one into the profile would flatten a ship's
-// shadow across the surface it floats on.
+// Only solid material contributes to the projected silhouette.
 const CASTING_SURFACES: ReadonlySet<VoxelPart['surface']> = new Set(['matte', 'metal']);
 
 /** One height band of a caster: the footprint its mass occupies between
  *  `lift` and `lift + height` above the ground plane. */
 export interface ShadowCasterBand {
+  /** Heading in radians about the footprint center. Bounds below are before rotation. */
+  readonly yaw?: number;
+  /** Contiguous sections of one solid may share a convex projected outline. */
+  readonly group?: number;
   readonly x0: number;
   readonly x1: number;
   readonly z0: number;

@@ -1,0 +1,138 @@
+import { deepEqualWithPath, SessionRecorder, SessionReplayer, snapshotAtTick } from 'civ-engine';
+import { describe, expect, it } from 'vitest';
+
+import type { ReplayBundle } from '../../src/game/replay/ReplayController';
+import { createReplayAdvance } from '../../src/game/replay/createReplayAdvance';
+import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { createReplayWorldOnly } from '../../src/game/simulation/replay/createReplayWorldOnly';
+import { worldStateOf } from '../simulation/saveBlobTestUtils';
+import { findOwnedUnit } from './replayCommandHelpers';
+
+type Bridge = ReturnType<typeof createSimulationBridge>;
+const slot = 'aoe2.pendingHumanCommands';
+
+function setup() {
+  const bridge = createSimulationBridge('unit-repair-fixture');
+  bridge.selectUnitsByIds([findOwnedUnit(bridge, 1, 'villager').id]);
+  return bridge;
+}
+
+function compareFoldedTick(bridge: Bridge, bundle: ReplayBundle) {
+  const tick = bridge.world.tick;
+  expect(bundle.snapshots.some((frame) => frame.tick === tick)).toBe(false);
+  const engine = SessionReplayer.fromBundle(bundle, {
+    worldFactory: (snapshot) => createReplayWorldOnly(snapshot), skipRegistrationCheck: true,
+    advance: createReplayAdvance(bundle),
+  });
+  const live = bridge.world.serialize();
+  const replay = engine.openAt(tick).serialize();
+  const folded = snapshotAtTick(bundle, tick);
+  expect(deepEqualWithPath(replay, live)).toEqual({ equal: true });
+  expect(deepEqualWithPath(folded, live)).toEqual({ equal: true });
+}
+
+describe('folding tick diffs after parked human orders', () => {
+  it.each(['initial', 'intermediate'])('retires a move captured in the %s checkpoint', (kind) => {
+    const bridge = setup();
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    if (kind === 'intermediate') {
+      recorder.connect();
+      expect(bridge.setSelectionStance('no-attack')).toBe(true);
+      bridge.step(100);
+    }
+    expect(bridge.issueMoveCommand(12, 18)).toBe(true);
+    if (kind === 'initial') recorder.connect();
+    else recorder.takeSnapshot();
+    bridge.step(100);
+    recorder.disconnect();
+    const bundle = recorder.toBundle() as unknown as ReplayBundle;
+    const prior = snapshotAtTick(bundle, bridge.world.tick - 1);
+    expect(worldStateOf({ worldSnapshot: prior })[slot]).toHaveLength(1);
+    compareFoldedTick(bridge, bundle);
+  });
+
+  it('carries the cancellation of a monk task into the next diff even after saving', () => {
+    const bridge = createSimulationBridge('redemption-buildings-fixture');
+    const monk = findOwnedUnit(bridge, 1, 'monk');
+    const house = bridge.getEconomyState().buildings.find((b) => b.buildingType === 'house')!;
+    bridge.selectUnitsByIds([monk.id]);
+    expect(bridge.issueContextCommandAtEntity(house.id)).toBe(true);
+    bridge.step(100);
+    expect(bridge.world.getState('aoe2.monkTasks')).toHaveLength(1);
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    recorder.connect();
+    expect(bridge.issueContextCommand(12, 19)).toBe(true);
+    expect(worldStateOf(bridge.saveGame())['aoe2.monkTasks']).toEqual([]);
+    bridge.step(100);
+    recorder.disconnect();
+    compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
+  });
+});
+
+describe('the command boundary covers the full live step', () => {
+  it('cannot save, snapshot or issue an order from the first of two handlers', () => {
+    const bridge = setup();
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: 1, terminalSnapshot: false });
+    recorder.connect();
+    const errors: unknown[] = [];
+    let seen = 0;
+    bridge.world.onCommandExecution(() => {
+      if (++seen !== 1) return;
+      for (const action of [
+        () => bridge.saveGame(), () => recorder.takeSnapshot(),
+        () => bridge.issueMoveCommand(18, 18), () => bridge.step(100),
+      ]) {
+        try { action(); } catch (error) { errors.push(error); }
+      }
+    });
+    expect(bridge.issueMoveCommand(12, 18)).toBe(true);
+    expect(bridge.issueMoveCommand(20, 8, { queue: true })).toBe(true);
+    expect(bridge.step(100).ticks).toBe(1);
+    expect(errors.map(String)).toEqual(Array(4).fill(expect.stringMatching(/command transfer|live step/i)));
+    expect(seen).toBe(2);
+    expect(bridge.world.tick).toBe(1);
+    expect(recorder.lastError).toBeNull();
+    const bundle = recorder.toBundle();
+    expect(bundle.executions).toHaveLength(2);
+    expect(bundle.snapshots).toHaveLength(1);
+    expect(deepEqualWithPath(bundle.snapshots[0]!.snapshot, bridge.world.serialize())).toEqual({ equal: true });
+    recorder.disconnect();
+  });
+
+  it('guards each tick of a multi-tick frame while still recording every completed output', () => {
+    const bridge = createSimulationBridge('auto-aggro-idle-militia-in-vision-fixture');
+    bridge.selectUnitsByIds([findOwnedUnit(bridge, 1, 'militia').id]);
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: 1 });
+    recorder.connect();
+    const errors: unknown[] = [];
+    bridge.world.onCommandExecution(() => {
+      try { bridge.world.serialize(); } catch (error) { errors.push(error); }
+    });
+    expect(bridge.setSelectionStance('aggressive')).toBe(true);
+    expect(bridge.step(200).ticks).toBe(2);
+    expect(errors.map(String)).toEqual(Array(2).fill(expect.stringMatching(/live step/i)));
+    expect(recorder.lastError).toBeNull();
+    const bundle = recorder.toBundle();
+    expect(bundle.executions.map((e) => e.commandType)).toEqual(['unit.stance', 'unit.attack']);
+    expect(bundle.snapshots.map(({ tick }) => tick)).toEqual([1, 2]);
+    recorder.disconnect();
+  });
+
+  it('a diff listener cannot advance the outer frame a second time or splice in an order', () => {
+    const bridge = setup();
+    const errors: unknown[] = [];
+    let seen = 0;
+    bridge.world.onDiff(() => {
+      if (++seen !== 1) return;
+      try { bridge.issueMoveCommand(20, 8); } catch (error) { errors.push(error); }
+      try { bridge.step(100); } catch (error) { errors.push(error); }
+    });
+    expect(bridge.step(100)).toEqual({ ticks: 1, refusedBecause: null });
+    expect(errors.map(String)).toEqual(Array(2).fill(expect.stringMatching(/command transfer|live step/i)));
+    expect(bridge.world.tick).toBe(1);
+    expect(bridge.world.getState(slot)).toEqual([]);
+    expect(bridge.issueMoveCommand(12, 18)).toBe(true);
+    expect(bridge.step(99).ticks).toBe(0);
+    expect(bridge.step(1).ticks).toBe(1);
+  });
+});

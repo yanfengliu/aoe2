@@ -1,14 +1,7 @@
-// Every scenario seed the game knows, and the factory that builds it. Split out
-// of ./dispatch.ts, which had grown past the 500-line budget purely by holding
-// this table: the dispatcher is a two-line lookup, and the table is a flat
-// one-line-per-seed list that only ever grows. Keeping them apart means adding
-// a fixture touches the list and nothing else.
-
-// One namespace import instead of naming every factory twice: the list had
-// grown to 230 import lines plus 239 map entries and pushed the file past the
-// 500-line budget on its own. `../fixtures` is a barrel, so this pulls in
-// exactly what the named list did.
+// The seed registry is shared with the self-play harness. Only map scripts
+// accept the player count. Some fixtures use a second argument for an age.
 import * as fixtures from '../fixtures';
+import { SCORE_TIMER_FIXTURES } from '../fixtures/scoreTimer';
 // Imported directly, the way the map factories are: the barrel is at its
 // 500-line budget.
 import { AI_BUILDER_WALK_SCENARIOS } from '../fixtures/aiBuilderWalk';
@@ -99,13 +92,24 @@ import type { PrototypeScenario } from '../prototypeScenario';
 import { unitTypesWithBlast } from '../prototypeUnitRules';
 
 type ScenarioFactory = (seed: string) => PrototypeScenario;
+type MapFactory = (seed: string, playerCount?: number) => PrototypeScenario;
+
+export const SCRIPTED_MAP_FACTORIES: ReadonlyMap<string, MapFactory> = new Map<string, MapFactory>([
+  // §5.4. Arabia shares the standard generator with its own seed.
+  ['black-forest', createBlackForestMap],
+  ['arena', createArenaMap],
+  ['arabia', createDefaultMap],
+  ['coastal', createCoastalMap],
+  ['fortress', createFortressMap],
+  ['gold-rush', createGoldRushMap],
+  ['nomad', createNomadMap],
+  ['islands', createIslandsMap],
+]);
 
 export const SCENARIO_FACTORIES: ReadonlyMap<string, ScenarioFactory>
   = new Map<string, ScenarioFactory>([
   ['conquest-victory-fixture', fixtures.createConquestVictoryFixture],
-  ['score-timer-victory-fixture', fixtures.createScoreTimerVictoryFixture],
-  ['score-timer-draw-fixture', fixtures.createScoreTimerDrawFixture],
-  ['score-timer-defeat-fixture', fixtures.createScoreTimerDefeatFixture],
+  ...SCORE_TIMER_FIXTURES,
   ['conquest-defeat-fixture', fixtures.createConquestDefeatFixture],
   ['blocking-rules-fixture', fixtures.createBlockingRulesFixture],
   ['unit-sharing-fixture', fixtures.createUnitSharingFixture],
@@ -414,21 +418,10 @@ export const SCENARIO_FACTORIES: ReadonlyMap<string, ScenarioFactory>
   ['corridor-seal-same-decision-fixture', createCorridorSealFixture],
   ...AI_BUILDER_WALK_SCENARIOS,
   ['building-footprint-vision-fixture', fixtures.createBuildingFootprintVisionFixture],
-  // Slice 11: alternate playable maps. Both share the default
-  // two-player layout; only terrain differs.
+  // The fixtures keep the original 1v1, even when setup asks for more seats.
   ['black-forest-fixture', createBlackForestMap],
-  ['black-forest', createBlackForestMap],
   ['arena-fixture', createArenaMap],
-  ['arena', createArenaMap],
-  // §5.4's roster: Arabia is the standard map's own character, so the name is
-  // an alias for the default; the three scripts below shape the world their
-  // own way and keep the standard opening.
-  ['arabia', (seed: string) => createDefaultMap(seed)],
-  ['coastal', createCoastalMap],
-  ['fortress', createFortressMap],
-  ['gold-rush', createGoldRushMap],
-  ['nomad', createNomadMap],
-  ['islands', createIslandsMap],
+  ...SCRIPTED_MAP_FACTORIES,
   // Slice 12 Task B: scenario-validation fixtures. Each seed exercises
   // one failure mode of the bridge-boot validation pass; the
   // `-ok-fixture` is the positive control.

@@ -32,11 +32,8 @@ const distance = (a: [number, number, number], b: [number, number, number]): num
  *
  *  Buildings only, and the scoping is load-bearing rather than convenient. The
  *  cue fires when a unit is covered by a building's projected silhouette, so
- *  water, foliage and soil are never behind it — and scoring against the whole
- *  palette gives a misleading answer: the friendly blue sits 67 from
- *  `waterGlint`, which no silhouette is ever painted on. Getting this wrong in
- *  the other direction is what let coral through, so it is named explicitly
- *  here rather than inferred. */
+ *  foliage and soil are never behind it. Limit the comparison to the
+ *  building palette so the score reflects real overlaps. */
 const BUILDING_MATERIALS = [
   'plaster', 'plasterLight', 'stone', 'stoneLight', 'stoneDark',
   'timber', 'timberDark', 'roofTile', 'roofTileDark', 'thatch',

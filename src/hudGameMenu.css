@@ -1,0 +1,214 @@
+/* Nine fixed targets, eight gaps and the space for title, divider,
+   padding and borders. Round the top to keep type on whole pixels. */
+:root {
+  --hud-menu-height: calc(var(--hud-menu-chrome) + 9 * var(--hud-menu-row) + 8 * var(--hud-menu-gap));
+  --hud-menu-top: max(8px, calc((100vh - 84px - var(--hud-menu-height)) / 2));
+}
+
+.hud-game-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  /* Anchor the top of the closed menu. Opening Load grows the panel
+     downwards without moving the row that opened it. */
+  justify-items: center;
+  align-items: start;
+  padding-top: var(--hud-menu-top);
+  pointer-events: auto;
+  /* Reserved tooltip lane: on viewports too narrow to seat the tooltip
+     BESIDE the panel it stacks below, and a fully centered panel can leave
+     less free height than one tooltip. The padding keeps that lane clear at
+     every panel row count (a 3-line tooltip is ~68px + margins). */
+  padding-bottom: 84px;
+}
+
+.hud-game-menu[hidden] {
+  display: none;
+}
+
+/* A window of odd height: the half pixel is rounded away where the browser
+   can round (the same reason as `--hud-menu-height` being even). */
+@supports (top: round(down, 1.5px, 1px)) {
+  :root {
+    --hud-menu-top: max(8px, round(down, calc((100vh - 84px - var(--hud-menu-height)) / 2), 1px));
+  }
+}
+
+.hud-game-menu__backdrop {
+  position: absolute;
+  inset: 0;
+}
+
+.hud-game-menu__panel {
+  position: relative;
+  width: min(var(--hud-menu-width), calc(100vw - 24px));
+  /* Keep 8px clear above the tooltip strip. Overflow is reachable by
+     wheel or keyboard when Load opens or the window is very short. */
+  max-height: calc(100vh - 92px - var(--hud-menu-top));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hud-hairline-strong) transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 20px;
+  color: var(--hud-text);
+}
+
+/* The column's blocks keep their height under the ceiling: the panel scrolls,
+   it does not squeeze a row. */
+.hud-game-menu__panel > * {
+  flex: 0 0 auto;
+}
+
+.hud-game-menu__title {
+  font: 500 23px/24px var(--hud-display);
+  color: var(--hud-text);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* One action to a row (work 148): Definitive Edition's menu is a column of
+   text buttons. */
+.hud-game-menu__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hud-menu-gap);
+}
+
+/* A row is its glyph, then its name, on one line. Its height is the spec's
+   44px target at every window size, set as a height so that the menu's own
+   height is arithmetic and no caption can change it. */
+.hud-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  height: var(--hud-menu-row);
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--hud-text);
+  background: var(--hud-surface-raised);
+  border: 1px solid var(--hud-hairline-strong);
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.hud-menu-item:hover {
+  background: var(--hud-surface-hover);
+  border-color: var(--hud-hairline-strong);
+}
+
+.hud-menu-item--danger:hover {
+  background: var(--hud-menu-danger-surface);
+  border-color: var(--hud-menu-danger-border);
+}
+
+/* The name takes the row; one longer than the row is cut with an ellipsis and
+   never wraps, widens the panel or makes the row taller. */
+.hud-menu-item__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-game-menu__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hud-menu-gap);
+  padding-top: 11px;
+  border-top: 1px solid var(--hud-hairline);
+}
+
+.hud-game-menu__section-title {
+  margin-bottom: 2px;
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hud-text-muted);
+}
+
+/* A settings row is its glyph, the setting's name and then its state, at the
+   row's right edge. The row holds its shape whatever the state says (the
+   HUD-shape rule): the name's column is as wide as the name, the state has
+   the rest of the row, and a state too long for it is the one that is cut. A
+   grid, because in a flex row a long state takes a fraction of a pixel from
+   the name however the shrink is weighted, and a fraction is enough to cut
+   the name with an ellipsis. Until work 148 the state was positioned out of
+   the flow under a lone glyph. */
+.hud-menu-item--toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) minmax(2.5em, 1fr);
+  column-gap: 10px;
+}
+
+.hud-menu-item__state {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-text-muted);
+}
+
+/* The Load form opens directly under the Load Game row (work 148), as wide as
+   the rows. Its lines are set in whole pixels (it is 220px tall with its
+   paste box, 130px without): at the 214.2px its fonts gave it, every row
+   under the open form sat a fraction of a pixel down and drew its text soft. */
+.hud-game-menu__actions .hud-load-panel {
+  max-width: none;
+  margin: 2px 0 4px;
+  line-height: 18px;
+  /* A section of the list, not a surface floating over it: the modal
+     elevation it has as a dialog surface (hudChrome.css) fell on the rows
+     under it and dimmed the first of them, and its backdrop blur made it a
+     layer painted over them. */
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.hud-game-menu__actions .hud-load-panel__textarea {
+  width: 100%;
+  line-height: 17px;
+}
+
+.hud-game-menu__actions .hud-save-load__button {
+  line-height: 16px;
+}
+
+/* The regular 544px panel fits above the tooltip strip at 644px.
+   On a shorter screen tighten only the spacing. The complete 498px
+   menu fits at 800x600, including the debug row and its focus ring. */
+@media (height < 644px) {
+  :root {
+    --hud-menu-gap: 2px;
+    --hud-menu-chrome: 86px;
+  }
+
+  .hud-game-menu__panel {
+    padding-block: 12px;
+    gap: 8px;
+  }
+
+  .hud-game-menu__section { padding-top: 5px; }
+  .hud-game-menu__section-title { margin-bottom: 0; }
+  .hud-game-menu__panel .hud-menu-item:focus-visible { outline-offset: 0; }
+}

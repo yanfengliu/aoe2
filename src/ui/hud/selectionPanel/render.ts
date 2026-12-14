@@ -3,6 +3,7 @@
 // renderSelectionIcons, renderSelectionActivity, renderSelectionDetails;
 // the rest is private to this module.
 
+import { portrait } from '../icons/portrait';
 import type { UnitStance } from '../../../game/simulation/unitStance';
 import type { UnitFormation } from '../../../game/simulation/unitFormation';
 import type {
@@ -20,13 +21,14 @@ import {
 import { selectionGlyph } from '../icons/unitGlyphs';
 import { inUnitCardSlotOrder } from '../commandCardKeys';
 import { formationGlyph, stanceGlyph } from '../icons/commandGlyphs';
-import { SELECTION_DETAIL_TOOLTIPS } from '../tooltips';
+import { inventoryDetail, SELECTION_DETAIL_TOOLTIPS } from '../tooltips';
 import { renderGroupPanel, selectionGroupMembers, type GroupHealthReader } from './groupPanel';
 
 const NO_HEALTH: GroupHealthReader = () => null;
 
 function renderSingleSelectionIcon(
   entityType: SelectionState['selectedEntityType'],
+  entityId?: number,
 ): string {
   if (!entityType) {
     return '';
@@ -39,7 +41,7 @@ function renderSingleSelectionIcon(
       style="--unit-icon-accent: ${formatEntityIconAccent(entityType)}"
     >
       <div class="hud-selection-unit-chip">
-        ${selectionGlyph(entityType)}
+        ${portrait(entityType, entityId)}${selectionGlyph(entityType)}
         <div class="hud-selection-unit-badge" data-selection-entity-icon="${entityType}">
           ${formatEntityIcon(entityType)}
         </div>
@@ -83,7 +85,7 @@ export function renderSelectionIcons(
   // One unit: its portrait, when the economy state lists it.
   const unit = economyState.units.find((candidate) => candidate.id === selectionState.selectedEntityIds[0]);
   if (!unit) {
-    return renderSingleSelectionIcon(selectionState.selectedEntityType);
+    return renderSingleSelectionIcon(selectionState.selectedEntityType, selectionState.selectedEntityIds[0]);
   }
 
   const kind = unit.unitType;
@@ -98,7 +100,7 @@ export function renderSelectionIcons(
         data-selection-unit-chip="${kind}"
         style="--unit-icon-accent: ${formatEntityIconAccent(kind)}"
       >
-        ${selectionGlyph(kind)}
+        ${portrait(kind, unit.id)}${selectionGlyph(kind)}
         <div class="hud-selection-unit-badge" data-selection-unit-icon="${kind}">
           ${formatEntityIcon(kind)}
         </div>
@@ -116,8 +118,8 @@ function renderSelectionDetail(
   key: 'health' | 'attack' | 'armor' | 'pierce-armor' | 'faction' | 'civ' | 'inventory',
   label: string,
   value: string,
+  tooltip = SELECTION_DETAIL_TOOLTIPS[key],
 ): string {
-  const tooltip = SELECTION_DETAIL_TOOLTIPS[key];
   return `
     <div class="hud-selection-detail" data-selection-detail="${key}" data-tooltip="${tooltip}">
       <div class="hud-selection-detail-label">${label}</div>
@@ -126,37 +128,43 @@ function renderSelectionDetail(
   `;
 }
 
+const verbDisplay: Readonly<Record<NonNullable<SelectionState['activity']>['verb'], string>> = {
+  'gathering': 'Gathering',
+  'dropping off': 'Dropping off',
+  'moving': 'Moving',
+  'trading': 'Trading with',
+  'attacking': 'Attacking',
+  'building': 'Building',
+  'repairing': 'Repairing',
+  'garrisoning': 'Entering',
+  'attack move': 'Attack move',
+  'patrolling': 'Patrolling',
+  'attacking ground': 'Attacking ground',
+  'healing': 'Healing',
+  'converting': 'Converting',
+  'resting': 'Resting',
+  'retrieving': 'Retrieving relic',
+  'carrying': 'Carrying relic',
+  'packing': 'Packing',
+  'unpacking': 'Unpacking',
+  // DE's word for a building at work on a unit: "Creating" (string 4310,
+  // IDS_ATTRIBUTE_TRAINING), as its production queue says (work 148 M1).
+  'training': 'Creating',
+  'researching': 'Researching',
+  'under construction': 'Under construction',
+  'idle': 'Idle',
+};
+
 function formatActivityLabel(activity: NonNullable<SelectionState['activity']>): string {
-  const verbDisplay: Record<string, string> = {
-    'gathering': 'Gathering',
-    'dropping off': 'Dropping off',
-    'moving': 'Moving',
-    'trading': 'Trading with',
-    'attacking': 'Attacking',
-    'building': 'Building',
-    'healing': 'Healing',
-    'converting': 'Converting',
-    'resting': 'Resting',
-    'retrieving': 'Retrieving relic',
-    'carrying': 'Carrying relic',
-    'packing': 'Packing',
-    'unpacking': 'Unpacking',
-    // DE's word for a building at work on a unit: "Creating" (string 4310,
-    // IDS_ATTRIBUTE_TRAINING), as its production queue says (work 148 M1).
-    'training': 'Creating',
-    'researching': 'Researching',
-    'under construction': 'Under construction',
-    'idle': 'Idle',
-  };
-  const verbDisplay_ = verbDisplay[activity.verb] ?? 'Idle';
-  if (!activity.target) return verbDisplay_;
+  const verb = verbDisplay[activity.verb];
+  if (!activity.target) return verb;
   if (activity.target.kind === 'economy-resource') {
-    return `${verbDisplay_} ${activity.target.type}`;
+    return `${verb} ${activity.target.type}`;
   }
   if (activity.target.kind === 'technology') {
-    return `${verbDisplay_} ${formatTechnologyName(activity.target.type as ResearchableTechnologyType)}`;
+    return `${verb} ${formatTechnologyName(activity.target.type as ResearchableTechnologyType)}`;
   }
-  return `${verbDisplay_} ${formatEntityName(activity.target.type as SelectionState['selectedEntityType'])}`;
+  return `${verb} ${formatEntityName(activity.target.type as SelectionState['selectedEntityType'])}`;
 }
 
 export function renderSelectionActivity(selectionState: SelectionState): string {
@@ -215,13 +223,24 @@ export function renderSelectionDetails(selectionState: SelectionState): string {
   }
 
   if (selectionState.inventory) {
-    details.push(renderSelectionDetail('inventory', 'Inventory', selectionState.inventory));
+    const { label, tooltip } = inventoryDetail(selectionState);
+    details.push(renderSelectionDetail('inventory', label, selectionState.inventory, tooltip));
   }
 
   if (details.length === 0) {
     return '';
   }
 
+  // Supply is already a numeric observation. Keep descriptive inventories
+  // such as relics and cargo, and entities with combat stats, on their regular card.
+  const { selectedKind, selectedEntityType: type, resourceAmount: amount, resourceMaxAmount: max } = selectionState;
+  if (details.length === 1 && selectionState.inventory && selectedKind === 'resource' && type !== 'relic'
+    && amount !== null && max !== null && max > 0 && Number.isFinite(max) && Number.isFinite(amount)) {
+    const left = 100 * Math.min(1, Math.max(0, amount / max));
+    const tone = type === 'tree' ? 'wood' : type === 'gold-mine' ? 'gold' : type === 'stone-mine' ? 'stone' : 'food';
+    return `<div class="hud-selection-details" data-selection-details data-selection-supply="${tone}"
+      style="--supply-left: ${left}%">${details[0]}</div>`;
+  }
   return `<div class="hud-selection-details" data-selection-details>${details.join('')}</div>`;
 }
 

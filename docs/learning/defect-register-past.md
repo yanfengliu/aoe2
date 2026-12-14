@@ -8,7 +8,7 @@ Closed entries rolled over from [`defect-register.md`](defect-register.md), move
 
 **Cross-references that now cross the split.** Every "entry above" or "entry below" was written when all of this shared one file, and the wording is left exactly as it was. Seven references, in six entries, cross the split; a later rollover appends to this list. Every other one still points inside the file it was written in.
 
-- Active, "A unit's shadow does not turn when the unit turns": "see the entry below" means "Every shadow in the game was the same rectangle, whatever threw it", here.
+- The former active entry on a unit's shadow turning with its caster closed in work 156. Its related entry is "Every shadow in the game was the same rectangle, whatever threw it", here.
 - Active, "The AI hoards the resource it cannot spend and starves on the one that gates every unit": "the unit-line entry below", in its heading and again in its CORRECTION, means "The AI reaches the Imperial age and never trains another unit", here.
 - Here, "The AI reaches the Imperial age and never trains another unit": a fourth hypothesis "recorded as its own entry above" means "The AI hoards the resource it cannot spend and starves on the one that gates every unit", now active again.
 
@@ -207,6 +207,40 @@ The second 2026-09-26 rollover, of "Three parts of the verification plumbing sai
 **The 2026-11-06 work 146 M2 rollover moved the closed 2026-10-17 foundation-clearing entry verbatim.** The new closed entry on the click held on the selection panel while it redrew took the active register to thirteen closed entries, and this was the oldest closed one the classifier marked MOVE. It has no "above" or "below" of its own, and no retained entry points at it by position or by name.
 
 **The 2026-11-11 engine-guard rollover moved the closed 2026-11-04 boar-strike presentation entry verbatim.** The new closed entry on the engine guard refusing every worktree's linked `node_modules` took the active file to 13 closed against a cap of 12. The moved entry holds no "entry above" or "entry below", and none in the active file points at it.
+
+**2026-12-12, work 156.** The two entries below closed after the single-renderer cleanup and roof checks. They are the oldest eligible closures. The older September 3 issues remain visible in the active file because their stated limits preclude archiving. The original investigations below describe historical versions.
+
+## 2026-11-04 — The live-Moebius fog test runs past two thirds of its time limit on CI's slowest runners, and the test cannot make its own work cheaper (CI's headroom judge, runs 39383478029 and 39810774781; work 139, CLOSED, renderer retired)
+
+**Symptom.** `tests/browser/art-style-setting.spec.ts:174`, "never draws unexplored ground once the menu has switched the live canvas to Moebius", used 20.8 s (69%) and 20.1 s (67%) of its 30 s limit on shard 1/4 on 2026-10-20 and 2026-10-22, and `scripts/test-time-headroom.mjs` turned both runs red. Over 51 runs it took 8.6-20.8 s, median 14.2 s.
+
+**Investigation and cause.** On SwiftShader the case's time is the first Moebius draw at zoom 0.7 at 1280x720, which its world capture waits for. Unpinned, that first Moebius capture took 1.24-1.26 s and the next 0.20-0.21 s. With the browser pinned to 4 logical CPUs, the capture took 3.1-3.5 s of 4.2-4.6 s of steps. While a paused Moebius page is open, the GPU process keeps about 2 of 4 CPUs busy redrawing the unchanged frame. After the page closes, a following case inherits up to about 2 s of that work. Three check-preserving changes were measured in interleaved pairs and none moved the time: a live-canvas read in place of the capture, holding the live loop's frames during the read, and another case run between 146 and 174. Splitting repeats the expensive part, and another viewport or zoom changes the bound's cells (work 139).
+
+**Fix.** None. The limit is unchanged.
+
+**Check and status.** OPEN. The levers left are outside the test: stop redrawing an unchanged paused frame, or draw once per capture (`getWorldCapture` draws twice). Or the owner raises the limit with the reason written where it is set. Until then the case breaches about 2 runs in 51.
+
+**Closed 2026-12-12 in work 156.** The game has one presentation. The toggle and the cold switch timed here have been removed. `tests/browser/unexplored-ground.spec.ts` still checks at least 100 unseen cell centres at 0.7× and 1280×720. The browser rendered all sampled terrain kinds black. The test budget was unchanged.
+
+## 2026-08-30 — The behind-building silhouette reads as a unit standing ON the building (FIXED and gated)
+
+**Symptom.** A unit hidden behind a building is cued by a flat-coloured mirror of its body drawn over the building. It is fully opaque, and at a Town Center that reads as a villager standing on the roof rather than as an x-ray of one behind the wall — noticed hands-on on 2026-08-29 ("three of them across the TC's upper tier read as villagers standing on the roof") and confirmed in the `occlusion-showcase-fixture` capture, where the blue figure sits on the roof with nothing to say it is a cue.
+
+**Investigation.** The obvious fix — draw the mirror on a transparent material so the building reads through it — was implemented, measured, and REVERTED. It failed on three independent axes, each measured rather than argued:
+
+1. *It is close to a no-op under the art style the game actually ships.* The default is `moebius`, whose tone-band quantiser snaps **24.1% of the cue's pixels byte-identical to the fully opaque render**; mean change against opaque is 46.6 there against 125.6 under `painted`. One opacity value cannot serve a banding and a non-banding pipeline.
+2. *It introduces self-blending seams.* The mirror copies a unit's own overlapping parts, and a translucent instanced part that overlaps itself blends twice — solved per-pixel as 452 px at the declared 0.55, 68 at 0.7975 (1−0.45²) and 6 at 0.9089 (1−0.45³). About 14% of the body draws at the wrong opacity, as streaks down the arm and torso. The engine has the cure and does not export it (see `docs/engine-feedback/current.md`).
+3. *It degrades the half of the cue that matters most.* The enemy colour is a coral in the same hue family as every roof in the palette, so blending erases it: mean RGB distance from the background over a bright roof fell from 204.2 opaque to **82.0**, while the friendly blue — orange's complement — held at 196.9. The cue exists to answer "are those mine?", and it was the *not mine* answer that went.
+
+Raising opacity to 0.78 fixed the measured colour bar but none of the three causes.
+
+**Root cause of the DEFECT (still open).** Uniform alpha is the wrong technique for this cue in this renderer. What would work is a treatment that does not depend on blending: a contour, a hatch, or a colour chosen for contrast against the building palette rather than for ownership alone. The enemy coral in particular should be re-picked against the roof palette, which is a change that needs no engine feature and no transparency.
+
+**How it is checked from now on.** It is not, and that is the honest state — no gate covers "does this cue read as behind rather than on top", because it is a judgement about a rendered image. What the attempt DID leave behind is the measurement method: capture background / opaque / candidate under both art styles, solve the per-pixel alpha, and measure mean RGB distance from the local background for BOTH ownership colours over both a bright and a dark building. Any future attempt that does not do that is guessing, and the first attempt's 0.55 was a guess that looked right in one capture of one art style with one owner.
+
+**What this predicts.** Every other overlay that might reach for transparency has the same two traps waiting — the moebius quantiser and self-blending — and every two-colour ownership cue should be checked in BOTH colours against the palette it will sit on, not just the one the showcase fixture happens to spawn.
+
+**Closed 2026-12-12 in work 156.** The current actor and vehicle passes use a single translucent tint. On the stencil path the first covered fragment consumes the mask. On the M5, controls with the tint disabled and at full strength isolated 8,042 high-contrast samples across two zooms and a selected frame. None exceeded 0.89 coverage. At 2.32× the median for the selected blue figure rose from 0.725 to 0.764 while the red figure held at 0.728. The old colour quantisation no longer applies. `tests/rendering/worldModels.test.ts` checks the stencil contract and `tests/browser/voxel-occlusion-outline.spec.ts` checks the two players, selection and pause on the real canvas. This measurement covers the showcase roof, with the depth-only fallback outside its scope.
 
 ## 2026-11-04 — The boar-strike presentation test read no parts once on CI: its wait passed a frame before the hit state it then read (CI run 40983419097; work 139, FIXED and gated)
 
@@ -1547,6 +1581,16 @@ A census of every pointer event the whole browser suite dispatches — 195 tests
 **How this class is checked from now on.** The class is "a recursive delete crossed into a sibling repo through a link". No test in this repo can see it, because the act is a shell command, not a code path. Two things now stand in its way: the fleet rule staged in `../fleet/canon-candidates.md` — never link or copy `node_modules` into a tree git will remove, and unlink every junction with `rmdir` (never `rm -r`, never `Remove-Item -Recurse`) before any recursive delete — and the local rule "A/B control builds" in `docs/policies/local-rules.md`. The gate that would turn this into a mechanism is a fixed command for the whole A/B dance, `scripts/controlWorktree.mjs`, which makes the junction with `mklink /J` and removes it with `rmdir` before `git worktree remove`. It is not written yet.
 
 **Amended 2026-09-22.** The script exists now. `scripts/controlWorktree.mjs` (`create`, `remove`, `delete-branch`, `--dry-run`) is the one command that makes or removes a worktree here, and `tests/scripts/controlWorktree.test.ts` is its gate, on sandboxed trees. The local rule "A/B control builds" named above is replaced by "Worktrees are the default, and only `scripts/controlWorktree.mjs` makes or removes one", in the same file. The script makes the junction with `fs.symlinkSync(target, link, 'junction')`, not `mklink /J`; the two make identical junctions (measured 2026-09-22). Before git deletes anything, it removes every link in the tree one at a time with calls that cannot recurse, then scans again and refuses if any link is left. Two measurements made on 2026-09-22 with git 2.42.0.windows.2 widen the root cause above. First, a PLAIN `git worktree remove` of a clean worktree whose `node_modules` is a junction exits 0 and deletes the files behind it. Second, git's own delete of `.git/worktrees/<id>` follows a junction too. So `--force` was never the hazard; any recursive delete over a junction is. The text above this paragraph is unchanged.
+
+## 2026-09-04 — A unit's shadow does not turn when the unit turns (owner-reported, FIXED and gated in work 156)
+
+**Symptom, as the owner reported it.** "Unit shadows do not rotate with the unit — pre-existing since v0.3.193, made visible by the silhouette work."
+
+**Cause.** Fitting axis-aligned boxes after turning each section erased the angle of the model. At 45 degrees a scout cast a shadow 150% too wide across the sunlight. The software renderer also exaggerated the shadow of a boar by 159% and a fishing ship by 162%.
+
+**Fixed.** Carry the orientation into the projection. Group the adjacent height slices of each body separately, retaining a gap between rider and mount where the sun reaches the ground. Fold collinear edges of the same patch before simplifying the silhouette. Keep the light fixed and omit remembered entities.
+
+**How this class is checked.** `tests/rendering/turningShadows.test.ts` compares the projected edges with independent measurements of the oriented body for people, mounts, ships, siege and wildlife through a full turn. It checks the triangle budget and fog too. A separate sweep checks both camel models at every whole degree. The Mameluke previously exceeded the budget at 44 degrees. In the broader run, all 69,840 poses stayed within 48 triangles. The highest allowed count is 64.
 
 ## 2026-09-04 — An enemy that garrisons its last villagers pins the attacker's whole army forever (FIXED)
 

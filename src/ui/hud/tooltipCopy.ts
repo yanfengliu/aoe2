@@ -8,6 +8,7 @@ import type {
   MarketActionType,
   PlayerResources,
   ResearchableTechnologyType,
+  SelectionState,
   UnitType,
 } from '../../game/simulation/types';
 import { researchTimeTicks } from '../../game/simulation/prototypeEconomyRules';
@@ -42,7 +43,7 @@ export const HUD_CHIP_TOOLTIPS: Record<string, string> = {
   stone: 'Stone stockpile. Mined from stone deposits; required for Town Centers, walls, and Castles.',
   age: 'Current age. Research the next age at a Town Center to unlock new units and buildings.',
   pop: 'Population used out of the current cap. Build Houses or Town Centers to raise the cap.',
-  time: 'Elapsed match time (minutes:seconds), and the game speed in brackets. The numpad + and − keys change the speed.',
+  time: 'Elapsed match time and game speed. Press F3 to pause or resume. Numpad + and − change speed.',
   countdown: 'A victory countdown is active. If it finishes without interruption the holder wins.',
 };
 
@@ -62,6 +63,26 @@ export const SELECTION_DETAIL_TOOLTIPS: Record<
   civ: 'Civilization bonuses and unique units that apply.',
   inventory: 'Resources currently carried by the unit.',
 };
+
+// Farms and traps have both building and resource components. Choose the
+// meaning of the value from the selection, without parsing its display text.
+export function inventoryDetail(
+  selection: Pick<SelectionState, 'selectedKind' | 'selectedEntityType' | 'resourceAmount'>,
+): { label: string; tooltip: string } {
+  if (selection.selectedEntityType === 'relic') {
+    return { label: 'Use', tooltip: 'A Monk can take this relic to a Monastery for a steady income of gold.' };
+  }
+  if (selection.resourceAmount !== null) {
+    return { label: 'Supply', tooltip: 'Amount remaining out of the original supply.' };
+  }
+  if (selection.selectedEntityType === 'transport-ship') {
+    return { label: 'Cargo', tooltip: 'Units aboard and maximum passenger capacity.' };
+  }
+  if (selection.selectedKind === 'building') {
+    return { label: 'Capacity', tooltip: 'Units inside and maximum garrison size.' };
+  }
+  return { label: 'Carrying', tooltip: SELECTION_DETAIL_TOOLTIPS.inventory };
+}
 
 // Slice 11: command-button tooltip factories. Each returns a short hover
 // blurb suitable for rendering via data-tooltip on the corresponding

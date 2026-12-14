@@ -51,7 +51,6 @@ export class FakeRuntime implements AoeVoxelRuntime {
   readonly setView = vi.fn();
   readonly resize = vi.fn();
   readonly dispose = vi.fn();
-  readonly setStylizedResolve = vi.fn();
   // AoE2's file link may exercise a Voxel worktree newer than the reachable
   // release pin. Keep this fake as a forward-compatible metrics superset; the
   // inferred structural superset also compiles against pinned 0.1.4, where

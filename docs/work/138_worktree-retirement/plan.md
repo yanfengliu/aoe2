@@ -3,7 +3,7 @@
 Status: active
 Owner: worktree-retirement worker for the Claude coordinator
 Created: 2026-11-04
-Updated: 2026-11-04
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -44,6 +44,8 @@ All reads were read-only, and every git call into a foreign worktree used `--no-
   - [x] M2b, 2026-11-04: the check in `npm run ci:status`, its gate, three review rounds and the full gate.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** Local census for work 156 found one primary checkout and one local main branch. The new main-only instruction is in effect here. No remote or other-machine cleanup is claimed and earlier owner decisions remain outstanding.
 
 **M1, done 2026-11-04.** Every worktree was inactive. No non-ignored file, HEAD or branch reflog in any of them changed after 2026-10-31, and no process command line named one. Two indexes changed at 07:42:46 UTC on 2026-11-04: `refined-buildings-preview-1017` and `refined-voxel-art-1017`. The coordinator confirmed this was its own audit, a plain `git status` loop that started at 07:42:30. All 15 worktrees with uncommitted state held content that is not in main's history, so all 15 got a retained branch. Both checks passed with zero problems: 37,257 files (486 MB) were compared byte for byte at creation, and the recheck before removal found the same files. `software-culling-proof-1017`, `work136-ui-baseline` and the vite-consumers checkout were clean.
 

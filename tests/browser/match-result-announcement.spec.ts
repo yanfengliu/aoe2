@@ -130,6 +130,9 @@ for (const fixture of FIXTURES) {
     // (1) + (2): what the player reads. Both surfaces, so neither can lie
     // while the other tells the truth.
     const footer = page.locator('[data-hud="match-summary"]');
+    // Only the announcement should be visible while it covers the map.
+    // Check the record's content too, then verify that closing reveals it.
+    expect(await footer.isVisible()).toBe(false);
     for (const [name, locator] of [['overlay', overlay], ['footer card', footer]] as const) {
       const text = (await locator.innerText()).trim();
       expect(text, `${name}: a finished match must not be announced with an empty surface`)
@@ -180,12 +183,57 @@ for (const fixture of FIXTURES) {
     expect(legibility.pointerEvents, 'the overlay must take the clicks it covers').not.toBe('none');
 
     // (4): a way out of it, and the record survives.
+    const minimap = page.locator('[data-hud="minimap"]');
+    const mapBefore = await minimap.boundingBox();
+    expect(mapBefore).not.toBeNull();
     await page.locator('[data-hud="match-result-dismiss"]').click();
     await expect(overlay, 'the dismiss control must actually dismiss').toBeHidden();
     await expect(footer, 'the corrected record stays after the overlay is dismissed').toBeVisible();
     expect((await footer.innerText()).trim()).toMatch(fixture.says);
+    expect(await minimap.boundingBox()).toEqual(mapBefore);
+    const card = (await footer.boundingBox())!;
+    expect(card.x + card.width).toBeLessThan(mapBefore!.x);
   });
 }
+
+test('the result explains Escape in the active mode, including after a seek to the end', async ({ page }) => {
+  await game.waitForPausedBootWithSeed(page, 'score-timer-draw-fixture');
+  // A recording must have at least one issued command to be playable.
+  expect(await page.evaluate(() => {
+    const gameApi = window.__AOE2_TEST__!;
+    return gameApi.selectEntityAtCell(10, 10) && gameApi.issueMoveCommand(9, 9);
+  })).toBe(true);
+  expect(await playToResolution(page, 200)).toBe('draw');
+  const result = page.locator('[data-hud="match-result"]');
+  await expect(result).toContainText(/Esc.*menu/);
+  await expect(page.locator('[data-hud="match-result-dismiss"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  const resume = page.locator('[data-hud="menu-resume"]');
+  await expect(resume).toBeFocused();
+  expect(await result.isVisible()).toBe(false);
+  await resume.click();
+  await expect(resume).toBeHidden();
+  await expect(result).toBeHidden();
+  await expect(page.locator('[data-hud="match-summary"]')).toBeVisible();
+  await page.evaluate(async () => {
+    const replay = window.__AOE2_TEST__!.replay;
+    await replay.seedPriorSession();
+    replay.openReplayLoadDialog();
+  });
+  await page.getByTestId('replay-load-tab-prior').click();
+  await page.getByTestId('replay-load-prior-row').first().click();
+
+  const timeline = page.getByTestId('timeline-range');
+  await expect(timeline).toBeVisible();
+  await expect(timeline).toBeEnabled();
+  await timeline.press('End');
+  await expect(result).toBeVisible();
+  await expect(result).toContainText(/Esc.*exit the replay/i);
+  await expect(result).not.toContainText(/restart|menu/i);
+  await page.keyboard.press('Escape');
+  await expect(timeline).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.__AOE2_TEST__!.replay.getReplayMode())).toBe('live');
+});
 
 test('a live match is not announced as finished', async ({ page }) => {
   // The over-fix guard. `.hud-halt-notice` paid for this exact trap: an author

@@ -178,26 +178,40 @@ export function silhouetteTriangles(
     x: u * ux + w * wx,
     z: u * uz + w * wz,
   });
-  const profileOf = (band: ShadowCasterBand): BandProfile => {
-    const corners: ShadowPoint[] = [];
-    for (const x of [band.x0, band.x1]) {
-      for (const z of [band.z0, band.z1]) {
-        corners.push({ x: x * ux + z * uz, z: x * wx + z * wz });
+  function profileOf(slice: readonly ShadowCasterBand[]): BandProfile {
+    const bottom: ShadowPoint[] = [];
+    const top: ShadowPoint[] = [];
+    for (const band of slice) {
+      const cx = (band.x0 + band.x1) / 2, cz = (band.z0 + band.z1) / 2;
+      const c = Math.cos(band.yaw ?? 0), s = Math.sin(band.yaw ?? 0);
+      const baseShift = band.lift * reach;
+      const topShift = (band.lift + band.height) * reach;
+      for (const a of [band.x0, band.x1]) {
+        for (const b of [band.z0, band.z1]) {
+          // Turn the model in world space, keeping the sun fixed.
+          const x = band.yaw ? cx + (a - cx) * c + (b - cz) * s : a;
+          const z = band.yaw ? cz - (a - cx) * s + (b - cz) * c : b;
+          const u = x * ux + z * uz;
+          const w = x * wx + z * wz;
+          bottom.push({ x: u, z: w + baseShift });
+          top.push({ x: u, z: w + topShift });
+        }
       }
     }
-    const low = hullChain(corners, -1);
-    const high = hullChain(corners, 1);
-    const baseShift = band.lift * reach;
-    const topShift = (band.lift + band.height) * reach;
-    return {
-      uMin: Math.min(...corners.map((corner) => corner.x)),
-      uMax: Math.max(...corners.map((corner) => corner.x)),
-      low: { us: low.us, ws: low.ws.map((w) => w + baseShift) },
-      high: { us: high.us, ws: high.ws.map((w) => w + topShift) },
-    };
-  };
-  const profiles = bands.map(profileOf);
-  const clipped = clip ? profileOf({ ...clip, lift: 0, height: 0 }) : null;
+    const low = hullChain(bottom, -1);
+    return { uMin: low.us[0]!, uMax: low.us.at(-1)!, low, high: hullChain(top, 1) };
+  }
+  const profiles: BandProfile[] = [];
+  for (let start = 0; start < bands.length;) {
+    const group = bands[start]!.group;
+    let end = start + 1;
+    if (group !== undefined) {
+      while (end < bands.length && bands[end]!.group === group) ++end;
+    }
+    profiles.push(profileOf(bands.slice(start, end)));
+    start = end;
+  }
+  const clipped = clip ? profileOf([{ ...clip, lift: 0, height: 0 }]) : null;
   const breaks: number[] = [];
   for (const profile of profiles) breaks.push(...profile.low.us, ...profile.high.us);
   if (clipped) breaks.push(clipped.low.us[0]!, ...clipped.low.us, ...clipped.high.us);
@@ -227,6 +241,7 @@ export function silhouetteTriangles(
   const knots = [...new Set(breaks.map((value) => Math.round(value * 1e9) / 1e9))]
     .sort((a, b) => a - b);
   const strips: Strip[] = [];
+  let disjoint = false;
   for (let index = 0; index + 1 < knots.length; index += 1) {
     const u0 = knots[index]!;
     const u1 = knots[index + 1]!;
@@ -270,6 +285,7 @@ export function silhouetteTriangles(
       }
       pieces.push({ ...band, members: [...band.members] });
     }
+    if (pieces.length > 1) disjoint = true;
     for (const piece of pieces) {
       let { lo0, lo1, hi0, hi1 } = piece;
       if (clipped) {
@@ -306,12 +322,23 @@ export function silhouetteTriangles(
   //
   // So: a fixed number of doublings, then take what we have. A few extra
   // instances is a cost; a frozen frame is not a tradeoff.
+  // A ray can cross the mount, then daylight, then the rider. Their
+  // interleaved strips stopped even straight edges folding together.
+  // Join only collinear segments of the same piece before restoring ray
+  // order for the usual approximation. Never bridge the daylight.
+  let runs = strips;
+  // Apply this to grouped 3D hulls only. On an ordinary ship's clipped
+  // deck, reordering strips changes which silhouette edges are retained.
+  if (disjoint && strips.length > maxStrips && bands.some(band => band.group !== undefined)) {
+    strips.sort((a, b) => a.members < b.members ? -1 : a.members > b.members ? 1 : a.u0 - b.u0);
+    runs = mergeStrips(strips, 1e-9).sort((a, b) => a.u0 - b.u0 || a.lo0 - b.lo0);
+  }
   const MAX_RELAX_STEPS = 24;
-  let fitted = mergeStrips(strips, tolerance);
+  let fitted = mergeStrips(runs, tolerance);
   let relaxed = Math.max(tolerance, 1e-6);
   for (let step = 0; step < MAX_RELAX_STEPS && fitted.length > maxStrips; step += 1) {
     relaxed *= 2;
-    fitted = mergeStrips(strips, relaxed);
+    fitted = mergeStrips(runs, relaxed);
   }
   const triangles: ShadowTriangle[] = [];
   for (const strip of fitted) {

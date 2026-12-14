@@ -1,3 +1,6 @@
+import { footStride } from '../foundry/stride';
+import { unitTravelSample } from '../displayedUnitSpacing';
+import { finishingStroke, unitWorkDirection, type WorkDirection } from '../displayedWork';
 import type { ProjectedEntityView, UnitType } from '../../game/simulation/types';
 import { TPS } from '../../game/simulation/prototypeScenario';
 import { unitBaseTilesPerSecond, unitStepCadenceTicks } from '../unitStepCadence';
@@ -128,6 +131,7 @@ function initialUnitMotion(
   entity: ProjectedEntityView,
   identity: string,
   sampleTimeMs: number,
+  workDirection?: WorkDirection,
 ): ResolvedUnitAnimationState {
   const attackAnimation = entity.attackAnimation;
   if (attackAnimation?.cancelTick !== undefined) {
@@ -147,7 +151,7 @@ function initialUnitMotion(
         x: attackAnimation.sourceX,
         y: attackAnimation.sourceY,
       };
-      const start = initialUnitMotion(atSource, identity, cancelTimeMs);
+      const start = initialUnitMotion(atSource, identity, cancelTimeMs, workDirection);
       return resolveUnitAnimationState(entity, identity, start.history, sampleTimeMs);
     }
   }
@@ -167,8 +171,8 @@ function initialUnitMotion(
     gaitPhaseRadians: phaseRadians,
     locomotionWeight: 0,
     speedWorldUnitsPerSecond: 0,
-    directionX: attackSample?.directionX ?? Math.cos(authoredForward),
-    directionZ: attackSample?.directionZ ?? Math.sin(authoredForward),
+    directionX: attackSample?.directionX ?? workDirection?.[0] ?? Math.cos(authoredForward),
+    directionZ: attackSample?.directionZ ?? workDirection?.[1] ?? Math.sin(authoredForward),
     attackPhase: attackSample?.phase ?? 0,
     attackWeight: attack?.poseWeight ?? 0,
     ambientSuppressionWeight: attackSample?.ambientSuppressionWeight ?? 0,
@@ -206,16 +210,20 @@ function smoothDirection(
 }
 
 export function resolveUnitAnimationState(
-  entity: ProjectedEntityView,
+  shown: ProjectedEntityView,
   identity: string,
   previous: AoeUnitMotionHistory | undefined,
   sampleTimeMs: number,
 ): ResolvedUnitAnimationState {
+  // Spacing can move a planted worker. Measure gait on its interpolated
+  // path but aim from the feet the player actually sees.
+  const entity = unitTravelSample(shown);
+  const workDirection = unitWorkDirection(shown);
   if (!Number.isFinite(sampleTimeMs) || sampleTimeMs < 0) {
     throw new RangeError('Unit animation sample time must be a non-negative finite number.');
   }
   if (!previous || sampleTimeMs < previous.sampleTimeMs) {
-    return initialUnitMotion(entity, identity, sampleTimeMs);
+    return initialUnitMotion(entity, identity, sampleTimeMs, workDirection);
   }
 
   const deltaX = entity.x - previous.x;
@@ -266,7 +274,7 @@ export function resolveUnitAnimationState(
       };
       // (anchor fields ride along via ...previous)
     }
-    return initialUnitMotion(entity, identity, sampleTimeMs);
+    return initialUnitMotion(entity, identity, sampleTimeMs, workDirection);
   }
   const smoothingDeltaMs = Math.min(
     MAX_SMOOTHING_DELTA_MS,
@@ -309,8 +317,10 @@ export function resolveUnitAnimationState(
   const role = animationRole(entity);
   const strideLength = role === undefined
     ? FALLBACK_STRIDE_LENGTH_WORLD_UNITS
-    : STRIDE_LENGTH_WORLD_UNITS[role];
-  const gaitPhaseRadians = wrapRadians(
+    : footStride(entity, STRIDE_LENGTH_WORLD_UNITS[role]);
+  // Even wrapping an already in-range phase can change its last bit.
+  // With no displacement the same idle pose must be reusable exactly.
+  const gaitPhaseRadians = distance === 0 ? previous.gaitPhaseRadians : wrapRadians(
     previous.gaitPhaseRadians + distance / strideLength * TAU,
   );
   // Arm order matters: a frame-halted striker takes its ATTACK direction
@@ -332,7 +342,9 @@ export function resolveUnitAnimationState(
           windowDeltaZ / windowDistance,
           smoothingDeltaMs,
         )
-        : [previous.directionX, previous.directionZ];
+        : workDirection
+          ? smoothDirection(previous, workDirection[0], workDirection[1], smoothingDeltaMs)
+          : [previous.directionX, previous.directionZ];
   const state: AoeUnitAnimationState = {
     mode: stationaryAttack ? 'attacking' : moving ? 'moving' : 'idle',
     phaseRadians: previous.phaseRadians,
@@ -344,7 +356,9 @@ export function resolveUnitAnimationState(
     attackPhase: attackSample?.phase ?? 0,
     attackWeight,
     ambientSuppressionWeight: attackSample?.ambientSuppressionWeight ?? 0,
-    workPhase: builderWorkPhase(sampleTimeMs, previous.phaseRadians),
+    // During a stationary handoff, the tool can remain visible but the
+    // hands must stop immediately, even at the boundary of a new stroke.
+    workPhase: finishingStroke(shown) ? previous.workPhase : builderWorkPhase(sampleTimeMs, previous.phaseRadians),
     // The WINDOW gates the work pose: a builder commuting to its site is
     // walking (zero-step frames included) and must not strobe its hammer.
     workWeight: builderWorkWeight(entity, moving, attackWeight),

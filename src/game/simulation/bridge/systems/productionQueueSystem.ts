@@ -9,7 +9,6 @@ import type { Position } from 'civ-engine';
 import { unitDomain } from '../../unitDomain';
 import type {
   BuildingComponent,
-  BuildingType,
   EconomyResourceKind,
   GathererComponent,
   ResearchableTechnologyType,
@@ -78,12 +77,7 @@ export interface ProductionQueueSystemDeps {
   // Phase 2D: rallyPoints + productionQueues + inFlightTechByOwner migrated
   // to world.state.aoe2.* via accessor.
   accessor: BridgeStateAccessor;
-  findBuildingSpawnPosition: (
-    buildingPosition: Position,
-    buildingType: BuildingType,
-    preferForeground?: boolean,
-    domain?: import('../../unitDomain').UnitDomain,
-  ) => Position | null;
+  findBuildingSpawnPosition: import('../bridgeHelpers').FindBuildingSpawnPosition;
   addUnitEntity: (
     owner: number,
     unitType: TrainableUnitType,
@@ -200,8 +194,7 @@ export function registerProductionQueueSystem(deps: ProductionQueueSystemDeps): 
           const spawnPosition = findBuildingSpawnPosition(
             position,
             building.buildingType,
-            false,
-            unitDomain(entry.unitType),
+            { domain: unitDomain(entry.unitType) },
           );
           if (!spawnPosition) {
             entry.isBlocked = true;

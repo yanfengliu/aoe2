@@ -35,7 +35,7 @@ export function findOwnedUnit(
   return unit;
 }
 
-export function recordCommandReplayFixture(): RecordedCommandFixture {
+export function recordCommandReplayFixture(tickCount = 80): RecordedCommandFixture {
   const bridge = createSimulationBridge('ai-rush-fixture');
   const recorder = new SessionRecorder({
     world: bridge.world,
@@ -53,7 +53,7 @@ export function recordCommandReplayFixture(): RecordedCommandFixture {
     target: { x: villager.x + 2, y: villager.y },
   });
 
-  for (let tick = 0; tick < 80; tick += 1) {
+  for (let tick = 0; tick < tickCount; tick += 1) {
     bridge.step(100);
   }
 

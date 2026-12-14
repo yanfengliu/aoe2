@@ -79,8 +79,8 @@ export function hasPendingUnitCommand(
 // classes of system intention pending — an auto-aggression `unit.attack` and,
 // since spec §6.2 auto-mine, a post-construction `unit.autoGather` (aiSystem
 // strategic intentions still target AI-owned units only) — and BOTH are
-// design-intended evictees: an explicit order always supersedes them. Callers:
-// humanInputOps (move/context) and placementOps (accepted chain-build).
+// design-intended evictees. The shared input boundary handles accepted
+// moves, context commands and all builders of a placement in one place.
 export function removePendingUnitCommands(
   pendingCommands: PendingCommand[],
   unitId: number,

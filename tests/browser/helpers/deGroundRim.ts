@@ -9,6 +9,7 @@ export interface RimReport {
   readonly brightestUnexplored: number;
   readonly brightestAt: string;
   readonly knownCentreLuma: number[];
+  readonly spurLuma: number[];
   readonly knownEdgeLuma: number[];
 }
 
@@ -66,10 +67,22 @@ export async function sampleRim(page: Page): Promise<RimReport> {
     let brightestUnexplored = 0;
     let brightestAt = 'none';
     const knownCentreLuma: number[] = [];
+    const spurLuma: number[] = [];
     const knownEdgeLuma: number[] = [];
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
-        if (known(x, y) || nearEntity(x, y)) continue;
+        if (nearEntity(x, y)) continue;
+        if (known(x, y)) {
+          // Tips of sight lines used to glow all the way to their ends.
+          if (x > 0 && y > 0 && x + 1 < width && y + 1 < height) {
+            const sides = [known(x - 1, y), known(x + 1, y), known(x, y - 1), known(x, y + 1)];
+            if (sides.filter(Boolean).length === 1) {
+              const tip = pixelAt(x, y, 0.5, 0.5);
+              if (tip) spurLuma.push(luma(tip));
+            }
+          }
+          continue;
+        }
         let frontUnknown = true;
         for (let j = 0; j <= 3 && frontUnknown; j += 1) for (let i = 0; i <= 3; i += 1) if (known(x + i, y + j)) frontUnknown = false;
         if (!frontUnknown) continue;
@@ -102,7 +115,7 @@ export async function sampleRim(page: Page): Promise<RimReport> {
         }
       }
     }
-    return { cells, points, brightestUnexplored, brightestAt, knownCentreLuma, knownEdgeLuma };
+    return { cells, points, brightestUnexplored, brightestAt, knownCentreLuma, knownEdgeLuma, spurLuma };
   });
 }
 

@@ -205,11 +205,15 @@ test.describe('browser gameplay smoke tests - game-combat-and-meta (meta)', () =
       const parsed = JSON.parse(blob) as {
         schema: unknown;
         seed: unknown;
-        worldSnapshot: { tick: number; state: Record<string, Array<[number, { food: number }]>> };
+        worldSnapshot: { tick: number; state: {
+          'aoe2.playerResources': Array<[number, { food: number }]>;
+          'aoe2.pendingHumanCommands': unknown[];
+        } };
       };
       return {
         kind: typeof blob,
         schema: parsed.schema,
+        pendingHuman: parsed.worldSnapshot.state['aoe2.pendingHumanCommands'],
         seed: parsed.seed,
         tick: parsed.worldSnapshot.tick,
         food: parsed.worldSnapshot.state['aoe2.playerResources'].find(([playerId]) => playerId === 1)![1].food,
@@ -218,7 +222,8 @@ test.describe('browser gameplay smoke tests - game-combat-and-meta (meta)', () =
     expect(stored.kind, 'nothing was saved to localStorage').not.toBe('null');
     expect(stored.kind).toBe('string');
     if (stored.kind === 'null') return;
-    expect(stored.schema).toBe(2);
+    expect(stored.schema).toBe(3);
+    expect(stored.pendingHuman).toEqual([]);
     expect(stored.seed).toBe('aoe2-prototype');
     const savedTick = stored.tick;
     expect(savedTick).toBeGreaterThan(0);
@@ -242,22 +247,15 @@ test.describe('browser gameplay smoke tests - game-combat-and-meta (meta)', () =
     await expect(page.locator('[data-hud="load-panel"]')).toBeHidden();
     await expect(page.locator('[data-hud="load-button"]')).toBeFocused();
 
-    // The loaded bridge starts at savedTick. The natural RAF loop is
-    // also running — so tick may be >= savedTick by the time we observe
-    // it. Assert the tick rewound (is <= driftedTick) and that resources
-    // match the saved blob. Both are read in one call, at one moment, as the
-    // snapshot they came from was.
+    // Load leaves the menu open. No ticks or resource changes can occur
+    // behind it, including while the recorder switches worlds.
     const postLoad = await page.evaluate(() => {
       const api = window.__AOE2_TEST__!;
       return { tick: api.getHudState().tick, food: api.getEconomyState().playerResources[1]!.food };
     });
-    expect(postLoad.tick).toBeGreaterThanOrEqual(savedTick);
+    expect(postLoad.tick).toBe(savedTick);
     expect(postLoad.tick).toBeLessThan(driftedTick);
 
-    // Resources captured at the exact load moment must match the saved
-    // blob — a few frames of natural RAF post-load won't change food
-    // unless a drop-off fires, which the early-game fixture won't
-    // trigger for 2-3 frames of wall-clock.
     expect(postLoad.food).toBe(savedFood);
   });
 

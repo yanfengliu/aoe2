@@ -13,11 +13,12 @@ const VILLAGER = 1;
 const DROP_OFF = 2;
 const NEAR_BUT_CROWDED = 3;
 const FAR_AND_FREE = 4;
+const OTHER_OPENING = 5;
 
 const berry = (amount: number): ResourceComponent =>
   ({ resourceType: 'berry-bush', owner: null, baseOwner: null, amount } as ResourceComponent);
 
-function worldWith(farPosition: Position, nearPosition: Position | null): GameWorld {
+function worldWith(farPosition: Position, nearPosition: Position | null, other?: Position): GameWorld {
   const entities: Record<number, Record<string, unknown>> = {
     [VILLAGER]: {
       position: { x: 0, y: 0 } satisfies Position,
@@ -26,6 +27,7 @@ function worldWith(farPosition: Position, nearPosition: Position | null): GameWo
     [DROP_OFF]: { position: { x: 0, y: 0 } satisfies Position },
     [FAR_AND_FREE]: { position: farPosition, resource: berry(100) },
   };
+  if (other) entities[OTHER_OPENING] = { position: other, resource: berry(100) };
   if (nearPosition) {
     entities[NEAR_BUT_CROWDED] = { position: nearPosition, resource: berry(100) };
   }
@@ -87,6 +89,29 @@ describe('how far from its drop-off a villager will be sent', () => {
       { preferUnsaturated: true, spreadCap: 2 },
     );
     expect(gatherer.targetResourceId).toBe(NEAR_BUT_CROWDED);
+  });
+
+  it('tries another opening after the only home node is excluded on a safe retry', () => {
+    const gatherer = makeGatherer();
+    const east = { x: 1, y: 0 };
+    const south = { x: 0, y: 1 };
+    const world = worldWith({ x: 25, y: 0 }, { x: 8, y: 0 }, { x: 0, y: 25 });
+    const field = deps.findDropOffWalkField(world, 1, 'food', VILLAGER)!;
+    assignNearestResource({
+      ...deps,
+      findDropOffWalkField: () => ({
+        ...field,
+        haulDistance: p => p.x === 8 ? 8 : p.y === 0 ? 27 : 26,
+      }),
+      findResourceApproachPlan: (_, id) => ({
+        destination: id === FAR_AND_FREE ? east : south,
+        nextStep: id === FAR_AND_FREE ? east : south,
+      }),
+    }, world, VILLAGER, gatherer, 1, new Map(), {
+      preferUnsaturated: true, spreadCap: 2, requireSafe: true, requireReachable: true,
+      excludeResourceId: NEAR_BUT_CROWDED, avoidStep: east,
+    });
+    expect(gatherer.targetResourceId).toBe(OTHER_OPENING);
   });
 
   it('still crosses the map when home has nothing of that kind left', () => {

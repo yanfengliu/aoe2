@@ -5,22 +5,34 @@
      One palette for every HUD surface. `hudChrome.css` paints the chassis
      from these and `hudCommandPanel.css` the components inside it; nothing
      should reintroduce a raw colour literal. */
-  --hud-surface: rgba(15, 19, 25, 0.74);
-  --hud-surface-raised: rgba(30, 37, 47, 0.72);
-  --hud-surface-hover: rgba(46, 56, 70, 0.78);
-  --hud-surface-sunken: rgba(8, 11, 15, 0.55);
-  --hud-hairline: rgba(255, 255, 255, 0.09);
-  --hud-hairline-strong: rgba(255, 255, 255, 0.16);
+  --hud-surface: rgba(13, 29, 32, 0.92);
+  --hud-brass: #c69d63;
+  --hud-surface-wash: rgba(107, 157, 164, .09);
+  --hud-surface-shade: rgba(1, 12, 17, .35);
+  --hud-portrait-light: #87b9b5;
+  --hud-portrait-mid: #3d696e;
+  --hud-portrait-dark: #21354b;
+  --hud-portrait-badge: #112730;
+  --hud-portrait-halo: rgba(243, 211, 140, .4);
+  --hud-portrait-rim: rgba(40, 80, 88, .27);
+  --hud-solid: #101e22;
+  --hud-glow: rgba(255, 213, 151, 0.34);
+  --hud-display: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --hud-surface-raised: rgba(48, 73, 75, 0.70);
+  --hud-surface-hover: rgba(51, 84, 87, 0.96);
+  --hud-surface-sunken: rgba(6, 16, 22, 0.62);
+  --hud-hairline: rgba(218, 229, 214, 0.18);
+  --hud-hairline-strong: rgba(250, 207, 143, 0.51);
   --hud-rim-light: rgba(255, 255, 255, 0.1);
-  --hud-text: #f1f4f8;
-  --hud-text-muted: rgba(226, 234, 243, 0.56);
-  --hud-text-faint: rgba(226, 234, 243, 0.38);
-  --hud-accent: #e9b949;
+  --hud-text: #fff5e2;
+  --hud-text-muted: #c2cfc9;
+  --hud-text-faint: #9db6b7;
+  --hud-accent: #f0c982;
   --hud-accent-dim: rgba(233, 185, 73, 0.22);
-  --hud-food: #79c46b;
-  --hud-wood: #c08a55;
-  --hud-gold: #e9c46a;
-  --hud-stone: #9fb0c0;
+  --hud-food: #a8d67c;
+  --hud-wood: #ecaa76;
+  --hud-gold: #f8d569;
+  --hud-stone: #b2cedd;
   --hud-danger: #e2685f;
   /* Command-card tile geometry (v0.3.187). DE's command card is a grid of
      square icon buttons; one token drives the tile, its glyph and every grid
@@ -28,48 +40,26 @@
      this. */
   --hud-command-tile: 44px;
   --hud-command-gap: 6px;
-  /* The command bar's ONE height (2026-09-05, owner: "the info panel at the
-     bottom should not have different heights for different units"). The bar
-     is a fixed band and what varies lives inside it — hudCommandPanel.css
-     applies this and sets the wrapped regime's value below 1120px. Sized to
-     the tallest card the boot scenario shows, plus 2px: a Town Centre's,
-     whose name wraps to two lines beside its portrait (a 90px row) and whose
-     seven stat chips wrap to four rows (114.8px) in the 300px summary —
-     242.8px measured at 1280x720 and 1920x1080 — and 244px with three
-     entries in its production queue beside it. A villager's card is 185.6px
-     here, a scout's 212.6px, a tree's 114.2px, nothing selected 72px. */
-  --hud-selection-bar-height: 246px;
-  /* The group panel's icons (work 146 M2): DE's cap of 60 in the 300px summary
-     under its heading, twelve to a row in five rows, each a portrait with its
-     hit-point bar under it. hudCommandPanel.css sets the wrapped bar's. */
-  --hud-member-tile: 23px;
-  --hud-member-columns: 12;
-  --hud-member-rows: 5;
+  /* The 174px selection band fits four rows of fifteen member portraits
+     below the group heading. The compact layout changes this to 20 × 3. */
+  --hud-selection-bar-height: 174px;
+  --hud-member-tile: 18px;
+  --hud-member-columns: 15;
+  --hud-member-rows: 4;
   --hud-member-gap: 2px;
   --hud-member-hp: 3px;
   /* The production queue's icons (work 148 M1). */
   --hud-queue-tile: 28px;
   --hud-queue-gap: 3px;
-  /* The in-match menu (work 148): one fixed width, 44px rows (spec §14.1's
-     target) and the gap between them. */
+  /* Shared menu dimensions. Its layout lives in hudGameMenu.css. */
   --hud-menu-width: 340px;
   --hud-menu-row: 44px;
   --hud-menu-gap: 4px;
-  /* The closed menu's height, as arithmetic: ten rows (eight actions, two
-     settings), the nine gaps between them, and 116px of everything else (the
-     panel's borders 2, its padding 38, the title's line 24, the two gaps
-     between its blocks 24, and the Settings heading with its rule 28): 592px.
-     The panel hangs from the top this height gives it when centred above the
-     84px tooltip lane, never closer than 8px to the window's top.
-     tests/browser/de-game-menu.spec.ts holds the number against the drawn
-     menu: a row added without it here leaves the menu off centre. An even
-     height, so that the top is a whole pixel in a window of even height (720,
-     1080): at 591px it was 22.5px at 1280x720, and half a pixel of offset
-     draws a row's text across two pixel rows, visibly soft. */
-  --hud-menu-height: calc(116px + 10 * var(--hud-menu-row) + 9 * var(--hud-menu-gap));
-  --hud-menu-top: max(8px, calc((100vh - 84px - var(--hud-menu-height)) / 2));
-  --hud-radius-lg: 16px;
-  --hud-radius-md: 11px;
+  --hud-menu-chrome: 116px;
+  --hud-menu-danger-surface: rgba(120, 58, 58, 0.95);
+  --hud-menu-danger-border: rgba(221, 145, 145, 0.7);
+  --hud-radius-lg: 10px;
+  --hud-radius-md: 6px;
   --hud-radius-sm: 8px;
   --hud-elevation: 0 1px 2px rgba(0, 0, 0, 0.34), 0 10px 30px rgba(0, 0, 0, 0.38);
   --hud-elevation-high: 0 2px 6px rgba(0, 0, 0, 0.4), 0 22px 60px rgba(0, 0, 0, 0.5);
@@ -107,7 +97,13 @@ body {
   width: min(100vw, calc(100vh * 5 / 3));
   height: min(100vh, calc(100vw * 3 / 5));
   overflow: hidden;
-  background: #132224;
+  background: #04090c;
+}
+
+/* Let the matte meet the shroud without a bright wedge at the edge of
+   the isometric map. The unknown map cells themselves stay black. */
+body:has(#game-root > canvas) {
+  background: #04090c;
 }
 
 #game-root > canvas {
@@ -143,24 +139,15 @@ body:has(.timeline-panel:not([hidden])) #game-root {
 .hud-top {
   justify-self: stretch;
   min-width: 0;
-  /* Slice 11: let hover events land on the top-bar chips. Without this,
-     pointer-events: none on #hud-root cascades all the way down and the
-     world canvas intercepts hover events. */
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .hud-bar {
   display: flex;
-  flex-wrap: nowrap;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
   max-width: 100%;
-  padding: 10px 14px;
-  border: 1px solid var(--hud-hairline-strong);
-  border-radius: 10px;
-  background: rgba(17, 24, 26, 0.86);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
-  pointer-events: auto;
 }
 
 /* v0.1.95: the resource chips live in their own scroll region so they can
@@ -171,8 +158,8 @@ body:has(.timeline-panel:not([hidden])) #game-root {
   display: flex;
   flex-wrap: nowrap;
   align-items: stretch;
-  gap: 10px;
-  flex: 1 1 auto;
+  gap: 0;
+  flex: 0 1 auto;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
@@ -203,15 +190,9 @@ body:has(.timeline-panel:not([hidden])) #game-root {
   border-color: var(--hud-hairline-strong);
 }
 
-/* v0.1.95: reserve the countdown chip's slot so it never reflows the bar — the
-   box is always present; only its content fades in when a countdown is active. */
-.hud-chip--countdown {
-  transition: opacity 140ms ease;
-}
-
+/* Keep the menu anchored while the counter strip grows at its trailing edge. */
 .hud-chip--countdown[data-hud-countdown-active="false"] {
-  opacity: 0;
-  pointer-events: none;
+  display: none;
 }
 
 .hud-chip {
@@ -263,11 +244,12 @@ body:has(.timeline-panel:not([hidden])) #game-root {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 10px;
-  transition: margin-bottom 120ms ease;
+  /* Reserve the timeline before its first paint. A slide briefly hid the map. */
+  margin-bottom: var(--hud-replay-lift, 0px);
 }
 
-#hud-root:has(.timeline-panel:not([hidden])) .hud-bottom {
-  margin-bottom: 66px;
+body:has(.timeline-panel:not([hidden])) {
+  --hud-replay-lift: 66px;
 }
 
 .hud-panel {
@@ -656,7 +638,7 @@ body:has(.timeline-panel:not([hidden])) #game-root {
 .hud-debug-overlay {
   position: fixed;
   left: 14px;
-  bottom: 14px;
+  top: 84px;
   padding: 8px 12px;
   border: 1px solid rgba(110, 200, 234, 0.45);
   border-radius: 8px;
@@ -667,9 +649,40 @@ body:has(.timeline-panel:not([hidden])) #game-root {
   line-height: 1.45;
   pointer-events: none;
   z-index: 15;
-  max-width: 360px;
+  max-width: min(360px, calc(100vw - 56px));
   white-space: pre-wrap;
 }
+
+/* The F2 inspector has no interaction of its own. Redundant marks keep
+   its tiny map readable without colour, including over dark fog. */
+.traffic-map {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 6px 0 2px;
+  font: 500 12px/1.45 var(--font-ui);
+}
+
+.traffic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 23px);
+  grid-auto-rows: 23px;
+  gap: 2px;
+}
+
+.traffic-grid span {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: #284043;
+  color: #d0e8dc;
+  font: 600 15px var(--font-ui);
+}
+
+.traffic-grid [data-cell="here"] { background: #bcead4; color: #193536; }
+.traffic-grid [data-cell="blocked"] { background: #603d32; color: #ffcaa0; }
+.traffic-grid [data-cell="unseen"] { background: #182227; color: #b1c0c7; }
+.traffic-grid [data-cell="units"] { background: #594e32; color: #ffe09e; font-size: 12px; }
 
 /* FU5: Save / Load controls sit beside the top chip row so they
    stay visible during a match without stealing selection-panel space. */
@@ -923,9 +936,10 @@ body:has(.timeline-panel:not([hidden])) #game-root {
 .marker-list-panel {
   position: fixed;
   right: 12px;
-  bottom: 12px;
-  width: min(360px, 40vw);
-  max-height: 60vh;
+  /* Keep the toggle still as the list expands. Leave both HUD rows clear. */
+  top: 78px;
+  width: min(360px, 46vw);
+  max-height: min(60vh, calc(100vh - 100px - var(--hud-selection-bar-height) - var(--hud-replay-lift, 0px)));
   overflow: auto;
   background: rgba(17, 24, 26, 0.94);
   border: 1px solid var(--hud-hairline-strong);
@@ -941,746 +955,3 @@ body:has(.timeline-panel:not([hidden])) #game-root {
 .marker-list-panel--hidden {
   display: none;
 }
-
-.marker-list-panel__title {
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.marker-list-panel__empty {
-  font-size: 11px;
-  color: var(--hud-text-muted);
-  padding: 6px 0;
-}
-
-.marker-list-panel__row {
-  display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  gap: 8px;
-  align-items: center;
-  padding: 5px 6px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.marker-list-panel__row:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.marker-list-panel__tick {
-  font-variant-numeric: tabular-nums;
-  color: rgba(243, 232, 207, 0.6);
-  font-size: 11px;
-}
-
-.marker-list-panel__sev {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.marker-list-panel__sev--info { background: rgba(120, 170, 240, 0.4); }
-.marker-list-panel__sev--warning { background: rgba(240, 200, 100, 0.5); }
-.marker-list-panel__sev--bug { background: rgba(240, 130, 130, 0.5); }
-.marker-list-panel__sev--blocker { background: rgba(220, 80, 80, 0.6); }
-
-.marker-list-panel__text {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.marker-list-panel__author {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--hud-text-muted);
-}
-
-.marker-list-panel__prior {
-  margin-top: 12px;
-  border-top: 1px solid var(--hud-hairline);
-  padding-top: 10px;
-}
-
-.marker-list-panel__prior-toggle {
-  background: none;
-  color: inherit;
-  border: none;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 4px 0;
-  text-align: left;
-  width: 100%;
-}
-
-.marker-list-panel__prior-list {
-  margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.marker-list-panel__prior-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
-  border-radius: 4px;
-  background: rgba(8, 14, 16, 0.5);
-  font-size: 11px;
-}
-
-.marker-list-panel__prior-when {
-  font-variant-numeric: tabular-nums;
-  color: var(--hud-text-muted);
-}
-
-.marker-list-panel__prior-id {
-  font-family: ui-monospace, monospace;
-  color: rgba(243, 232, 207, 0.7);
-}
-
-.marker-list-panel__warn {
-  color: rgba(240, 200, 100, 0.9);
-  font-size: 14px;
-}
-
-.marker-list-panel__prior-row button {
-  background: rgba(255, 255, 255, 0.09);
-  color: inherit;
-  border: 1px solid var(--hud-hairline-strong);
-  border-radius: 4px;
-  padding: 2px 8px;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.marker-list-panel__prior-row button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* Phase 3C: replay timeline. The strip sits at the bottom center and
-   leaves the normal HUD corners readable while replay mode is active. */
-.timeline-panel {
-  position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  display: grid;
-  grid-template-columns: auto minmax(160px, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--hud-hairline-strong);
-  border-radius: 8px;
-  background: rgba(13, 20, 22, 0.94);
-  color: var(--hud-text);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
-  pointer-events: auto;
-  z-index: 12;
-}
-
-.timeline-panel[hidden] {
-  display: none;
-}
-
-.timeline-panel__controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.timeline-panel__button {
-  min-width: 40px;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--hud-hairline-strong);
-  border-radius: 6px;
-  background: rgba(28, 40, 44, 0.95);
-  color: var(--hud-text);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.timeline-panel__button:hover {
-  border-color: var(--hud-hairline-strong);
-  background: rgba(50, 66, 70, 0.95);
-}
-
-.timeline-panel__button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.timeline-panel__button--primary {
-  min-width: 58px;
-  background: var(--hud-surface-raised);
-}
-
-.timeline-panel__button--exit {
-  min-width: 52px;
-}
-
-.timeline-panel__tick {
-  min-width: 88px;
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.timeline-panel__source {
-  max-width: 170px;
-  overflow: hidden;
-  color: rgba(244, 234, 209, 0.68);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.timeline-panel__track-wrap {
-  position: relative;
-  min-width: 0;
-  height: 34px;
-  display: grid;
-  align-items: center;
-}
-
-.timeline-panel__range {
-  width: 100%;
-  margin: 0;
-  accent-color: #d4b35f;
-  cursor: pointer;
-}
-
-.timeline-panel__pins {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  top: 2px;
-  height: 12px;
-  pointer-events: none;
-}
-
-.timeline-panel__pin {
-  --timeline-pin-color: #78aaf0;
-  position: absolute;
-  top: 0;
-  width: 10px;
-  height: 10px;
-  padding: 0;
-  border: 1px solid rgba(8, 14, 16, 0.9);
-  border-radius: 50%;
-  background: var(--timeline-pin-color);
-  box-shadow: 0 0 0 1px rgba(244, 234, 209, 0.2);
-  cursor: pointer;
-  pointer-events: auto;
-  transform: translateX(-50%);
-}
-
-.timeline-panel__pin--hotspot {
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.timeline-panel__pin:hover {
-  box-shadow: 0 0 0 3px rgba(244, 234, 209, 0.24);
-}
-
-.timeline-panel__pin:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
-
-@media (max-width: 760px) {
-  body:has(.timeline-panel:not([hidden])) {
-    --timeline-panel-reserve: 156px;
-  }
-
-  .timeline-panel {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  #hud-root:has(.timeline-panel:not([hidden])) .hud-bottom {
-    margin-bottom: 156px;
-  }
-
-  .timeline-panel__controls {
-    flex-wrap: wrap;
-  }
-
-  .timeline-panel__source {
-    display: none;
-  }
-}
-
-/* Slice 5 (replay-load-and-e2e v0.1.12): ReplayLoadDialog modal. Native
-   <dialog> already provides centered modal + backdrop; we only style
-   the inner template for legibility and HUD-consistent look. */
-.replay-load-dialog__root {
-  background: #1a2729;
-  color: #e8eef0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  padding: 0;
-  min-width: 420px;
-  max-width: 80vw;
-  font: inherit;
-  /* Counter `#hud-root { pointer-events: none }` so clicks inside the
-     modal reach the cancel button + tabs + row/file inputs. Native
-     `<dialog>.showModal()` puts the element in the top layer for
-     stacking, but pointer-events still inherits from the DOM parent —
-     without this re-assertion every click falls through to the html
-     element and the dialog appears non-interactive in real browsers
-     (the panel-hide bug above is independent and produces visual
-     stacking; this rule is what restores click handling). Pre-existing
-     v0.1.12 bug surfaced while wiring the prior-session Playwright
-     spec. */
-  pointer-events: auto;
-}
-
-.replay-load-dialog__root::backdrop {
-  background: rgba(8, 14, 16, 0.6);
-}
-
-.replay-load-dialog {
-  display: flex;
-  flex-direction: column;
-  padding: 16px 20px;
-  gap: 12px;
-}
-
-.replay-load-dialog__title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.replay-load-dialog__tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.replay-load-dialog__tabs > button {
-  background: none;
-  border: none;
-  color: #c4cdd0;
-  padding: 6px 12px;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  font: inherit;
-}
-
-.replay-load-dialog__tabs > button[data-active="true"] {
-  color: #fff;
-  border-bottom-color: #6cc6ff;
-}
-
-.replay-load-dialog__panel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 60px;
-}
-
-/* The author rule above outranks the user-agent stylesheet's
-   `[hidden] { display: none }` on cascade origin (author > UA), so
-   without an author-origin re-assertion every tab panel renders
-   regardless of `[hidden]`. This compound `.class[hidden]` selector
-   wins on specificity (0,2,0 vs the parent rule's 0,1,0) and pins
-   the hide back. Pre-existing v0.1.12 bug surfaced while wiring the
-   prior-session Playwright spec (capture artifacts at
-   `docs/devlog/artifacts/2026-05-07-replay-load-dialog-{before,after,diff}.png`). */
-.replay-load-dialog__panel[hidden] {
-  display: none;
-}
-
-.replay-load-dialog__hint {
-  margin: 0;
-  font-size: 13px;
-  color: #b0b8bb;
-}
-
-.replay-load-dialog__primary {
-  align-self: flex-start;
-  background: #2c5d6e;
-  color: #fff;
-  border: none;
-  padding: 6px 14px;
-  border-radius: 4px;
-  cursor: pointer;
-  font: inherit;
-}
-
-.replay-load-dialog__primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.replay-load-dialog__prior-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.replay-load-dialog__prior-row {
-  display: grid;
-  grid-template-columns: 1fr auto auto auto;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  color: inherit;
-  padding: 6px 10px;
-  border-radius: 4px;
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
-}
-
-.replay-load-dialog__prior-row:hover {
-  background: rgba(108, 198, 255, 0.12);
-}
-
-.replay-load-dialog__empty {
-  color: #888;
-  font-size: 13px;
-  padding: 6px 0;
-}
-
-.replay-load-dialog__footer {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.replay-load-dialog__cancel {
-  background: none;
-  color: #b0b8bb;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  padding: 6px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  font: inherit;
-}
-
-/* v0.1.95: in-game menu overlay, opened by Esc or the ☰ top-bar button. */
-.hud-game-menu {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  /* Centred across, and hung from a FIXED top (work 148): the top a closed
-     menu has when it is centred in the room above the tooltip lane
-     (`--hud-menu-top`). Centring the panel itself moved it whenever it grew:
-     opening the Load form took the row the player had just clicked up by half
-     the form's height, 110px at 1920x1080. Hung from its top the panel grows
-     downward, and what the player was using stays where it was. */
-  justify-items: center;
-  align-items: start;
-  padding-top: var(--hud-menu-top);
-  pointer-events: auto;
-  /* Reserved tooltip lane: on viewports too narrow to seat the tooltip
-     BESIDE the panel it stacks below, and a fully centered panel can leave
-     less free height than one tooltip. The padding keeps that lane clear at
-     every panel row count (a 3-line tooltip is ~68px + margins). */
-  padding-bottom: 84px;
-}
-
-.hud-game-menu[hidden] {
-  display: none;
-}
-
-/* A window of odd height: the half pixel is rounded away where the browser
-   can round (the same reason as `--hud-menu-height` being even). */
-@supports (top: round(down, 1.5px, 1px)) {
-  :root {
-    --hud-menu-top: max(8px, round(down, calc((100vh - 84px - var(--hud-menu-height)) / 2), 1px));
-  }
-}
-
-.hud-game-menu__backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(8, 14, 16, 0.6);
-}
-
-.hud-game-menu__panel {
-  position: relative;
-  /* ONE width, whatever the panel holds (work 148). It used to take its width
-     from its content, between 280px and 360px, so opening the Load form
-     widened it from 280px to 326px and moved every button in it, and a column
-     of text buttons would have been as wide as its longest caption or settings
-     state. A caption or a state that does not fit its row is cut with an
-     ellipsis instead (below), so no text can resize the menu. */
-  width: min(var(--hud-menu-width), calc(100vw - 24px));
-  /* The panel grows with its content: the Load form when it opens. Without a
-     ceiling it simply overflows a short viewport, and the overflowing part is
-     the bottom, where it can be neither seen nor clicked. The ceiling ends the
-     panel 8px above the container's reserved tooltip lane (84px), so the panel
-     scrolls before it starves the stacked-below tooltip of space. The title,
-     the eight actions and the two settings rows are 592px
-     (`--hud-menu-height`), every one of them set in pixels so a platform's
-     font cannot add a line, and the ceiling holds them whole from a 692px
-     window up: at 1280x720 the closed menu ends 14px above it. A shorter
-     window scrolls the list: at 800x600 the title and the eight actions are
-     in view and the two settings rows are a wheel away, because ten 44px rows
-     alone are 440px of that window's 500px. */
-  max-height: calc(100vh - 92px - var(--hud-menu-top));
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--hud-hairline-strong) transparent;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px 20px 20px;
-  border: 1px solid var(--hud-hairline-strong);
-  border-radius: 12px;
-  background: rgba(20, 28, 30, 0.97);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-  color: var(--hud-text);
-}
-
-/* The column's blocks keep their height under the ceiling: the panel scrolls,
-   it does not squeeze a row. */
-.hud-game-menu__panel > * {
-  flex: 0 0 auto;
-}
-
-.hud-game-menu__title {
-  font-size: 20px;
-  line-height: 24px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--hud-text-muted);
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* One action to a row (work 148): Definitive Edition's menu is a column of
-   text buttons. */
-.hud-game-menu__actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--hud-menu-gap);
-}
-
-/* A row is its glyph, then its name, on one line. Its height is the spec's
-   44px target at every window size, set as a height so that the menu's own
-   height is arithmetic and no caption can change it. */
-.hud-menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  flex: 0 0 auto;
-  width: 100%;
-  min-width: 0;
-  height: var(--hud-menu-row);
-  padding: 0 12px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--hud-text);
-  background: var(--hud-surface-raised);
-  border: 1px solid var(--hud-hairline-strong);
-  border-radius: 8px;
-  cursor: pointer;
-  text-align: left;
-  transition: background 120ms ease, border-color 120ms ease;
-}
-
-.hud-menu-item:hover {
-  background: var(--hud-surface-hover);
-  border-color: var(--hud-hairline-strong);
-}
-
-.hud-menu-item--danger:hover {
-  background: rgba(120, 58, 58, 0.95);
-  border-color: rgba(221, 145, 145, 0.7);
-}
-
-/* The name takes the row; one longer than the row is cut with an ellipsis and
-   never wraps, widens the panel or makes the row taller. */
-.hud-menu-item__label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hud-game-menu__section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--hud-menu-gap);
-  padding-top: 11px;
-  border-top: 1px solid var(--hud-hairline);
-}
-
-.hud-game-menu__section-title {
-  margin-bottom: 2px;
-  font-size: 11px;
-  line-height: 14px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--hud-text-muted);
-}
-
-/* A settings row is its glyph, the setting's name and then its state, at the
-   row's right edge. The row holds its shape whatever the state says (the
-   HUD-shape rule): the name's column is as wide as the name, the state has
-   the rest of the row, and a state too long for it is the one that is cut. A
-   grid, because in a flex row a long state takes a fraction of a pixel from
-   the name however the shrink is weighted, and a fraction is enough to cut
-   the name with an ellipsis. Until work 148 the state was positioned out of
-   the flow under a lone glyph. */
-.hud-menu-item--toggle {
-  display: grid;
-  grid-template-columns: auto minmax(0, max-content) minmax(2.5em, 1fr);
-  column-gap: 10px;
-}
-
-.hud-menu-item__state {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: right;
-  font-size: 13px;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-  color: var(--hud-text-muted);
-}
-
-/* The Load form opens directly under the Load Game row (work 148), as wide as
-   the rows. Its lines are set in whole pixels (it is 220px tall with its
-   paste box, 130px without): at the 214.2px its fonts gave it, every row
-   under the open form sat a fraction of a pixel down and drew its text soft. */
-.hud-game-menu__actions .hud-load-panel {
-  max-width: none;
-  margin: 2px 0 4px;
-  line-height: 18px;
-  /* A section of the list, not a surface floating over it: the modal
-     elevation it has as a dialog surface (hudChrome.css) fell on the rows
-     under it and dimmed the first of them, and its backdrop blur made it a
-     layer painted over them. */
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-.hud-game-menu__actions .hud-load-panel__textarea {
-  width: 100%;
-  line-height: 17px;
-}
-
-.hud-game-menu__actions .hud-save-load__button {
-  line-height: 16px;
-}
-
-/* Match setup screen (spec §4.6): the bare-visit landing. Dark, centred,
-   one panel — the match starts when the URL gains its parameters.
-
-   The overlay is its OWN scroll container, and the panel is centred by auto
-   margins rather than by `align-items: center`. Both halves of that matter,
-   because this screen is the only way into the game and it used to be a wall
-   below ~600px of viewport height (defect register, 2026-09-06):
-
-   - `body { overflow: hidden }` is there for the canvas, not for this, and a
-     `position: fixed` overlay is outside the document scroll anyway — the
-     document could not scroll to the panel even without that rule. So the
-     overlay scrolls itself and the body rule stays untouched.
-   - A flex item centred with `align-items: center` and taller than its line
-     overflows BOTH ends, and scrollable overflow only ever extends past the
-     end edge, so the top is unreachable at any scroll offset. Auto margins
-     absorb free space before alignment and resolve to zero when there is
-     none, so the panel is centred while it fits and top-aligned (fully
-     scrollable, both ends reachable) the moment it does not. */
-.setup-screen {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  /* Side gutter only. Vertical padding would be dead space at the one height
-     that matters: 800x600 cleared the old layout by a single pixel, and 24px
-     top and bottom was enough to push that viewport from "fits" into "scrolls"
-     (21.6% of the frame moved; with no vertical padding it is 0.00%). When the
-     panel does fit, the free space `margin: auto` splits IS the breathing room;
-     when it does not, there is none to give. */
-  padding: 0 16px;
-  background: radial-gradient(ellipse at center, #17212b 0%, #0b1016 100%);
-  z-index: 200;
-  font-family: 'IBM Plex Sans', system-ui, sans-serif;
-}
-.setup-panel {
-  /* Centres the panel in both axes while the viewport has room for it; see
-     the block above for why this is not `align-items: center`. */
-  margin: auto;
-  background: #131b24;
-  border: 1px solid #2b3a4a;
-  border-radius: 10px;
-  padding: 28px 32px;
-  /* `100%` is the overlay's content box, so the 16px side padding is the
-     gutter; `92vw` measured against the whole viewport instead and overflowed
-     it sideways below ~400px wide. */
-  width: min(420px, 100%);
-  color: #dfe7ef;
-  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5);
-}
-.setup-title { margin: 0 0 4px; font-size: 22px; font-weight: 700; }
-.setup-subtitle { margin: 0 0 18px; font-size: 13px; color: #93a4b5; }
-.setup-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  margin: 10px 0;
-  font-size: 14px;
-}
-.setup-row select {
-  background: #0d141b;
-  color: #dfe7ef;
-  border: 1px solid #2b3a4a;
-  border-radius: 6px;
-  padding: 6px 8px;
-  min-width: 200px;
-  font: inherit;
-}
-.setup-start {
-  margin-top: 18px;
-  width: 100%;
-  padding: 10px 0;
-  font: inherit;
-  font-weight: 600;
-  color: #10171f;
-  background: #d8b45a;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-}
-.setup-start:hover { background: #e6c46e; }

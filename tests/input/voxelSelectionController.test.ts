@@ -28,6 +28,23 @@ const WHOLE_FIXTURE_ON_SCREEN = { minX: -1024, minY: -64, maxX: 1024, maxY: 1056
 describe('voxel selection controller: the double-click is timed on the input clock', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
+  it('offers the one-pixel assist only over bare ground, preserving direct surfaces on occupied ground', () => {
+    const bridge = createSimulationBridge('double-click-selection-fixture');
+    const villager = findEntity(bridge.getRenderState().entities, 'villager');
+    const enemy = { ...villager, id: 90317, owner: 2 };
+    let direct = false;
+    const controller = createVoxelSelectionController({
+      isActive: () => true, getBridge: () => bridge, getDisplayedEntities: () => [villager],
+      getVoxelHitEntities: (_x, _y, _purpose, allowNearby = true) => direct || allowNearby ? [enemy] : [],
+      getViewIsoBounds: () => WHOLE_FIXTURE_ON_SCREEN, getDrawnPolygons: stillPolygons([villager]),
+    });
+    const atFeet = () => controller.entitiesAtWorldPosition(villager.x + 0.5, villager.y + 0.5, 0, 0);
+    expect(atFeet()).toEqual([villager]);
+    expect(controller.entitiesAtWorldPosition(0, 0, 0, 0)).toEqual([enemy]);
+    direct = true;
+    expect(atFeet()).toEqual([enemy, villager]);
+  });
+
   function doubleClickFixture() {
     const bridge = createSimulationBridge('double-click-selection-fixture');
     const displayed = bridge.getRenderState().entities;

@@ -48,7 +48,6 @@ function harness(initial: RenderState): {
     isActive: () => true,
     getPlacementPreviewState: () => null,
     getSelectionBoxState: () => null,
-    screenToWorldPosition: (x, y) => ({ x, z: y }),
     centerCameraOnWorldPosition: () => undefined,
     present: (entities) => { displayed = entities.map((entity) => ({ ...entity })); },
   });

@@ -32,7 +32,6 @@ function entity(id: number, layer: 'resource' | 'unit', x: number, y: number): P
 
 function frames(unitX = 4): RenderSnapshotV1[] {
   const adapter = new AoeVoxelAdapter();
-  adapter.setVoxelGround(false);
   const trees = Array.from({ length: 80 }, (_, i) => entity(i + 10, 'resource', i % 10, Math.floor(i / 10)));
   return Array.from({ length: 5 }, (_, frame) => adapter.createSnapshot([
     ...trees, entity(1, 'unit', unitX + frame / 20, 4),
@@ -48,6 +47,67 @@ function picture(snapshot: RenderSnapshotV1): unknown {
 }
 
 describe('snapshot deltas', () => {
+  it('borrows stable arrays only on the renderer path, refreshes changes and isolates epochs', () => {
+    const renderer = new AoeVoxelAdapter({ models: true, snapshotMode: 'borrowed' });
+    const detached = new AoeVoxelAdapter({ models: true });
+    const tiles = Array.from({ length: 120 }, (_, i) => ({
+      ...entity(i + 1, 'resource', i % 12, Math.floor(i / 12)),
+      kind: 'tile' as const, layer: 'terrain' as const, entityType: i < 60 ? 'water' as const : 'grass' as const,
+    }));
+    const lane = (s: RenderSnapshotV1, id: string) => s.batches.find(b => b.key === 'aoe2:batch:' + id + '-parts')!;
+    const first = renderer.createSnapshot(tiles);
+    const initial = structuredClone(first);
+    const second = renderer.createSnapshot(tiles, 16);
+    const ordinary = detached.createSnapshot(tiles);
+    const copy = detached.createSnapshot(tiles, 16);
+    expect(initial).toEqual(ordinary);
+    expect(second).toEqual(copy);
+    expect(second.descriptor).toBe(first.descriptor);
+    expect(second.resources).toBe(first.resources);
+    expect(copy.resources).not.toBe(ordinary.resources);
+    expect(copy.descriptor).not.toBe(ordinary.descriptor);
+    const name = 'terrain-facet';
+    const batch = lane(second, name);
+    expect(batch.matrices.length).toBeGreaterThan(0);
+    expect(batch).toBe(lane(first, name));
+    const decor = lane(ordinary, name);
+    expect(decor.matrices).not.toBe(lane(copy, name).matrices);
+    expect(decor.colors).not.toBe(lane(copy, name).colors);
+    decor.matrices.fill(99);
+    decor.colors!.fill(22);
+    expect(lane(copy, name)).toEqual(lane(first, name));
+
+    const cut = tiles.slice(80);
+    const changed = renderer.createSnapshot(cut, 32);
+    expect(changed).toEqual(detached.createSnapshot(cut, 32));
+    expect(lane(changed, name).matrices).not.toBe(lane(first, name).matrices);
+    expect(first).toEqual(initial);
+    const world = new RenderWorld();
+    try {
+      expect(world.acceptSnapshot(first).status).toBe('accepted');
+      for (const [previous, next] of [[first, second], [second, changed]] as const) {
+        expect(world.acceptDelta(aoeVoxelSnapshotDelta(previous, next)!).status).toBe('accepted');
+        expect(picture(world.acceptedSnapshot()!)).toEqual(picture(next));
+      }
+    } finally { world.dispose(); }
+    renderer.resetForBridgeSwap();
+    const reset = renderer.createSnapshot(tiles);
+    expect(reset.descriptor.epoch).not.toBe(first.descriptor.epoch);
+    expect(lane(reset, 'terrain-facet')).not.toBe(lane(first, 'terrain-facet'));
+    expect(aoeVoxelSnapshotDelta(changed, reset)).toBeNull();
+    expect(first).toEqual(initial);
+  });
+
+  it('falls back to complete admission for either side of an unsupported chunk transition', () => {
+    const [before, next] = frames();
+    const chunk = {
+      key: 'cell', incarnation: 1, revision: 1, origin: { x: 0, y: 0, z: 0 }, size: { x: 1, y: 1, z: 1 },
+      voxels: new Uint16Array(1), paletteKey: 'colors', materialKey: 'surface',
+    };
+    expect(aoeVoxelSnapshotDelta({ ...before!, chunks: [chunk] }, next!)).toBeNull();
+    expect(aoeVoxelSnapshotDelta(before!, { ...next!, chunks: [chunk] })).toBeNull();
+  });
+
   it('keeps the actual translucent mesh bounds equal to full ingestion when an edge caster moves inward', () => {
     const [first, second] = frames(12);
     const next = { ...second!, batches: second!.batches.map((batch) => {
@@ -79,7 +139,6 @@ describe('snapshot deltas', () => {
     for (let tick = 0; tick < 600; tick += 1) bridge.step(100);
     const smoother = createDisplayedPositionSmoother();
     const adapter = new AoeVoxelAdapter();
-    adapter.setVoxelGround(false);
     const world = new RenderWorld();
     let previous: RenderSnapshotV1 | null = null;
     try {
@@ -118,7 +177,7 @@ describe('snapshot deltas', () => {
     expect(aoeVoxelSnapshotDelta(first!, next)!.operations).toContainEqual({ op: 'put-batch', batch: next.batches.find((batch) => batch.key === shadow.key) });
   });
 
-  it('preserves terrain, fog-memory, births, removals and art-style round trips through the real reducer', () => {
+  it('preserves terrain, fog-memory, births and removals through the real reducer', () => {
     const adapter = new AoeVoxelAdapter();
     const world = new RenderWorld();
     const tiles = Array.from({ length: 4 }, (_, id) => ({
@@ -128,8 +187,6 @@ describe('snapshot deltas', () => {
     let previous: RenderSnapshotV1 | null = null;
     try {
       for (let step = 0; step < 8; step += 1) {
-        adapter.setVoxelGround(step !== 3 && step !== 4);
-        adapter.setExploredGround(step >= 5 ? 0.5 : 0.35);
         const entities: ProjectedEntityView[] = [
           ...tiles.map((tile) => ({ ...tile, tint: step >= 2 ? 0x224422 : tile.tint })),
           ...(step === 4 ? [] : [{ ...entity(1, 'resource', 1, 1), generation: step >= 5 ? 2 : 1, isMemory: step === 2 }]),

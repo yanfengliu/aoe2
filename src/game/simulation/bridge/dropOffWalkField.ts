@@ -30,6 +30,7 @@
 import type { Position } from 'civ-engine';
 import type { EconomyResourceKind, UnitComponent } from '../types';
 import { unitDomain } from '../unitDomain';
+import type { GatherDanger, GatherDangerLookup } from './gatherRouteSafety';
 import type { GameWorld } from './pureHelpers';
 
 /** A complete drop-off building: where it stands and how much ground it covers. */
@@ -63,6 +64,7 @@ export interface DropOffWalkField {
 }
 
 export interface DropOffWalkFieldDeps {
+  gatherDangerFor?: GatherDangerLookup;
   mapWidth: number;
   mapHeight: number;
   isCellPassableForUnit: (
@@ -83,6 +85,9 @@ export interface DropOffWalkFieldDeps {
 }
 
 export interface DropOffWalkFieldStats {
+  /** Building lists requested and lists reused, including empty results. */
+  sourceScans: number;
+  sourceReuses: number;
   /** Fields built by a breadth-first search. */
   computed: number;
   /** Asks answered by a field already built. */
@@ -91,6 +96,15 @@ export interface DropOffWalkFieldStats {
    *  belief: `scripts/aiGatherWalk.mjs` reports it beside ticks per second. */
   computeMs: number;
 }
+
+/** Shared only within one execution of the economy system. A completed camp
+ *  can change the list without changing either the tick or the map revision. */
+export type DropOffPass = Map<string, {
+  world: GameWorld;
+  revision: number;
+  sources: readonly DropOffSource[];
+  sourcesKey: string;
+}>;
 
 export interface DropOffWalkFields {
   /** The field for `owner`'s `kind`, walked as `probeUnitId` walks (its owner
@@ -101,6 +115,7 @@ export interface DropOffWalkFields {
     owner: number,
     kind: EconomyResourceKind,
     probeUnitId: number,
+    pass?: DropOffPass,
   ): DropOffWalkField | null;
   readonly stats: DropOffWalkFieldStats;
 }
@@ -113,6 +128,7 @@ const PASSABLE = 1;
 const BLOCKED = 2;
 
 interface FieldEntry {
+  danger: GatherDanger | undefined;
   world: GameWorld;
   revision: number;
   sourcesKey: string;
@@ -152,7 +168,7 @@ export function createDropOffWalkFields(deps: DropOffWalkFieldDeps): DropOffWalk
   // the predicate is the expensive half of the search and it does not depend
   // on the kind.
   const passability = new Map<string, PassabilityMemo>();
-  const stats: DropOffWalkFieldStats = { computed: 0, served: 0, computeMs: 0 };
+  const stats: DropOffWalkFieldStats = { sourceScans: 0, sourceReuses: 0, computed: 0, served: 0, computeMs: 0 };
 
   function passabilityMemo(key: string, activeWorld: GameWorld, revision: number): Uint8Array {
     const existing = passability.get(key);
@@ -169,6 +185,7 @@ export function createDropOffWalkFields(deps: DropOffWalkFieldDeps): DropOffWalk
     probeUnitId: number,
     sources: readonly DropOffSource[],
     memo: Uint8Array,
+    danger: GatherDanger | undefined,
   ): DropOffWalkField {
     const distance = new Int32Array(size).fill(UNREACHABLE);
     const nearest = new Int32Array(size).fill(NO_SOURCE);
@@ -177,6 +194,9 @@ export function createDropOffWalkFields(deps: DropOffWalkFieldDeps): DropOffWalk
     let tail = 0;
 
     const passable = (index: number, x: number, y: number): boolean => {
+      // The terrain memo is shared with explicit orders. Never put an
+      // owner's temporary exclusion in it.
+      if (danger?.cells[index]) return false;
       const known = memo[index];
       if (known !== UNKNOWN) return known === PASSABLE;
       const answer = isCellPassableForUnit(probeUnitId, x, y, activeWorld);
@@ -295,30 +315,48 @@ export function createDropOffWalkFields(deps: DropOffWalkFieldDeps): DropOffWalk
     };
   }
 
+  function sourcesFor(world: GameWorld, owner: number, kind: EconomyResourceKind, revision: number, pass?: DropOffPass) {
+    // Every carrier has the same candidates for this owner and resource. Keep
+    // domain, the probe's danger mask and route selection per carrier below.
+    const key = `${String(owner)}:${kind}`;
+    const saved = pass?.get(key);
+    if (saved && saved.world === world && saved.revision === revision) {
+      stats.sourceReuses += 1;
+      return saved;
+    }
+    stats.sourceScans += 1;
+    const sources = deps.listDropOffBuildings(world, owner, kind);
+    const sourcesKey = sources.map((source) => source.id).sort((a, b) => a - b).join(',');
+    const result = { world, revision, sources, sourcesKey };
+    pass?.set(key, result);
+    return result;
+  }
+
   return {
-    fieldFor(activeWorld, owner, kind, probeUnitId) {
-      const sources = deps.listDropOffBuildings(activeWorld, owner, kind);
+    fieldFor(activeWorld, owner, kind, probeUnitId, pass) {
+      const revision = structuralRevision();
+      const { sources, sourcesKey } = sourcesFor(activeWorld, owner, kind, revision, pass);
       if (sources.length === 0) return null;
       const unit = activeWorld.getComponent<UnitComponent>(probeUnitId, 'unit');
       const domain = unit ? unitDomain(unit.unitType) : 'land';
-      const revision = structuralRevision();
-      const sourcesKey = sources.map((source) => source.id).sort((a, b) => a - b).join(',');
-      const key = `${String(owner)}:${domain}:${kind}`;
+      const danger = deps.gatherDangerFor?.(activeWorld, probeUnitId);
+      const key = `${String(owner)}:${domain}:${kind}:${danger ? 'safe' : 'all'}`;
       const cached = entries.get(key);
       if (
         cached
         && cached.world === activeWorld
         && cached.revision === revision
         && cached.sourcesKey === sourcesKey
+        && cached.danger === danger
       ) {
         stats.served += 1;
         return cached.field;
       }
       const memo = passabilityMemo(`${String(owner)}:${domain}`, activeWorld, revision);
       const startedAt = performance.now();
-      const field = compute(activeWorld, probeUnitId, sources, memo);
+      const field = compute(activeWorld, probeUnitId, sources, memo, danger);
       stats.computeMs += performance.now() - startedAt;
-      entries.set(key, { world: activeWorld, revision, sourcesKey, field });
+      entries.set(key, { world: activeWorld, revision, sourcesKey, danger, field });
       stats.computed += 1;
       return field;
     },

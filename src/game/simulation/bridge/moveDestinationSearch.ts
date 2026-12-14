@@ -29,7 +29,7 @@ import { findGridPath, type Position } from 'civ-engine';
 
 import type { UnitComponent } from '../types';
 import { unitDomain, type UnitDomain } from '../unitDomain';
-import { isAtTarget, type GameWorld } from './pureHelpers';
+import { clonePosition, isAtTarget, type GameWorld } from './pureHelpers';
 import type { UnitMovementPlan } from './movementTypes';
 
 type IsPassable = (
@@ -47,6 +47,14 @@ export interface ResolvedWalkPath {
 /** A resolved walk path plus how far along it the unit already is. */
 export interface CachedMovePath extends ResolvedWalkPath {
   nextPathIndex: number;
+  /** A route without its search inputs cannot be reused. */
+  context?: {
+    world: GameWorld;
+    revision: number;
+    target: Position;
+    owner: number | undefined;
+    unitType: UnitComponent['unitType'] | undefined;
+  };
 }
 
 export interface MoveDestinationSearchDeps {
@@ -54,6 +62,10 @@ export interface MoveDestinationSearchDeps {
   mapHeight: number;
   /** Per-unit standing path, so a long order does not re-solve every tick. */
   movePathCache: Map<number, CachedMovePath>;
+  /** Old recordings used the engine's default tie order for walk commands. */
+  legacyReplay?: boolean;
+  /** As for approach plans, no revision source means no reuse. */
+  structuralRevision?: () => number;
   isCellPassableForUnit: IsPassable;
   /** Names whatever holds a cell — 'forest', 'a house (building)', … — so the
    *  player-facing sentence can say what is in the way. Optional: without it
@@ -62,9 +74,8 @@ export interface MoveDestinationSearchDeps {
 }
 
 export interface MoveDestinationSearch {
-  /** The path a walk order actually takes: to the ordered cell when it can be
-   *  reached, otherwise to the reachable cell closest to it. Null only when the
-   *  unit's own cell is impassable (nowhere to walk from). */
+  /** The path to the ordered cell when reachable, otherwise to the closest
+   *  reachable cell. The unit can always stand on its own cell. */
   resolveWalkPath(
     unitId: number,
     start: Position,
@@ -196,55 +207,58 @@ export function createMoveDestinationSearch(
     return reversed.reverse();
   }
 
+  // The engine's heap otherwise breaks equal scores by insertion history.
+  // A save forgets that history. On a four-way grid g + Manhattan is integral,
+  // so a fraction below one can break a tie but never buy an extra step.
+  // Keep the engine's vertical-first step on open ground, then row-major.
+  // The order depends only on the cell and goal. Restarting anywhere along
+  // the chosen path subtracts the same prefix cost from every competing
+  // shortest continuation, leaving their order (and the chosen suffix) intact.
+  function walkHeuristic(at: Position, goal: Position): number {
+    const dx = Math.abs(goal.x - at.x);
+    const dy = Math.abs(goal.y - at.y);
+    const cellRank = indexOfCell(at.x, at.y) / cellCount;
+    return dx + dy + (dy + cellRank) / mapHeight;
+  }
+
   function resolveWalkPath(
     unitId: number,
     start: Position,
     target: Position,
     activeWorld: GameWorld,
   ): ResolvedWalkPath | null {
-    // Fast path: the ordered cell itself. This is the case that used to cost a
-    // single A* and still does — the flood below only runs once the order
-    // cannot be carried out as given.
+    const routeTo = (goal: Position) => findGridPath({
+      width: mapWidth,
+      height: mapHeight,
+      start,
+      goal,
+      heuristic: deps.legacyReplay ? undefined : walkHeuristic,
+      // One initial entry plus at most one relaxation per directed edge.
+      // A fixed cap could switch a long walk to a different tie rule (the
+      // flood below) and switch back to A* when loaded closer to the goal.
+      maxIterations: 1 + 4 * cellCount,
+      blocked: (x, y) => !(x === start.x && y === start.y) && !isCellPassableForUnit(unitId, x, y, activeWorld),
+    });
+
     if (isCellPassableForUnit(unitId, target.x, target.y, activeWorld)) {
-      const direct = findGridPath({
-        width: mapWidth,
-        height: mapHeight,
-        start,
-        goal: target,
-        blocked: (x, y) => !(x === start.x && y === start.y) && !isCellPassableForUnit(unitId, x, y, activeWorld),
-      });
-      if (direct) {
-        return {
-          destination: { x: target.x, y: target.y },
-          path: direct.path.map((step) => ({ x: step.x, y: step.y })),
-        };
-      }
+      const direct = routeTo(target);
+      if (direct) return { destination: clonePosition(target), path: direct.path.map(clonePosition) };
     }
 
+    // The fallback depends on the reachable set, never on where the walk
+    // started. Even if we leave a blocked start, the chosen cell stays
+    // reachable along the remaining route and no new cell becomes reachable.
     const reach = flood(unitId, start, activeWorld);
     if (!reach) return null;
     const bestIndex = closestReachedTo(reach.reached, target);
     if (bestIndex === -1) return null;
     const bestX = bestIndex % mapWidth;
     const destination = { x: bestX, y: (bestIndex - bestX) / mapWidth };
-    if (destination.x === start.x && destination.y === start.y) {
-      return { destination, path: [{ x: start.x, y: start.y }] };
-    }
-    // A* first so a route the old scan could already produce is unchanged; the
-    // flood's own path is the backstop for the case A* refuses (its iteration
-    // cap reports "unreachable" identically to "no route").
-    const routed = findGridPath({
-      width: mapWidth,
-      height: mapHeight,
-      start,
-      goal: destination,
-      blocked: (x, y) => !(x === start.x && y === start.y) && !isCellPassableForUnit(unitId, x, y, activeWorld),
-    });
+    if (isAtTarget(destination, start)) return { destination, path: [clonePosition(start)] };
+    const routed = routeTo(destination);
     return {
       destination,
-      path: routed
-        ? routed.path.map((step) => ({ x: step.x, y: step.y }))
-        : pathFromFlood(reach.cameFrom, start, bestIndex),
+      path: routed ? routed.path.map(clonePosition) : pathFromFlood(reach.cameFrom, start, bestIndex),
     };
   }
 
@@ -259,54 +273,40 @@ export function createMoveDestinationSearch(
       return null;
     }
 
-    const cachedMovePath = movePathCache.get(unitId);
-    if (cachedMovePath) {
-      while (
-        cachedMovePath.nextPathIndex < cachedMovePath.path.length
-        && isAtTarget(position, cachedMovePath.path[cachedMovePath.nextPathIndex]!)
-      ) {
-        cachedMovePath.nextPathIndex += 1;
-      }
-
-      const previousPathIndex = Math.max(0, cachedMovePath.nextPathIndex - 1);
-      const previousStep = cachedMovePath.path[previousPathIndex];
-      if (
-        !isAtTarget(cachedMovePath.destination, target)
-        && isCellPassableForUnit(unitId, target.x, target.y, activeWorld)
-      ) {
-        movePathCache.delete(unitId);
-      } else if (previousStep && isAtTarget(position, previousStep)) {
-        const nextStep = cachedMovePath.path[cachedMovePath.nextPathIndex] ?? cachedMovePath.destination;
-        if (
-          isAtTarget(position, cachedMovePath.destination)
-          && !isAtTarget(cachedMovePath.destination, target)
-        ) {
-          movePathCache.delete(unitId);
-        } else if (
-          isAtTarget(position, nextStep)
-          || isCellPassableForUnit(unitId, nextStep.x, nextStep.y, activeWorld)
-        ) {
-          return { destination: cachedMovePath.destination, nextStep };
-        }
+    // The requested cell may differ from a fallback destination. It can
+    // change in place (queued legs), and any change in topology can open a
+    // better route, even while the next step and the clicked cell stay clear.
+    const unit = activeWorld.getComponent<UnitComponent>(unitId, 'unit');
+    const revision = deps.structuralRevision?.();
+    const cached = movePathCache.get(unitId);
+    const context = cached?.context;
+    if (
+      cached && context && context.world === activeWorld && context.revision === revision
+      && context.owner === unit?.owner && context.unitType === unit?.unitType
+      && isAtTarget(context.target, target)
+    ) {
+      const step = cached.path[cached.nextPathIndex];
+      if (step && isAtTarget(position, step)) cached.nextPathIndex += 1;
+      const here = cached.path[cached.nextPathIndex - 1];
+      if (here && isAtTarget(position, here)) {
+        return { destination: cached.destination, nextStep: cached.path[cached.nextPathIndex] ?? cached.destination };
       }
     }
 
-    const refreshed = resolveWalkPath(unitId, position, target, activeWorld);
-    if (!refreshed) {
+    const route = resolveWalkPath(unitId, position, target, activeWorld);
+    if (route && revision !== undefined) {
+      movePathCache.set(unitId, {
+        ...route,
+        nextPathIndex: 1,
+        context: {
+          world: activeWorld, revision, target: clonePosition(target),
+          owner: unit?.owner, unitType: unit?.unitType,
+        },
+      });
+    } else {
       movePathCache.delete(unitId);
-      return null;
     }
-    const refreshedMovePath: CachedMovePath = {
-      destination: refreshed.destination,
-      path: refreshed.path,
-      nextPathIndex: refreshed.path.length > 1 ? 1 : 0,
-    };
-    movePathCache.set(unitId, refreshedMovePath);
-
-    return {
-      destination: refreshedMovePath.destination,
-      nextStep: refreshedMovePath.path[refreshedMovePath.nextPathIndex] ?? refreshedMovePath.destination,
-    };
+    return route ? { destination: route.destination, nextStep: route.path[1] ?? route.destination } : null;
   }
 
   /** A cell near `target` that this unit could stand on, for seeding the

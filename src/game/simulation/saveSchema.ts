@@ -2,8 +2,9 @@
 // snapshot plus duplicated bridge side maps, visibility, and match state
 // at the top level. Schema 2 makes `worldSnapshot` the single source of
 // truth: Tier-1 and Tier-3 bridge state live under `world.state.aoe2.*`.
-// The loader accepts schema 1 for existing user saves and migrates those
-// legacy top-level fields into the world-state slots during hydration.
+// Schema 3 requires the human order FIFO. Legacy versions have no pending
+// human orders. Keeping a distinct version makes old readers reject saves
+// they would silently resume without those orders.
 //
 // `WorldSnapshot` and `VisibilityMapState` come straight from
 // `civ-engine`; their internal shape is engine-owned and they are passed
@@ -19,7 +20,7 @@ import type { VisibilityMapState, WorldSnapshot } from 'civ-engine';
 import type { PendingCommand } from './dispatcher';
 
 export const LEGACY_SAVE_SCHEMA_VERSION = 1;
-export const SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 3;
 
 // Serialized form of a `Map<K, V>`. Equivalent to `Array.from(map.entries())`
 // and rehydrated via `new Map<K, V>(serializedMap)`.
@@ -294,7 +295,7 @@ export interface SaveBlobV1 {
 }
 
 export interface SaveBlobV2 {
-  schema: typeof SAVE_SCHEMA_VERSION;
+  schema: 2;
   seed: string;
   // Schema 2's world snapshot carries every persisted aoe2 bridge slot in
   // `worldSnapshot.state`, including visibility/match state and the
@@ -302,12 +303,19 @@ export interface SaveBlobV2 {
   worldSnapshot: WorldSnapshot;
 }
 
-export type SaveBlob = SaveBlobV1 | SaveBlobV2;
+export interface SaveBlobV3 {
+  schema: typeof SAVE_SCHEMA_VERSION;
+  seed: string;
+  // The game layer validates the required pendingHumanCommands state slot.
+  worldSnapshot: WorldSnapshot;
+}
+
+export type SaveBlob = SaveBlobV1 | SaveBlobV2 | SaveBlobV3;
 
 export function isSaveBlobV1(blob: SaveBlob): blob is SaveBlobV1 {
   return blob.schema === LEGACY_SAVE_SCHEMA_VERSION;
 }
 
 export function isSupportedSaveSchema(schema: number): schema is SaveBlob['schema'] {
-  return schema === LEGACY_SAVE_SCHEMA_VERSION || schema === SAVE_SCHEMA_VERSION;
+  return schema === LEGACY_SAVE_SCHEMA_VERSION || schema === 2 || schema === SAVE_SCHEMA_VERSION;
 }

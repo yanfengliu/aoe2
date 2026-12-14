@@ -1,0 +1,241 @@
+/* A 56px strip leaves the same space for the map and the selection
+   deck at every supported desktop width. The surface is in hudChrome. */
+.timeline-panel {
+  position: fixed;
+  inset: auto 12px 12px;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 12px;
+  color: var(--hud-text);
+  font: 500 13px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+}
+
+.timeline-panel[hidden], .timeline-panel__source { display: none; }
+
+.timeline-panel__controls,
+.timeline-panel__options {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.timeline-panel button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.timeline-panel :is(.timeline-panel__controls, .timeline-panel__options) button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 34px;
+  height: 34px;
+  border-radius: var(--hud-radius-md);
+  white-space: nowrap;
+}
+
+.timeline-panel .timeline-panel__options button { padding: 0 9px; }
+.timeline-panel button:enabled:hover { background: var(--hud-surface-hover); }
+.timeline-panel button:disabled { opacity: .46; cursor: default; }
+.timeline-panel button:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 1px; }
+.timeline-panel svg { width: 18px; height: 18px; fill: currentColor; }
+
+.timeline-panel__options svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--hud-text-muted);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.timeline-panel .timeline-panel__controls .timeline-panel__play {
+  color: var(--hud-solid);
+  background: var(--hud-accent);
+  border-radius: 50%;
+}
+
+.timeline-panel .timeline-panel__controls .timeline-panel__play:enabled:hover {
+  background: var(--hud-text);
+}
+
+.timeline-panel__play[data-playing=true] .play,
+.timeline-panel__play[data-playing=false] .pause { display: none; }
+
+.timeline-panel__progress {
+  display: grid;
+  min-width: 108px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.timeline-panel__tick {
+  color: var(--hud-text-faint);
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 500;
+}
+
+.timeline-panel__tick::before { content: 'Ticks '; }
+
+@media (min-width: 1024px) {
+  .timeline-panel { grid-template-columns: auto auto minmax(0, 1fr) auto auto; gap: 17px; }
+
+  .timeline-panel__source {
+    display: block;
+    max-width: min(16vw, 230px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--hud-text-muted);
+  }
+
+  .timeline-panel__source::before {
+    content: 'Replay';
+    display: block;
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--hud-accent);
+  }
+
+  .timeline-panel__options { padding-left: 10px; border-left: 1px solid var(--hud-hairline); }
+}
+
+.timeline-panel__track-wrap {
+  /* Both the painted line and pins follow the thumb's centre, including
+     at Home and End. The input itself retains its full pointer width. */
+  --thumb-radius: 6px;
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  height: 48px;
+}
+
+.timeline-panel__track-wrap::before {
+  content: '';
+  position: absolute;
+  inset-inline: var(--thumb-radius);
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--hud-accent) var(--elapsed, 0%), var(--hud-surface-hover) 0);
+  pointer-events: none;
+}
+
+.timeline-panel__range {
+  appearance: none;
+  position: relative;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+/* Each browser drops the selector for the other engine. Keep them separate. */
+.timeline-panel__range::-webkit-slider-thumb {
+  appearance: none;
+  width: calc(2 * var(--thumb-radius));
+  height: calc(2 * var(--thumb-radius));
+  border-radius: 50%;
+  background: var(--hud-accent);
+  box-shadow: var(--thumb-ring);
+}
+
+.timeline-panel__range::-moz-range-thumb {
+  width: calc(2 * var(--thumb-radius));
+  height: calc(2 * var(--thumb-radius));
+  border: none;
+  border-radius: 50%;
+  background: var(--hud-accent);
+  box-shadow: var(--thumb-ring);
+}
+
+.timeline-panel__range::-moz-range-track { background: transparent; }
+.timeline-panel__range:hover { --thumb-ring: 0 0 0 4px var(--hud-accent-dim); }
+.timeline-panel__range:focus-visible {
+  --thumb-ring: 0 0 0 2px var(--hud-solid), 0 0 0 4px var(--hud-text);
+}
+.timeline-panel__range:disabled { opacity: .45; cursor: default; }
+
+.timeline-panel__pins {
+  position: absolute;
+  inset: 0 var(--thumb-radius);
+  pointer-events: none;
+}
+
+/* Hit areas are larger than the marks. Reserve the centre for dragging. */
+.timeline-panel .timeline-panel__pin {
+  position: absolute;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  width: 18px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+}
+
+.timeline-panel__pin--marker { top: 0; }
+.timeline-panel__pin--hotspot { bottom: 0; }
+.timeline-panel__pin::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--timeline-pin-color);
+  box-shadow: 0 0 0 1px var(--hud-solid);
+}
+
+.timeline-panel__pin--hotspot::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+.timeline-panel__pin:is(:focus-visible, :hover) { z-index: 1; }
+
+@media (max-width: 740px) {
+  .timeline-panel { inset-inline: 8px; padding-inline: 8px; gap: 6px; }
+  .timeline-panel__controls { gap: 1px; }
+  .timeline-panel .timeline-panel__options button { padding: 0 6px; }
+}
+
+@media (max-width: 559px) {
+  body:has(.timeline-panel:not([hidden])) {
+    --timeline-panel-reserve: 128px;
+    --hud-replay-lift: 116px;
+  }
+
+  .timeline-panel { grid-template-columns: auto 1fr auto; }
+  .timeline-panel__track-wrap { grid-column: 1 / -1; grid-row: 2; }
+  .timeline-panel__options svg { display: none; }
+}
+
+@media (forced-colors: active) {
+  .timeline-panel__track-wrap::before, .timeline-panel__pin::before { background: ButtonText; }
+  .timeline-panel__range::-webkit-slider-thumb { background: Highlight; }
+  .timeline-panel__range::-moz-range-thumb { background: Highlight; }
+  .timeline-panel__range:focus-visible { outline: 2px solid Highlight; }
+}

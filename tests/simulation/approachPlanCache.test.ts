@@ -68,6 +68,21 @@ describe('approach-plan cache', () => {
     expect(hit?.plan).toBeNull();
   });
 
+  it('keeps the two eviction limits independent for historical replays', () => {
+    const cache = createApproachPlanCache<typeof PLAN>({ legacyReplay: true });
+    const landed = { x: 5, y: 7 };
+    cache.set('old', 5, AT, null);
+    for (let i = 0; i < APPROACH_CACHE_LIMIT; i++) cache.set(`ok${i}`, 5, AT, PLAN);
+    expect(cache.get('old', 5, landed)).toEqual({ plan: null });
+    expect(cache.get('old', 6, landed)).toBeNull();
+    for (let i = 0; i < APPROACH_CACHE_LIMIT; i++) cache.set(`fail${i}`, 5, AT, null);
+    expect(cache.get('old', 5, landed)).toBeNull();
+    cache.set('r1', 7, AT, null);
+    cache.set('r1', 8, AT, PLAN);
+    expect(cache.get('r1', 7, landed)).toBeNull();
+    expect(cache.get('r1', 8, AT)?.plan).toBe(PLAN);
+  });
+
   it('keeps entries separate per key', () => {
     const cache = createApproachPlanCache<typeof PLAN>();
     const other = { destination: { x: 1, y: 1 }, nextStep: { x: 2, y: 2 } };

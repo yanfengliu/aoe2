@@ -23,20 +23,35 @@ const ALERT_TOAST_LIFETIME_MS = 5000;
 const TOAST_FADE_MS = 240;
 
 export interface ToastOptions {
-  kind?: 'alert';
+  kind?: 'alert' | 'success';
   /** An alert's blow: the simulation tick the words announce. */
   hitTick?: number;
 }
 
 export interface ToastHandle {
   showToast(text: string, options?: ToastOptions): void;
+  clear(): void;
 }
 
 export function createToastController(
   toastContainer: HTMLElement | null,
 ): ToastHandle {
   if (!toastContainer) {
-    return { showToast: () => {} };
+    return { showToast: () => {}, clear: () => {} };
+  }
+
+  // Each refusal still reaches the polite live region. Replace an
+  // identical active answer, preserving distinct messages and hit ticks.
+  const answers = new Map<string, { row: HTMLElement; count: number }>();
+  const timers = new Map<HTMLElement, number>();
+
+  function clear(): void {
+    for (const [row, timer] of timers) {
+      window.clearTimeout(timer);
+      row.remove();
+    }
+    timers.clear();
+    answers.clear();
   }
 
   function showToast(text: string, options: ToastOptions = {}): void {
@@ -49,25 +64,38 @@ export function createToastController(
     if (options.kind) el.dataset.hudToastKind = options.kind;
     if (options.hitTick !== undefined) el.dataset.hudToastHitTick = String(options.hitTick);
     el.textContent = text;
+    const group = options.kind === undefined && options.hitTick === undefined;
+    const previous = group ? answers.get(text) : undefined;
+    const count = (previous?.count ?? 0) + 1;
+    if (previous) {
+      window.clearTimeout(timers.get(previous.row));
+      timers.delete(previous.row);
+      previous.row.remove();
+      el.dataset.hudToastCount = String(count);
+    }
     toastContainer.appendChild(el);
-    // Flush layout so the enter transition has an initial state to animate from.
-    void el.offsetWidth;
+    // Show a repeated response immediately, even during a burst of clicks.
+    if (!previous) void el.offsetWidth;
     el.dataset.hudToastActive = 'true';
-    window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
+      if (group) answers.delete(text);
       el.dataset.hudToastActive = 'false';
-      window.setTimeout(() => {
+      timers.set(el, window.setTimeout(() => {
+        timers.delete(el);
         el.remove();
-      }, TOAST_FADE_MS);
+      }, TOAST_FADE_MS));
     }, options.kind === 'alert' ? ALERT_TOAST_LIFETIME_MS : TOAST_LIFETIME_MS);
+    timers.set(el, timer);
+    if (group) answers.set(text, { row: el, count });
   }
 
-  return { showToast };
+  return { showToast, clear };
 }
 
 /** Drains the bridge's refusals into toasts, each as the player reads it: a
  *  placement's as its one short sentence (placementRefusalCopy.ts), any other
- *  as the simulation wrote it. One at a time, so several refusals in a frame
- *  are several toasts. */
+ *  as the simulation wrote it. Consume every reason in order even when
+ *  the same on-screen answer gets a repeat count. */
 export function showCommandRejections(
   bridge: { consumeCommandRejection(): string | null },
   showToast: ToastHandle['showToast'],

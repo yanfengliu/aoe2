@@ -67,6 +67,63 @@ describe('MarkerListPanel — Prior Sessions Replay button (Slice 3 — v0.1.10)
       ...extra,
     });
 
+  it.each(['replay', 'failure', 'discard', 'left'] as const)(
+    'keeps the keyboard inside the panel through a pending prior action unless focus left (%s)', async outcome => {
+      const host = mountedHost();
+      const outside = document.createElement('button');
+      host.appendChild(outside);
+      let mode: 'live' | 'replay' = 'live';
+      let notify: (mode: 'live' | 'replay') => void = () => {};
+      let release!: () => void;
+      const pending = new Promise<void>(resolve => { release = resolve; });
+      let sessions = [makePrior('s1')];
+      recording.listPriorSessions = vi.fn(async () => sessions);
+      recording.discardPriorSession = vi.fn(async () => { await pending; sessions = []; });
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const panel = makePanel({
+        replay: {
+          mode: () => mode, bundle: () => ({ markers: [] }), jumpToMarker: vi.fn(),
+          onModeChange: listener => { notify = listener; return () => {}; },
+        },
+        onReplayPriorSession: async () => {
+          await pending;
+          if (outcome === 'failure') throw new Error('Read failed');
+          mode = 'replay';
+          notify(mode);
+        },
+      });
+      try {
+        panel.mount(host);
+        panel.toggleVisibility();
+        await expandPriorSessions(host);
+        const kind = outcome === 'discard' ? 'discard' : 'replay';
+        const target = host.querySelector<HTMLButtonElement>(`[data-testid="marker-list-prior-${kind}"]`)!;
+        target.focus();
+        target.click();
+        if (outcome === 'left') outside.focus();
+        if (kind === 'replay' && outcome !== 'left') {
+          expect.soft(document.activeElement?.closest('button:enabled')).not.toBeNull();
+        }
+        release();
+        await new Promise(r => setTimeout(r, 0));
+        if (outcome === 'left') {
+          expect(document.activeElement).toBe(outside);
+          return;
+        }
+        const active = document.activeElement!;
+        expect(active.closest('.marker-list-panel')).toBe(host.querySelector('.marker-list-panel'));
+        expect(active.matches('button:enabled')).toBe(true);
+        expect(active.closest('[hidden]')).toBeNull();
+        active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(panel.isVisible()).toBe(false);
+      } finally {
+        confirm.mockRestore();
+        panel.dispose();
+        host.remove();
+      }
+    },
+  );
+
   it('renders a Replay button per Prior Sessions row when callback is wired', async () => {
     recording.listPriorSessions = vi.fn(() => Promise.resolve([makePrior('s1'), makePrior('s2')]));
     const host = mountedHost();
@@ -129,6 +186,7 @@ describe('MarkerListPanel — Prior Sessions Replay button (Slice 3 — v0.1.10)
     await expandPriorSessions(host);
     const replayBtn = host.querySelector<HTMLButtonElement>('[data-testid="marker-list-prior-replay"]')!;
     expect(replayBtn.disabled).toBe(false);
+    expect(host.querySelector('[data-testid="marker-list-prior"]')?.textContent).toContain('Older matches');
     panel.dispose();
   });
 

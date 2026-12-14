@@ -48,7 +48,11 @@ function isOutsideMinimumRange(
     || distanceFromBuildingFootprint(targetPosition, getBuildingFootprint(building.buildingType), position) >= minimumRange;
 }
 
-export function runAttackPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
+export function runAttackPhase(
+  deps: AiPhaseDeps,
+  ctx: AiOwnerContext,
+  landed?: ReadonlySet<number>,
+): void {
   const {
     accessor,
     currentEntityId,
@@ -99,6 +103,8 @@ export function runAttackPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
   const shouldPush = state.attackGroup.length >= threshold || targetHasNothingOnTheMap;
 
   for (const id of state.attackGroup) {
+    // The ship is still picking up the rest. A land order would block boarding.
+    if (landed && !landed.has(id)) continue;
     const unit = activeWorld.getComponent<UnitComponent>(id, 'unit');
     const position = activeWorld.getComponent<Position>(id, 'position');
     if (!unit || !position) continue;

@@ -1,51 +1,11 @@
-// The ground's share of a snapshot, kept between frames while what it is built from does not change (work 130).
-//
-// Two pieces come from the terrain cells and the fog: the voxel ground chunks that Moebius draws (the Natural style
-// draws its own ground and leaves them out), and the decor and water detail on the cells the player can see now.
-// Both used to be built from every cell on every presented frame. Within one tick the render state is the same
-// object, so its frame and its terrain cells are too; across ticks the cells are new objects with equal contents, so
-// the visible detail is compared field by field and rebuilt only when the visible ground really changed. The chunk
-// drafts are rebuilt once a tick at most, and the adapter keeps a chunk's revision while its drafted cells are equal.
+// Keep visible terrain detail across frames and cache the index while
+// the projection shares the same cells. Textures belong to AoeDeGround.
 import type { ProjectedEntityView, ProjectedFrameView } from '../../game/simulation/types';
-import { sameView } from './aoeVoxelEntityPrep';
-import { shade, type VoxelPart } from './aoeVoxelRecipeTypes';
-import {
-  createTerrainDetailParts,
-  draftTerrainChunks,
-  terrainCells,
-  type IsUnexplored,
-  type TerrainCell,
-  type TerrainChunkDraft,
-} from './aoeVoxelTerrain';
-
-/** Ground under fog: explored-but-unseen cells dimmed to the art style's
- *  level, and the cells the player has never explored named, so the terrain
- *  pipeline draws them black and never reads what they hold. */
-function terrainWithVoxelFog(
-  entities: readonly ProjectedEntityView[],
-  frame: ProjectedFrameView | null,
-  exploredGround: number,
-): { readonly entities: readonly ProjectedEntityView[]; readonly isUnexplored?: IsUnexplored } {
-  if (!frame) return { entities };
-  const visible = new Set(frame.visibleCells);
-  const explored = new Set(frame.exploredCells);
-  const cellIndex = (x: number, y: number) => Math.floor(y) * frame.mapWidth + Math.floor(x);
-  return {
-    entities: entities.map((entity) => {
-      if (entity.layer !== 'terrain') return entity;
-      const index = cellIndex(entity.x, entity.y);
-      if (visible.has(index) || !explored.has(index)) return entity;
-      return { ...entity, tint: shade(entity.tint, exploredGround) };
-    }),
-    isUnexplored: (x, y) => !explored.has(cellIndex(x, y)),
-  };
-}
-
-export interface VoxelGroundDraft {
-  readonly cells: readonly TerrainCell[];
-  readonly paletteSignature: string;
-  readonly drafts: readonly TerrainChunkDraft[];
-}
+import { shadeAtShroud, shroudBoundary } from './aoeDeGroundDecor';
+import type { Occupied } from './projectedPlots';
+import { sameView } from './aoeVoxelView';
+import { compareParts, type VoxelPart } from './aoeVoxelRecipeTypes';
+import { createTerrainDetailParts, terrainDetailForCell } from './aoeVoxelTerrain';
 
 function sameObjects(a: readonly unknown[], b: readonly unknown[]): boolean {
   // The same array is the usual case: the render state hands on one terrain array until a cell changes.
@@ -61,21 +21,55 @@ function sameViews(a: readonly ProjectedEntityView[], b: readonly ProjectedEntit
   return true;
 }
 
+/** A normal map has a unique cell at each integer position. For irregular caller-supplied lists the old
+ *  filter and full recipe retain their handling of duplicate, out-of-range or invalid coordinates. */
+function indexCells(terrain: readonly ProjectedEntityView[], width: number): Map<number, number> | null {
+  if (!Number.isSafeInteger(width) || width <= 0) return null;
+  const cells = new Map<number, number>();
+  for (let i = 0; i < terrain.length; i += 1) {
+    const cell = terrain[i]!;
+    const index = cell.y * width + cell.x;
+    if (cell.layer !== 'terrain' || cell.x < 0 || cell.x >= width || cell.y < 0
+      || !Number.isSafeInteger(cell.x) || !Number.isSafeInteger(cell.y)
+      || !Number.isSafeInteger(index) || cells.has(index)) return null;
+    cells.set(index, i);
+  }
+  return cells;
+}
+
+interface CellDetail {
+  readonly view: ProjectedEntityView;
+  readonly mask: number;
+  readonly covered: boolean;
+  readonly parts: readonly VoxelPart[];
+}
+
 export class AoeVoxelTerrainFrame {
-  private ground: {
-    readonly frame: ProjectedFrameView | null;
-    readonly exploredGround: number;
-    readonly terrain: readonly ProjectedEntityView[];
-    readonly draft: VoxelGroundDraft;
-  } | null = null;
+  private index: { width: number; cells: Map<number, number> | null } | null = null;
+  private decor = new Map<number, CellDetail>();
   private detail: {
     readonly frame: ProjectedFrameView | null;
     readonly terrain: readonly ProjectedEntityView[];
+    readonly occupied: Occupied | undefined;
+    readonly sight: readonly number[] | undefined;
+    readonly explored: readonly number[] | undefined;
+    readonly height: number | undefined;
     readonly visible: readonly ProjectedEntityView[];
-    readonly shoreSurf: boolean;
+    readonly boundary: ReturnType<typeof shroudBoundary> | null;
     readonly parts: readonly VoxelPart[];
   } | null = null;
   private detailVersionValue = 0;
+
+  constructor(private readonly options: { fadeAtShroud?: boolean } = {}) {}
+
+  /** Exact cells used for visible water effects in the most recent snapshot. */
+  get visibleTiles(): readonly ProjectedEntityView[] | undefined {
+    return this.detail?.visible;
+  }
+
+  get unknownTile(): ((x: number, z: number) => boolean) | undefined {
+    return this.detail?.boundary?.unknown;
+  }
 
   /** Changes whenever `detailParts` hands back different parts. */
   get detailVersion(): number {
@@ -83,51 +77,100 @@ export class AoeVoxelTerrainFrame {
   }
 
   reset(): void {
-    this.ground = null;
     this.detail = null;
+    this.index = null;
+    this.decor.clear();
     this.detailVersionValue += 1;
   }
 
-  /** The voxel ground's cells and chunk drafts for this frame's terrain and fog. */
-  groundDraft(
-    terrain: readonly ProjectedEntityView[],
-    frame: ProjectedFrameView | null,
-    exploredGround: number,
-  ): VoxelGroundDraft {
-    const kept = this.ground;
-    if (kept && kept.frame === frame && frame !== null && kept.exploredGround === exploredGround
-      && sameObjects(kept.terrain, terrain)) return kept.draft;
-    const fogged = terrainWithVoxelFog(terrain, frame, exploredGround);
-    const cells = terrainCells(fogged.entities, fogged.isUnexplored);
-    const paletteSignature = [...new Set(cells.map((cell) => cell.tint))]
-      .sort((a, b) => a - b)
-      .join(',');
-    const draft = { cells, paletteSignature, drafts: draftTerrainChunks(cells, paletteSignature) };
-    this.ground = { frame, exploredGround, terrain, draft };
-    return draft;
-  }
-
-  /** The decor and water detail of the cells the player can see now (every cell when there is no fog). */
+  /** The land decor of the cells the player can see now (every cell when there is no fog). */
   detailParts(
     terrain: readonly ProjectedEntityView[],
     frame: ProjectedFrameView | null,
-    shoreSurf: boolean,
+    occupied?: Occupied,
   ): readonly VoxelPart[] {
     const kept = this.detail;
-    if (kept && kept.frame === frame && frame !== null && kept.shoreSurf === shoreSurf
-      && sameObjects(kept.terrain, terrain)) return kept.parts;
-    let visible = terrain;
-    if (frame) {
-      const seen = new Set(frame.visibleCells);
-      visible = terrain.filter((entity) => seen.has(Math.floor(entity.y) * frame.mapWidth + Math.floor(entity.x)));
-    }
-    if (kept && kept.shoreSurf === shoreSurf && sameViews(kept.visible, visible)) {
-      this.detail = { ...kept, frame, terrain };
+    const sameTerrain = kept && sameObjects(kept.terrain, terrain);
+    const samePlots = kept?.occupied === occupied;
+    const rim = this.options.fadeAtShroud ? frame : null;
+    const sameEdge = !rim ? kept?.explored === undefined
+      : !!kept?.explored && rim.mapHeight === kept.height && rim.mapWidth === this.index?.width
+        && (rim === kept.frame || sameObjects(rim.exploredCells, kept.explored));
+    if (sameTerrain && samePlots && sameEdge && frame && kept.sight
+      && (frame === kept.frame || (frame.mapWidth === this.index?.width
+        && sameObjects(frame.visibleCells, kept.sight)))) {
+      if (frame !== kept.frame || terrain !== kept.terrain) this.detail = { ...kept, frame, terrain };
       return kept.parts;
     }
-    const parts = createTerrainDetailParts(visible, { shoreSurf });
-    this.detail = { frame, terrain, visible, shoreSurf, parts };
-    this.detailVersionValue += 1;
+
+    const width = frame?.mapWidth ?? 0;
+    const index = sameTerrain && this.index?.width === width ? this.index : { width, cells: indexCells(terrain, width) };
+    const visible = this.visibleTerrain(terrain, frame, index.cells);
+    // A sparse caller can reveal a neighbour with no terrain row of its own.
+    // Its sight still changes the light, even if visible views are identical.
+    const sameSight = !rim || (kept?.sight && sameObjects(rim.visibleCells, kept.sight));
+    const unchanged = kept && sameEdge && sameSight && sameViews(kept.visible, visible);
+    const boundary = unchanged ? kept.boundary : rim && index.cells ? shroudBoundary(rim, terrain.length) : null;
+    const parts = unchanged && samePlots ? kept.parts : index.cells
+      ? this.visibleDetail(visible, width, boundary, occupied)
+      : createTerrainDetailParts(visible, occupied);
+    if (!index.cells) this.decor.clear();
+    this.index = index;
+    // The caller can reuse a mutable sight list in a new frame.
+    this.detail = {
+      frame, terrain, occupied, sight: frame?.visibleCells.slice(), explored: rim?.exploredCells.slice(),
+      height: rim?.mapHeight, boundary, visible: unchanged ? kept.visible : visible, parts,
+    };
+    if (parts !== kept?.parts) this.detailVersionValue += 1;
     return parts;
+  }
+
+  private visibleTerrain(
+    terrain: readonly ProjectedEntityView[],
+    frame: ProjectedFrameView | null,
+    cells: Map<number, number> | null,
+  ): readonly ProjectedEntityView[] {
+    if (!frame) return terrain;
+    const seen = new Set(frame.visibleCells);
+    if (!cells) return terrain.filter((entity) => seen.has(Math.floor(entity.y) * frame.mapWidth + Math.floor(entity.x)));
+    // Preserve the terrain list's order regardless of the order in which allies share sight.
+    const positions: number[] = [];
+    for (const key of seen) {
+      const index = cells.get(key);
+      if (index !== undefined) positions.push(index);
+    }
+    return positions.sort((a, b) => a - b).map((i) => terrain[i]!);
+  }
+
+  private visibleDetail(
+    visible: readonly ProjectedEntityView[], width: number,
+    boundary: ReturnType<typeof shroudBoundary> | null,
+    occupied: Occupied | undefined,
+  ): readonly VoxelPart[] {
+    const previous = this.decor;
+    const added: VoxelPart[] = [];
+    const next = new Map<number, CellDetail>();
+    for (const cell of visible) {
+      const key = cell.y * width + cell.x;
+      const covered = occupied?.(cell.x, cell.y) ?? false;
+      const mask = boundary?.maskAt(cell.x, cell.y) ?? 0;
+      const kept = previous.get(key);
+      const entry = kept && kept.covered === covered && kept.mask === mask && sameView(kept.view, cell) ? kept
+        : { view: cell, covered, mask, parts: shadeAtShroud(terrainDetailForCell(cell, covered), cell.x, cell.y, mask) };
+      next.set(key, entry);
+      if (entry !== kept) added.push(...entry.parts);
+    }
+    this.decor = next;
+    if (!this.detail || previous.size === 0) return added.sort(compareParts);
+
+    // A change at the edge of sight leaves almost every part in place. Retain that sorted prefix
+    // so the sort only needs to merge the new parts into it.
+    const removed = new Set<VoxelPart>();
+    for (const [key, entry] of previous) {
+      if (next.get(key) === entry) continue;
+      for (const part of entry.parts) removed.add(part);
+    }
+    const retained = removed.size ? this.detail.parts.filter((part) => !removed.has(part)) : this.detail.parts;
+    return added.length ? retained.concat(added).sort(compareParts) : retained;
   }
 }

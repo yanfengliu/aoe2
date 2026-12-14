@@ -30,6 +30,28 @@ test.describe('replay-load dialog — Phase 3E e2e', () => {
     expect(mode).toBe('live');
   });
 
+  test('native picker controls keep Space, Escape and F3 away from live gameplay', async ({ page }) => {
+    await game.waitForBoot(page);
+    const open = async () => {
+      await page.locator('[data-hud="menu-button"]').click();
+      await page.locator('[data-hud="replay-load-button"]').click();
+    };
+    const dialog = page.getByTestId('replay-load-dialog-root');
+    await open();
+    await page.getByTestId('replay-load-cancel').focus();
+    await page.keyboard.press('F3');
+    await page.keyboard.press('Space');
+    await expect(dialog).not.toBeVisible();
+    await expect(page.locator('[data-hud-chip="time"] .hud-label')).toHaveText('Time');
+    await expect(page.locator('[data-hud="menu-button"]')).toBeFocused();
+    expect(await page.locator('[data-hud="tooltip"]').getAttribute('data-hud-tooltip-active')).not.toBe('true');
+    await open();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(page.locator('[data-hud="menu-resume"]')).not.toBeVisible();
+  });
+
   test('Live tab confirm enters replay; Escape exits replay', async ({ page }) => {
     test.slow();
     await game.waitForBoot(page);
@@ -119,6 +141,96 @@ test.describe('replay-load dialog — Phase 3E e2e', () => {
 
     await page.locator('[data-testid="replay-load-cancel"]').click();
     await expect(dialog).not.toHaveJSProperty('open', true);
+  });
+
+  test('Play a timed file through the deciding tick with no final checkpoint', async ({ page }) => {
+    test.slow();
+    const { SessionRecorder } = await import('civ-engine');
+    const { createSimulationBridge } = await import('../../src/game/simulation/createSimulationBridge');
+    const live = createSimulationBridge('default-seed', { gameLength: 131 });
+    live.step(8000);
+    const recorder = new SessionRecorder({ world: live.world, snapshotInterval: 30, terminalSnapshot: false });
+    recorder.connect();
+    // A command is required to play beyond the first frame. The AI can
+    // stay quiet for the entire short recording.
+    const hall = live.getEconomyState().buildings.find(b => b.owner === 1 && b.buildingType === 'town-center')!;
+    expect(live.selectEntityById(hall.id)).toBe(true);
+    expect(live.issueContextCommand(14, 11)).toBe(true);
+    live.step(5200);
+    recorder.disconnect();
+    const bundle = recorder.toBundle();
+    expect(bundle.commands.length).toBeGreaterThan(0);
+    expect(bundle.metadata.startTick).toBe(80);
+    expect(bundle.metadata.endTick).toBe(132);
+    expect(bundle.snapshots.at(-1)?.tick).toBeLessThan(132);
+    expect(live.getMatchState().winCondition).toBe('score');
+
+    await game.waitForBoot(page);
+    await page.locator('[data-hud="menu-button"]').click();
+    await page.locator('[data-hud="replay-load-button"]').click();
+    await page.getByTestId('replay-load-tab-file').click();
+    await page.getByTestId('replay-load-file-input').setInputFiles({
+      name: 'timed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bundle)),
+    });
+    const timer = page.getByTestId('replay-score-timer');
+    const ticks = timer.getByLabel('Time limit in ticks');
+    await expect(ticks).toBeFocused();
+    await ticks.fill('131.5');
+    await expect(timer.getByRole('button', { name: 'Start replay' })).toBeDisabled();
+    await ticks.fill('131');
+    await expect(timer.locator('output')).toHaveText('00:13.1');
+    await ticks.press('Enter');
+    await expect(page.getByTestId('timeline-panel')).toBeVisible();
+    expect(await page.locator('[data-hud="tooltip"]').getAttribute('data-hud-tooltip-active')).not.toBe('true');
+    await page.keyboard.press('End');
+    await expect.poll(() => page.evaluate(() => window.__AOE2_TEST__!.replay.getReplayCurrentTick())).toBe(132);
+    const final = await page.evaluate(() => window.__AOE2_TEST__!.getHudState().matchState);
+    expect(final.outcome).toBe(live.getMatchState().outcome);
+    expect(final.winCondition).toBe('score');
+    expect(final.scores).toEqual(live.getMatchState().scores);
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => window.__AOE2_TEST__!.replay.getReplayMode())).toBe('live');
+  });
+
+  test('a replay note and a timing warning at the same tick both accept pointer clicks', async ({ page }) => {
+    test.slow();
+    await game.waitForBoot(page);
+    const { text, tick } = await page.evaluate(() => {
+      const api = window.__AOE2_TEST__!;
+      api.setPaused(true);
+      api.advanceTicks(30, 100);
+      const bundle = api.agent.getRecorderBundle();
+      const tick = bundle.ticks[Math.floor(bundle.ticks.length / 2)]!.tick;
+      // Keep the recorded world and commands. Give one tick a predictable timing outlier.
+      const ticks = bundle.ticks.map(entry => {
+        if (!entry.metrics) throw new Error('Missing tick timing in the live recording');
+        return { ...entry, metrics: {
+          ...entry.metrics,
+          durationMs: { ...entry.metrics.durationMs, total: entry.tick === tick ? 5000 : 1 },
+        } };
+      });
+      const markers = [{
+        id: 'landing', tick, kind: 'annotation', provenance: 'game',
+        createdAt: new Date(0).toISOString(), text: 'First landing',
+      }];
+      return { text: JSON.stringify({ ...bundle, ticks, markers }), tick };
+    });
+    await page.locator('[data-hud="menu-button"]').click();
+    await page.locator('[data-hud="replay-load-button"]').click();
+    await page.getByTestId('replay-load-tab-file').click();
+    await page.getByTestId('replay-load-file-input').setInputFiles({
+      name: 'crossing.json', mimeType: 'application/json', buffer: Buffer.from(text),
+    });
+    const displayedTick = () => page.evaluate(() => window.__AOE2_TEST__!.replay.getReplayCurrentTick());
+    for (const id of ['timeline-marker-pin', 'timeline-hotspot-pin']) {
+      const target = page.getByTestId(id);
+      const hit = (await target.boundingBox())!;
+      expect.soft(Math.min(hit.width, hit.height)).toBeGreaterThanOrEqual(16);
+      await target.click();
+      await expect.poll(displayedTick).toBe(tick);
+      await page.getByTestId('timeline-step-back').click();
+      await expect.poll(displayedTick).toBe(tick - 1);
+    }
   });
 
   test('Prior tab: seeded prior session enters replay on row click', async ({ page }) => {

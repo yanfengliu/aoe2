@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { Matrix4 } from 'three';
+import type { BatchedMesh, BufferGeometry, Mesh, MeshLambertMaterial } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ThreeRenderRuntimeOptions } from 'voxel/three';
 
@@ -7,6 +9,8 @@ import type { ProjectedEntityView } from '../../src/game/simulation/types';
 import { worldToIso } from '../../src/rendering/isometricProjection';
 import { AoeVoxelWorldRenderer } from '../../src/rendering/voxel/AoeVoxelWorldRenderer';
 import { voxelEntityHitRegions } from '../../src/rendering/voxel/aoeVoxelHitProxy';
+import type { DeGroundUniforms } from '../../src/rendering/voxel/aoeDeGroundShader';
+import { SWELL } from '../../src/rendering/voxel/seaState';
 import { FakeRuntime, terrain } from './helpers/fakeVoxelRuntime';
 
 afterEach(() => {
@@ -15,6 +19,106 @@ afterEach(() => {
 });
 
 describe('AoeVoxelWorldRenderer', () => {
+  it('keeps injected runtimes isolated from the retained terrain arrays', () => {
+    const runtime = new FakeRuntime();
+    const renderer = new AoeVoxelWorldRenderer({
+      host: document.createElement('div'), width: 320, height: 200, createRuntime: () => runtime,
+    });
+    try {
+      const ground = Array.from({ length: 96 }, (_, i) => ({ ...terrain(), id: i + 1, x: i % 12, y: Math.floor(i / 12) }));
+      renderer.present(ground, 0);
+      const first = runtime.accepted[0]!;
+      const batch = first.batches.find(row => row.key.includes('terrain-facet'))!;
+      expect(batch.matrices.length).toBeGreaterThan(0);
+      const original = batch.matrices.slice();
+      batch.matrices.fill(937);
+      renderer.present(ground, 100);
+      expect(runtime.accepted[1]!.batches.find(row => row.key === batch.key)!.matrices).toEqual(original);
+    } finally { renderer.dispose(); }
+  });
+
+  it('draws and picks a ship at sea when a scene has no terrain data yet', () => {
+    const runtime = new FakeRuntime();
+    let rigid: BatchedMesh;
+    const renderer = new AoeVoxelWorldRenderer({
+      host: document.createElement('div'), width: 320, height: 200,
+      createRuntime: options => {
+        rigid = options.scene!.getObjectByName('Foundry rigid units') as BatchedMesh;
+        return runtime;
+      },
+    });
+    const ship: ProjectedEntityView = {
+      ...terrain(), id: 73, kind: 'unit', layer: 'unit', entityType: 'trade-cog',
+      x: 2, y: 2, owner: 1, visualVariant: 'complete', currentHp: 40, maxHp: 40,
+    };
+    const camera = {
+      scrollX: 0, scrollY: 0, zoom: 1, width: 320, height: 200,
+      viewX: 0, viewY: 0, viewWidth: 320, viewHeight: 200, viewCorners: [],
+    };
+    try {
+      renderer.present([ship], 250);
+      renderer.frame(camera, 0);
+      const model = new Matrix4();
+      expect(rigid!.getVisibleAt(0)).toBe(true);
+      rigid!.getMatrixAt(0, model);
+      expect(model.elements.every(Number.isFinite)).toBe(true);
+      const shapes = renderer.presentedHitPolygons(new Set([ship.id])).get(ship.id)!;
+      expect(shapes.length).toBeGreaterThan(0);
+      expect(shapes.every(poly => poly.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)))).toBe(true);
+    } finally { renderer.dispose(); }
+  });
+
+  it('presents the wave field at displayed time after seeks, swaps and rewinds', () => {
+    const runtime = new FakeRuntime();
+    let uniforms: DeGroundUniforms;
+    const renderer = new AoeVoxelWorldRenderer({
+      host: document.createElement('div'), width: 320, height: 200,
+      createRuntime: options => {
+        const ground = options.scene!.getObjectByName('aoe2-de-ground') as Mesh<BufferGeometry, MeshLambertMaterial>;
+        uniforms = ground.material.userData.deGroundUniforms as DeGroundUniforms;
+        return runtime;
+      },
+    });
+    const camera = {
+      scrollX: 0, scrollY: 0, zoom: 1, width: 320, height: 200,
+      viewX: 0, viewY: 0, viewWidth: 320, viewHeight: 200, viewCorners: [],
+    };
+    const pond: ProjectedEntityView[] = Array.from({ length: 96 }, (_, n) => ({
+      ...terrain(), entityType: 'water', id: n + 1, x: n % 12, y: Math.floor(n / 12),
+    }));
+    const draw = (ms: number) => {
+      renderer.present(pond, ms);
+      renderer.frame(camera, 16);
+      const now = runtime.frame.mock.calls.at(-1)![0].nowMs;
+      return { now, radians: uniforms.deWavePhase.value.toArray(), drift: uniforms.deDrift.value.toArray() };
+    };
+    try {
+      const opening = draw(0);
+      const later = draw(614_090.75);
+      expect(later.now).toBe(614_090.75);
+      expect(later.radians).not.toEqual(opening.radians);
+      renderer.resetForBridgeSwap();
+      const check = (time: number) => {
+        const view = draw(time);
+        expect(view.now).toBeGreaterThanOrEqual(later.now);
+        for (const [i, phase] of view.radians.entries()) {
+          const expected = opening.radians[i]! - time * .001 * SWELL[i]!.omega;
+          expect(Math.cos(phase)).toBeCloseTo(Math.cos(expected), 5);
+          expect(Math.sin(phase)).toBeCloseTo(Math.sin(expected), 5);
+        }
+        return view;
+      };
+      const seek = check(1_234);
+      check(1_275);
+      check(1_200);
+      expect(check(1_234).drift).toEqual(seek.drift);
+      renderer.resetForBridgeSwap();
+      check(8_640_132);
+    } finally {
+      renderer.dispose();
+    }
+  });
+
   it('freezes Voxel ambient animation time while simulation display time is paused', () => {
     const runtime = new FakeRuntime();
     const renderer = new AoeVoxelWorldRenderer({
@@ -71,6 +175,7 @@ describe('AoeVoxelWorldRenderer', () => {
     expect(runtimeOptions?.rendererParameters).toMatchObject({
       alpha: true,
       antialias: true,
+      stencil: true,
     });
     expect(runtimeOptions?.daylight).toEqual({
       skyColor: 0xcfe7f1,
@@ -131,6 +236,39 @@ describe('AoeVoxelWorldRenderer', () => {
     expect('captureComposite' in renderer).toBe(false);
   });
 
+  it('presents the pending overlay in the restoration callback after a map change during device loss', () => {
+    const runtime = new FakeRuntime();
+    const host = document.createElement('div');
+    const renderer = new AoeVoxelWorldRenderer({ host, width: 320, height: 200, createRuntime: () => runtime });
+    const camera = {
+      scrollX: 0, scrollY: 0, zoom: 1.2, width: 320, height: 200,
+      viewX: 0, viewY: 0, viewWidth: 320, viewHeight: 200, viewCorners: [],
+    };
+    renderer.present([terrain()], 0);
+    renderer.frame(camera, 16);
+    const oldEpoch = runtime.presentedEpoch;
+    runtime.state = 'lost';
+    renderer.resetForBridgeSwap();
+    renderer.present([terrain()], 120);
+    renderer.frame(camera, 16);
+    expect(renderer.isInteractionReady()).toBe(false);
+
+    // The runtime rebuilds the previous overlay first, then accepts a
+    // normal frame. No time should pass between the two draws.
+    // Public metrics report 'lost' until the restoration frame succeeds.
+    runtime.frame.mockImplementationOnce(() => { runtime.state = 'running'; });
+    host.querySelector('canvas')!.dispatchEvent(new Event('webglcontextrestored'));
+    renderer.frame(camera, 16);
+    expect(runtime.presentedEpoch).not.toBe(oldEpoch);
+    expect(renderer.isInteractionReady()).toBe(true);
+    expect(runtime.frame).toHaveBeenCalledTimes(4);
+    const draws = runtime.frame.mock.calls.slice(-2).map(([frame]) => frame);
+    expect(draws[1]).toEqual({ ...draws[0], frameIndex: 3, deltaMs: 0 });
+    renderer.frame(camera, 16);
+    expect(runtime.frame).toHaveBeenCalledTimes(5);
+    renderer.dispose();
+  });
+
   it('only exposes hit data for the snapshot actually presented by a running context', () => {
     const host = document.createElement('div');
     const runtime = new FakeRuntime();
@@ -171,6 +309,18 @@ describe('AoeVoxelWorldRenderer', () => {
     expect(renderer.isInteractionReady()).toBe(true);
     expect(renderer.findPresentedEntitiesAtIsoPoint(point.x, point.y, 'selection')[0]?.id)
       .toBe(villager.id);
+    // Sample just off the boot and one pixel above on the leather.
+    // Commands stay exact and selection help stays one screen pixel.
+    const edge = { x: point.x - 1, y: point.y };
+    expect(renderer.findPresentedEntitiesAtIsoPoint(edge.x, edge.y, 'selection')[0]?.id).toBe(villager.id);
+    expect(renderer.findPresentedEntitiesAtIsoPoint(edge.x, edge.y, 'command')).toEqual([]);
+    expect(renderer.findPresentedEntitiesAtIsoPoint(edge.x, edge.y - 1, 'command')[0]?.id).toBe(villager.id);
+    renderer.frame({
+      scrollX: 0, scrollY: 0, zoom: 2.4, width: 320, height: 200,
+      viewX: 0, viewY: 0, viewWidth: 320, viewHeight: 200, viewCorners: [],
+    }, 0);
+    expect(renderer.findPresentedEntitiesAtIsoPoint(edge.x, edge.y, 'selection')).toEqual([]);
+    expect(renderer.findPresentedEntitiesAtIsoPoint(edge.x, edge.y - 1, 'selection')[0]?.id).toBe(villager.id);
 
     runtime.state = 'lost';
     renderer.present([{ ...villager, x: 4 }], 100);

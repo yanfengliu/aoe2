@@ -42,6 +42,10 @@
 //
 //   npm run ai:gather-walk
 //   SEEDS=aoe2-prototype,arena TICKS=45000 SAMPLE=1500 npm run ai:gather-walk
+import console from 'node:console';
+import { performance } from 'node:perf_hooks';
+import process from 'node:process';
+
 import { createSimulationBridge } from '../src/game/simulation/createSimulationBridge.ts';
 import { HUMAN_PLAYER_ID } from '../src/game/simulation/prototypeScenario.ts';
 import { IDLE_ASSIGN_SPREAD_CAP } from '../src/game/simulation/bridge/systems/villagerEconomySystem.ts';
@@ -105,7 +109,7 @@ for (const seed of SEEDS) {
     }
     // Every unit on the map costs tick time; this is the denominator that
     // makes the two arms' costs comparable when their worlds differ in size.
-    for (const _id of world.query('position', 'unit')) unitTicks += 1;
+    world.query('position', 'unit').forEach(() => { unitTicks += 1; });
 
     // Per tick: the wood force's time, and the deposit ledger.
     const seen = new Set();
@@ -207,6 +211,7 @@ for (const seed of SEEDS) {
   const fieldCost = walkFields
     ? `field rebuilt ${walkFields.computed} served ${walkFields.served} in ${walkFields.computeMs.toFixed(0)}ms`
       + ` (${((walkFields.computeMs / stepMs) * 100).toFixed(2)}% of step)`
+      + ` | drop-off lists scanned ${walkFields.sourceScans} reused ${walkFields.sourceReuses}`
     : 'field: not on this build';
   console.log(
     `${seed} — outcome ${outcome} at tick ${String(endedAt)}, ${ticksPerSecond.toFixed(0)} ticks/s`

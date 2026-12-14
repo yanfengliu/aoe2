@@ -21,11 +21,12 @@ import {
 } from '../../content/buildingFootprints';
 import type { Position } from 'civ-engine';
 
-import type { MapSize } from './constants';
+import { MAP_WIDTH, type MapSize } from './constants';
 import type { SpawnList } from './spawnList';
 import {
   createTerrainCell,
   isInBounds,
+  orientationFor,
   paintDisc,
   seedToNumber,
   type TerrainCellSpec,
@@ -169,8 +170,13 @@ export function paintEnclosedWoodline(
   // Row-major: owner 2 reaches the FEUDAL age with 786 food and a 25 cap,
   // where it had been dead in the Dark Age at 10, and owner 1's army goes 35
   // to 39. A cell joins only if the enclosure survives it.
-  for (let y = townCenter.y - span; y <= townCenter.y + span && painted.size < target; y += 1) {
-    for (let x = townCenter.x - span; x <= townCenter.x + span && painted.size < target; x += 1) {
+  // With more seats the opening and its exit rotate. Start the woodline
+  // on the outer side of each home, away from its way out of the ring.
+  const facing = size.width === MAP_WIDTH ? { x: 1, y: 1 } : orientationFor(townCenter, size);
+  for (let dy = -span; dy <= span && painted.size < target; dy += 1) {
+    const y = townCenter.y + dy * facing.y;
+    for (let dx = -span; dx <= span && painted.size < target; dx += 1) {
+      const x = townCenter.x + dx * facing.x;
       const key = `${String(x)},${String(y)}`;
       if (!inside(x, y)) continue;
       if (terrain[y]?.[x]?.kind !== 'grass') continue;

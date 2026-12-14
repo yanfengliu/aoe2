@@ -19,7 +19,6 @@ import {
   type GameWorld,
 } from './pureHelpers';
 import { buildingGarrisonCapacity } from '../prototypeBuildingRules';
-import { civGarrisonCapacityBonus, civHouseGarrisonCapacity } from '../civBuildingBonuses';
 import {
   garrisonedByBuildingCodec,
   playerCivilizationsCodec,
@@ -98,18 +97,9 @@ export function selectionInventory(
   }
 
   if (building) {
-    // The entry check's own sum (garrisonOps): table capacity plus the flat
-    // civ adds — Khmer houses 5, Teuton Town Centers +10 and towers +5
-    // (v0.3.144) — so the HUD shows the number the garrison command enforces.
-    const capacity = buildingGarrisonCapacity(building.buildingType)
-      + civHouseGarrisonCapacity(
-        accessor.get(playerCivilizationsCodec).get(building.owner),
-        building.buildingType,
-      )
-      + civGarrisonCapacityBonus(
-        accessor.get(playerCivilizationsCodec).get(building.owner),
-        building.buildingType,
-      );
+    const capacity = buildingGarrisonCapacity(
+      building.buildingType, accessor.get(playerCivilizationsCodec).get(building.owner),
+    );
     if (capacity <= 0) {
       return null;
     }
@@ -117,6 +107,19 @@ export function selectionInventory(
   }
 
   return null;
+}
+
+// A reference can outlive sight. Keep it for a return visit, but don't
+// show a resource's changing amount, inventory or health through the fog.
+// Farms and fish traps also carry a resource component.
+export function visibleResourceSelection(
+  selection: SelectionState,
+  visible: (id: number) => boolean,
+): SelectionState {
+  const id = selection.selectedEntityId;
+  return id !== null && selection.resourceAmount !== null && !visible(id)
+    ? emptySelectionState(selection.placementMode)
+    : selection;
 }
 
 /** The state of an empty selection: nothing selected, nothing offered. */

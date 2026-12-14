@@ -19,18 +19,20 @@ export function acceptAoeVoxelSnapshot(runtime: SnapshotRuntime, next: RenderSna
   return runtime.acceptSnapshot(next);
 }
 
-function sameRange(a: ArrayLike<number>, b: ArrayLike<number>, start: number, count: number): boolean {
-  for (let index = start; index < start + count; index += 1) if (!Object.is(a[index], b[index])) return false;
+function sameRange(a: ArrayLike<number>, b: ArrayLike<number>, from: number, to: number, stride: number): boolean {
+  const left = from * stride;
+  const right = to * stride;
+  for (let k = 0; k < stride; k += 1) if (!Object.is(a[left + k], b[right + k])) return false;
   return true;
 }
 
-function sameSlot(a: InstanceBatchV1, b: InstanceBatchV1, index: number): boolean {
-  if (!sameRange(a.matrices, b.matrices, index * 16, 16)) return false;
-  if (a.colors && b.colors && !sameRange(a.colors, b.colors, index * 4, 4)) return false;
+function sameSlot(a: InstanceBatchV1, b: InstanceBatchV1, from: number, to: number): boolean {
+  if (!sameRange(a.matrices, b.matrices, from, to, 16)) return false;
+  if (a.colors && b.colors && !sameRange(a.colors, b.colors, from, to, 4)) return false;
   if (a.animation && b.animation) {
     for (const field of ['periodsMs', 'phasesRadians', 'translationAmplitudes', 'rotationAmplitudesRadians', 'scaleAmplitudes'] as const) {
       const stride = field === 'periodsMs' || field === 'phasesRadians' ? 1 : 3;
-      if (!sameRange(a.animation[field], b.animation[field], index * stride, stride)) return false;
+      if (!sameRange(a.animation[field], b.animation[field], from, to, stride)) return false;
     }
   }
   return true;
@@ -42,30 +44,69 @@ function selectSlots<T extends Float32Array | Uint8Array>(source: T, stride: num
   return out;
 }
 
-/** Patch only when keys retain their exact order. A translucent batch's order is part of its picture: shadow
- *  pieces must remain highest-first and fog ghosts precede silhouettes. Any reordering, insertion, removal or
- *  layout change gets a complete put, so canonical paging cannot rearrange one of those passes. */
+/** Voxel preserves the ordinals of surviving keys and appends new keys sorted. Its presenter can fill holes
+ *  with the last slot. Only the retained opaque lanes admit that physical compaction. Translucent lanes must
+ *  keep their exact draw order (highest shadow first, fog ghosts before silhouettes). */
+function sparseMembershipChange(
+  previous: InstanceBatchV1,
+  next: InstanceBatchV1,
+  resources: readonly RenderResourceV1[],
+  changed: number[],
+): string[] | null {
+  if (!/^aoe2:batch:(?:terrain|still)-/.test(next.key)) return null;
+  const material = resources.find((entry) => entry.key === next.materialKey);
+  if (material?.kind !== 'material' || material.transparent) return null;
+  const before = new Map<string, number>();
+  for (let i = 0; i < previous.instanceKeys.length; i += 1) before.set(previous.instanceKeys[i]!, i);
+  if (before.size !== previous.instanceKeys.length) return null;
+  const removed: string[] = [];
+  let cursor = 0;
+  let lastNew: string | undefined;
+  for (let to = 0; to < next.instanceKeys.length; to += 1) {
+    const key = next.instanceKeys[to]!;
+    const from = before.get(key);
+    if (from === undefined) {
+      if (lastNew !== undefined && key <= lastNew) return null;
+      lastNew = key;
+      changed.push(to);
+      continue;
+    }
+    if (lastNew !== undefined || from < cursor) return null;
+    while (cursor < from) removed.push(previous.instanceKeys[cursor++]!);
+    cursor += 1;
+    if (!sameSlot(previous, next, from, to)) changed.push(to);
+  }
+  while (cursor < previous.instanceKeys.length) removed.push(previous.instanceKeys[cursor++]!);
+  return removed;
+}
+
 function batchOperation(previous: InstanceBatchV1, next: InstanceBatchV1, resources: readonly RenderResourceV1[]): RenderOperationV1 | null {
   const put: RenderOperationV1 = { op: 'put-batch', batch: next };
   if (previous.incarnation !== next.incarnation || previous.geometryKey !== next.geometryKey
     || previous.materialKey !== next.materialKey || Boolean(previous.colors) !== Boolean(next.colors)
     || Boolean(previous.animation) !== Boolean(next.animation)
     || previous.animation?.rotationMode !== next.animation?.rotationMode
-    || JSON.stringify(previous.presentation) !== JSON.stringify(next.presentation)
-    || previous.instanceKeys.length !== next.instanceKeys.length
-    || previous.instanceKeys.some((key, index) => key !== next.instanceKeys[index])) return put;
+    || JSON.stringify(previous.presentation) !== JSON.stringify(next.presentation)) return put;
   const changed: number[] = [];
-  for (let index = 0; index < next.instanceKeys.length; index += 1) {
-    if (!sameSlot(previous, next, index)) changed.push(index);
+  let removed: string[] = [];
+  if (previous.instanceKeys.length !== next.instanceKeys.length
+    || previous.instanceKeys.some((key, index) => key !== next.instanceKeys[index])) {
+    const keys = sparseMembershipChange(previous, next, resources, changed);
+    if (!keys) return put;
+    removed = keys;
+  } else {
+    for (let index = 0; index < next.instanceKeys.length; index += 1) {
+      if (!sameSlot(previous, next, index, index)) changed.push(index);
+    }
   }
   // A freshly posed but byte-equal batch needs no update. Its next real revision will still be newer than the
   // canonical one; there is no requirement that a batch's revision match every snapshot's revision.
-  if (changed.length === 0) return null;
-  if (changed.length > next.instanceKeys.length / 2) return put;
+  if (changed.length === 0 && removed.length === 0) return null;
+  if (changed.length + removed.length > next.instanceKeys.length / 2) return put;
   if (translucentBoundsChanged(previous, next, resources)) return put;
   return {
     op: 'patch-batch-instances', key: next.key, incarnation: next.incarnation, revision: next.revision,
-    removeInstanceKeys: [],
+    removeInstanceKeys: removed,
     upserts: {
       instanceKeys: changed.map((index) => next.instanceKeys[index]!),
       matrices: selectSlots(next.matrices, 16, changed),
@@ -82,28 +123,23 @@ function batchOperation(previous: InstanceBatchV1, next: InstanceBatchV1, resour
   };
 }
 
-/** A null result requires a full snapshot (initial state or a changed descriptor/epoch). */
+/** Full admission handles descriptor changes and any input beyond the game's flat ground. */
 export function aoeVoxelSnapshotDelta(previous: RenderSnapshotV1, next: RenderSnapshotV1): RenderDeltaV1 | null {
-  if (JSON.stringify(previous.descriptor) !== JSON.stringify(next.descriptor)) return null;
+  if (previous.chunks.length || next.chunks.length) return null;
+  if (previous.descriptor !== next.descriptor
+    && JSON.stringify(previous.descriptor) !== JSON.stringify(next.descriptor)) return null;
   const operations: RenderOperationV1[] = [];
-  const resources = new Map(previous.resources.map((resource) => [resource.key, resource]));
-  for (const resource of next.resources) {
-    const before = resources.get(resource.key);
-    if (!before || before.incarnation !== resource.incarnation || before.revision !== resource.revision) {
-      operations.push({ op: 'put-resource', resource });
+  if (previous.resources !== next.resources) {
+    const resources = new Map(previous.resources.map((resource) => [resource.key, resource]));
+    for (const resource of next.resources) {
+      const before = resources.get(resource.key);
+      if (!before || before.incarnation !== resource.incarnation || before.revision !== resource.revision) {
+        operations.push({ op: 'put-resource', resource });
+      }
+      resources.delete(resource.key);
     }
-    resources.delete(resource.key);
+    for (const resource of resources.values()) operations.push({ op: 'remove-resource', key: resource.key, incarnation: resource.incarnation });
   }
-  for (const resource of resources.values()) operations.push({ op: 'remove-resource', key: resource.key, incarnation: resource.incarnation });
-  const chunks = new Map(previous.chunks.map((chunk) => [chunk.key, chunk]));
-  for (const chunk of next.chunks) {
-    const before = chunks.get(chunk.key);
-    if (!before || before.incarnation !== chunk.incarnation || before.revision !== chunk.revision) {
-      operations.push({ op: 'put-chunk', chunk });
-    }
-    chunks.delete(chunk.key);
-  }
-  for (const chunk of chunks.values()) operations.push({ op: 'remove-chunk', key: chunk.key, incarnation: chunk.incarnation });
   const batches = new Map(previous.batches.map((batch) => [batch.key, batch]));
   for (const batch of next.batches) {
     const before = batches.get(batch.key);

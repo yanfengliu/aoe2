@@ -111,12 +111,10 @@ describe('AoeVoxelAdapter world feedback projection', () => {
     expect(snapshot.resources).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: 'material', key: 'aoe2:material:ui', shading: 'unlit' }),
     ]));
-    // Cell 0 is unexplored, so its ground is opaque black. This assertion used
-    // to accept any colour under 30 and above 0, which is how a 12% ground that
-    // leaked the map's lakes passed (defect register, 2026-09-23); the fog
-    // fairness suite owns the whole rule.
-    const palette = snapshot.resources.find((resource) => resource.kind === 'palette')!;
-    expect(palette.entries).toContainEqual({ color: { r: 0, g: 0, b: 0, a: 255 } });
+    // The ground shader owns fog. The adapter must never send detail from
+    // an unknown cell, even when the build preview overlaps that cell.
+    expect(allInstanceKeys(snapshot).filter(key => key.startsWith('terrain:0:0:'))).toEqual([]);
+    expect(snapshot.resources.some(resource => resource.kind === 'palette')).toBe(false);
   });
 
   it('shows a bounded voxel impact flash after health drops', () => {

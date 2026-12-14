@@ -232,7 +232,8 @@ const PINS: ReadonlyArray<{
   readonly real: boolean;
 }> = [
   { heading: '## 2026-09-05 — A green browser-suite run can leave a headless Chrome burning cores for hours (OPEN)', verdict: 'open', archivable: false, real: true },
-  { heading: "## 2026-09-04 — A unit's shadow does not turn when the unit turns (owner-reported, OPEN)", verdict: 'open', archivable: false, real: true },
+  { heading: '## 2026-10-10 — Documentation publication passed a narrower checker than game CI (agent-observed, OPEN)', verdict: 'open', archivable: false, real: true },
+  { heading: "## 2026-09-04 — A unit's shadow does not turn when the unit turns (owner-reported, FIXED and gated in work 156)", verdict: 'closed', archivable: true, real: true },
   // Closed by v0.3.222 and still unarchivable: the marker says FIXED for the
   // Imperial Age and NOT fixed for the ages below it, so it counts against the
   // cap and can never leave the active file. It was `verdict: 'open'` until

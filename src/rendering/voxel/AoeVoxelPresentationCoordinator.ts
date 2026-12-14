@@ -25,12 +25,9 @@ export interface VoxelPresentationBridge {
 export interface AoeVoxelPresentationCoordinatorDeps {
   readonly getBridge: () => VoxelPresentationBridge;
   readonly isActive: () => boolean;
+  readonly needsSnapshot?: () => boolean;
   readonly getPlacementPreviewState: () => PlacementPreviewViewState | null;
   readonly getSelectionBoxState: () => SelectionBoxState | null;
-  readonly screenToWorldPosition: (
-    screenX: number,
-    screenY: number,
-  ) => { readonly x: number; readonly z: number };
   readonly centerCameraOnWorldPosition: (cellX: number, cellY: number) => void;
   readonly present: (
     entities: readonly ProjectedEntityView[],
@@ -187,6 +184,7 @@ export function createAoeVoxelPresentationCoordinator(
     const nextSelectionKey = selectionKeyOf(state.entities);
     if (
       !force
+      && !deps.needsSnapshot?.()
       && state.tick === lastRenderedTick
       && Math.abs(alpha - lastInterpolationAlpha) < 0.001
       && nextInteractionKey === lastInteractionKey
@@ -197,23 +195,15 @@ export function createAoeVoxelPresentationCoordinator(
     lastInterpolationAlpha = alpha;
     lastInteractionKey = nextInteractionKey;
     lastSelectionKey = nextSelectionKey;
-    displayedEntities = smoother.apply(state.entities, state.tick, alpha);
+    displayedEntities = smoother.apply(state.entities, state.tick, alpha, state.frame);
 
     const placement = bridgeSwapPending ? null : deps.getPlacementPreviewState();
     const selectionBox = bridgeSwapPending ? null : deps.getSelectionBoxState();
-    const selectionMarqueeWorldCorners = selectionBox
-      ? [
-          deps.screenToWorldPosition(selectionBox.startX, selectionBox.startY),
-          deps.screenToWorldPosition(selectionBox.currentX, selectionBox.startY),
-          deps.screenToWorldPosition(selectionBox.currentX, selectionBox.currentY),
-          deps.screenToWorldPosition(selectionBox.startX, selectionBox.currentY),
-        ]
-      : null;
     deps.present(displayedEntities, (state.tick + alpha) * 1_000 / TPS, {
       frame: state.frame,
       placementPreview: placement,
       selectionPreviewEntityIds: selectionBox?.previewEntityIds ?? [],
-      selectionMarqueeWorldCorners,
+      selectionBox,
     });
     bridgeSwapPending = false;
     if (!hasCenteredOnBase) {

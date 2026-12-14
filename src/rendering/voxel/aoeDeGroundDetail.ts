@@ -9,8 +9,11 @@
 //
 // Each layer spans DE_GROUND_DETAIL_SPAN world tiles and wraps at its edges. RGB is sRGB-encoded albedo; alpha is
 // the surface's "height" (tufts and pebbles high, water low), which the shader uses to make the line between two
-// surfaces follow the texture rather than a smooth curve.
+// surfaces follow the texture rather than a smooth curve. The vertical cut uses alpha for turf coverage.
 
+import { bankPainter } from './aoeDeGroundBank';
+import { type LayerPainter, Paint, type Rgb, smoothstep, TileFbm, wrap } from './aoeDeGroundBaking';
+import { meadow } from './aoeDeGroundSward';
 import { hash01 } from './aoeVoxelRecipeTypes';
 
 /** Texels along each side of a layer. */
@@ -22,228 +25,58 @@ export const DE_GROUND_MACRO_SIZE = 128;
 /** World tiles the macro field spans, at four texels a tile. */
 export const DE_GROUND_MACRO_SPAN = 32;
 
+/** Offsets in detail texture turns. Shared by both pasture sampling tiers. */
+export const pastureWarp = {
+  broad: 0.04, fine: 0.014,
+  reach: 0.265, rate: 1.144, angle: 0.744,
+} as const;
+
 /** Layer order in the texture array; the shader indexes the same numbers. */
-export const DE_GROUND_LAYERS = ['grass', 'forest', 'hill', 'water', 'sand', 'dirt'] as const;
+export const DE_GROUND_LAYERS = ['grass', 'forest', 'hill', 'water', 'sand', 'dirt', 'bank'] as const;
 export type DeGroundLayer = (typeof DE_GROUND_LAYERS)[number];
 
-type Rgb = readonly [number, number, number];
-
-/** `value` wrapped into [0, period), for values at most one period outside it: a modulo is several times
- *  slower, and the bake calls this tens of millions of times. */
-function wrap(value: number, period: number): number {
-  if (value < 0) return value + period;
-  return value >= period ? value - period : value;
-}
-
-/** A tileable value-noise octave: `period` lattice cells across the layer, smoothstep between them. */
-class TileNoise {
-  private readonly period: number;
-  private readonly lattice: Float32Array;
-
-  constructor(period: number, seed: number) {
-    this.period = period;
-    this.lattice = new Float32Array(period * period);
-    for (let y = 0; y < period; y += 1) {
-      for (let x = 0; x < period; x += 1) this.lattice[y * period + x] = hash01(x, y, seed);
-    }
-  }
-
-  /** s, t across the layer, from 0 to 1; the noise wraps at 1. */
-  at(s: number, t: number): number {
-    const { period, lattice } = this;
-    const px = s * period;
-    const py = t * period;
-    const x0 = Math.floor(px);
-    const y0 = Math.floor(py);
-    let fx = px - x0;
-    let fy = py - y0;
-    fx = fx * fx * (3 - 2 * fx);
-    fy = fy * fy * (3 - 2 * fy);
-    const xa = wrap(x0, period);
-    const ya = wrap(y0, period);
-    const xb = wrap(xa + 1, period);
-    const yb = wrap(ya + 1, period);
-    const a = lattice[ya * period + xa]!;
-    const b = lattice[ya * period + xb]!;
-    const c = lattice[yb * period + xa]!;
-    const d = lattice[yb * period + xb]!;
-    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-  }
-}
-
-/** Octaves from `period` upward, each twice the frequency at half the amplitude; from 0 to 1. */
-class TileFbm {
-  private readonly octaves: TileNoise[] = [];
-  private readonly weights: number[] = [];
-  private readonly total: number;
-
-  constructor(period: number, octaves: number, seed: number) {
-    let amplitude = 1;
-    let total = 0;
-    for (let octave = 0; octave < octaves; octave += 1) {
-      this.octaves.push(new TileNoise(period * 2 ** octave, seed + octave * 101));
-      this.weights.push(amplitude);
-      total += amplitude;
-      amplitude *= 0.5;
-    }
-    this.total = total;
-  }
-
-  at(s: number, t: number): number {
-    let sum = 0;
-    for (let octave = 0; octave < this.octaves.length; octave += 1) {
-      sum += this.octaves[octave]!.at(s, t) * this.weights[octave]!;
-    }
-    return sum / this.total;
-  }
-}
-
-/** Jittered dots on a grid of `period` cells a side that wraps: `density` of the cells hold one dot of about
- *  `radius` texels. `at` is 1 inside a dot and 0 outside, with a soft edge one texel wide. */
-class DotField {
-  private readonly period: number;
-  private readonly cell: number;
-  /** Per grid cell: the centre's x and y in texels, and the radius, 0 where the cell holds no dot. */
-  private readonly dots: Float32Array;
-
-  constructor(period: number, density: number, radius: number, seed: number) {
-    this.period = period;
-    this.cell = DE_GROUND_DETAIL_SIZE / period;
-    this.dots = new Float32Array(period * period * 3);
-    for (let gy = 0; gy < period; gy += 1) {
-      for (let gx = 0; gx < period; gx += 1) {
-        if (hash01(gx, gy, seed) >= density) continue;
-        const offset = (gy * period + gx) * 3;
-        this.dots[offset] = (0.15 + 0.7 * hash01(gx, gy, seed + 1)) * this.cell;
-        this.dots[offset + 1] = (0.15 + 0.7 * hash01(gx, gy, seed + 2)) * this.cell;
-        this.dots[offset + 2] = radius * (0.6 + 0.8 * hash01(gx, gy, seed + 3));
-      }
-    }
-  }
-
-  at(u: number, v: number): number {
-    const { period, cell, dots } = this;
-    const cx = Math.floor(u / cell);
-    const cy = Math.floor(v / cell);
-    let best = 0;
-    for (let gy = cy - 1; gy <= cy + 1; gy += 1) {
-      const rowOffset = wrap(gy, period) * period;
-      for (let gx = cx - 1; gx <= cx + 1; gx += 1) {
-        const offset = (rowOffset + wrap(gx, period)) * 3;
-        const radius = dots[offset + 2]!;
-        if (radius === 0) continue;
-        const ox = u - (gx * cell + dots[offset]!);
-        const oy = v - (gy * cell + dots[offset + 1]!);
-        const inside = (radius - Math.sqrt(ox * ox + oy * oy)) / 0.9;
-        if (inside > best) best = inside >= 1 ? 1 : inside;
-      }
-    }
-    return best;
-  }
-}
-
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
-
-/** One texel's colour, painted in place: a layer paints a quarter of a million texels, and a fresh array per
- *  step made the bake several times slower than its arithmetic. */
-class Paint {
-  r = 0;
-  g = 0;
-  b = 0;
-
-  between(a: Rgb, b: Rgb, t: number): this {
-    this.r = a[0] + (b[0] - a[0]) * t;
-    this.g = a[1] + (b[1] - a[1]) * t;
-    this.b = a[2] + (b[2] - a[2]) * t;
-    return this;
-  }
-
-  toward(c: Rgb, t: number): this {
-    this.r += (c[0] - this.r) * t;
-    this.g += (c[1] - this.g) * t;
-    this.b += (c[2] - this.b) * t;
-    return this;
-  }
-
-  scale(factor: number): this {
-    this.r *= factor;
-    this.g *= factor;
-    this.b *= factor;
-    return this;
-  }
-}
-
-/** Paints one texel into `paint` and returns its height; u and v are texel coordinates, s and t the same as
- *  fractions of the layer. */
-type LayerPainter = (paint: Paint, u: number, v: number, s: number, t: number) => number;
-
-// Colours are sRGB, chosen around the terrain tints the voxel pipeline uses (terrainTints.ts, and the patch poles
-// in aoeVoxelTerrainColor.ts), so the Natural frame keeps the grade step 1 measured.
-function grassPainter(): LayerPainter {
-  const mottle = new TileFbm(6, 4, 7001);
-  const clumps = new TileFbm(16, 3, 7011);
-  const tufts = new DotField(48, 0.22, 1.7, 7021);
-  const dry = new DotField(40, 0.07, 1.3, 7031);
-  const shade = new DotField(36, 0.3, 2.2, 7041);
-  // Mottled enough to read as grass, not so much that the four-tile repeat reads as a camouflage print.
-  const DARK: Rgb = [78, 112, 62];
-  const LIGHT: Rgb = [112, 146, 80];
-  const TUFT: Rgb = [132, 156, 78];
-  const DRY: Rgb = [170, 164, 102];
+// The two open surfaces share the same blade shapes at different angles
+// and levels of dryness. Keep a cooler, denser sward on low ground.
+function meadowPainter(hill: boolean): LayerPainter {
+  const seed = hill ? 7201 : 7001;
+  const mottle = new TileFbm(6, 4, seed);
+  const clumps = new TileFbm(16, 3, seed + 10);
+  const dryness = new TileFbm(10, 3, seed + 20);
+  const { light, straw } = meadow(DE_GROUND_DETAIL_SIZE, seed + 30);
+  const DARK: Rgb = hill ? [94, 108, 62] : [67, 96, 56];
+  const LIGHT: Rgb = hill ? [136, 147, 92] : [115, 136, 72];
+  const DRY: Rgb = hill ? [158, 141, 94] : [144, 130, 79];
   return (paint, u, v, s, t) => {
+    const i = u + v * DE_GROUND_DETAIL_SIZE;
     const k = clumps.at(s, t);
-    const tuft = tufts.at(u, v);
-    paint.between(DARK, LIGHT, smoothstep(0.25, 0.75, mottle.at(s, t)))
-      .scale((0.89 + 0.2 * k) * (1 - 0.16 * shade.at(u, v)))
-      .toward(TUFT, tuft * 0.75)
-      .toward(DRY, dry.at(u, v) * 0.8)
-      .scale(0.95 + 0.1 * hash01(u, v, 7051));
-    return 0.35 + 0.35 * k + 0.3 * tuft;
+    const m = mottle.at(s, t);
+    const dry = smoothstep(0.51, 0.84, dryness.at(s, t) + 0.18 * (k - 0.5));
+    paint
+      .between(DARK, LIGHT, smoothstep(0.17, 0.83, m))
+      .toward(DRY, dry * (hill ? 0.53 : 0.34) + straw[i]! * 0.63)
+      .scale((0.83 + 0.34 * k) * (1 + light[i]!));
+    return 0.26 + 0.28 * k + 0.22 * m + 0.31 * light[i]!;
   };
 }
 
 function forestPainter(): LayerPainter {
   const mottle = new TileFbm(6, 4, 7101);
   const litter = new TileFbm(20, 3, 7111);
-  const needles = new DotField(56, 0.35, 1.3, 7121);
-  const DARK: Rgb = [38, 66, 38];
-  const LIGHT: Rgb = [58, 88, 48];
-  const LEAF: Rgb = [78, 70, 42];
-  const NEEDLE: Rgb = [104, 84, 52];
+  const needles = meadow(DE_GROUND_DETAIL_SIZE, 7121);
+  const DARK: Rgb = [58, 74, 36];
+  const LIGHT: Rgb = [87, 107, 59];
+  const LEAF: Rgb = [103, 82, 43];
+  const NEEDLE: Rgb = [141, 108, 61];
   return (paint, u, v, s, t) => {
     const m = mottle.at(s, t);
-    const needle = needles.at(u, v);
-    paint.between(DARK, LIGHT, smoothstep(0.2, 0.8, m))
+    const i = v * DE_GROUND_DETAIL_SIZE + u;
+    const needle = needles.straw[i]!;
+    paint
+      .between(DARK, LIGHT, smoothstep(0.2, 0.8, m))
       .toward(LEAF, smoothstep(0.5, 0.7, litter.at(s, t)) * 0.5)
-      .toward(NEEDLE, needle * 0.45)
-      .scale(0.93 + 0.14 * hash01(u, v, 7131));
-    return 0.3 + 0.4 * m + 0.3 * needle;
-  };
-}
-
-function hillPainter(): LayerPainter {
-  const mottle = new TileFbm(6, 4, 7201);
-  const dryness = new TileFbm(8, 3, 7211);
-  const soil = new DotField(40, 0.12, 1.5, 7221);
-  const tufts = new DotField(48, 0.18, 1.6, 7231);
-  // A hill is grass on high ground, drier and sun-caught (terrainTints.ts), not a field of straw.
-  const DARK: Rgb = [96, 122, 68];
-  const LIGHT: Rgb = [130, 148, 86];
-  const DRY: Rgb = [146, 140, 92];
-  const SOIL: Rgb = [120, 100, 70];
-  const TUFT: Rgb = [140, 154, 82];
-  return (paint, u, v, s, t) => {
-    const m = mottle.at(s, t);
-    const tuft = tufts.at(u, v);
-    paint.between(DARK, LIGHT, smoothstep(0.25, 0.75, m))
-      .toward(DRY, smoothstep(0.55, 0.75, dryness.at(s, t)) * 0.4)
-      .toward(SOIL, soil.at(u, v) * 0.7)
-      .toward(TUFT, tuft * 0.6)
-      .scale(0.95 + 0.1 * hash01(u, v, 7241));
-    return 0.3 + 0.4 * m + 0.3 * tuft;
+      .toward(NEEDLE, needle * 0.81)
+      .scale(1 + needles.light[i]! * 0.92);
+    return 0.29 + 0.4 * m + 0.27 * needle + needles.light[i]! * 0.32;
   };
 }
 
@@ -258,43 +91,99 @@ function waterPainter(): LayerPainter {
   };
 }
 
+/** Deposit overlapping pockets of gravel on the wraparound bed. Bake
+ * the lit pebble caps and contact shade once. The height channel lets
+ * larger stones protrude through the last few centimetres of wash. */
+function shingle(seed: number, radiusScale: number): Float32Array {
+  const size = DE_GROUND_DETAIL_SIZE;
+  const result = new Float32Array(size * size * 3);
+  const pockets = new TileFbm(7, 3, seed - 8);
+  for (let i = 0; i < 1780; i++) {
+    const x = hash01(i, 0, seed) * size;
+    const y = hash01(i, 1, seed) * size;
+    const gravel = pockets.at(x / size, y / size);
+    if (hash01(i, 2, seed) > smoothstep(0.29, 0.63, gravel)) continue;
+    const radius = radiusScale * (0.82 + 3.22 * hash01(i, 3, seed) ** 2 * (0.54 + 0.81 * gravel));
+    const theta = hash01(i, 4, seed) * Math.PI;
+    const ratio = 1 + 0.91 * hash01(i, 5, seed);
+    const c = Math.cos(theta),
+      s = Math.sin(theta);
+    const value = 77 + 116 * hash01(i, 6, seed);
+    const reach = radius + 1.6;
+    for (let v = Math.ceil(y - reach); v <= y + reach; v++) {
+      for (let u = Math.ceil(x - reach); u <= x + reach; u++) {
+        const dx = u - x,
+          dy = v - y;
+        const along = dx * c + dy * s;
+        const across = (-dx * s + dy * c) * ratio;
+        const dist = Math.sqrt(along * along + across * across);
+        const offset = (wrap(v, size) * size + wrap(u, size)) * 3;
+        if (dist < radius) {
+          const cap = Math.sqrt(1 - (dist / radius) ** 2);
+          const height = cap * (0.65 + 0.08 * radius);
+          if (height < result[offset]!) continue;
+          result[offset] = height;
+          result[offset + 1] = value * (0.73 + 0.32 * cap - (0.25 * (dx + dy)) / radius);
+        } else if (dist < reach) {
+          const shade = 0.43 * (1 - smoothstep(radius, reach, dist));
+          result[offset + 2] = Math.max(result[offset + 2]!, shade);
+        }
+      }
+    }
+  }
+  return result;
+}
+
 function sandPainter(): LayerPainter {
-  const mottle = new TileFbm(6, 3, 7401);
-  const pebbles = new DotField(44, 0.1, 1.2, 7411);
-  const WET: Rgb = [150, 132, 92];
-  const DRY: Rgb = [182, 164, 120];
-  const PEBBLE: Rgb = [128, 116, 96];
+  const mottle = new TileFbm(9, 4, 7401);
+  const gravel = shingle(7439, 1);
+  const WET: Rgb = [136, 109, 77];
+  const DRY: Rgb = [206, 181, 133];
   return (paint, u, v, s, t) => {
-    const pebble = pebbles.at(u, v);
-    paint.between(WET, DRY, smoothstep(0.3, 0.7, mottle.at(s, t)))
-      .toward(PEBBLE, pebble * 0.6)
-      .scale(0.94 + 0.12 * hash01(u, v, 7421));
-    return 0.2 + 0.3 * pebble;
+    const i = (v * DE_GROUND_DETAIL_SIZE + u) * 3;
+    const cap = gravel[i]!;
+    const value = gravel[i + 1]!;
+    const hue = smoothstep(0.27, 0.75, mottle.at(s, t));
+    const grain = hash01(u, v, 7421);
+    const amount = smoothstep(0, 0.42, cap);
+    paint
+      .between(WET, DRY, hue)
+      .scale(1 - gravel[i + 2]!)
+      .toward([value * (1.01 + 0.1 * hue), value, value * (0.97 - 0.18 * hue)], amount)
+      .scale(0.88 + 0.24 * grain);
+    return Math.min(1, 0.11 + 0.09 * hue + 0.11 * grain + cap * 0.83);
   };
 }
 
 function dirtPainter(): LayerPainter {
   const mottle = new TileFbm(6, 4, 7501);
-  const pebbles = new DotField(40, 0.28, 1.6, 7511);
-  const DARK: Rgb = [98, 76, 52];
-  const LIGHT: Rgb = [132, 104, 70];
-  const PEBBLE: Rgb = [150, 136, 116];
+  const hollows = new TileFbm(33, 3, 7511);
+  const gravel = shingle(7539, 0.62);
+  const DARK: Rgb = [90, 69, 50];
+  const LIGHT: Rgb = [145, 117, 85];
   return (paint, u, v, s, t) => {
-    const pebble = pebbles.at(u, v);
-    paint.between(DARK, LIGHT, smoothstep(0.25, 0.75, mottle.at(s, t)))
-      .toward(PEBBLE, pebble * 0.7)
-      .scale(0.93 + 0.14 * hash01(u, v, 7521));
-    return 0.25 + 0.5 * pebble;
+    const i = (v * DE_GROUND_DETAIL_SIZE + u) * 3;
+    const cap = gravel[i]!;
+    const tone = gravel[i + 1]!;
+    const grain = hash01(u, v, 7521);
+    const level = hollows.at(s, t);
+    const dryness = smoothstep(0.23, 0.78, mottle.at(s, t) + (level - 0.5) * 0.44);
+    paint
+      .between(DARK, LIGHT, dryness)
+      .scale((0.72 + 0.32 * level + 0.24 * grain) * (1 - gravel[i + 2]! * 0.67))
+      .toward([tone * 1.06, tone * 0.95, tone * 0.84], smoothstep(0, 0.5, cap) * 0.76);
+    return Math.min(1, 0.045 + 0.28 * level + 0.08 * grain + 0.13 * dryness + cap * 0.69);
   };
 }
 
 const PAINTERS: Record<DeGroundLayer, () => LayerPainter> = {
-  grass: grassPainter,
+  grass: () => meadowPainter(false),
   forest: forestPainter,
-  hill: hillPainter,
+  hill: () => meadowPainter(true),
   water: waterPainter,
   sand: sandPainter,
   dirt: dirtPainter,
+  bank: () => bankPainter(DE_GROUND_DETAIL_SIZE),
 };
 
 function byte(value: number): number {

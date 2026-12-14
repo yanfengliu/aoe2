@@ -187,7 +187,10 @@ describe('every AI purchase goes through the purchase point (work 141 M2a-2a)', 
       'src/game/simulation/handlers/queue/queueResearchValidator.ts',
       'src/game/simulation/handlers/queue/queueTrainHandler.ts',
       'src/game/simulation/handlers/queue/queueTrainValidator.ts',
-      // The human's own purchases.
+      // The human's own purchases and the schema 3 validator for saved orders.
+      'src/game/simulation/bridge/humanCommandCodec.ts',
+      // Accepted placement evicts stale orders for the builders here.
+      'src/game/simulation/bridge/humanCommandBoundary.ts',
       'src/game/simulation/bridge/humanInputOps.ts',
       'src/game/simulation/bridge/placementOps.ts',
       'src/game/simulation/bridge/tributeOps.ts',

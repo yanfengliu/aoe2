@@ -39,6 +39,7 @@ type RegisterAllSystemsArg = Parameters<typeof registerAllSystems>[0];
 export interface RegisterBridgeSystemsDeps {
   world: GameWorld;
   systemMode?: RegisterAllSystemsArg['systemMode'];
+  legacyReplay: boolean;
   state: BridgeState;
   visibility: VisibilityMap;
   matchState: MatchState;
@@ -278,6 +279,7 @@ export function registerBridgeSystems(
     ...matchEndOps,
     world,
     systemMode,
+    legacyReplay: deps.legacyReplay,
     humanPlayerId: HUMAN_PLAYER_ID,
     gameLength,
     disableAiAttacks,
@@ -361,7 +363,6 @@ export function registerBridgeSystems(
     humanPlayerId: HUMAN_PLAYER_ID,
     mapWidth: world.grid.width,
     mapHeight: world.grid.height,
-    state,
     accessor,
     placementMode,
     isMatchRunning,
@@ -387,7 +388,6 @@ export function registerBridgeSystems(
     confirmBuildingPlacement,
   } = createPlacementOps({
     world,
-    state,
     accessor,
     placementMode,
     isMatchRunning,
@@ -402,6 +402,7 @@ export function registerBridgeSystems(
 
   const { saveGame } = createSaveGameOps({
     world,
+    legacyReplay: deps.legacyReplay,
     getSeed,
     matchState,
     state,

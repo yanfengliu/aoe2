@@ -1,3 +1,5 @@
+import { formatTickLimit } from '../../game/simulation/matchTime';
+import { TPS } from '../../game/simulation/prototypeScenario';
 import type { MatchState, WinCondition } from '../../game/simulation/types';
 
 // The words a finished match is announced with. Both end-of-match surfaces —
@@ -46,17 +48,20 @@ export function formatWinConditionLabel(
   return `${CONDITION_WORD[winCondition]} ${OUTCOME_WORD[outcome]}`;
 }
 
-/** One plain sentence about the player's own result, in the second person. */
-export function formatOutcomeSentence(outcome: FinishedOutcome): string {
-  switch (outcome) {
-    case 'victory':
-      return 'You won this match.';
-    case 'defeat':
-      return 'You lost this match.';
-    case 'draw':
-    default:
-      return 'Nobody won this match.';
-  }
+/** A separate reason beside the headline, only for a finished result. */
+export function resultCondition(match: MatchState): string {
+  return isFinished(match.outcome) && match.winCondition ? CONDITION_WORD[match.winCondition] : '';
+}
+
+// The original message remains in the simulation, saves and replay checks.
+// Shorten only the known timer wording. Older and custom summaries are opaque.
+export function resultSummary(match: MatchState): string {
+  const text = match.summary.trim();
+  if (match.winCondition !== 'score') return text;
+  const timer = /^The game timer expired at tick (\d+); highest score wins \(top score -?\d+\)\.$/.exec(text);
+  if (!timer) return text;
+  const ticks = Number(timer[1]);
+  return Number.isSafeInteger(ticks) ? `Time expired after ${formatTickLimit(ticks, TPS)}.` : text;
 }
 
 /** "Player 2", or "Player 1 (you)" for the slot the player is sitting in. */
@@ -111,7 +116,7 @@ export function resolveMatchWinner(
     return null;
   }
   if (outcome === 'draw') {
-    return { owners: [], line: 'No winner — the match was a draw.' };
+    return { owners: [], line: 'No winner' };
   }
   if (outcome === 'victory') {
     return { owners: [humanPlayerId], line: `Winner: you (Player ${humanPlayerId})` };

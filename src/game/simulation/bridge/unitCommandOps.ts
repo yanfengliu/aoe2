@@ -5,6 +5,7 @@
 // ById}/clearSelection trio. Each closes over the bridge state holder so
 // reads/writes go through the same shared selection refs.
 
+import { admitHumanCommand } from './humanCommandBoundary';
 import { isMonasticUnit } from '../monasticUnits';
 import { setResourceOccupation } from '../resourceWorkerCounts';
 import type { EntityRef, Position } from 'civ-engine';
@@ -65,7 +66,6 @@ export interface UnitCommandOpsDeps {
   findOwnedConstructionSiteAtCell: (x: number, y: number, owner: number) => number | null;
   findMonkContextTargetAtCell: (x: number, y: number, owner: number) => number | null;
   issueMonkContextCommandAtEntity: (monkId: number, targetEntityId: number) => boolean;
-  clearMonkTask: (monkId: number) => void;
   // Phase 1B (DESIGN v17 §6.4): used by routeMonkContextAtEntityCommandDirect
   // (the direct-mutation routing helper backing the `monk.contextAtEntity`
   // handler).
@@ -95,14 +95,8 @@ export interface UnitCommandOpsDeps {
 }
 
 export interface UnitCommandOps extends SheepCommandOps, UnitSelectionOps {
-  // Phase 1B (DESIGN v17 §6.3): public commandified facade — used by
-  // HUD-time entry points (humanInputOps.issueMoveCommand, internal
-  // fallthrough from issueUnitContextCommand/AtEntity, and the
-  // monkTaskOps human-context fallback). Calls
-  // `world.submitWithResult('unit.move', ...)`. Validator runs
-  // synchronously; handler runs at start of NEXT step.
-  // Returns the validator's accept/reject decision (NOT whether the move
-  // happened — that's deferred to next step's processCommands).
+  // HUD input and monk fallback report immediate move admission. The next
+  // live tick handles the recorded order through setUnitMoveCommandDirect.
   issueUnitMoveCommand(unitId: number, target: Position): boolean;
   // Direct helper for deterministic resolution; AI decisions queue intentions.
   setUnitMoveCommandDirect(unitId: number, target: Position): boolean;
@@ -175,7 +169,6 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
     findOwnedConstructionSiteAtCell,
     findMonkContextTargetAtCell,
     issueMonkContextCommandAtEntity,
-    clearMonkTask,
     setMonkTask,
     garrisonUnit,
     findOwnedTransportAtCell,
@@ -283,19 +276,16 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
     mapHeight,
     setWalkCommandDirect,
     submitPatrol: (unitId, target) => (
-      world.submitWithResult('unit.patrol', { unitId, target }).accepted
+      admitHumanCommand(world, 'unit.patrol', { unitId, target }).accepted
     ),
   });
 
   function issueUnitAttackMoveCommand(unitId: number, target: Position): boolean {
-    return world.submitWithResult('unit.attackMove', { unitId, target }).accepted;
+    return admitHumanCommand(world, 'unit.attackMove', { unitId, target }).accepted;
   }
 
-  // Bridge facade. HUD / hotkey handlers call this; it routes through
-  // civ-engine's command channel so the recorder captures the intent.
-  // Handler delegates to setUnitMoveCommandDirect at start of next step.
   function issueUnitMoveCommand(unitId: number, target: Position): boolean {
-    const result = world.submitWithResult('unit.move', { unitId, target });
+    const result = admitHumanCommand(world, 'unit.move', { unitId, target });
     return result.accepted;
   }
 
@@ -338,16 +328,12 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
     return true;
   }
 
-  // Bridge facade. HUD / hotkey handlers + internal context-routing call
-  // this; it routes through civ-engine's command channel so the recorder
-  // captures the intent. Handler delegates to setUnitAttackCommandDirect
-  // at start of next step.
   function issueUnitAttackCommand(
     unitId: number,
     targetEntityId: number,
     targetEntityKind: 'unit' | 'building' | 'resource',
   ): boolean {
-    const result = world.submitWithResult('unit.attack', { unitId, targetEntityId, targetEntityKind });
+    const result = admitHumanCommand(world, 'unit.attack', { unitId, targetEntityId, targetEntityKind });
     return result.accepted;
   }
 
@@ -404,10 +390,10 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
   });
 
   // Bridge facade. HUD context-click. Monk path delegates to
-  // `issueMonkContextCommandAtEntity` which submits `monk.contextAtEntity`;
-  // the move-fallback (no monk-context target at the cell) clears any
-  // existing task and submits `unit.move` via the commandified facade.
-  // Non-monk path submits `unit.context` for handler-side routing.
+  // `issueMonkContextCommandAtEntity` for admission. A move through
+  // the empty-cell fallback shares normal move admission, clearing
+  // an old monk task only after the new destination passes validation.
+  // Other units use `unit.context` for handler-side routing.
   function issueUnitContextCommand(unitId: number, target: Position, garrison = false): boolean {
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
     if (!unit || unit.owner !== humanPlayerId) return false;
@@ -417,11 +403,10 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
       if (monkTargetEntityId !== null) {
         return issueMonkContextCommandAtEntity(unitId, monkTargetEntityId);
       }
-      clearMonkTask(unitId);
       return issueUnitMoveCommand(unitId, target);
     }
 
-    const result = world.submitWithResult('unit.context', { unitId, target, garrison });
+    const result = admitHumanCommand(world, 'unit.context', { unitId, target, garrison });
     return result.accepted;
   }
 
@@ -453,9 +438,7 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
   });
   const { routeMonkContextAtEntityCommandDirect } = monkContextOps;
 
-  // Bridge facade. Monk path submits `monk.contextAtEntity` (handler
-  // re-routes via `routeMonkContextAtEntityCommandDirect`). Non-monk path
-  // submits `unit.contextAtEntity`.
+  // Preserve the distinct monk and ordinary context routes on replay.
   function issueUnitContextCommandAtEntity(unitId: number, targetEntityId: number, garrison = false, forceAttack = false, queue = false): boolean {
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
     const targetPosition = world.getComponent<Position>(targetEntityId, 'position');
@@ -467,7 +450,7 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
 
     // Always explicit on the live path (§9.3); only a pre-rule RECORDING omits
     // `garrison`, which the handler reads as legacy.
-    const result = world.submitWithResult('unit.contextAtEntity', { unitId, targetEntityId, garrison, forceAttack, queue });
+    const result = admitHumanCommand(world, 'unit.contextAtEntity', { unitId, targetEntityId, garrison, forceAttack, queue });
     return result.accepted;
   }
 

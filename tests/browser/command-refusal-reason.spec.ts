@@ -8,13 +8,13 @@ import * as game from './helpers/gameTestHelpers';
 //
 // Why the DOM half has to exist separately: the age-up button is DISABLED,
 // and a disabled button can never be clicked, so the rejection toast that
-// carries the reason never fires for it. Hover is its only channel — a
+// carries the reason never fires for it. Hover must work even then, a
 // browser fact no unit test can assert. The measured defect was a disabled
 // "Research Feudal Age" whose tooltip read "Research Feudal Age. Cost: 500
 // food; takes 130s." and nothing else, while the player held 1,295 food.
 //
-// BOUND. Two scenarios at boot, at the suite's 800x600 viewport: the real
-// default map for the age-up refusal, and the exhausted-resources fixture
+// BOUND. The default map for age-up and villager training refusals,
+// plus the exhausted-resources fixture
 // for a price refusal on a build card. It asserts the reason REACHES the
 // control and the visible tooltip; it does not re-assert the wording rules
 // (that is the bridge test) and it does not cover keyboard focus, because
@@ -35,6 +35,7 @@ test.describe('an unavailable command says what is missing', () => {
     expect(reason).toContain('Dark Age buildings');
     expect(reason).toContain('Barracks');
     expect(reason).not.toContain('food');
+    await expect(feudal).toHaveAccessibleName(`Research Feudal Age. ${reason}`);
 
     // The tooltip keeps the price AND gains the reason: the player needs
     // both to decide what to do next.
@@ -51,6 +52,18 @@ test.describe('an unavailable command says what is missing', () => {
     await expect(tooltip).toHaveAttribute('data-hud-tooltip-active', 'true');
     await expect(tooltip).toContainText('Dark Age buildings');
     await expect(tooltip).toContainText('You have 0.');
+  });
+
+  test('a training order announces the resource shortage when the last food is spent', async ({ page }) => {
+    await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+    await page.keyboard.press('h');
+    const train = page.locator('[data-command="train-villager"]');
+    await expect(train).toHaveAccessibleName('Train Villager');
+    for (let i = 0; i < 4; i++) await train.click();
+    await page.evaluate(() => window.__AOE2_TEST__!.advanceTicks(1));
+    await expect(train).toHaveAttribute('data-command-reason', /food/i);
+    const reason = await train.getAttribute('data-command-reason');
+    await expect(train).toHaveAccessibleName(`Train Villager. ${reason}`);
   });
 
   test('a build card the player cannot pay for says which resource is short', async ({ page }) => {

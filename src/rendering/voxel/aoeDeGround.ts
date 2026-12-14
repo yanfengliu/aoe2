@@ -1,18 +1,16 @@
-// The Natural style's ground (spec §14.5; the de-look plan's step 2): one mesh, owned by AoE and drawn in the
-// scene it lends the voxel runtime, in place of the voxel terrain chunks. The adapter leaves the chunks out of
-// the snapshot while this is shown (a mesh laid over them z-fights, the plan's experiment E3). Picking never
-// touches it: ground picks are analytic.
-//
-// The mesh is the map's top face at y = 0, where the voxel terrain's top face is, plus the four side faces the
-// voxel slab shows at the map's edge (y from -1 to 0). Everything on it comes from the shader
-// (aoeDeGroundShader.ts): the per-cell data changes with the fog every frame, the geometry only when the map
-// size does. Nothing here animates, so a paused frame is the same frame.
+// One textured mesh shares the scene and depth buffer with the models.
+// Analytic ground picking uses the top face at y=0. The four edges run
+// down to y=-1. The shader reads the changing fog, while the geometry
+// changes only when the map size changes.
 //
 // It draws in one of two tiers (aoeDeGroundTier.ts): the full blend, or one surface sample per pixel where the
 // renderer is a CPU rasteriser. The tier is a define in the one material, so each tier is its own program.
 
 import {
   BufferGeometry,
+  type Camera,
+  type Texture,
+  type WebGLRenderer,
   ClampToEdgeWrapping,
   DataArrayTexture,
   DataTexture,
@@ -21,7 +19,6 @@ import {
   LinearMipmapLinearFilter,
   Mesh,
   MeshLambertMaterial,
-  NearestFilter,
   RepeatWrapping,
   RGBAFormat,
   SRGBColorSpace,
@@ -29,7 +26,7 @@ import {
   Vector2,
 } from 'three';
 
-import type { DeGroundData } from './aoeDeGroundData';
+import { DE_GROUND_KIND_CODE, type DeGroundData } from './aoeDeGroundData';
 import {
   DE_GROUND_DETAIL_SIZE,
   DE_GROUND_LAYERS,
@@ -37,8 +34,14 @@ import {
   deGroundDetailBytes,
   deGroundMacroBytes,
 } from './aoeDeGroundDetail';
+import { writeRimMasks } from './aoeDeGroundRim';
 import { DE_GROUND_PROGRAM_KEY, spliceDeGroundShader, type DeGroundUniforms } from './aoeDeGroundShader';
+import type { AoeVoxelCameraView } from './aoeCameraSync';
+import { Meadow } from './Meadow';
 import type { DeGroundTier } from './aoeDeGroundTier';
+import type { TreeFields } from '../foundry/treeShade';
+import { seaChart, type SeaChart, WaveClock } from './seaState';
+import { RIPPLE_SIZE, windRipples } from './windRipples';
 
 /** The map's top face and its four edge faces, in world units: a cell (x, z) spans [x, x+1] x [z, z+1]. */
 export function createDeGroundGeometry(width: number, height: number): BufferGeometry {
@@ -97,18 +100,10 @@ function macroTexture(): DataTexture {
   return texture;
 }
 
-function cellTexture(data: DeGroundData): DataTexture {
-  const texture = new DataTexture(data.cells.slice(), data.width, data.height, RGBAFormat, UnsignedByteType);
-  texture.magFilter = NearestFilter;
-  texture.minFilter = NearestFilter;
-  texture.wrapS = ClampToEdgeWrapping;
-  texture.wrapT = ClampToEdgeWrapping;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function fieldsTexture(data: DeGroundData): DataTexture {
-  const texture = new DataTexture(data.fields.slice(), data.width, data.height, RGBAFormat, UnsignedByteType);
+function mapTexture(bytes: Uint8Array, width: number, height: number): DataTexture {
+  const texture = new DataTexture(bytes, width, height, RGBAFormat, UnsignedByteType);
+  // texelFetch still reads the exact kind, including the unknown sentinel.
+  // The cheaper shader also interpolates the two land coverage channels.
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
   texture.wrapS = ClampToEdgeWrapping;
@@ -117,9 +112,41 @@ function fieldsTexture(data: DeGroundData): DataTexture {
   return texture;
 }
 
+function rippleTexture(): DataTexture {
+  const texture = new DataTexture(windRipples(), RIPPLE_SIZE, RIPPLE_SIZE, RGBAFormat);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.generateMipmaps = true;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function coastTexture(data: DeGroundData): DataTexture {
+  const texture = new DataTexture(seaChart(data).data, data.width, data.height, RGBAFormat);
+  texture.magFilter = texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// Open water and unrevealed ground have the same fetch. A change of
+// soil, vegetation or visibility alone leaves the chart intact.
+function coastChanged(previous: Uint8Array, next: Uint8Array): boolean {
+  const land = (kind: number) => kind !== 0 && kind !== DE_GROUND_KIND_CODE.water;
+  for (let i = 0; i < next.length; i += 4) {
+    if (land(previous[i]!) !== land(next[i]!)) return true;
+  }
+  return false;
+}
+
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
-  for (let index = 0; index < a.length; index += 1) if (a[index] !== b[index]) return false;
+  // Compare one RGBA texel per read. DataView also accepts unaligned slices.
+  const left = new DataView(a.buffer, a.byteOffset, a.byteLength);
+  const right = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let i = 0;
+  for (; i + 4 <= a.length; i += 4) if (left.getUint32(i) !== right.getUint32(i)) return false;
+  for (; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 }
 
@@ -131,22 +158,39 @@ export class AoeDeGround {
   private detail: DataArrayTexture | null = null;
   private macro: DataTexture | null = null;
   private cells: DataTexture | null = null;
+  private rimCells: DataTexture | null = null;
   private fields: DataTexture | null = null;
+  private ripples: DataTexture | null = null;
+  private coast: DataTexture | null = null;
+
+  /** CPU hull sampling reads the very same bytes as the shader. */
+  get coastField(): SeaChart | undefined {
+    return this.coast?.image as SeaChart | undefined;
+  }
+  private meadow?: Meadow;
+  private readonly waves = new WaveClock();
   private width = 0;
   private height = 0;
-  /** Whether the style draws this ground; it shows once there is also ground to draw. */
-  private shown = false;
   private drawnTier: DeGroundTier = 'blend';
   private deferredDisposals: Set<{ dispose(): void }> | null = null;
 
-  constructor() {
+  constructor(
+    reflections?: { draw(renderer: WebGLRenderer, camera: Camera, pixel: Vector2): Texture | null },
+    private readonly treeFields?: TreeFields,
+  ) {
     const material = new MeshLambertMaterial({ color: 0xffffff });
     this.uniforms = {
       deCells: { value: null },
-      deFields: { value: null },
+      deFields: treeFields?.mask ?? { value: null },
       deDetail: { value: null },
       deMacro: { value: null },
       deMapSize: { value: this.mapSize },
+      deRipples: { value: null },
+      deCoast: { value: null },
+      deWavePhase: { value: this.waves.phase },
+      deDrift: { value: this.waves.drift },
+      deReflected: { value: null },
+      deScreenPixel: { value: new Vector2() },
     };
     material.onBeforeCompile = (shader) => spliceDeGroundShader(shader, this.uniforms);
     material.customProgramCacheKey = () => `${DE_GROUND_PROGRAM_KEY}:${this.drawnTier}`;
@@ -154,25 +198,17 @@ export class AoeDeGround {
     material.userData.deGroundUniforms = this.uniforms;
     this.mesh = new Mesh(createDeGroundGeometry(1, 1), material);
     this.mesh.name = 'aoe2-de-ground';
+    if (reflections) this.mesh.onBeforeRender = (renderer, _scene, camera) => {
+      const pixel = this.uniforms.deScreenPixel.value;
+      pixel.set(0, 0);
+      this.uniforms.deReflected.value = this.tier === 'blend' ? reflections.draw(renderer, camera, pixel) : null;
+    };
     this.mesh.visible = false;
   }
 
   /** Whether the ground is in the picture. */
   get visible(): boolean {
     return this.mesh.visible;
-  }
-
-  /** Shows or hides the ground. The first show bakes the surface textures (85-91 ms on the development machine,
-   *  2026-09-24). */
-  setVisible(visible: boolean): void {
-    if (visible && !this.detail) {
-      this.detail = detailTexture();
-      this.macro = macroTexture();
-      this.uniforms.deDetail.value = this.detail;
-      this.uniforms.deMacro.value = this.macro;
-    }
-    this.shown = visible;
-    this.mesh.visible = visible && this.width > 0 && this.height > 0;
   }
 
   /** Which shader draws the ground. */
@@ -184,9 +220,31 @@ export class AoeDeGround {
   setTier(tier: DeGroundTier): void {
     if (tier === this.drawnTier) return;
     this.drawnTier = tier;
+    this.bindCells();
+    if (this.treeFields) this.treeFields.singleSample.value = tier === 'single-sample';
     const material = this.mesh.material;
     material.defines = tier === 'single-sample' ? { DE_GROUND_SINGLE_SAMPLE: '' } : {};
     material.needsUpdate = true;
+  }
+
+  /** A derived texture for the one-sample shader only. Rebuild from the
+   * restored cells on rollback, without extending the resource transaction. */
+  private bindCells(): void {
+    if (!this.cells || this.drawnTier === 'blend') {
+      this.rimCells?.dispose();
+      this.rimCells = null;
+      this.uniforms.deCells.value = this.cells;
+      return;
+    }
+    const { width, height } = this;
+    const image = this.rimCells?.image;
+    if (!this.rimCells || image?.width !== width || image.height !== height) {
+      this.rimCells?.dispose();
+      this.rimCells = mapTexture(new Uint8Array(4 * width * height), width, height);
+    }
+    writeRimMasks(this.rimCells.image.data as Uint8Array, this.cells.image.data as Uint8Array, width, height);
+    this.rimCells.needsUpdate = true;
+    this.uniforms.deCells.value = this.rimCells;
   }
 
   /** Keep the outgoing ground alive until a bridge's whole presentation commits. */
@@ -195,6 +253,8 @@ export class AoeDeGround {
     const previous = { cells: this.cells, fields: this.fields, geometry: this.mesh.geometry,
       width: this.width, height: this.height, mapX: this.mapSize.x, mapY: this.mapSize.y,
       visible: this.mesh.visible,
+      coast: this.coast, time: this.waves.timeMs,
+      chart: this.coast?.image,
       cellBytes: this.cells ? new Uint8Array(this.cells.image.data as Uint8Array) : null,
       fieldBytes: this.fields ? new Uint8Array(this.fields.image.data as Uint8Array) : null };
     const deferred = new Set<{ dispose(): void }>();
@@ -211,6 +271,14 @@ export class AoeDeGround {
         if (!active) return;
         active = false;
         this.deferredDisposals = null;
+        if (this.coast !== previous.coast) this.coast?.dispose();
+        this.waves.set(previous.time);
+        this.coast = previous.coast;
+        this.uniforms.deCoast.value = this.coast;
+        if (this.coast && previous.chart && this.coast.image !== previous.chart) {
+          this.coast.image = previous.chart;
+          this.coast.needsUpdate = true;
+        }
         if (this.cells !== previous.cells) this.cells?.dispose();
         if (this.fields !== previous.fields) this.fields?.dispose();
         if (this.mesh.geometry !== previous.geometry) this.mesh.geometry.dispose();
@@ -221,12 +289,12 @@ export class AoeDeGround {
         this.height = previous.height;
         this.mapSize.set(previous.mapX, previous.mapY);
         this.mesh.visible = previous.visible;
-        this.uniforms.deCells.value = this.cells;
         this.uniforms.deFields.value = this.fields;
         if (this.cells && previous.cellBytes) {
           (this.cells.image.data as Uint8Array).set(previous.cellBytes);
           this.cells.needsUpdate = true;
         }
+        this.bindCells();
         if (this.fields && previous.fieldBytes) {
           (this.fields.image.data as Uint8Array).set(previous.fieldBytes);
           this.fields.needsUpdate = true;
@@ -242,24 +310,44 @@ export class AoeDeGround {
   }
 
   /** Takes this frame's cells and fields. Uploads only what changed. */
-  update(data: DeGroundData): void {
-    if (data.width !== this.width || data.height !== this.height || !this.cells || !this.fields) {
+  update(data: DeGroundData, displayTimeMs = 0): void {
+    this.waves.set(displayTimeMs);
+    // Bake each map-independent surface once, on first use.
+    if (!this.detail && data.width > 0 && data.height > 0) {
+      this.detail = detailTexture();
+      this.macro = macroTexture();
+      this.ripples = rippleTexture();
+      this.uniforms.deRipples.value = this.ripples;
+      this.uniforms.deDetail.value = this.detail;
+      this.uniforms.deMacro.value = this.macro;
+    }
+    if (data.width !== this.width || data.height !== this.height || !this.cells || !this.fields || !this.coast) {
+      this.releasePrevious(this.coast);
+      this.coast = coastTexture(data);
+      this.uniforms.deCoast.value = this.coast;
       this.releasePrevious(this.cells);
       this.releasePrevious(this.fields);
-      this.cells = cellTexture(data);
-      this.fields = fieldsTexture(data);
-      this.uniforms.deCells.value = this.cells;
+      this.cells = mapTexture(data.cells.slice(), data.width, data.height);
+      this.fields = mapTexture(data.fields.slice(), data.width, data.height);
       this.uniforms.deFields.value = this.fields;
       this.mapSize.set(data.width, data.height);
       this.releasePrevious(this.mesh.geometry);
       this.mesh.geometry = createDeGroundGeometry(data.width, data.height);
       this.width = data.width;
       this.height = data.height;
+      this.bindCells();
     } else {
       const cells = this.cells.image.data as Uint8Array;
       if (!sameBytes(cells, data.cells)) {
+        if (coastChanged(cells, data.cells)) {
+          // Replace the chart atomically. The ship batch caches its
+          // identity and rollback can restore it without copying it.
+          this.coast.image = seaChart(data);
+          this.coast.needsUpdate = true;
+        }
         cells.set(data.cells);
         this.cells.needsUpdate = true;
+        this.bindCells();
       }
       const fields = this.fields.image.data as Uint8Array;
       if (!sameBytes(fields, data.fields)) {
@@ -267,20 +355,40 @@ export class AoeDeGround {
         this.fields.needsUpdate = true;
       }
     }
-    this.mesh.visible = this.shown && data.width > 0 && data.height > 0;
+    this.mesh.visible = data.width > 0 && data.height > 0;
+  }
+
+  frame(view: AoeVoxelCameraView): void {
+    if (!this.mesh.visible || !this.mesh.receiveShadow || this.tier !== 'blend'
+      || !this.cells || !this.fields || !(view.zoom > 0.92)) {
+      this.meadow?.hide();
+      return;
+    }
+    this.meadow ??= new Meadow(this.mesh);
+    this.meadow.update(view, this.cells, this.fields, this.waves.timeMs);
   }
 
   dispose(): void {
+    this.meadow?.dispose();
     this.mesh.removeFromParent();
+    this.uniforms.deReflected.value = null;
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
     this.detail?.dispose();
     this.macro?.dispose();
+    this.ripples?.dispose();
+    this.ripples = null;
+    this.uniforms.deRipples.value = null;
+    this.coast?.dispose();
+    this.coast = null;
+    this.uniforms.deCoast.value = null;
     this.cells?.dispose();
     this.fields?.dispose();
     this.detail = null;
     this.macro = null;
     this.cells = null;
+    this.bindCells();
     this.fields = null;
+    this.uniforms.deFields.value = null;
   }
 }

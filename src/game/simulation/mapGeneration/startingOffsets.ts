@@ -1,6 +1,7 @@
 import type { Position } from 'civ-engine';
 
-import { type MapSize, standardMapSize } from './constants';
+import { getBuildingFootprint } from '../../content/buildingFootprints';
+import { MAP_WIDTH, type MapSize, standardMapSize } from './constants';
 import {
   orientationFor,
   projectOffset,
@@ -13,6 +14,19 @@ import type { WanderBoundsComponent } from '../types';
 // offsets for every player base. Coordinates are expressed relative to
 // the player's Town Center anchor and get mirrored to fit the
 // orientation of each player's home base.
+
+/** Mirror an opening about the whole Town Center. Mirroring just
+ *  its top-left anchor at a north-east start puts the berries inside the
+ *  building. The original 1v1 keeps its established offsets. */
+export function openingCorner(townCenter: Position, size: MapSize): Position {
+  if (size.width === MAP_WIDTH) return townCenter;
+  const facing = orientationFor(townCenter, size);
+  const footprint = getBuildingFootprint('town-center');
+  return {
+    x: townCenter.x + (facing.x < 0 ? footprint.width - 1 : 0),
+    y: townCenter.y + (facing.y < 0 ? footprint.height - 1 : 0),
+  };
+}
 
 export const STARTING_VILLAGERS: Offset[] = [
   { x: -2, y: 0 },

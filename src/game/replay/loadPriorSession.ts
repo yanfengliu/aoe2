@@ -1,5 +1,7 @@
 import type { SessionBundle } from 'civ-engine';
 
+import { canOpenRecordedSession } from './loadCurrentSession';
+
 import type { ReplayBundle, ReplayController } from './ReplayController';
 
 export type LoadPriorSessionStatus = 'no-payloads' | 'ok' | 'error' | 'cancelled';
@@ -28,9 +30,8 @@ export interface LoadPriorSessionSignal {
  * Slice 3 (replay-load-and-e2e v0.1.10): the helper the MarkerListPanel
  * Replay button delegates to via createApp's `onReplayPriorSession`
  * callback. Mirrors `loadCurrentSessionAsReplay`'s contract for the
- * prior-session source: reconstruct the bundle from IDB, reject the
- * "no recorded commands" case (matches civ-engine `SessionReplayer.openAt`'s
- * `no_replay_payloads` rejection), and call `enterReplay` on success.
+ * prior-session source. Reconstruct the bundle from IDB, check that
+ * it has replayable input, and call `enterReplay` on success.
  *
  * Errors from `recording.loadPriorSessionBundle` (SessionNotFoundError,
  * SchemaMismatchError, generic) propagate up to the panel's catch so it
@@ -47,7 +48,7 @@ export async function loadPriorSessionAsReplay(
   if (signal?.isCancelled()) {
     return { status: 'cancelled' };
   }
-  if (bundle.commands.length === 0) {
+  if (!canOpenRecordedSession(bundle)) {
     return { status: 'no-payloads' };
   }
   try {
@@ -61,4 +62,26 @@ export async function loadPriorSessionAsReplay(
     return { status: 'error', error: err instanceof Error ? err : new Error(String(err)) };
   }
   return { status: 'ok' };
+}
+
+/** Marker clicks can overlap each other, a dialog or a game load while
+ * IndexedDB is reading. Superseded requests own neither the view nor toasts. */
+export function createMarkerReplayRequests() {
+  let generation = 0;
+  return {
+    cancel() { generation += 1; },
+    async open(deps: LoadPriorSessionDeps, sessionId: string) {
+      const request = ++generation;
+      const isCancelled = () => request !== generation;
+      try {
+        const result = await loadPriorSessionAsReplay(deps, sessionId, { isCancelled });
+        if (result.status === 'no-payloads') {
+          throw new Error('session has no recorded commands; nothing to replay forward');
+        }
+        if (result.status === 'error') throw result.error ?? new Error('unknown replay error');
+      } catch (error) {
+        if (!isCancelled()) throw error;
+      }
+    },
+  };
 }

@@ -1,0 +1,199 @@
+import {
+  Color,
+  type DataTexture,
+  DoubleSide,
+  InstancedMesh,
+  Matrix4,
+  MeshLambertMaterial,
+  type Object3D,
+  Vector3,
+} from 'three';
+import { artwork } from '../foundry/artwork';
+import { decodeArtwork } from '../foundry/decodeArtwork';
+import type { AoeVoxelCameraView } from './aoeCameraSync';
+import { DE_GROUND_KIND_CODE as kind } from './aoeDeGroundData';
+import { hash01 } from './aoeVoxelRecipeTypes';
+
+// Per-frame hard limits even on very large monitors. The field meshes
+// have 100 and 160 triangles respectively. Distant pasture is in the turf.
+const GRASS = 2304;
+const SEEDS = 256;
+const WIND = /* glsl */ `
+#ifdef USE_INSTANCING
+  vec2 root = instanceMatrix[3].xz;
+  float sweep = dot(root, vec2(.78, .44)) - 4. * pasturePhase;
+  float gust = .38 + .48 * sin(sweep) + .26 * sin(1.87 * dot(root,vec2(.32, .83)) - 7. * pasturePhase);
+  vec2 breeze = vec2(.82,.57);
+  // Undo each clump's random yaw so neighbouring stalks bend together.
+  vec2 along = normalize(vec2(dot(instanceMatrix[0].xz, breeze), dot(instanceMatrix[2].xz, breeze)));
+  transformed.xz += along * gust * position.y * position.y;
+  transformed.y *= pastureHeight;
+#endif`;
+
+function field(parent: Object3D, material: MeshLambertMaterial, id: 'timothy' | 'sward', limit: number) {
+  const { geometry } = decodeArtwork(artwork[id]);
+  geometry.computeVertexNormals();
+  const mesh = new InstancedMesh(geometry, material, limit);
+  mesh.count = 0;
+  mesh.visible = false;
+  mesh.name = 'Meadow ' + id;
+  mesh.receiveShadow = true;
+  // The instance window below is already clipped to the camera.
+  mesh.frustumCulled = false;
+  parent.add(mesh);
+  return mesh;
+}
+
+function dry(cells: Uint8Array, fields: Uint8Array, at: number, stride: number) {
+  if (cells[at] !== kind.grass && cells[at] !== kind.hill) return false;
+  if (fields[at] !== 255 || cells[at + 1] !== 0 || fields[at + 2] !== 0) return false;
+  // At the boundary a raised tip can reach a neighbour in screen space.
+  // Skip the damp bank and the full shroud rim, without querying hidden terrain.
+  for (let row = at - stride; row <= at + stride; row += stride)
+    for (let j = row - 4; j <= row + 4; j += 4) {
+      if (fields[j + 1] !== 255 || fields[j + 3] !== 0) return false;
+    }
+  return true;
+}
+
+function submit(mesh: InstancedMesh) {
+  mesh.visible = mesh.count > 0;
+  if (!mesh.visible) return;
+  for (const attribute of [mesh.instanceMatrix, mesh.instanceColor!]) {
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0, attribute.itemSize * mesh.count);
+    attribute.needsUpdate = true;
+  }
+}
+
+/** Camera-local geometry sampled only from the two presented terrain
+ * textures. Camera motion never reseeds an individual plant. */
+export class Meadow {
+  private readonly material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  private readonly phase = { value: 0 };
+  private readonly scale = { value: 1 };
+  private readonly grass: InstancedMesh;
+  private readonly ears: InstancedMesh;
+  private readonly transform = new Matrix4();
+  private readonly size = new Vector3();
+  private readonly tint = new Color();
+  private cells?: DataTexture;
+  private fields?: DataTexture;
+  private cellVersion = -1;
+  private fieldVersion = -1;
+  private window = '';
+
+  constructor(parent: Object3D) {
+    this.material.onBeforeCompile = (shader) => {
+      // Thin blades transmit sunlight. Bias the two lit sides toward the
+      // sky instead of treating the back like a solid downward-facing wall.
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\nnormal = normalize( normal * .31 + viewMatrix[1].xyz );',
+      );
+      shader.uniforms.pasturePhase = this.phase;
+      shader.uniforms.pastureHeight = this.scale;
+      shader.vertexShader =
+        'uniform float pasturePhase;\nuniform float pastureHeight;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + WIND);
+    };
+    this.material.customProgramCacheKey = () => 'aoe2-meadow-1';
+    this.grass = field(parent, this.material, 'sward', GRASS);
+    this.ears = field(parent, this.material, 'timothy', SEEDS);
+  }
+
+  private plant(x: number, z: number, salt: number, mesh: InstancedMesh) {
+    if (mesh.count === mesh.instanceMatrix.count) return;
+    const px = x + 0.23 + 0.54 * hash01(x, z, salt),
+      pz = z + 0.23 + 0.54 * hash01(x, z, salt + 1);
+    const yaw = hash01(x, z, salt + 2) * Math.PI * 2;
+    const h = 0.68 + 0.65 * hash01(x, z, salt + 3);
+    const width = 0.95 + 0.37 * hash01(x, z, salt + 4);
+    this.transform
+      .makeRotationY(yaw)
+      .scale(this.size.set(width, h, width))
+      .setPosition(px, -0.004, pz);
+    const dry = hash01(x, z, salt + 5);
+    this.tint.setRGB(0.71 + dry * 0.36, 0.78 + dry * 0.19, 0.77 + dry * 0.11);
+    mesh.setMatrixAt(mesh.count, this.transform);
+    mesh.setColorAt(mesh.count++, this.tint);
+  }
+
+  update(view: AoeVoxelCameraView, cells: DataTexture, fields: DataTexture, timeMs: number) {
+    const { zoom, width, height, center } = view;
+    this.phase.value = ((timeMs % 20000) * Math.PI) / 10000;
+    this.scale.value = Math.min(1, Math.max(0, (zoom - 0.92) * 2.15));
+    // The three fans in meadow.mjs are ordered tallest first. Submit
+    // only complete blades while the shorter fans are below a pixel.
+    const blades = zoom < 1.4 ? 8 : zoom < 1.86 ? 15 : 20;
+    this.grass.geometry.setDrawRange(0, blades * 5 * 3);
+    // In camera space a cell centre has grid coordinates (x-z,x+z+1).
+    // Snap the padded window. Most frames only update the breeze.
+    const u = Math.round((center.x - center.z) / 4) * 4;
+    const v = Math.round((center.x + center.z) / 4) * 4;
+    const du = Math.min(96, Math.ceil(width / (64 * zoom)) + 4);
+    const dv = Math.min(160, Math.ceil(height / (32 * zoom)) + 5);
+    const { width: cols, height: rows, data } = cells.image;
+    if (
+      !Number.isSafeInteger(u) ||
+      !Number.isSafeInteger(v) ||
+      !(width > 0 && height > 0) ||
+      !Number.isFinite(width + height + zoom) ||
+      u + du <= -rows ||
+      u - du >= cols ||
+      v + dv < 1 ||
+      v - dv >= rows + cols
+    )
+      return this.hide();
+    const key = [u, v, du, dv].join('/');
+    if (
+      this.window === key &&
+      this.cells === cells &&
+      this.fields === fields &&
+      this.cellVersion === cells.version &&
+      this.fieldVersion === fields.version
+    )
+      return;
+    this.window = key;
+    this.cells = cells;
+    this.fields = fields;
+    this.cellVersion = cells.version;
+    this.fieldVersion = fields.version;
+    this.grass.count = this.ears.count = 0;
+    const mask = fields.image.data as Uint8Array;
+    const density = Math.min(1, GRASS / (5.4 * (du + 1) * (dv + 1)));
+    for (let a = u - du; a <= u + du; a++) {
+      const start = v - dv;
+      for (let b = start + ((start + a + 1) & 1); b <= v + dv; b += 2) {
+        const x = (b + a - 1) / 2,
+          z = (b - a - 1) / 2;
+        if (x < 1 || z < 1 || x >= cols - 1 || z >= rows - 1) continue;
+        if (!dry(data as Uint8Array, mask, (z * cols + x) * 4, cols * 4)) continue;
+        const growth = hash01(x, z, 301);
+        for (let j = 0; j < 4; ++j) {
+          const salt = 311 + j * 9;
+          if (hash01(x, z, salt) < density * (0.22 + 0.75 * growth)) this.plant(x, z, salt + 1, this.grass);
+        }
+        if (growth > 0.58 && hash01(x, z, 357) < 0.33 * density) this.plant(x, z, 370, this.ears);
+      }
+    }
+    submit(this.grass);
+    submit(this.ears);
+  }
+
+  hide(): void {
+    this.window = '';
+    this.cells = this.fields = undefined;
+    this.grass.visible = this.ears.visible = false;
+  }
+
+  dispose(): void {
+    this.hide();
+    for (const mesh of [this.grass, this.ears]) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      mesh.dispose();
+    }
+    this.material.dispose();
+  }
+}

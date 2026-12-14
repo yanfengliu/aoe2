@@ -1,5 +1,7 @@
 # Search synthesis — round 1
 
+**2026-12-11 · Work 156.** Extra woodland in larger Islands openings let transports reach the opposite shore. The new woodline evidence is map-specific. The coastal route through enemy defenses and the owner-one baseline still need their own tests. Camp siting was left unchanged.
+
 Scored against `DESIGN.md`, which was written before any branch existed.
 
 ## Branch C — attack the demand (CLOSED, blocked, with the round's most valuable finding)

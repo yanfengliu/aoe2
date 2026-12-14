@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { World } from 'civ-engine';
+import { getSelectionActivityBreakdown, type SelectionActivitySources } from '../../src/game/simulation/selectionActivity';
+import type { GameComponents, GameCommands, GameEvents } from '../../src/game/simulation/bridge/pureHelpers';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { DEFAULT_SEED } from '../../src/game/simulation/prototypeScenario';
 import {
@@ -196,12 +199,36 @@ describe('selection activity — multi-selection', () => {
     }
   });
 
-  it.skip('overflow: 6 distinct coarse verbs cap at 5 with overflow=1', () => {
-    // Achieving 6 simultaneously distinct verbs in a single bridge requires
-    // units of different behavioural classes (villager + combat + monk) AND
-    // resources (trees for gathering) all in one scene. No existing fixture
-    // combines all of these. A dedicated fixture is needed; deferred until
-    // one is added. The cap-at-5 / overflow arithmetic in
-    // getSelectionActivityBreakdown is straightforward and low-risk.
+  it('keeps every distinct order up to the five-entry cap, with urgent work first', () => {
+    const world = new World<GameEvents, GameCommands, GameComponents>({
+      gridWidth: 8, gridHeight: 8, seed: 'activity-overflow', tps: 10,
+    });
+    world.registerComponent('unit');
+    const sources: SelectionActivitySources = {
+      world, humanPlayerId: 1, unitCommands: new Map(), patrolRoutes: new Map(), monkTasks: new Map(),
+      monkFaith: new Map(), monkCarriedRelic: new Map(), trebuchetPackStates: new Map(),
+      productionQueues: new Map(), constructionStates: new Map(), getCurrentEntityId: () => null,
+    };
+    const orders = ['move', 'attack-ground', 'garrison', 'repair', 'build', 'repair', null] as const;
+    const ids = orders.map(type => {
+      const id = world.createEntity();
+      world.addComponent(id, 'unit', { owner: 1, unitType: type === 'attack-ground' ? 'mangonel' : 'villager' });
+      if (type) sources.unitCommands.set(id, { type, target: { x: 4, y: 4 } });
+      return id;
+    });
+    const entries = [
+      { label: 'attacking ground', count: 1 }, { label: 'repairing', count: 2 },
+      { label: 'building', count: 1 }, { label: 'garrisoning', count: 1 }, { label: 'moving', count: 1 },
+    ];
+    expect(getSelectionActivityBreakdown(sources, ids.slice(0, -1))).toEqual({ entries, overflow: 0 });
+    expect(getSelectionActivityBreakdown(sources, ids)).toEqual({ entries, overflow: 1 });
+  });
+
+  it('accounts for selected livestock without counting them as idle workers', () => {
+    const game = createSimulationBridge('selection-controls-fixture');
+    expect(game.selectUnitsInBox(13, 7, 16, 9)).toBe(true);
+    const state = game.getSelectionState();
+    expect(state.selectedCount).toBe(4);
+    expect(state.activityBreakdown?.entries).toEqual([{ label: 'idle', count: 3 }, { label: 'sheep', count: 1 }]);
   });
 });

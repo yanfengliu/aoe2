@@ -127,7 +127,6 @@ const GAME_MENU_HTML = `
           <div class="hud-game-menu__section">
             <div class="hud-game-menu__section-title">Settings</div>
             ${menuSetting('debug', 'menu-debug-cycle', 'menu-debug-mode', 'off', 'cycle its mode (same as pressing F2).')}
-            ${menuSetting('artStyle', 'menu-art-style-cycle', 'menu-art-style', 'Natural', 'switch between natural light and colour with no outlines (Natural) and ink contours over flat colour (Moebius).')}
           </div>
         </div>
       </div>`;
@@ -158,7 +157,12 @@ export const HUD_TEMPLATE_HTML = `
           aria-haspopup="dialog"
           aria-expanded="false"
           data-tooltip="Open the game menu (or press Esc): save, load, replay, restart, settings."
-        >☰</button>
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
       </div>
       ${GAME_MENU_HTML}
     </div>

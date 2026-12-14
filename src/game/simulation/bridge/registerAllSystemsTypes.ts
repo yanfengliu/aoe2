@@ -47,6 +47,7 @@ export interface RegisterAllSystemsDeps {
   gatherKilledAnimal: (unitId: number, resourceId: number) => boolean;
   hasQueuedEntityOrders: (unitId: number) => boolean;
   systemMode?: 'live' | 'replay';
+  legacyReplay?: boolean;
   humanPlayerId: number;
   visibility: VisibilityMap;
   state: BridgeState;
@@ -232,13 +233,7 @@ export interface RegisterAllSystemsDeps {
     activeWorld?: CivWorld,
     nearestFirst?: boolean,
   ) => UnitMovementPlan | null;
-  moveUnitOneSubgridStep: (
-    entityId: number,
-    nextStep: Position,
-    activeWorld?: CivWorld,
-    stepPerTick?: number,
-    laneAxis?: import('./movementTrafficOps').MovementLaneAxis,
-  ) => void;
+  moveUnitOneSubgridStep: import('./transformOps').TransformOps['moveUnitOneSubgridStep'];
   isUnitAtTarget: (
     unitId: number,
     target: Position,
@@ -299,10 +294,7 @@ export interface RegisterAllSystemsDeps {
     entityId: number,
     position: Position,
   ) => UnitTransformComponent;
-  findBuildingSpawnPosition: (
-    anchor: Position,
-    buildingType: BuildingComponent['buildingType'],
-  ) => Position | null;
+  findBuildingSpawnPosition: import('./bridgeHelpers').FindBuildingSpawnPosition;
   addUnitEntity: (
     owner: number,
     unitType: TrainableUnitType,

@@ -59,6 +59,7 @@ test.describe('browser gameplay smoke tests - selection: marquee + activity', ()
     const alignMostlyHorizontally = Math.abs(resolvedPreviewGap.dx) >= Math.abs(resolvedPreviewGap.dy);
     const before = await page.evaluate(() => ({
       capture: window.__AOE2_TEST__!.captureWorldFrame().dataUrl,
+      markers: window.__AOE2_TEST__!.getWorldRendererState().models.markers,
       metrics: window.__AOE2_TEST__!.getWorldRendererState().metrics,
     }));
 
@@ -88,11 +89,9 @@ test.describe('browser gameplay smoke tests - selection: marquee + activity', ()
     expect(emptyPreviewState.active).toBe(true);
     expect(emptyPreviewState.previewEntityIds).toEqual([]);
     await expect.poll(() => page.evaluate(() => {
-      const metrics = window.__AOE2_TEST__!.getWorldRendererState().metrics;
-      return metrics.presentedRevision === metrics.acceptedRevision
-        ? metrics.instances
-        : -1;
-    })).toBe(before.metrics.instances + 4);
+      const { metrics, models } = window.__AOE2_TEST__!.getWorldRendererState();
+      return metrics.presentedRevision === metrics.acceptedRevision ? [metrics.instances, models.markers] : null;
+    })).toEqual([before.metrics.instances, before.markers + 1]);
     const marqueeCapture = await page.evaluate(
       () => window.__AOE2_TEST__!.captureWorldFrame().dataUrl,
     );
@@ -195,6 +194,7 @@ test.describe('browser gameplay smoke tests - selection: marquee + activity', ()
     })).toBe(true);
     const before = await page.evaluate(() => ({
       capture: window.__AOE2_TEST__!.captureWorldFrame().dataUrl,
+      markers: window.__AOE2_TEST__!.getWorldRendererState().models.markers,
       instances: window.__AOE2_TEST__!.getWorldRendererState().metrics.instances,
     }));
 
@@ -209,13 +209,12 @@ test.describe('browser gameplay smoke tests - selection: marquee + activity', ()
     const marquee = await page.evaluate(() => window.__AOE2_TEST__!.getSelectionBoxState());
     expect(marquee?.active).toBe(true);
     expect(marquee?.previewEntityIds).toBeDefined();
-    const previewRingInstances = (marquee?.previewEntityIds.length ?? 0) * 4;
+    const previewRingInstances = marquee!.previewEntityIds.length;
+    expect(previewRingInstances).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => {
-      const metrics = window.__AOE2_TEST__!.getWorldRendererState().metrics;
-      return metrics.presentedRevision === metrics.acceptedRevision
-        ? metrics.instances
-        : -1;
-    })).toBe(before.instances + previewRingInstances + 4);
+      const { metrics, models } = window.__AOE2_TEST__!.getWorldRendererState();
+      return metrics.presentedRevision === metrics.acceptedRevision ? [metrics.instances, models.markers] : null;
+    })).toEqual([before.instances, before.markers + 1 + previewRingInstances]);
     const after = await page.evaluate(
       () => window.__AOE2_TEST__!.captureWorldFrame().dataUrl,
     );

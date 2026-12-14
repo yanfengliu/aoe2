@@ -3,7 +3,7 @@
 Status: active
 Owner: de-hud worker for the Claude coordinator
 Created: 2026-11-06
-Updated: 2026-11-11
+Updated: 2026-12-11
 
 M1 (the production queue) landed as v0.3.276, and its work-line fix as v0.3.277; M2 (the tooltips) landed as v0.3.279; M3 is split: M3a (a refused placement's short sentence) landed as v0.3.280; the menu's labels and its settings rows' names, which the owner decided on 2026-11-11, landed as v0.3.282 ("The menu: reproduced, and what was decided on the way" and the sections after it); the menu's accessible names and tooltips following its captions, a follow-up the coordinator set, landed as v0.3.283 ("The menu's names follow its captions"); M3b (the ghost drawn as the building), sequenced by the coordinator after work 150 M2b's rank 1, follows on the same branch, its starting state below too.
 
@@ -318,6 +318,8 @@ With a real scrollbar, measured in that Chromium: a panel that scrolls draws a 1
 - [ ] M3b, after the coordinator's sequencing against work 150 M2b.
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** The 0.3.283 menu is present on this main. Work 156 adds illustrated setup and selection portraits, tests delayed and missing art at compact widths and covers macOS group selection. Its preview uses the same regional lookup as the completed building. Other HUD acceptance work stays with this plan.
 
 M1 phase 1 (2026-11-06): branch `de-hud-1106` holds `78f48002` (M1), `f5b62c7e` (the merge of main `4bd1978b`, docs only), `55f2b911` (round 0's repairs and the redrawn tooltip), `3065f9de` (round 1's repair) and this record. The gate on `3065f9de`, under the lock: vitest 5,474 passed and 3 skipped, Playwright 342 passed and 2 skipped (10.0 minutes), receipt OK (tree `1825080da6d5`). On that build the four after-captures diff from the before-captures exactly as recorded above, and the live check gave the same results; a hover in a running lobby match held the active icon's tooltip on 20 of 20 samples a tenth of a second apart, its percent climbing, and Train Villager's on 20 of 20, where the base showed them on 1 and 0 of 20 (`tmp/probes/queue-tooltip-hover.mjs`). Not checked: DE itself (never launched), so every unsourced choice above; a full match played with the queue (the live check plays about 40 s); touch and pen input on the queue icons and the tooltip's move release; another player's building's queue, which the selection state carries; queues longer than four items or wider than one row of icons in the narrow column; widths between the tested ones and windows under 600px tall; the replay timeline with a queue; the cost of the tooltip's scan per redraw and of the population read per frame, beyond their being one `querySelectorAll` and one map read. The version bump, the landing, plan 106's card, its new cards and owner-decision line, and the gallery wait for phase 2.
 

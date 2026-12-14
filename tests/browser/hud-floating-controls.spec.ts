@@ -185,6 +185,17 @@ test.describe('floating HUD controls stay clear of the command bar', () => {
       await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
       await expect(page.locator('[data-selection-name]')).toHaveText('No selection');
       assertClearOfTheBar(await measureFloatingLayout(page), `${size} empty`);
+      const buttons = page.locator('[data-hud="audio-mute"], [data-hud="idle-villager-bell"], [data-hud="menu-button"]');
+      await expect(buttons).toHaveCount(3);
+      const sizes = await buttons.evaluateAll(elements => elements.map(element => {
+        const glyph = element.querySelector('svg')?.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        return [Math.min(box.width, box.height), Math.min(glyph?.width ?? 0, glyph?.height ?? 0)];
+      }));
+      for (const size of sizes) {
+        expect(size[0]).toBeGreaterThanOrEqual(44);
+        expect(size[1]).toBeGreaterThanOrEqual(20);
+      }
 
       expect(await game.selectOwnedUnitDirect(page, 1, 'villager')).toBe(true);
       await expect(page.locator('[data-selection-name]')).toHaveText('Villager');

@@ -18,7 +18,7 @@ export interface PauseControl {
   isPaused(): boolean;
 }
 
-export function createPauseControl(bridgeRef: () => SimulationBridge): PauseControl {
+export function createPauseControl(bridgeRef: () => Pick<SimulationBridge, 'setPaused'>): PauseControl {
   let paused = false;
   return {
     pause() {

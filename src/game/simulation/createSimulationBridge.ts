@@ -8,7 +8,7 @@ import { countResourceWorkers } from './resourceWorkerCounts';
 import { visibilityStateFromSave } from './saveBlobReaders';
 import { LayeredVisibilityMap } from './bridge/layeredVisibilityMap';
 import { createRenderStateOps } from './bridge/renderStateOps';
-import { trackRenderInvalidation } from './bridge/renderInvalidation';
+import { createRenderInvalidation } from './bridge/renderInvalidation';
 import { createTickHaltState, tryTick } from './bridge/tickHaltGuard';
 import {
   STEP_REFUSED_HALTED,
@@ -17,7 +17,8 @@ import {
   stepAdvanced,
   stepAdvancedThenRefused,
 } from './bridge/stepReport';
-import { drainPendingCommands } from './dispatcher';
+import { admitHumanCommand } from './bridge/humanCommandBoundary';
+import { guardLiveStep } from './commandTransfer';
 import { DEFAULT_SEED, HUMAN_PLAYER_ID, TPS, createPrototypeScenario } from './prototypeScenario';
 import { RenderStore } from './renderStore';
 import { createRenderMetricsCapture } from './renderMetricsCapture';
@@ -72,7 +73,7 @@ export function createSimulationBridge(
   const savedGame = options.savedGame;
   if (savedGame && !isSupportedSaveSchema(savedGame.schema)) {
     throw new Error(
-      `Save schema mismatch: expected 1 or ${SAVE_SCHEMA_VERSION}, got ${savedGame.schema}.`,
+      `Save schema mismatch: expected 1, 2 or ${SAVE_SCHEMA_VERSION}, got ${savedGame.schema}.`,
     );
   }
   // When loading, the seed comes from the blob so the new World's
@@ -87,8 +88,11 @@ export function createSimulationBridge(
   const visibility = savedGame
     ? LayeredVisibilityMap.fromState(visibilityStateFromSave(savedGame))
     : new LayeredVisibilityMap(freshScenario!.width, freshScenario!.height);
+  let prepareRender: (() => void) | undefined;
   const {
     world,
+    humanCommands: { gesture, drain },
+    isMatchRunning,
     saveGame,
     getEconomyState,
     getPopulationState,
@@ -118,7 +122,7 @@ export function createSimulationBridge(
     getPlacementPreview,
     getAgentBuildingOptions,
     findOpenPlacementAnchorsNear,
-    getEntityHealth, getWildlifeAlive, getUnitActiveVerb, getRecentUnitDeaths, getRecentUnitAttacks, getRecentPlayerHits,
+    getEntityHealth, getWildlifeAlive, getUnitWork, getRecentUnitDeaths, getRecentUnitAttacks, getRecentPlayerHits,
     selectEntityAtCell,
     selectEntityById,
     selectOwnedUnitsByTypeInRect,
@@ -151,6 +155,7 @@ export function createSimulationBridge(
     pendingCommands,
   } =
     createWorld(effectiveSeed, visibility, savedGame, 'live', {
+      prepareRender: () => prepareRender?.(),
       disableAiForOwners: options.disableAiForOwners,
       forceAiForOwners: options.forceAiForOwners,
       disableAiAttacks: options.disableAiAttacks,
@@ -169,7 +174,7 @@ export function createSimulationBridge(
     world: toEngineWorld(world),
     projector: createProjector(
       visibility, HUMAN_PLAYER_ID, effectiveSeed, isSelected, getEntityHealth,
-      getRecentUnitDeaths, getRecentUnitAttacks, getWildlifeAlive, getUnitActiveVerb,
+      getRecentUnitDeaths, getRecentUnitAttacks, getWildlifeAlive, getUnitWork,
       getInFlightProjectiles,
       // Allies' vision (DE: from the first frame) and, with Spies, everyone's.
       // Read per frame so researching Spies mid-match takes effect at once.
@@ -187,7 +192,7 @@ export function createSimulationBridge(
   // world steps; each read projects the whole world once.
   const projectOnRead = options.renderProjection === 'on-read';
   if (!projectOnRead) {
-    trackRenderInvalidation(world, renderAdapter, consumeOutOfBandRenderChange, getSelectedEntityRefs);
+    prepareRender = createRenderInvalidation(world, renderAdapter, consumeOutOfBandRenderChange, getSelectedEntityRefs);
     renderAdapter.connect();
   }
 
@@ -292,7 +297,7 @@ export function createSimulationBridge(
     getPlayerCivilization,
     getResearchedTechnologies,
     getConstructionCost,
-    step(deltaMs: number): StepReport {
+    step: guardLiveStep(world, (deltaMs: number): StepReport => {
       flushOutOfBandRenderChange();
       // Each of these three used to `return` with nothing said, so a caller
       // could only infer "it declined" from an unchanged tick counter — and
@@ -313,22 +318,24 @@ export function createSimulationBridge(
       if (haltState.halted) {
         return STEP_REFUSED_HALTED;
       }
-      if (getMatchState().outcome !== 'running') {
+      if (!isMatchRunning()) {
         return STEP_REFUSED_MATCH_OVER;
       }
 
+      // Invalid timing samples must never rewind or poison a partial tick.
+      if (!Number.isFinite(deltaMs) || deltaMs <= 0 || deltaMs > Number.MAX_SAFE_INTEGER) return stepAdvanced(0);
       accumulatorMs += deltaMs;
       const tickMs = 1000 / TPS;
       let ticksRun = 0;
 
       while (accumulatorMs >= tickMs) {
-        // Phase 1A: drain AI intention queue between ticks (DESIGN v17 §6.5).
-        // AI-decision systems push intentions during execute; this pre-step
-        // call submits any previous tick's intentions via world.submitWithResult
-        // so they process at the start of this tick. Intentions pushed by this
-        // tick stay bridge-owned until the next tick, which lets saveGame()
-        // persist the one-tick command-boundary window.
-        drainPendingCommands(world, pendingCommands, agentDispatchObserver ?? undefined);
+        // A slow frame can span the end of a match. Never consume another
+        // command or tick beyond the point where a one-tick caller stops.
+        if (ticksRun > 0 && (pauseState.pausedManually || !isMatchRunning())) {
+          accumulatorMs = 0;
+          return stepAdvancedThenRefused(ticksRun, pauseState.pausedManually ? 'paused' : 'match-over');
+        }
+        drain(agentDispatchObserver ?? undefined);
         if (!tryTick(() => world.step(), haltState)) {
           accumulatorMs = 0;
           // The tick that just failed set haltState. Report BOTH halves: the
@@ -340,7 +347,7 @@ export function createSimulationBridge(
       }
 
       return stepAdvanced(ticksRun);
-    },
+    }),
     // Spec 2 AO-2: world getter — exposes the engine World instance for
     // RecordingService / AnnotationController / MarkerListPanel.
     get world() {
@@ -406,29 +413,31 @@ export function createSimulationBridge(
     getRecentPlayerHits,
     // Delete key (v0.3.114): one entity per press — the PRIMARY selection —
     // and only your own; the validator re-enforces ownership at the door.
-    deleteSelectedEntity(): boolean {
+    deleteSelectedEntity: gesture(() => {
+      if (!isMatchRunning()) return false;
       const id = getSelectionState().selectedEntityId;
       if (id === null) return false;
-      const result = world.submitWithResult('entity.delete', {
+      const result = admitHumanCommand(world, 'entity.delete', {
         entityId: id,
         requestedBy: HUMAN_PLAYER_ID,
       });
       return result.accepted;
-    },
+    }),
     // Shift+Delete (work 142): one `entity.delete` per selected entity, whose
     // validator refuses any the player does not own (a unit converted while
     // selected stays in the selection).
-    deleteSelectedEntities(): number {
-      return getSelectedEntityRefs().filter((ref) => world.submitWithResult('entity.delete', {
+    deleteSelectedEntities: gesture(() => {
+      if (!isMatchRunning()) return 0;
+      return getSelectedEntityRefs().filter((ref) => admitHumanCommand(world, 'entity.delete', {
         entityId: ref.id,
         requestedBy: HUMAN_PLAYER_ID,
       }).accepted).length;
-    },
-    setSelectionStance,
-    setSelectionFormation,
-    issueAttackMoveCommand: (x: number, y: number) => ack(issueAttackMoveCommand(x, y)),
-    issueAttackGroundCommand: (x: number, y: number) => ack(issueAttackGroundCommand(x, y)),
-    issuePatrolCommand: (x: number, y: number) => ack(issuePatrolCommand(x, y)),
+    }),
+    setSelectionStance: gesture(setSelectionStance),
+    setSelectionFormation: gesture(setSelectionFormation),
+    issueAttackMoveCommand: gesture((x: number, y: number) => ack(issueAttackMoveCommand(x, y))),
+    issueAttackGroundCommand: gesture((x: number, y: number) => ack(issueAttackGroundCommand(x, y))),
+    issuePatrolCommand: gesture((x: number, y: number) => ack(issuePatrolCommand(x, y))),
     getPlacementPreview,
     getAgentBuildingOptions,
     findOpenPlacementAnchorsNear,
@@ -446,40 +455,45 @@ export function createSimulationBridge(
     addUnitsToSelection, removeFromSelection,
     selectUnitsInBox,
     clearSelection,
-    issueContextCommand(x: number, y: number, garrison?: boolean) {
+    issueContextCommand: gesture((x: number, y: number, garrison?: boolean) => {
       const didIssue = ack(issueContextCommand(x, y, garrison));
       flushOutOfBandRenderChange();
       return didIssue;
-    },
-    issueContextCommandAtEntity,
-    issueMoveCommand: (x: number, y: number, options?: { queue?: boolean }) => ack(issueMoveCommand(x, y, options)),
-    issueAction(actionType: ActionType) {
+    }),
+    issueContextCommandAtEntity: gesture(issueContextCommandAtEntity),
+    issueMoveCommand: gesture((x: number, y: number, options?: { queue?: boolean }) => ack(issueMoveCommand(x, y, options))),
+    issueAction: gesture((actionType: ActionType) => {
       const didIssue = issueAction(actionType);
       if (didIssue && actionType === 'ring-town-bell') townBellRings += 1;
       flushOutOfBandRenderChange();
       return didIssue;
-    },
+    }),
     getTownBellRings: () => townBellRings,
     getOrderAcks: () => orderAcks,
-    queueTrainUnit,
-    queueResearch,
-    issueMarketAction,
-    sendTribute,
+    queueTrainUnit: gesture(queueTrainUnit),
+    queueResearch: gesture(queueResearch),
+    issueMarketAction: gesture(issueMarketAction),
+    sendTribute: gesture(sendTribute),
     listTributeTargets,
     humanTributeFeeRate,
     beginBuildingPlacement,
-    confirmBuildingPlacement(x: number, y: number, options?: { queue?: boolean }) {
+    confirmBuildingPlacement: gesture((x: number, y: number, options?: { queue?: boolean }) => {
       const didConfirm = confirmBuildingPlacement(x, y, options);
       flushOutOfBandRenderChange();
       return didConfirm;
-    },
+    }),
     consumeCommandRejection,
     getDebugSnapshot,
     isCellPassableForUnit,
     saveGame,
     pendingCommands,
     setAgentDispatchObserver(observer) {
-      agentDispatchObserver = observer;
+      // A diagnostic callback must not interrupt a partially submitted FIFO.
+      agentDispatchObserver = observer && ((event) => {
+        try { observer(event); } catch (error) {
+          console.error('Agent dispatch observer failed.', error);
+        }
+      });
     },
   };
 }

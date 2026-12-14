@@ -1,4 +1,5 @@
 import type { Position } from 'civ-engine';
+import { reachableGroundFrom } from './aiWalkableGround';
 
 // Pure ring-search for an open building-placement anchor near an origin (the AI
 // uses its Town Center). Scans Chebyshev rings from radius 2 outward, returning
@@ -38,11 +39,10 @@ export const AI_PLACEMENT_WIDER_SEARCH_RADIUS = 24;
 
 /** The search's own cost and refusals, so a claim about either is a number. */
 export interface PlacementSearchStats {
-  /** Guard evaluations — each a whole-map connectivity flood, except the
-   *  trivial case of a footprint touching at most one free cell. */
+  /** Guard evaluations, including early exits and owner-specific checks. */
   floods: number;
   /** Anchors whose footprint was open and which the guard refused because the
-   *  building would sever the free ground beside it. */
+   *  building would sever free ground or access to an unfinished project. */
   refusedByGuard: number;
   /** Searches that found no anchor at either radius. */
   nullSearches: number;
@@ -52,6 +52,33 @@ export interface PlacementSearchStats {
 
 export function createPlacementSearchStats(): PlacementSearchStats {
   return { floods: 0, refusedByGuard: 0, nullSearches: 0, computeMs: 0 };
+}
+
+/** The open, orthogonally adjacent cells a builder can stand on, in
+ *  row-major order. The seal and construction guards share this border. */
+export function openFootprintBorder(
+  site: Position & { width: number; height: number },
+  mapWidth: number,
+  mapHeight: number,
+  isFree: (x: number, y: number) => boolean,
+): Position[] {
+  const border: Position[] = [];
+  const add = (x: number, y: number): void => {
+    if (x >= 0 && y >= 0 && x < mapWidth && y < mapHeight && isFree(x, y)) border.push({ x, y });
+  };
+  for (let x = site.x; x < site.x + site.width; x++) add(x, site.y - 1);
+  for (let y = site.y; y < site.y + site.height; y++) {
+    add(site.x - 1, y);
+    add(site.x + site.width, y);
+  }
+  for (let x = site.x; x < site.x + site.width; x++) add(x, site.y + site.height);
+  return border;
+}
+
+interface ProjectAccess {
+  /** Open working cells, one group per unfinished project. */
+  approaches: readonly (readonly Position[])[];
+  canWalk: (x: number, y: number) => boolean;
 }
 
 /**
@@ -76,54 +103,46 @@ export function placementKeepsGroundConnected(
   mapWidth: number,
   mapHeight: number,
   isFree: (x: number, y: number) => boolean,
+  projectAccess?: ProjectAccess,
 ): boolean {
   const insideFootprint = (x: number, y: number): boolean => (
     x >= anchor.x && x < anchor.x + footprint.width
     && y >= anchor.y && y < anchor.y + footprint.height
   );
-  const walkable = (x: number, y: number): boolean => (
-    x >= 0 && x < mapWidth && y >= 0 && y < mapHeight
-    && !insideFootprint(x, y) && isFree(x, y)
+  // Covering the last reachable approach matters even when the candidate
+  // would leave the surrounding map connected. An isolated dry tile on the
+  // far side of the project cannot replace the working space lost here.
+  const covered = ({ x, y }: Position) => insideFootprint(x, y);
+  const affected = projectAccess?.approaches.filter((cells) => cells.some(covered)) ?? [];
+  if (affected.some((cells) => cells.every(covered))) return false;
+
+  const site = { ...anchor, ...footprint };
+  const border = openFootprintBorder(site, mapWidth, mapHeight, isFree);
+  // An owned gate adds a neighbor the neutral probe cannot see. A House
+  // can cut that gate off even if it covers no project approach directly.
+  const workerBorder = projectAccess
+    ? openFootprintBorder(site, mapWidth, mapHeight, projectAccess.canWalk)
+    : border;
+  const touchesGate = workerBorder.length > border.length;
+  if (workerBorder.length <= 1 && !affected.length) return true;
+
+  const flood = (start: Position, passable: typeof isFree) => reachableGroundFrom(
+    start,
+    { width: mapWidth, height: mapHeight },
+    (x, y) => !insideFootprint(x, y) && passable(x, y),
   );
+  const reached = border.length ? flood(border[0]!, isFree) : () => false;
+  if (!border.every(({ x, y }) => reached(x, y))) return false;
+  if (!projectAccess || (!affected.length && !touchesGate)) return true;
 
-  const border: Position[] = [];
-  for (let y = anchor.y - 1; y <= anchor.y + footprint.height; y += 1) {
-    for (let x = anchor.x - 1; x <= anchor.x + footprint.width; x += 1) {
-      // Orthogonal neighbours of the footprint only: a diagonal touch is not a
-      // step a unit can take, so it says nothing about being able to get past.
-      const isDiagonal =
-        (x < anchor.x || x >= anchor.x + footprint.width)
-        && (y < anchor.y || y >= anchor.y + footprint.height);
-      if (isDiagonal || insideFootprint(x, y)) continue;
-      if (walkable(x, y)) border.push({ x, y });
-    }
-  }
-  // Nothing to separate.
-  if (border.length <= 1) return true;
-
-  const visited = new Uint8Array(mapWidth * mapHeight);
-  const queue = new Int32Array(mapWidth * mapHeight);
-  let head = 0;
-  let tail = 0;
-  const push = (x: number, y: number): void => {
-    const index = y * mapWidth + x;
-    if (visited[index]) return;
-    visited[index] = 1;
-    queue[tail] = index;
-    tail += 1;
+  // Reuse the neutral flood where possible. A gate on the border, or
+  // elsewhere along a route to a project, requires the builder's view.
+  if (!workerBorder.length) return false;
+  const preservesAccess = (reachable: typeof isFree): boolean => {
+    const accessible = ({ x, y }: Position) => reachable(x, y);
+    return workerBorder.every(accessible) && affected.every((cells) => cells.some(accessible));
   };
-  push(border[0]!.x, border[0]!.y);
-  while (head < tail) {
-    const index = queue[head]!;
-    head += 1;
-    const x = index % mapWidth;
-    const y = (index - x) / mapWidth;
-    if (x + 1 < mapWidth && walkable(x + 1, y)) push(x + 1, y);
-    if (x - 1 >= 0 && walkable(x - 1, y)) push(x - 1, y);
-    if (y + 1 < mapHeight && walkable(x, y + 1)) push(x, y + 1);
-    if (y - 1 >= 0 && walkable(x, y - 1)) push(x, y - 1);
-  }
-  return border.every((cell) => visited[cell.y * mapWidth + cell.x] === 1);
+  return preservesAccess(reached) || preservesAccess(flood(workerBorder[0]!, projectAccess.canWalk));
 }
 
 export interface PlacementSearchOptions {
@@ -136,6 +155,10 @@ export interface PlacementSearchOptions {
    *  beside it is skipped — at every radius, with no unguarded pass. Walls and
    *  gates pass nothing here: sealing ground is what they are for. */
   isFree?: (x: number, y: number) => boolean;
+  /** Keep a walkable approach to each neighboring unfinished building. */
+  projectAccess?: ProjectAccess;
+  /** Look one ring farther for a preferred legal site within this search. */
+  preferred?: (site: Position) => boolean;
   /** Counters this search adds to. */
   stats?: PlacementSearchStats;
 }
@@ -154,12 +177,12 @@ export function findPlacementAnchorNear(
     ? AI_PLACEMENT_WIDER_SEARCH_RADIUS
     : options.widerRadius;
   let anchor = searchRings(
-    origin, footprint, mapWidth, mapHeight, isBlocked, 2, radius, options.isFree, options.stats,
+    origin, footprint, mapWidth, mapHeight, isBlocked, 2, radius, options,
   );
   if (anchor === null && widerRadius !== null && widerRadius > radius) {
     anchor = searchRings(
       origin, footprint, mapWidth, mapHeight, isBlocked,
-      radius + 1, widerRadius, options.isFree, options.stats,
+      radius + 1, widerRadius, options,
     );
   }
   if (options.stats) {
@@ -177,10 +200,12 @@ function searchRings(
   isBlocked: (x: number, y: number, width: number, height: number) => boolean,
   minRadius: number,
   maxRadius: number,
-  isFree: ((x: number, y: number) => boolean) | undefined,
-  stats: PlacementSearchStats | undefined,
+  options: PlacementSearchOptions,
 ): Position | null {
-  for (let radius = minRadius; radius <= maxRadius; radius += 1) {
+  const { isFree, projectAccess, preferred, stats } = options;
+  let fallback: Position | null = null;
+  let lastRing = maxRadius;
+  for (let radius = minRadius; radius <= lastRing; radius += 1) {
     for (let offsetY = -radius; offsetY <= radius; offsetY += 1) {
       for (let offsetX = -radius; offsetX <= radius; offsetX += 1) {
         // Only the ring's perimeter (skip cells already covered by inner rings).
@@ -201,14 +226,18 @@ function searchRings(
         }
         if (isFree) {
           if (stats) stats.floods += 1;
-          if (!placementKeepsGroundConnected(candidate, footprint, mapWidth, mapHeight, isFree)) {
+          if (!placementKeepsGroundConnected(candidate, footprint, mapWidth, mapHeight, isFree, projectAccess)) {
             if (stats) stats.refusedByGuard += 1;
             continue;
           }
         }
-        return candidate;
+        if (!preferred || preferred(candidate)) return candidate;
+        if (!fallback) {
+          fallback = candidate;
+          lastRing = Math.min(maxRadius, radius + 1);
+        }
       }
     }
   }
-  return null;
+  return fallback;
 }

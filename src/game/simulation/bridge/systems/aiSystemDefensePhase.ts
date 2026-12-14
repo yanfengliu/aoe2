@@ -9,9 +9,10 @@
 
 import type { Position } from 'civ-engine';
 
+import type { AiState } from '../../ai';
 import type { BuildingComponent, UnitComponent } from '../../types';
 import { buildingGarrisonCapacity } from '../../prototypeBuildingRules';
-import { garrisonedByBuildingCodec } from '../bridgeStateSerialize';
+import { garrisonedByBuildingCodec, playerCivilizationsCodec } from '../bridgeStateSerialize';
 import { manhattanDistance } from '../pureHelpers';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
@@ -22,11 +23,28 @@ import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 const RAID_RADIUS = 8;
 // Villagers this far from the Town Center are sent in. Beyond it they are
 // better off running their own way than crossing the raiders to reach shelter.
-const SHELTER_RADIUS = 10;
+export const SHELTER_RADIUS = 10;
 // How long after the last sighting the AI keeps everyone inside. Long enough
 // that a raider circling the base does not cause a stream of in-and-out, short
 // enough that the economy restarts promptly once it leaves.
 const ALL_CLEAR_INTERVALS = 4;
+
+export function inRaidRadius(position: Position, townCenter: Position): boolean {
+  return manhattanDistance(position, townCenter) <= RAID_RADIUS;
+}
+
+// A distant unit is still useful for tower placement. It must neither
+// replace a recent alarm nor keep that alarm alive by refreshing its tick.
+export function rememberBaseSighting(
+  state: AiState, home: Position, sighting: Position, tick: number, interval: number, legacyReplay = false,
+): void {
+  if (!legacyReplay && !inRaidRadius(sighting, home)
+    && state.lastEnemySightingTick >= 0 && state.lastEnemySightingPosition
+    && inRaidRadius(state.lastEnemySightingPosition, home)
+    && tick - state.lastEnemySightingTick <= interval * ALL_CLEAR_INTERVALS) return;
+  state.lastEnemySightingTick = tick;
+  state.lastEnemySightingPosition = sighting;
+}
 
 export function runDefensePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
   const { accessor, pushUnitContextAtEntityIntention, pushBuildingActionIntention } = deps;
@@ -46,24 +64,39 @@ export function runDefensePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     ? currentTick - state.lastEnemySightingTick
     : Number.POSITIVE_INFINITY;
   const sighting = state.lastEnemySightingPosition;
-  const raidOnTheBase = sinceSighting <= interval * 2
-    && sighting !== null
-    && manhattanDistance(sighting, ownerTownCenterPosition) <= RAID_RADIUS;
+  const nearby = sighting !== null && inRaidRadius(sighting, ownerTownCenterPosition);
+  const raidOnTheBase = sinceSighting <= interval * 2 && nearby;
+  const allClear = sinceSighting > interval * ALL_CLEAR_INTERVALS || (!deps.legacyReplay && !nearby);
 
   const sheltering = accessor.get(garrisonedByBuildingCodec).get(ownerTownCenterId) ?? [];
 
-  if (!raidOnTheBase) {
-    // All clear: let them out, once, when the threat has been gone a while.
-    if (sheltering.length > 0 && sinceSighting > interval * ALL_CLEAR_INTERVALS) {
-      pushBuildingActionIntention(ownerTownCenterId, 'ungarrison');
-    }
-    return;
-  }
-
   const townCenter = activeWorld.getComponent<BuildingComponent>(ownerTownCenterId, 'building');
   if (!townCenter) return;
-  let room = buildingGarrisonCapacity(townCenter.buildingType) - sheltering.length;
-  if (room <= 0) return;
+  const civ = deps.legacyReplay ? undefined : accessor.get(playerCivilizationsCodec).get(owner);
+  let room = buildingGarrisonCapacity(townCenter.buildingType, civ) - sheltering.length;
+  if (!deps.legacyReplay) {
+    // A decision interval is often shorter than a villager's walk. Count
+    // active orders for this building, including its current generation.
+    // Protect those villagers from reassignment by later phases this tick.
+    for (const [id, command] of unitCommands) {
+      if (command.type !== 'garrison'
+        || deps.currentEntityId(activeWorld, command.buildingRef) !== ownerTownCenterId) continue;
+      const unit = activeWorld.getComponent<UnitComponent>(id, 'unit');
+      const position = activeWorld.getComponent<Position>(id, 'position');
+      if (unit?.owner !== owner || !position) continue;
+      room--;
+      if (unit.unitType !== 'villager') continue;
+      // Claims last one decision. Renew during grace and for the
+      // return order too, so later phases cannot issue a second order.
+      ctx.claimedVillagers.add(id);
+      if (allClear) deps.submitUnitMoveIntention(id, position);
+    }
+  }
+  if (allClear) {
+    if (sheltering.length > 0) pushBuildingActionIntention(ownerTownCenterId, 'ungarrison');
+    return;
+  }
+  if (!raidOnTheBase || room <= 0) return;
 
   for (const id of activeWorld.query('position', 'unit', 'gatherer')) {
     if (room <= 0) break;
@@ -75,6 +108,7 @@ export function runDefensePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     if (unitCommands.has(id)) continue;
     if (manhattanDistance(position, ownerTownCenterPosition) > SHELTER_RADIUS) continue;
     pushUnitContextAtEntityIntention(id, ownerTownCenterId, true);
+    if (!deps.legacyReplay) ctx.claimedVillagers.add(id);
     room -= 1;
   }
 }

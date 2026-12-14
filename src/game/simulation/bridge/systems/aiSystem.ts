@@ -25,15 +25,16 @@ import {
   unitCommandsCodec,
 } from '../bridgeStateSerialize';
 import type { AiOwnerContext, AiSystemDeps } from './aiSystemTypes';
-import { AiPurchases, splitPurchaseCommands } from './aiPurchases';
+import { AiPurchases, type FerryBudget, splitPurchaseCommands } from './aiPurchases';
 import { buildPendingIntentionMaps, createOwnerProducerHelpers } from './aiSystemGating';
 import { runBuildCrewPhase } from './aiBuildCrewPhase';
 import { runBuildingPhase } from './aiSystemBuildingPhase';
-import { runDefensePhase } from './aiSystemDefensePhase';
+import { inRaidRadius, rememberBaseSighting, runDefensePhase } from './aiSystemDefensePhase';
+import { withdrawExposedWorkers } from './aiWorkerDanger';
 import { runProductionPhase } from './aiSystemProductionPhase';
 import { runTradePhase } from './aiTradePhase';
 import { runTributePhase } from './aiTributePhase';
-import { runFerryPhase } from './aiFerryPhase';
+import { createFerryRoutes, runFerryPhase } from './aiFerryPhase';
 import { runAttackPhase } from './aiSystemAttackPhase';
 import { runHuntPhase } from './aiSystemHuntPhase';
 import { isEnemyOwner } from '../../alliances';
@@ -57,6 +58,7 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
     countOwnedUnits,
   } = deps;
 
+  const ferryRoutes = createFerryRoutes(world);
   world.registerSystem({
     name: 'prototypeAi',
     phase: 'update',
@@ -109,6 +111,7 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
 
       const currentTick = activeWorld.tick;
       const unitCommands = accessor.get(unitCommandsCodec);
+      const teams = accessor.get(playerTeamsCodec);
 
       // Phase 1C — fold pending intentions into the gates aiSystem uses to
       // decide whether to push more (built once per tick, shared across owners).
@@ -128,7 +131,7 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
         accessor.markDirty(aiStatesCodec);
 
         const { targetOwner, targetTownCenterId, targetTownCenterPosition } =
-          pickAttackTarget(owner, knownTownCentersByOwner, accessor.get(playerTeamsCodec), townCentersByOwner.get(owner));
+          pickAttackTarget(owner, knownTownCentersByOwner, teams, townCentersByOwner.get(owner));
         const ownerTownCenterId = currentEntityId(activeWorld, accessor.get(townCenterRefsCodec).get(owner));
         const ownerTownCenterPosition =
           ownerTownCenterId === null
@@ -165,10 +168,11 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
         const stockpile = accessor.get(playerResourcesCodec).get(owner);
 
         if (ownerTownCenterId !== null && ownerTownCenterPosition) {
-          const sighting = findBaseSighting(activeWorld, visibility, owner, ownerTownCenterId, ownerTownCenterPosition);
+          const sighting = findBaseSighting(
+            activeWorld, visibility, owner, ownerTownCenterId, ownerTownCenterPosition, teams, deps.legacyReplay,
+          );
           if (sighting) {
-            state.lastEnemySightingTick = currentTick;
-            state.lastEnemySightingPosition = sighting;
+            rememberBaseSighting(state, ownerTownCenterPosition, sighting, currentTick, interval, deps.legacyReplay);
           }
         }
 
@@ -188,6 +192,7 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
             deps.nearestSiteBuilder,
           );
 
+        const ferryBudget: FerryBudget = {};
         const ctx: AiOwnerContext = {
           activeWorld,
           owner,
@@ -203,7 +208,7 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
             owner,
             ownerTownCenterPosition,
             buildingsOfTownCenterlessOwners,
-            accessor.get(playerTeamsCodec),
+            teams,
           ),
           currentAge,
           stockpile,
@@ -217,26 +222,31 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
           pendingResearchKeys,
           pendingBuildsByOwner,
           blockedBuildCost: null,
-          purchases: new AiPurchases(commands, deps, owner, stockpile),
+          purchases: new AiPurchases(commands, deps, owner, stockpile, ferryBudget),
         };
 
-        // Islands (v0.3.95): when the target is across open water, the ferry
-        // owns the military this tick — the ordinary march stands down, and
-        // so does discretionary BUILDING, because the macro list would spend
-        // the very wood the Transport Ship needs (observed: barracks + mill
-        // ate the bank while the dock queue stayed empty).
-        // The ferry phase is the amphibious attack, so the coverage lab turns
-        // it off with the march (a critic caught the claim being false on
-        // water maps, 2026-09-05).
-        const ferrying = deps.attacksDisabled ? false : runFerryPhase(deps, ctx);
-        runDefensePhase(deps, ctx);
-        if (!ferrying) {
-          runBuildingPhase(deps, ctx);
-          // Reinforce the sites already going up. Runs AFTER placement so a
-          // freshly placed foundation is crewed on the next decision tick
-          // rather than competing with its own placement for the pool.
-          runBuildCrewPhase(deps, ctx);
+        // The ferry directs troops waiting to board while landed units
+        // march. Reserve wood until the Dock and ship are funded. A full
+        // population still needs a House to release the ship from its queue.
+        // Re-crew existing foundations even when holding wood for a ship.
+        // Reserve responders before ANY builder is chosen, including
+        // the Dock builder. Preserve historical command order on replay.
+        if (!deps.legacyReplay) {
+          runDefensePhase(deps, ctx);
+          withdrawExposedWorkers(deps, ctx);
         }
+        const ferry = deps.attacksDisabled ? null : runFerryPhase(deps, ctx, ferryRoutes);
+        if (deps.legacyReplay) runDefensePhase(deps, ctx);
+        if (!ferry?.reservedWood) {
+          runBuildingPhase(deps, ctx);
+        } else if (stockpile) {
+          if (ferry.houseFirst) runBuildingPhase(deps, ctx, true);
+          // Let planners choose other purchases with the surplus. The
+          // purchase point counts it only once across all later phases.
+          ferryBudget.availableWood = Math.max(0, stockpile.wood - ferry.reservedWood);
+          ctx.stockpile = { ...stockpile, wood: ferryBudget.availableWood };
+        }
+        runBuildCrewPhase(deps, ctx);
         runProductionPhase(deps, ctx);
         runTradePhase(deps, ctx);
         runTributePhase(deps, ctx);
@@ -245,8 +255,8 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
         runHuntPhase(deps, ctx);
         // The coverage lab turns the attack phase off wholesale: the match
         // then runs to its horizon and the census reads the tech tree.
-        if (!ferrying && !deps.attacksDisabled) {
-          runAttackPhase(deps, ctx);
+        if (!deps.attacksDisabled && (!ferry || ferry.landed.size > 0)) {
+          runAttackPhase(deps, ctx, ferry?.landed);
         }
       }
     },
@@ -267,10 +277,10 @@ function lowestIdStartedTownCenter(world: GameWorld, accessor: BridgeStateAccess
 }
 
 /**
- * The enemy unit the AI sights near its base: the lowest-id unit of another
- * owner that the AI can see within AI_BASE_VISION_RADIUS of the MIDDLE of its
- * Town Center's footprint, or null. Measured as the Town Center's own sight is
- * (buildingVisionSources.ts): the union of the circles on the footprint's
+ * Prefer a visible enemy close enough to sound the bell. Within each
+ * group keep the lowest ID, so tower placement stays deterministic.
+ * Scan AI_BASE_VISION_RADIUS from the MIDDLE of the footprint. As in
+ * buildingVisionSources.ts, the union of the circles on the footprint's
  * central cells is exactly the cells whose centres lie within the radius of the
  * footprint's centre. Until work 117 (2026-10-11) it was one circle around the
  * top-left cell, which missed what the Town Center saw past its south-east
@@ -282,6 +292,8 @@ export function findBaseSighting(
   owner: number,
   townCenterId: number,
   townCenterPosition: Position,
+  teams: ReadonlyMap<number, number> = new Map(),
+  legacyReplay = false,
 ): Position | null {
   const building = world.getComponent<BuildingComponent>(townCenterId, 'building');
   if (!building) return null;
@@ -295,13 +307,16 @@ export function findBaseSighting(
   for (const cell of scan.cells) {
     for (const id of world.queryInRadius(cell.x, cell.y, scan.radius, 'position', 'unit')) candidates.add(id);
   }
+  let outer: Position | null = null;
   for (const id of [...candidates].sort((a, b) => a - b)) {
     const unit = world.getComponent<UnitComponent>(id, 'unit');
+    if (!unit || !isEnemyOwner(teams, owner, unit.owner)) continue;
     const position = world.getComponent<Position>(id, 'position');
-    if (!unit || !position || unit.owner === owner || !visibility.isVisible(owner, position.x, position.y)) continue;
-    return { x: position.x, y: position.y };
+    if (!position || !visibility.isVisible(owner, position.x, position.y)) continue;
+    if (legacyReplay || inRaidRadius(position, townCenterPosition)) return { x: position.x, y: position.y };
+    outer ??= { x: position.x, y: position.y };
   }
-  return null;
+  return outer;
 }
 
 /**

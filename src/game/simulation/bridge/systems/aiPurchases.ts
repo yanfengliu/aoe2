@@ -20,10 +20,10 @@
 // counted for every purchase, and a path states in its request only what is its
 // own: the reserve it keeps, and whether a hold may refuse it at all.
 //
-// What `buy` does. Until DE's escrow opens the decision's budget, and for the
-// whole of a decision whose escrow neither holds nor buys anything, it asks for
-// the purchase and nothing more: each path's own rule against the stockpile is
-// the whole check, and handlers charge the affordable subset (DESIGN v17 §6.4).
+// Without a ferry reserve or an active escrow, each path checks the stockpile
+// and the handlers charge the affordable subset (DESIGN v17 §6.4). While buying
+// a crossing, the planner first sets aside its Dock, ship and any urgent House.
+// Subsequent purchases share one wood allowance, even a sale for an age-up.
 // Once the escrow holds or has bought anything (`openBudget`), it checks the
 // purchase against what the decision has not spent, its reserve included, and
 // against the holds resource by resource (`DecisionBudget.affords`), unless the
@@ -36,10 +36,9 @@
 // and a stockpile that covers it, which is also what a trade must show to be
 // asked for while the budget stands (review rounds 8 and 9).
 //
-// Open bounds (plan 141, M2a-2a): the ferry and building phases run before the
-// escrow, so what they ask for is not in the budget it opens, and a Wonder's
-// gold can take a hold; and a trade is priced when the AI decides and charged
-// when its handler runs, the next tick (plan 106's card).
+// Open bounds (plan 141, M2a-2a): ordinary building orders still run before
+// escrow, so a Wonder's gold can take a hold. A trade is priced when the AI
+// decides and charged when its handler runs the next tick (plan 106's card).
 
 import type { Position } from 'civ-engine';
 import type {
@@ -59,6 +58,12 @@ import { ownerMarketBuyCost } from '../ownerCosts';
 import type { AiPhaseDeps, AiSystemDeps } from './aiSystemTypes';
 
 type Cost = Partial<PlayerResources>;
+
+/** Set once by the planner after ordering the crossing. Subsequent purchases
+ *  deduct from this allowance, leaving the live stockpile for the handlers. */
+export interface FerryBudget {
+  availableWood?: number;
+}
 
 /** One purchase request, priced as its path checks it (a trade is priced here). */
 export type AiPurchase =
@@ -176,17 +181,20 @@ export class AiPurchases {
   readonly #deps: Pick<AiPhaseDeps, 'world' | 'accessor'>;
   readonly #owner: number;
   readonly #stockpile: PlayerResources | undefined;
+  readonly #ferryBudget: FerryBudget;
 
   constructor(
     commands: AiPurchaseCommands,
     deps: Pick<AiPhaseDeps, 'world' | 'accessor'>,
     owner: number,
     stockpile: PlayerResources | undefined,
+    ferryBudget: FerryBudget = {},
   ) {
     this.#commands = commands;
     this.#deps = deps;
     this.#owner = owner;
     this.#stockpile = stockpile;
+    this.#ferryBudget = ferryBudget;
     // No phase can shadow `buy` or `openBudget` with its own (review round 13).
     Object.freeze(this);
   }
@@ -203,17 +211,25 @@ export class AiPurchases {
   /** Asks for `purchase` if the decision's budget allows it, and counts it. Returns whether it was asked for. */
   buy(purchase: AiPurchase, options: BuyOptions = {}): boolean {
     const budget = this.#budget;
-    if (budget === null) {
+    const { availableWood } = this.#ferryBudget;
+    if (budget === null && availableWood === undefined) {
       this.#ask(purchase);
       return true;
     }
     const charged = this.#charged(purchase);
-    if (!options.countOnly) {
+    if (budget && !options.countOnly) {
       const checked = purchase.kind === 'trade' ? charged : purchase.price;
       if (checked === null || !budget.affords(checked, options.reserve)) return false;
     }
+    // The ferry sets this after its own orders, before production. Even
+    // a Town Center sale exempt from escrow cannot sell the ship's wood.
+    if (availableWood !== undefined) {
+      const wood = charged?.wood ?? 0;
+      if (wood > availableWood) return false;
+      this.#ferryBudget.availableWood = availableWood - wood;
+    }
     this.#ask(purchase);
-    if (charged !== null) budget.ask(charged);
+    if (charged !== null) budget?.ask(charged);
     return true;
   }
 

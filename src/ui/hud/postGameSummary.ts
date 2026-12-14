@@ -6,6 +6,7 @@ import {
   formatWinConditionLabel,
   isFinished,
   resolveMatchWinner,
+  resultSummary,
 } from './matchOutcomeText';
 import { createMatchResultOverlay, type MatchResultOverlay } from './matchResultOverlay';
 
@@ -26,18 +27,14 @@ export function renderMatchSummary(matchState: MatchState, humanPlayerId: number
   if (!isFinished(outcome)) {
     return '';
   }
-  const parts: string[] = [];
-  parts.push(
-    `<div data-hud="match-summary-outcome" data-match-outcome="${outcome}">`
-    + `${escapeHtml(formatOutcomeHeadline(outcome))}</div>`,
-  );
-  parts.push(`<div data-hud="match-summary-text">${escapeHtml(matchState.summary)}</div>`);
   const label = formatWinConditionLabel(matchState.winCondition, outcome);
-  if (label) {
-    parts.push(
-      `<div data-hud="match-summary-win-condition">${escapeHtml(label)}</div>`,
-    );
-  }
+  const title = label
+    ? `<span data-hud="match-summary-win-condition">${escapeHtml(label)}</span>`
+    : escapeHtml(formatOutcomeHeadline(outcome));
+  const parts = [
+    `<div data-hud="match-summary-outcome" data-match-outcome="${outcome}">${title}</div>`,
+    `<div data-hud="match-summary-text">${escapeHtml(resultSummary(matchState))}</div>`,
+  ];
   const winner = resolveMatchWinner(matchState, humanPlayerId);
   if (winner) {
     parts.push(`<div data-hud="match-summary-winner">${escapeHtml(winner.line)}</div>`);
@@ -49,16 +46,18 @@ export function renderMatchSummary(matchState: MatchState, humanPlayerId: number
         const id = Number(owner);
         const won = winner?.owners.includes(id) ? ' data-match-result-winner="true"' : '';
         return `<div data-hud="match-summary-score"${won}>`
-          + `${escapeHtml(formatPlayerLabel(id, humanPlayerId))}: ${String(score)}</div>`;
+          + `${escapeHtml(formatPlayerLabel(id, humanPlayerId))} <span>${escapeHtml(String(score))}</span></div>`;
       })
       .join('');
-    parts.push(rows);
+    if (rows) parts.push(`<div class="hud-footer__scores">${rows}</div>`);
   }
   return parts.join('');
 }
 
 export interface PostGameSummaryHandle {
-  update(hudState: HudState): void;
+  update(hudState: HudState, replay?: boolean): void;
+  isOpen(): boolean;
+  dismiss(): void;
   destroy(): void;
 }
 
@@ -73,17 +72,11 @@ export function createPostGameSummary(
   humanPlayerId: number,
 ): PostGameSummaryHandle {
   const overlay: MatchResultOverlay = createMatchResultOverlay(hudRoot, humanPlayerId);
-  if (!matchSummaryElement) {
-    return {
-      update: (hudState: HudState) => { overlay.update(hudState.matchState); },
-      destroy: () => { overlay.destroy(); },
-    };
-  }
 
   let writtenHtml = '';
-  function update(hudState: HudState): void {
+  function update(hudState: HudState, replay = false): void {
     const el = matchSummaryElement;
-    overlay.update(hudState.matchState);
+    overlay.update(hudState.matchState, replay);
     if (!el) {
       return;
     }
@@ -108,5 +101,10 @@ export function createPostGameSummary(
     }
   }
 
-  return { update, destroy: () => { overlay.destroy(); } };
+  return {
+    update,
+    isOpen: () => overlay.element()?.hidden === false,
+    dismiss: overlay.dismiss,
+    destroy: overlay.destroy,
+  };
 }

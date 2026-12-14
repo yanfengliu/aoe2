@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { monkTasksCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import {
   selectOwnedUnitDirect,
   stepBridgeUntil,
 } from './createSimulationBridge.helpers';
+import { codecSlotValue } from './saveBlobTestUtils';
 
 type Bridge = ReturnType<typeof createSimulationBridge>;
 
@@ -81,14 +83,19 @@ describe('Slice 5 Monastery + Monks + Relics — heal/convert', () => {
       ),
     ).toBe(true);
 
-    // Issue the Monk heal order. Confirm heal started by watching HP tick up.
+    // Confirm the order has actually healed the patient and is still active.
+    const patient = findUnitById(bridge, spearmanId)!;
+    const hpBeforeHeal = getHealthOfUnitAtCell(bridge, patient.x, patient.y);
+    expect(hpBeforeHeal).not.toBeNull();
     expect(selectOwnedUnitDirect(bridge, 1, 'monk')).toBe(true);
     expect(bridge.issueContextCommandAtEntity(spearmanId)).toBe(true);
     bridge.step(30 * 100);
     const healStarted = findUnitById(bridge, spearmanId);
     expect(healStarted).toBeDefined();
     const hpMidHeal = getHealthOfUnitAtCell(bridge, healStarted!.x, healStarted!.y);
-    expect(hpMidHeal).not.toBeNull();
+    expect(hpMidHeal).toBeGreaterThan(hpBeforeHeal!);
+    const monkTasks = () => codecSlotValue(bridge.saveGame(), monkTasksCodec);
+    expect(monkTasks()).toEqual([[monk!.id, expect.objectContaining({ kind: 'heal' })]]);
 
     // Now cancel the heal by right-clicking open ground far from the target.
     // Without the fix, the stale monkTasks entry re-triggers next tick and
@@ -100,22 +107,25 @@ describe('Slice 5 Monastery + Monks + Relics — heal/convert', () => {
     const destinationY = 2;
     expect(bridge.issueMoveCommand(destinationX, destinationY)).toBe(true);
 
-    // Advance generously. A cancelled Monk walks to the destination at
-    // ~1 cell every two ticks; a Monk still being pulled back to its heal
-    // target oscillates in place. Require the Monk to close most of the
-    // distance so an oscillation cannot pass the assertion by a single
-    // substep nudge.
-    bridge.step(200 * 100);
-    const monkAfter = findFirstOwnedUnit(bridge, 1, 'monk');
-    expect(monkAfter).toBeDefined();
-    const distanceToDestination =
-      Math.abs(monkAfter!.x - destinationX) + Math.abs(monkAfter!.y - destinationY);
-    const distanceBefore =
-      Math.abs(monkBeforeMove!.x - destinationX) + Math.abs(monkBeforeMove!.y - destinationY);
-    // The Monk should have closed most of the distance to (2, 2). With a
-    // lingering heal task the Monk oscillates near the Spearman and never
-    // gets close to the destination.
-    expect(distanceToDestination).toBeLessThan(Math.floor(distanceBefore / 2));
+    // Check cancellation on the first live tick, then progress at 20 seconds.
+    // At 0.7 tiles/s a Monk covers 14 of the 27 cells. Rounding half down
+    // before a strict comparison would require 15, depending on corner turns.
+    bridge.step(100);
+    expect(monkTasks()).toEqual([]);
+    bridge.step(199 * 100);
+    const monkAfter = findUnitById(bridge, monk!.id)!;
+    const distance = (unit: { x: number; y: number }) =>
+      Math.abs(unit.x - destinationX) + Math.abs(unit.y - destinationY);
+    expect(distance(monkAfter)).toBeLessThan(distance(monkBeforeMove!) / 2);
+
+    // Reaching the actual goal and staying there rules out a late pull back.
+    bridge.step(210 * 100);
+    expect(findUnitById(bridge, monk!.id)).toMatchObject({ x: destinationX, y: destinationY, task: 'idle' });
+    bridge.step(30 * 100);
+    expect(findUnitById(bridge, monk!.id)).toMatchObject({ x: destinationX, y: destinationY, task: 'idle' });
+    expect(monkTasks()).toEqual([]);
+    const after = findUnitById(bridge, spearmanId)!;
+    expect(getHealthOfUnitAtCell(bridge, after.x, after.y)).toBe(hpMidHeal);
   }, 60_000);
 
   it('prefers heal over convert when a friendly wounded unit and an enemy share the clicked cell', () => {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { PNG } from 'pngjs';
 import * as game from './helpers/gameTestHelpers';
 
 async function waitForPresentedSnapshot(page: Page): Promise<void> {
@@ -8,6 +9,12 @@ async function waitForPresentedSnapshot(page: Page): Promise<void> {
     return metrics.acceptedRevision !== null
       && metrics.presentedRevision === metrics.acceptedRevision;
   })).toBe(true);
+}
+
+async function capture(page: Page) {
+  await game.waitForRenderedFrames(page, 2);
+  const frame = await page.evaluate(() => window.__AOE2_TEST__!.captureWorldFrame().dataUrl);
+  return PNG.sync.read(Buffer.from(frame.split(',')[1]!, 'base64'));
 }
 
 test.describe('voxel behind-building unit silhouette', () => {
@@ -50,8 +57,8 @@ test.describe('voxel behind-building unit silhouette', () => {
       .toEqual(new Set([states.hiddenId, states.enemyHiddenId]));
     expect(states.occluded.map((entry) => entry.id)).not.toContain(states.controlId);
     expect(states.occluded.every((entry) => entry.entityType === 'villager')).toBe(true);
-    // No batch of its own: the snapshot carries its twelve standing lanes (aoeVoxelLaneBatches.ts, work 130).
-    expect(states.batches).toBeLessThanOrEqual(12);
+    // The shared scene draws the cue and projected shadows outside the nine Voxel lanes.
+    expect(states.batches).toBe(9);
 
     // The cue is the owner's silhouette colour, not white — a flat white body
     // read as a ghost standing in FRONT of the building and said nothing about
@@ -62,11 +69,8 @@ test.describe('voxel behind-building unit silhouette', () => {
     // the renderer uses makes the two move together, and reverting the tint to
     // white left this green. The claim is "bright and blue-dominant", which a
     // white silhouette fails. "Bright" is a blue channel above 150, which the
-    // cue reaches in both art styles and a white or grey one never does with
-    // blue 50 over red: measured 2026-09-24 at boot, 27 such pixels in Moebius
-    // (whose resolve lifts chroma) and 121 in the Natural style, whose
-    // Lambert-lit cue under ACES never passes 200 in blue. The threshold was 200,
-    // tuned when Moebius was the only style this spec ran in.
+    // cue reaches over a blue roof. White or grey cannot clear the required
+    // 50-level difference between the blue and red channels.
     const cuePixels = await page.evaluate(async (screen) => {
       const api = window.__AOE2_TEST__!;
       const frame = api.captureWorldFrame();
@@ -117,4 +121,98 @@ test.describe('voxel behind-building unit silhouette', () => {
     });
     expect(stability.second).toBe(stability.first);
   });
+});
+
+test(`a selected villager remains easy to spot through a roof of the same colour`, async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await game.waitForPausedBootWithSeed(page, 'occlusion-showcase-fixture');
+  const { blue, red, width } = await page.evaluate(() => {
+    const api = window.__AOE2_TEST__!;
+    api.clearSelection();
+    api.setCameraZoom(2.32);
+    api.centerCameraOnWorldPosition(9, 9);
+    const villagers = api.getRenderState().entities.filter(e => e.entityType === 'villager');
+    const canvas = document.querySelector('.voxel-world-canvas')!.getBoundingClientRect();
+    const anchor = (owner: number) => {
+      const v = villagers.find(e => e.owner === owner && Math.floor(e.y) === 7)!;
+      const point = api.worldToScreen(v.x, v.y);
+      return { x: point.x - canvas.left, y: point.y - canvas.top };
+    };
+    return { blue: anchor(1), red: anchor(2), width: canvas.width };
+  });
+  const base = await capture(page);
+  expect(await page.evaluate(() => window.__AOE2_TEST__!.selectEntityAtCell(7, 7))).toBe(true);
+  const chosen = await capture(page);
+  const scale = chosen.width / width;
+  let lighter = 0, other = 0, scarlet = 0;
+  // Neither a green health meter nor a gold ring can earn a blue pixel.
+  // Compare identical covered poses to exclude the blue roof itself.
+  for (let x = 0; x < chosen.width; x++) {
+    const own = Math.abs(x / scale - blue.x) < 24;
+    if (!own && Math.abs(x / scale - red.x) >= 24) continue;
+    for (let y = 0; y < chosen.height; y++) {
+      const i = 4 * (y * chosen.width + x);
+      const r = chosen.data[i]!, g = chosen.data[i + 1]!, b = chosen.data[i + 2]!;
+      if (own) {
+        if (b > 170 && b > g && b - r > 42 && g - base.data[i + 1]! > 14) lighter++;
+      } else {
+        if (Math.abs(r - base.data[i]!) > 12) other++;
+        // The head and shoulders of the 0.58-tile worker occupy the
+        // upper half of its roughly 60-pixel silhouette at this zoom.
+        // Exclude the orange awning under its feet.
+        const up = red.y - y / scale;
+        if (up > 22 && up < 59 && r > 177 && r - g > 71 && r - b > 65) scarlet++;
+      }
+    }
+  }
+  expect(lighter / (scale * scale), 'the selected blue worker brightens over the roof').toBeGreaterThan(180);
+  expect(other, 'no change to the neighbouring enemy').toBe(0);
+  expect(scarlet / (scale * scale), 'the red player keeps a saturated red').toBeGreaterThan(300);
+});
+
+test('an overlapping silhouette follows selection, then returns to the nearer player', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await game.waitForPausedBootWithSeed(page, 'occlusion-showcase-fixture');
+  const origin = await page.evaluate(() => {
+    const api = window.__AOE2_TEST__!;
+    api.clearSelection();
+    api.setCameraZoom(2.32);
+    api.centerCameraOnWorldPosition(9, 9);
+    if (!api.selectEntityAtCell(7, 7) || !api.issueMoveCommand(8, 6)) throw Error('Worker did not move');
+    const { left, top, width } = document.querySelector('.voxel-world-canvas')!.getBoundingClientRect();
+    const red = api.worldToScreen(8.75, 7);
+    return { x: red.x - left, y: red.y - top, width };
+  });
+  // Draw the approach so the displayed positions include their motion
+  // history. The rear worker crosses the nearer red one at this point.
+  for (let i = 0; i < 4; i++) {
+    await game.waitForRenderedFrames(page, 2);
+    await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(6, 100); });
+  }
+  const selected = await capture(page);
+  const positions = await page.evaluate(() => {
+    const api = window.__AOE2_TEST__!;
+    const covered = api.getOccludedUnitStates();
+    api.clearSelection();
+    return covered;
+  });
+  expect(positions).toHaveLength(2);
+  const clear = await capture(page);
+  expect(await page.evaluate(() => window.__AOE2_TEST__!.getOccludedUnitStates())).toEqual(positions);
+  const scale = selected.width / origin.width;
+  let swapped = 0, scarlet = 0;
+  for (let y = Math.floor((origin.y - 100) * scale); y < origin.y * scale; y++) {
+    for (let x = Math.floor((origin.x - 25) * scale); x < (origin.x + 25) * scale; x++) {
+      const i = 4 * (y * selected.width + x);
+      const r = clear.data[i], g = clear.data[i + 1], b = clear.data[i + 2];
+      if (r > 177 && r - g > 71 && r - b > 65) {
+        scarlet++;
+        if (selected.data[i + 2] - selected.data[i] > 60) swapped++;
+      }
+    }
+  }
+  // At the crossing the smaller worker covers just over a quarter of
+  // the red cue. Count only pixels that restore its saturated team dye.
+  expect(scarlet / scale ** 2, 'the nearer worker remains readable').toBeGreaterThan(630);
+  expect(swapped, 'same pose, overlapping blue pixels now belong to red').toBeGreaterThan(0.2 * scarlet);
 });

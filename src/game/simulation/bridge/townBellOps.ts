@@ -7,7 +7,6 @@ import type { Position } from 'civ-engine';
 
 import type { BuildingComponent, UnitComponent } from '../types';
 import { buildingGarrisonCapacity, canGarrisonAt } from '../prototypeBuildingRules';
-import { civHouseGarrisonCapacity, civGarrisonCapacityBonus } from '../civBuildingBonuses';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
   constructionStatesCodec,
@@ -25,13 +24,6 @@ export function createTownBellOps(deps: {
 }) {
   const { world, accessor, orderGarrison, ungarrisonBuilding } = deps;
 
-  function shelterCapacity(building: BuildingComponent): number {
-    const civ = accessor.get(playerCivilizationsCodec).get(building.owner);
-    return buildingGarrisonCapacity(building.buildingType)
-      + civHouseGarrisonCapacity(civ, building.buildingType)
-      + civGarrisonCapacityBonus(civ, building.buildingType);
-  }
-
   function ringTownBell(owner: number): boolean {
     // Shelters: complete, owned, villager-admitting, with free room. Planned
     // occupancy fills as the bell assigns, so a full house overflows to the
@@ -46,7 +38,7 @@ export function createTownBellOps(deps: {
       const construction = accessor.get(constructionStatesCodec).get(id);
       if (construction && !construction.isComplete) continue;
       const used = accessor.get(garrisonedByBuildingCodec).get(id)?.length ?? 0;
-      const free = shelterCapacity(building) - used;
+      const free = buildingGarrisonCapacity(building.buildingType, civ) - used;
       if (free > 0) shelters.push({ id, position, free });
     }
     if (shelters.length === 0) return false;

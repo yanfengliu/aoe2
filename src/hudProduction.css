@@ -1,0 +1,181 @@
+/* The heading already names the action. Keep the complete command for
+   accessible names, hover help and the panel reader. */
+.hud-command-verb,
+.hud-command-group--research .hud-command-glyph {
+  display: none;
+}
+
+.hud-command-group--research .hud-command-button {
+  justify-content: center;
+  & .hud-command-label { text-align: center; text-wrap: balance; }
+}
+
+/* The wrapped band reserves 204px for the summary, deck and queue. Keep
+   the first two anchored even while the queue appears or changes. */
+@media (min-width: 640px) and (max-width: 1120px) {
+  .hud-panel--selection:has(.hud-command-group--train, .hud-command-group--research) {
+    padding: 5px 10px;
+    gap: 5px;
+    & > .hud-selection-summary { gap: 8px; align-items: center; }
+    & .hud-selection-heading { flex: 0 0 clamp(94px, 16vw, 140px); }
+    & .hud-selection-name { font: 500 17px/19px var(--hud-display); }
+    & .hud-selection-activity { color: var(--hud-accent); }
+    & .hud-selection-unit-list { order: -1; }
+    & .hud-selection-details { gap: 0 13px; font-variant-numeric: tabular-nums; }
+    & .hud-selection-detail { padding: 0; gap: 5px; line-height: 14px; }
+    & .hud-selection-detail-value { font-weight: 500; line-height: 14px; }
+
+    & > .hud-command-deck { gap: 6px 8px; }
+    & .hud-command-deck > .hud-command-group {
+      padding: 0;
+      gap: 3px;
+      border: none;
+    }
+    & .hud-command-group__heading {
+      min-height: 14px;
+      line-height: 14px;
+      border: 0;
+      padding: 0;
+    }
+    & .hud-command-group__title { text-transform: none; font-weight: 500; letter-spacing: normal; }
+    & .hud-command-group__count { display: none; }
+    & .hud-command-list { gap: 4px; }
+    & .hud-command-button:not(.hud-command-button--icon):not(.hud-build-card) {
+      padding: 2px 7px;
+      gap: 5px;
+      font-weight: 500;
+    }
+    & .hud-command-group--action .hud-command-list:has(> :only-child) {
+      grid-template-columns: var(--hud-command-tile);
+    }
+    /* Production has its own column. Market cards need more groups and
+       wrap vertically so trade, tribute and research are all reachable. */
+    & .hud-command-deck:not(:has(.hud-command-group--market, .hud-command-group--tribute)) {
+      flex-wrap: nowrap;
+      & > .hud-command-group--action { flex-shrink: 0; }
+      & > .hud-command-group--train:has(~ .hud-command-group--research) {
+        flex: 0 0 clamp(118px, 23vw - 44px, 228px);
+        & .hud-command-list {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        }
+      }
+      & > .hud-command-group--research {
+        flex: 1;
+        & .hud-command-list {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr));
+        }
+      }
+    }
+  }
+}
+
+/* Three rows of five keep a fully populated Imperial Blacksmith in view.
+   A short heading leaves room for the same 44px desktop targets. */
+@media (min-width: 1121px) {
+  .hud-panel--selection > .hud-command-deck:has(
+    .hud-command-group--market, .hud-command-group--research .hud-command-list > :nth-child(5)
+  ) {
+    padding: 6px 10px;
+    gap: 8px;
+    & .hud-command-group__heading { padding-bottom: 2px; min-height: 16px; }
+    & .hud-command-list { gap: 4px; }
+    & .hud-command-button:not(.hud-command-button--icon) { padding: 3px 6px; }
+  }
+}
+@media (min-width: 640px) {
+  .hud-panel--selection .hud-command-deck > .hud-command-group--research:only-child:has(.hud-command-list > :nth-child(9)) {
+    flex: 1;
+    & .hud-command-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    & .hud-command-button:not(.hud-command-button--icon):not(.hud-build-card) { padding: 1px 3px; }
+  }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .hud-panel--selection .hud-command-deck > .hud-command-group--research:only-child:not(:has(.hud-command-list > :nth-child(13))) .hud-command-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The Market has four possible groups. Pair the six trade buttons and
+   tribute amounts to keep even the leftmost and rightmost actions in view. */
+@media (min-width: 640px) {
+  .hud-panel--selection:has(.hud-command-group--market) .hud-command-deck {
+    flex-wrap: nowrap;
+    gap: 6px;
+    & > .hud-command-group { flex: 1; }
+    & > .hud-command-group--train {
+      min-width: calc(var(--hud-command-tile) + 41px);
+    }
+    & .hud-command-group--market .hud-command-list {
+      grid-template-rows: repeat(3, auto);
+      grid-auto-flow: column;
+    }
+    & > :is(.hud-command-group--market, .hud-command-group--tribute) {
+      flex: 2.25;
+      & .hud-command-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    & .hud-command-list { gap: 4px; }
+    & .hud-command-button:not(.hud-command-button--icon):not(.hud-build-card) {
+      padding: 2px 3px;
+      gap: 3px;
+      width: 100%;
+      justify-content: center;
+      & .hud-command-label { text-align: center; text-wrap: balance; }
+    }
+    & [data-command$="-wood"] .hud-command-glyph { color: var(--hud-wood); }
+    & [data-command$="-food"] .hud-command-glyph { color: var(--hud-food); }
+    & [data-command$="-gold"] .hud-command-glyph { color: var(--hud-gold); }
+    & [data-command$="-stone"] .hud-command-glyph { color: var(--hud-stone); }
+    & :is(.hud-command-group--market, .hud-command-group--tribute) .hud-command-glyph {
+      width: 13px;
+      height: 13px;
+    }
+
+    /* With several recipients the last group is a table. Keep the
+       entire card on one wheel path and in keyboard navigation order. */
+    &:has(.hud-tribute-row) {
+      flex-wrap: wrap;
+      & .hud-command-group--market .hud-command-list {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-rows: repeat(2, auto);
+        grid-auto-flow: row;
+      }
+      & > .hud-command-group--tribute {
+        flex: 1 0 100%;
+        & .hud-command-list { grid-template-columns: minmax(0, 1fr); }
+      }
+    }
+  }
+
+  .hud-tribute-row {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 30px repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    & .hud-tribute-target { display: none; }
+  }
+}
+
+/* Keep the selected Market in view as a long list of tribute rows
+   passes beside it. The summary moves with the controls on narrow screens. */
+@media (min-width: 1121px) {
+  .hud-panel--selection:has(.hud-tribute-row) {
+    scroll-padding-top: 27px;
+    & > .hud-selection-summary,
+    & .hud-command-group--tribute > .hud-command-group__heading {
+      position: sticky;
+      top: 0;
+    }
+    & .hud-command-group--tribute > .hud-command-group__heading {
+      height: 26px;
+      background: var(--hud-solid);
+      z-index: 1;
+    }
+  }
+}

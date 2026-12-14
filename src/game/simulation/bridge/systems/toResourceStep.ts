@@ -9,6 +9,7 @@ import type {
   GathererComponent,
   ResourceComponent,
   UnitComponent,
+  UnitTransformComponent,
 } from '../../types';
 import type { GameWorld } from '../pureHelpers';
 import type { UnitMovementPlan } from '../movementTypes';
@@ -16,6 +17,7 @@ import type { AssignmentOutcome, AssignNearestResourceOptions } from '../village
 import { assignIdleGatherer, shouldRetryReachability } from '../idleGatherAssignment';
 import type { EnemyStaticDefenceLookup } from '../enemyDefenceRange';
 import { retargetOutOfEnemyDefence } from '../enemyDefenceRetarget';
+import { trafficProgressClock } from '../movementTrafficElection';
 import { GATHER_APPROACH_BUDGET_TICKS } from './gatherApproachBudget';
 import { endGatherOrder, farmWorkedByAnother } from '../gatherCarryOn';
 import { sheepMoveOrdersCodec } from '../bridgeStateSerialize';
@@ -54,6 +56,7 @@ export const MAX_GATHERERS_PER_RESOURCE = 2;
 const GATHER_UNREACHABLE_TIMEOUT_TICKS = 600;
 
 export interface ToResourceStepDeps {
+  legacyReplay?: boolean;
   /** v0.3.141: drops the explicit-gather flag when a shift-queued chain
    *  waits and the walked-to target turns out to be dead (a co-gatherer
    *  landed the last swing while this villager was still walking). */
@@ -95,6 +98,19 @@ export interface ToResourceStepDeps {
 }
 
 /** Advances one gatherer that is walking to its resource. */
+// A timeout alone proves little. A long walk can still be making progress.
+// The arbiter already records continuous attempts in the same cell.
+function stalledStep(deps: ToResourceStepDeps, next: Position): Position | undefined {
+  const { activeWorld, id, unit, gatherer } = deps;
+  if (deps.legacyReplay || unit.unitType !== 'villager' || gatherer.hasExplicitGatherOrder) return undefined;
+  const position = activeWorld.getComponent<Position>(id, 'position');
+  const transform = activeWorld.getComponent<UnitTransformComponent>(id, 'unitTransform');
+  if (!position || !transform) return undefined;
+  const since = trafficProgressClock(transform, position, activeWorld.tick);
+  return since !== undefined && activeWorld.tick - since >= GATHER_APPROACH_BUDGET_TICKS
+    ? next : undefined;
+}
+
 export function runToResourceStep(deps: ToResourceStepDeps): void {
   const {
     activeWorld,
@@ -223,12 +239,7 @@ export function runToResourceStep(deps: ToResourceStepDeps): void {
           }
           gatherer.task = 'gathering';
           gatherer.gatherProgressTicks = 0;
-          // v0.3.113: raise a component diff for the transition — the unit is
-          // STATIONARY from here, so without it the projector never re-reads
-          // `activeVerb` and the work swing stays invisible. (Leaving
-          // 'gathering' needs no mark: the unit moves, and movement diffs
-          // reproject every tick.)
-          activeWorld.setComponent(id, 'gatherer', gatherer);
+          // The output phase publishes this change even if the worker never moves.
           // A villager that has reached a sheep to harvest pins the sheep in
           // place. Any outstanding player move order on that sheep would
           // otherwise keep walking the sheep away each tick.
@@ -274,6 +285,7 @@ export function runToResourceStep(deps: ToResourceStepDeps): void {
               }
               return;
             }
+            const avoidStep = stalledStep(deps, resourceApproachPlan.nextStep);
             // Same safe-first walk as the unreachable-target branch above: a
             // give-up is an automatic re-assignment, and an automatic
             // re-assignment takes safe work of any kind before it accepts a
@@ -283,6 +295,7 @@ export function runToResourceStep(deps: ToResourceStepDeps): void {
                 preferUnsaturated: true,
                 spreadCap: MAX_GATHERERS_PER_RESOURCE,
                 requireReachable: true,
+                avoidStep,
                 excludeResourceId: abandoned,
                 requireSafe: safeOnly,
               })

@@ -9,6 +9,7 @@
 // tests/rendering/aoeDeGroundData.test.ts changes each unexplored cell to every other kind and requires the same
 // bytes.
 
+import { buildingPlot } from './projectedPlots';
 import type { ProjectedFrameView } from '../../game/simulation/renderViewTypes';
 import type { ProjectedEntityView, TerrainKind } from '../../game/simulation/types';
 
@@ -23,6 +24,14 @@ export const DE_GROUND_KIND_CODE: Readonly<Record<TerrainKind, number>> = {
 /** A cell the player has never explored. */
 export const DE_GROUND_UNEXPLORED = 0;
 
+/** The code and both filtered coverage channels always travel together,
+ *  including when a new point of view hides a previously visible cell. */
+export function writeGroundKind(cells: Uint8Array, offset: number, code: number): void {
+  cells[offset] = code;
+  cells[offset + 2] = code === DE_GROUND_KIND_CODE.forest ? 255 : 0;
+  cells[offset + 3] = code === DE_GROUND_KIND_CODE.hill ? 255 : 0;
+}
+
 /** Dirt under a building's footprint, and on the ring of land cells around it. The shader thresholds the
  *  bilinear field of these at about half, so the dirt edge wanders around the ring cells' centres: roughly half
  *  a tile past the footprint, as Definitive Edition's building foundations spread. */
@@ -32,7 +41,8 @@ export const DE_GROUND_DIRT_RING = 115;
 export interface DeGroundData {
   readonly width: number;
   readonly height: number;
-  /** RGBA per cell, row-major from (0, 0): R the kind code, G dirt (0-255), B 0, A 255. Read unfiltered. */
+  /** RGBA per cell in row order. Fetch R (kind) and G (dirt) exactly.
+   *  Filter B and A as forest and hill coverage between known cell centres. */
   readonly cells: Uint8Array;
   /** RGBA per cell, row-major from (0, 0), read LINEARLY FILTERED, so each channel is a field that runs smoothly
    *  from one cell centre to the next:
@@ -48,7 +58,7 @@ export interface DeGroundData {
   readonly fields: Uint8Array;
 }
 
-function requireCell(entity: ProjectedEntityView, width: number, height: number): { x: number; y: number } {
+export function groundCellIndex(entity: ProjectedEntityView, width: number, height: number): number {
   const { x, y } = entity;
   if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0 || x >= width || y >= height) {
     throw new RangeError(
@@ -56,7 +66,48 @@ function requireCell(entity: ProjectedEntityView, width: number, height: number)
       + 'map the frame names, so the Natural ground cannot place it.',
     );
   }
-  return { x, y };
+  return y * width + x;
+}
+
+/** Valid only on explored cells. A hidden kind is never queried. */
+export function knownTerrainCode(entity: ProjectedEntityView): number {
+  const { x, y } = entity;
+  const code = DE_GROUND_KIND_CODE[entity.entityType as TerrainKind];
+  if (code === undefined) {
+    throw new RangeError(
+      `Terrain cell (${String(x)}, ${String(y)}) has kind "${entity.entityType}", which the Natural ground does not `
+      + `draw; it draws ${Object.keys(DE_GROUND_KIND_CODE).join(', ')}. A new kind needs a code here and a surface `
+      + 'in aoeDeGroundShader.ts.',
+    );
+  }
+  return code;
+}
+
+/** A building marks the ground only if some part of it lies on an explored cell. */
+export function markBuildingDirt(
+  entities: readonly ProjectedEntityView[],
+  width: number,
+  height: number,
+  known: (index: number) => boolean,
+  dirt: (x: number, y: number, amount: number) => void,
+): void {
+  for (const entity of entities) {
+    if (entity.layer !== 'building') continue;
+    const { x0, y0, w, h } = buildingPlot(entity);
+    let standsOnKnownGround = false;
+    for (let y = Math.max(0, y0); y < Math.min(height, y0 + h) && !standsOnKnownGround; y += 1) {
+      for (let x = Math.max(0, x0); x < Math.min(width, x0 + w); x += 1) {
+        if (known(y * width + x)) standsOnKnownGround = true;
+      }
+    }
+    if (!standsOnKnownGround) continue;
+    for (let y = y0 - 1; y <= y0 + h; y += 1) {
+      for (let x = x0 - 1; x <= x0 + w; x += 1) {
+        const inside = x >= x0 && x < x0 + w && y >= y0 && y < y0 + h;
+        dirt(x, y, inside ? DE_GROUND_DIRT_FOOTPRINT : DE_GROUND_DIRT_RING);
+      }
+    }
+  }
 }
 
 function mapSize(
@@ -76,7 +127,7 @@ function mapSize(
 
 /**
  * Packs the ground for one frame. `frame` null means no fog: every cell is known and visible.
- * `exploredGround` is the art style's brightness for explored-but-unseen ground, from 0 to 1.
+ * The explored brightness is a fraction from zero to one before tone mapping.
  */
 export function packDeGround(
   entities: readonly ProjectedEntityView[],
@@ -99,23 +150,14 @@ export function packDeGround(
   const exploredByte = Math.round(exploredGround * 255);
 
   for (let index = 0; index < count; index += 1) {
-    cells[index * 4 + 3] = 255;
     fields[index * 4] = visible === null || visible.has(index) ? 255 : exploredByte;
   }
   for (const entity of entities) {
     if (entity.layer !== 'terrain') continue;
-    const { x, y } = requireCell(entity, width, height);
-    const index = y * width + x;
+    const index = groundCellIndex(entity, width, height);
     if (!known(index)) continue;
-    const code = DE_GROUND_KIND_CODE[entity.entityType as TerrainKind];
-    if (code === undefined) {
-      throw new RangeError(
-        `Terrain cell (${String(x)}, ${String(y)}) has kind "${entity.entityType}", which the Natural ground does not `
-        + `draw; it draws ${Object.keys(DE_GROUND_KIND_CODE).join(', ')}. A new kind needs a code here and a surface `
-        + 'in aoeDeGroundShader.ts.',
-      );
-    }
-    cells[index * 4] = code;
+    const code = knownTerrainCode(entity);
+    writeGroundKind(cells, index * 4, code);
     fields[index * 4 + 1] = 255;
     if (code === DE_GROUND_KIND_CODE.water) fields[index * 4 + 3] = 255;
   }
@@ -130,26 +172,7 @@ export function packDeGround(
     if (code === DE_GROUND_UNEXPLORED || code === DE_GROUND_KIND_CODE.water) return;
     cells[offset + 1] = Math.max(cells[offset + 1]!, amount);
   };
-  for (const entity of entities) {
-    if (entity.layer !== 'building') continue;
-    const x0 = Math.floor(entity.x);
-    const y0 = Math.floor(entity.y);
-    const w = Math.max(1, Math.round(entity.footprintWidth));
-    const h = Math.max(1, Math.round(entity.footprintHeight));
-    let standsOnKnownGround = false;
-    for (let y = Math.max(0, y0); y < Math.min(height, y0 + h) && !standsOnKnownGround; y += 1) {
-      for (let x = Math.max(0, x0); x < Math.min(width, x0 + w); x += 1) {
-        if (known(y * width + x)) standsOnKnownGround = true;
-      }
-    }
-    if (!standsOnKnownGround) continue;
-    for (let y = y0 - 1; y <= y0 + h; y += 1) {
-      for (let x = x0 - 1; x <= x0 + w; x += 1) {
-        const inside = x >= x0 && x < x0 + w && y >= y0 && y < y0 + h;
-        dirt(x, y, inside ? DE_GROUND_DIRT_FOOTPRINT : DE_GROUND_DIRT_RING);
-      }
-    }
-  }
+  markBuildingDirt(entities, width, height, known, dirt);
   for (let index = 0; index < count; index += 1) fields[index * 4 + 2] = cells[index * 4 + 1]!;
   return { width, height, cells, fields };
 }

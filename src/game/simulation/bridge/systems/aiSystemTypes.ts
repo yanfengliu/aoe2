@@ -45,6 +45,7 @@ export interface AiSystemDeps extends AiPhaseDeps, AiPurchaseCommands {
 /** The AI's dependencies as its phases see them: every purchase goes through `AiOwnerContext.purchases`. */
 export interface AiPhaseDeps {
   world: GameWorld;
+  legacyReplay?: boolean;
   humanPlayerId: number;
   /** Coverage lab: when true neither the attack phase nor the ferry phase
    *  (the amphibious attack) runs, so no AI seat launches an attack by land
@@ -63,6 +64,8 @@ export interface AiPhaseDeps {
   ownerHasUnitOnMap: (owner: number) => boolean;
   /** Whether a land unit can stand on this cell — the shore test for fish. */
   isLandCell: (x: number, y: number) => boolean;
+  /** Same structural obstacles and gate rights as the unit's path search. */
+  isCellPassableForUnit: (unitId: number, x: number, y: number, activeWorld: GameWorld) => boolean;
   ownedMilitaryUnitIds: (owner: number) => Set<number>;
   ownedMilitaryUnitIdsOnMap: (owner: number) => Set<number>;
   findOwnedMilitaryUnits: (owner: number) => Array<{ id: number }>;

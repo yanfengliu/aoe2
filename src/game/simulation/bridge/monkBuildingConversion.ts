@@ -154,6 +154,7 @@ export function createMonkBuildingConversion(deps: {
   ): void {
     const previousOwner = targetBuilding.owner;
     targetBuilding.owner = monkUnit.owner;
+    activeWorld.setComponent(targetId, 'building', targetBuilding);
     notePassabilityChange();
 
     // POPULATION SUPPLY travels with the roof: subtract what this building
@@ -187,11 +188,13 @@ export function createMonkBuildingConversion(deps: {
 
     const visionSource = activeWorld.getComponent<VisionSourceComponent>(targetId, 'visionSource');
     if (visionSource) {
-      visionSource.playerId = monkUnit.owner;
+      activeWorld.setComponent(targetId, 'visionSource', { ...visionSource, playerId: monkUnit.owner });
     }
     const renderable = activeWorld.getComponent<RenderableComponent>(targetId, 'renderable');
     if (renderable) {
-      renderable.tint = buildingTint(targetBuilding.buildingType, monkUnit.owner, true);
+      activeWorld.setComponent(targetId, 'renderable', {
+        ...renderable, tint: buildingTint(targetBuilding.buildingType, monkUnit.owner, true),
+      });
     }
     // Whatever the old owner had queued dies with the flip — the new owner
     // did not pay for it and must not receive it. (No refund: the spend was

@@ -437,11 +437,10 @@ describe('AoE voxel resource and terrain recipes', () => {
     const forward = createTerrainDetailParts(cells);
     const reverse = createTerrainDetailParts([...cells].reverse());
     expect(forward).toEqual(reverse);
-    // The adversarial checkerboard forms two water columns whose every cell
-    // carries two land edges, each now a connected six-box surf chain; real
-    // maps have far lower land-water adjacency. Still ~3 parts per cell.
+    // Mixed terrain still has a bounded amount of decor. All water
+    // is shaded on the existing ground mesh, including along the shore.
     expectValidParts(forward, 3, 220);
-    expect(forward.some((part) => part.key.includes('water-ripple'))).toBe(true);
+    expect(forward.every(part => !part.key.includes('water'))).toBe(true);
   });
 
   it('encodes rotated thin parts as non-axis-aligned finite matrices', () => {

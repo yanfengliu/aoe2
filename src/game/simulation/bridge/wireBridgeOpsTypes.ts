@@ -39,6 +39,8 @@ export interface WireBridgeOpsDeps {
   scenario: PrototypeScenario | null;
   /** Coverage lab: the AI never launches an attack (createWorld option). */
   disableAiAttacks?: boolean;
+  prepareRender?: () => void;
+  gameLength?: number;
   worldOccupancy: WorldOccupancy;
   tiles: number[][];
   selection: { refs: EntityRef[]; focusCell: Position | null };

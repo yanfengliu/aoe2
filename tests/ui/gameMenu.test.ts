@@ -2,6 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { createTooltipController } from '../../src/ui/hud/tooltips';
 import { createGameMenu } from '../../src/ui/hud/gameMenu';
 import type { DebugOverlayMode } from '../../src/ui/hud/debugOverlay';
 
@@ -30,6 +31,41 @@ const click = (root: HTMLElement, id: string): void =>
   root.querySelector<HTMLButtonElement>(`[data-hud="${id}"]`)!.click();
 
 describe('createGameMenu', () => {
+  it('returns focus without leaving a menu hint over the map until a player explicitly revisits the control', () => {
+    const root = mount();
+    const trigger = root.querySelector<HTMLButtonElement>('[data-hud="menu-button"]')!;
+    const resume = root.querySelector<HTMLButtonElement>('[data-hud="menu-resume"]')!;
+    trigger.dataset.tooltip = 'Game settings';
+    resume.dataset.tooltip = 'Return';
+    const tip = document.createElement('div');
+    root.append(tip);
+    document.body.append(root);
+    const tooltips = createTooltipController(root, tip);
+    const menu = createGameMenu(root, {});
+    try {
+      trigger.focus();
+      expect(tip.textContent).toBe('Game settings');
+      menu.open();
+      expect(tip.textContent).toBe('Return');
+      resume.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+      menu.close();
+      expect(document.activeElement).toBe(trigger);
+      expect(tip.dataset.hudTooltipActive).toBe('false');
+      expect(trigger.hasAttribute('aria-describedby')).toBe(false);
+      trigger.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+      expect(tip.textContent).toBe('Game settings');
+      trigger.dispatchEvent(new MouseEvent('pointerout', { bubbles: true }));
+      expect(tip.dataset.hudTooltipActive).toBe('false');
+      trigger.blur();
+      trigger.focus();
+      expect(tip.textContent).toBe('Game settings');
+    } finally {
+      menu.destroy();
+      tooltips.destroy();
+      root.remove();
+    }
+  });
+
   it('starts closed and toggles open/closed', () => {
     const root = mount();
     const menu = createGameMenu(root, {});

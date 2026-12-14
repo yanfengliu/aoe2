@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as geometry from '../../src/rendering/voxel/aoeVoxelGeometry';
 
 import type { ProjectedEntityView } from '../../src/game/simulation/types';
 import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
@@ -125,6 +126,38 @@ describe('AoeVoxelAdapter occlusion silhouettes', () => {
     expect(duringGore).toBeLessThan(rootX);
     expect(settled, 'the boar turned back to authored facing after the gore')
       .toBeLessThan(rootX);
+  });
+
+  it('projects only changed roofs while reclassifying moving bodies, fog and replacement buildings', () => {
+    const projection = vi.spyOn(geometry, 'voxelPartIsoPolygon');
+    const adapter = new AoeVoxelAdapter({ models: true });
+    let time = 0;
+    function draw(hall: ProjectedEntityView, worker = hiddenVillager) {
+      projection.mockClear();
+      adapter.createSnapshot([worker, hall], time += 25);
+      const roof = new Set(adapter.modelFrame()!.entities.find(e => e.entity.id === hall.id)!.parts);
+      return {
+        projected: projection.mock.calls.some(([part]) => roof.has(part)),
+        covered: [...adapter.modelFrame()!.covered],
+      };
+    }
+    try {
+      const hall = townCenter();
+      const open = { ...hiddenVillager, x: 3, y: 12 };
+      expect(draw(hall)).toEqual({ projected: true, covered: [7] });
+      expect(draw({ ...hall }, open)).toEqual({ projected: false, covered: [] });
+      expect(draw(hall)).toEqual({ projected: false, covered: [7] });
+      expect(draw({ ...hall, isMemory: true }).covered).toEqual([]);
+      expect(draw(hall)).toEqual({ projected: true, covered: [7] });
+      expect(draw({ ...hall, x: 2, y: 2 })).toEqual({ projected: true, covered: [] });
+      const replaced = { ...hall, generation: 2 };
+      expect(draw(replaced)).toEqual({ projected: true, covered: [7] });
+      expect(draw(replaced, { ...hiddenVillager, isMemory: true })).toEqual({ projected: false, covered: [] });
+      adapter.useSunMap(true);
+      expect(draw(replaced)).toEqual({ projected: true, covered: [7] });
+      adapter.resetForBridgeSwap();
+      expect(draw(replaced)).toEqual({ projected: true, covered: [7] });
+    } finally { projection.mockRestore(); }
   });
 
   it('clears the retained occluded list on bridge swap (review iter-1)', () => {

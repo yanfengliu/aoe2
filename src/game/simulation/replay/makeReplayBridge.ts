@@ -4,6 +4,7 @@ import {
 import type { EntityRef } from 'civ-engine';
 
 import type { SimulationBridge } from '../createSimulationBridge';
+import { emptySelectionState, visibleResourceSelection } from '../bridge/selectionEntityDetails';
 import { createProjector } from '../bridge/visibility';
 import { createRenderStateOps } from '../bridge/renderStateOps';
 import { STEP_REFUSED_REPLAY } from '../bridge/stepReport';
@@ -12,6 +13,7 @@ import { toEngineWorld } from '../bridge/pureHelpers';
 import { HUMAN_PLAYER_ID, TPS } from '../prototypeScenario';
 import { countResourceWorkers } from '../resourceWorkerCounts';
 import { RenderStore } from '../renderStore';
+import { knownProjectedEntityLists } from '../projectedEntityLists';
 import { createRenderMetricsCapture } from '../renderMetricsCapture';
 import type {
   ActionType,
@@ -72,7 +74,7 @@ export function makeReplayBridge(
       api.getRecentUnitDeaths,
       api.getRecentUnitAttacks,
       api.getWildlifeAlive,
-      api.getUnitActiveVerb,
+      api.getUnitWork,
       api.getInFlightProjectiles,
       () => api.getSharedVisionOwners(fogOwner),
       (owner) => api.getPlayerCivilization?.(owner),
@@ -126,6 +128,23 @@ export function makeReplayBridge(
     // The recorded perspective never saw an enemy's unstarted foundation.
     isFoundationHidden: (id) => api.isFoundationHiddenFrom(id, fogOwner),
   });
+
+  // The shared simulation API follows the original human seat. A replay's
+  // renderer may follow another seat entirely. Gate a direct body pick on
+  // this projection and use the existing generation-safe replay selection.
+  function visible(id: number): boolean {
+    flushOutOfBandRenderChange();
+    // A miss is common after a perspective change. Skip the thousands
+    // of terrain tiles even when the selection has gone out of sight.
+    const frame = getRenderStateInternal().entities;
+    const entities = knownProjectedEntityLists(frame)?.others ?? frame;
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const e = entities[i]!;
+      if (e.id === id && e.kind !== 'tile' && !e.isMemory
+        && e.generation === world.getEntityGeneration(id)) return true;
+    }
+    return false;
+  }
 
   return {
     // A replay's map is whatever the recorded world was built at.
@@ -237,7 +256,13 @@ export function makeReplayBridge(
       return api.getPopulationState(playerId);
     },
     getSelectionState() {
-      return api.getSelectionState();
+      const selection = api.getSelectionState();
+      // Annotations and seeks retain live references across perspectives.
+      // The card, including a building's queue, follows the visible model.
+      if (selection.selectedCount === 1 && selection.selectedEntityId !== null) {
+        return visible(selection.selectedEntityId) ? selection : emptySelectionState(null);
+      }
+      return visibleResourceSelection(selection, visible);
     },
     getMatchState() {
       return api.getMatchState();
@@ -269,7 +294,12 @@ export function makeReplayBridge(
       return selected;
     },
     selectEntityById(id: number) {
-      const selected = api.selectEntityById(id);
+      const ref = world.getEntityRef(id);
+      if (!ref) return false;
+      if (!visible(id)) return false;
+      // The live selector consults player one's sight. A different
+      // perspective already checked its own projection, including allies.
+      const selected = fogOwner === HUMAN_PLAYER_ID ? api.selectEntityById(id) : api.selectByRefs([ref]);
       flushOutOfBandRenderChange();
       return selected;
     },
@@ -338,8 +368,8 @@ export function makeReplayBridge(
     consumeCommandRejection() {
       return api.consumeCommandRejection();
     },
-    getDebugSnapshot() {
-      return api.getDebugSnapshot();
+    getDebugSnapshot(focus) {
+      return api.getDebugSnapshot(focus);
     },
     saveGame() {
       return api.saveGame();

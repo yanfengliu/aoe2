@@ -8,9 +8,12 @@ import type { BuildableBuildingType, BuildingComponent } from '../../types';
 import { buildingFootprint } from '../pureHelpers';
 import { canAfford } from '../../prototypeEconomyRules';
 import { blockedBuildTarget, pickNextBuildTarget, shouldPursueWonder } from '../../ai';
+import { MINIMUM_FARMS } from '../../aiEconomyPlan';
+import { ageUpResourceBuffer, canAffordWithReserve, QUALIFYING_FEUDAL_BUILDINGS } from '../../aiResourceReserve';
 import { houseWanted } from '../../aiHousing';
 import { deDarkAgeFarmsWanted } from '../../aiDarkAgeBoom';
 import { effectiveResearchCost } from '../../civBonusEffects';
+import { civDenies } from '../../civTechTree';
 import { darkAgeFoodSituation } from './aiDarkAgeFarms';
 import {
   constructionStatesCodec,
@@ -23,7 +26,7 @@ import { ownerHardPopCap } from '../ownerPopCap';
 import { dropOffAnchorFor } from './dropOffAnchor';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
-export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
+export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, housingOnly = false): void {
   const {
     accessor,
     currentEntityId,
@@ -52,116 +55,80 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     purchases,
   } = ctx;
 
-  // WHO BUILDS IT (work 152 M1d). Each path below asks for today's first
-  // available villager BEFORE the site is known, because the site search needs
-  // a villager whose reach the site must be within, and that question did not
-  // change. Once the site is known, the builder is the available villager with
-  // the shortest walk to it (`first` among them, so never a longer one).
-  const builderFor = (first: number, building: BuildableBuildingType, anchor: Position): number => (
-    findAvailableVillagerForBuild(owner, { ...anchor, ...buildingFootprint(building), toBePlaced: true }) ?? first
-  );
+  // The build order can still name something the seat is saving for.
+  // Check the price and availability before paying for a site search.
+  // Work 152: search within the first villager's reach, then take the
+  // shortest walk to the chosen site. Reserve that villager immediately
+  // so a crew order in this decision cannot take the same builder.
+  const tryPlace = (
+    building: BuildableBuildingType,
+    findSite: (firstBuilder: number) => Position | null,
+  ): void => {
+    const price = ownerConstructionCost(accessor, owner, building);
+    if (!stockpile || !canAfford(stockpile, price)) return;
+    const first = findAvailableVillagerForBuild(owner);
+    if (first === null) return;
+    const anchor = findSite(first);
+    if (!anchor) return;
+    const site = { ...anchor, ...buildingFootprint(building), toBePlaced: true };
+    const builderId = findAvailableVillagerForBuild(owner, site) ?? first;
+    if (!purchases.buy({ kind: 'place', builderId, building, anchor, price })) return;
+    claimedVillagers.add(builderId);
+    pendingBuildsByOwner.set(owner, (pendingBuildsByOwner.get(owner) ?? 0) + 1);
+  };
 
-  // Nomad opening (§5.4): with no Town Center at all, everything else waits.
-  // A wood DROPSITE is the only road to the TC's 275 wood, so the lumber camp
-  // comes first; the TC follows the moment it is affordable. Gated on the TC
-  // actually being PLACEABLE — the nomad flag, or Castle Age on any map (a
-  // TC-less Castle-Age AI rebuilds) — so an ordinary Dark-Age fixture without
-  // a TC keeps its old no-op behavior.
+  const woodlineOwner = deps.legacyReplay ? undefined : owner;
+
+  // Nomad (§5.4), or rebuilding after losing the last Town Center in
+  // Castle or Imperial Age. While saving its 275 wood, a seat without
+  // a wood drop-off needs a Lumber Camp to make any progress.
   const townCenterPlaceable = Boolean(accessor.get(matchSettingsCodec).nomadStart)
     || currentAge === 'castle-age' || currentAge === 'imperial-age';
   if (ownerTownCenterId === null && townCenterPlaceable) {
-    if ((pendingBuildsByOwner.get(owner) ?? 0) > 0) return;
-    const builderId = findAvailableVillagerForBuild(owner);
-    if (builderId === null) return;
-    const builderPosition = activeWorld.getComponent<Position>(builderId, 'position');
-    if (!builderPosition) return;
-    const townCenterCost = ownerConstructionCost(accessor, owner, 'town-center');
-    if (stockpile && canAfford(stockpile, townCenterCost)) {
-      const anchor = findBuildPlacementNear(builderPosition, 'town-center', [builderId]);
-      if (anchor) {
-        purchases.buy({ kind: 'place', builderId: builderFor(builderId, 'town-center', anchor), building: 'town-center', anchor, price: townCenterCost });
-        pendingBuildsByOwner.set(owner, (pendingBuildsByOwner.get(owner) ?? 0) + 1);
-      }
-      return;
-    }
-    const lumberCampCost = ownerConstructionCost(accessor, owner, 'lumber-camp');
-    if (
-      !findOwnedBuilding(owner, 'lumber-camp')
-      && !isConstructingBuilding(owner, 'lumber-camp')
-      && stockpile
-      && canAfford(stockpile, lumberCampCost)
-    ) {
-      // AoE2 plants the camp ON the woodline; the builder's own feet are
-      // wherever it happened to be standing. Fall back to that only when no
-      // trees are in range.
-      const woodline = ownerTownCenterPosition
-        ? dropOffAnchorFor(activeWorld, 'lumber-camp', ownerTownCenterPosition)
+    if (!stockpile || (pendingBuildsByOwner.get(owner) ?? 0) > 0) return;
+    const building = canAfford(stockpile, ownerConstructionCost(accessor, owner, 'town-center'))
+      ? 'town-center'
+      : 'lumber-camp';
+    if (building === 'lumber-camp' && (
+      findOwnedBuilding(owner, building) !== null || isConstructingBuilding(owner, building)
+    )) return;
+    tryPlace(building, (first) => {
+      const start = activeWorld.getComponent<Position>(first, 'position');
+      if (!start) return null;
+      const woodline = building === 'lumber-camp' && ownerTownCenterPosition
+        ? dropOffAnchorFor(activeWorld, building, ownerTownCenterPosition, woodlineOwner)
         : null;
-      const anchor = findBuildPlacementNear(woodline ?? builderPosition, 'lumber-camp', [builderId]);
-      if (anchor) {
-        purchases.buy({ kind: 'place', builderId: builderFor(builderId, 'lumber-camp', anchor), building: 'lumber-camp', anchor, price: lumberCampCost });
-        pendingBuildsByOwner.set(owner, (pendingBuildsByOwner.get(owner) ?? 0) + 1);
-      }
-    }
+      return findBuildPlacementNear(woodline ?? start, building, [first]);
+    });
     return;
   }
 
   if (ownerTownCenterPosition) {
+    const sighting = state.lastEnemySightingPosition;
     const sightingFresh =
       state.lastEnemySightingTick >= 0
       && currentTick - state.lastEnemySightingTick <= interval * 2;
-    if (
-      sightingFresh
-      && state.lastEnemySightingPosition
-      && !findOwnedBuilding(owner, 'watch-tower')
-    ) {
-      const firstId = findAvailableVillagerForBuild(owner);
-      const anchor = pickWatchTowerPlacement(
-        ownerTownCenterPosition,
-        state.lastEnemySightingPosition,
-        firstId === null ? undefined : [firstId],
-      );
-      // Phase 1C: gate on raw stockpile affordability (symmetry with
-      // wonder/nextBuild paths below).
-      const watchTowerCost = ownerConstructionCost(accessor, owner, 'watch-tower');
-      if (
-        firstId !== null
-        && anchor
-        && stockpile
-        && canAfford(stockpile, watchTowerCost)
-      ) {
-        const builderId = builderFor(firstId, 'watch-tower', anchor);
-        purchases.buy({ kind: 'place', builderId, building: 'watch-tower', anchor, price: watchTowerCost });
-        claimedVillagers.add(builderId);
-        // Phase 1C: watch tower push happens BEFORE the ongoingBuilds
-        // calculation below, so we must update pendingBuildsByOwner so
-        // the calculation reflects this tick's push.
-        pendingBuildsByOwner.set(
-          owner,
-          (pendingBuildsByOwner.get(owner) ?? 0) + 1,
-        );
-      }
+    if (!housingOnly && sightingFresh && sighting && !findOwnedBuilding(owner, 'watch-tower')) {
+      tryPlace('watch-tower', (first) => pickWatchTowerPlacement(ownerTownCenterPosition, sighting, [first]));
     }
-
-    // Farms are the one build target the AI wants SEVERAL of, so it needs a
-    // count rather than the missing/present question the rest of the list asks.
-    const countOwnedFarms = (): number => {
-      let farms = 0;
-      for (const id of activeWorld.query('building')) {
-        const building = activeWorld.getComponent<BuildingComponent>(id, 'building');
-        if (building?.owner === owner && building.buildingType === 'farm') farms += 1;
-      }
-      return farms;
-    };
 
     // Houses AHEAD of need, by DE's headroom rule (`aiHousing.ts`, work 141):
     // before it, a House was wanted only once the population had reached the
     // cap, so every House was an emergency the Town Center waited out.
     let housesPending = 0;
+    let farmsPlaced = 0;
+    let farmsComplete = 0;
     for (const id of activeWorld.query('building')) {
       const building = activeWorld.getComponent<BuildingComponent>(id, 'building');
-      if (building?.owner !== owner || building.buildingType !== 'house') continue;
-      if (accessor.get(constructionStatesCodec).get(id)?.isComplete === false) housesPending += 1;
+      if (building?.owner !== owner) continue;
+      if (building.buildingType !== 'house' && building.buildingType !== 'farm') continue;
+      const pending = accessor.get(constructionStatesCodec).get(id)?.isComplete === false;
+      if (building.buildingType === 'house') {
+        if (pending) housesPending += 1;
+      } else {
+        farmsPlaced += 1;
+        if (!pending) farmsComplete += 1;
+      }
     }
     const population = accessor.get(populationCodec).get(owner);
     const hardCap = ownerHardPopCap(accessor, owner);
@@ -179,8 +146,13 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     // hard population limit it built Houses that could add nothing. And full
     // at the limit is not housed: no House helps, so the build order carries
     // on with everything else instead of waiting on one.
+    // Exclude buildings the civilization can never unlock from both the
+    // purchase order and the Market's savings target. A permanently denied
+    // Stable otherwise wins every decision ahead of an available Market.
+    const civilization = accessor.get(playerCivilizationsCodec).get(owner);
     const missing = (buildingType: BuildableBuildingType): boolean => (
-      buildingType === 'house' ? wantHouse : !findOwnedBuilding(owner, buildingType)
+      buildingType === 'house' ? wantHouse
+        : !civDenies(civilization, buildingType) && findOwnedBuilding(owner, buildingType) === null
     );
     const housed = populationBlocked && population !== undefined && population.cap < hardCap;
 
@@ -202,7 +174,7 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
 
     const aiResources = accessor.get(playerResourcesCodec).get(owner);
     const wonderPursuit =
-      ownerTownCenterPosition !== null
+      !housingOnly && ownerTownCenterPosition !== null
       && aiResources !== undefined
       && shouldPursueWonder(
         currentAge,
@@ -211,24 +183,7 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
         aiResources,
       );
     if (wonderPursuit && ongoingBuilds < maxConcurrentBuilds) {
-      const firstId = findAvailableVillagerForBuild(owner);
-      const anchor = findBuildPlacementNear(
-        ownerTownCenterPosition,
-        'wonder',
-        firstId === null ? undefined : [firstId],
-      );
-      const wonderCost = ownerConstructionCost(accessor, owner, 'wonder');
-      if (
-        firstId !== null
-        && anchor
-        && stockpile
-        && canAfford(stockpile, wonderCost)
-      ) {
-        const builderId = builderFor(firstId, 'wonder', anchor);
-        purchases.buy({ kind: 'place', builderId, building: 'wonder', anchor, price: wonderCost });
-        claimedVillagers.add(builderId);
-        ongoingBuilds += 1;
-      }
+      tryPlace('wonder', (first) => findBuildPlacementNear(ownerTownCenterPosition, 'wonder', [first]));
     }
 
     // DE's Dark Age farm rule (work 144 M2, `aiDarkAgeBoom.ts`).
@@ -236,13 +191,13 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
       ? deDarkAgeFarmsWanted(
         darkAgeFoodSituation(activeWorld, accessor, owner, ctx.ownerTownCenterPosition),
         stockpile,
-        effectiveResearchCost(accessor.get(playerCivilizationsCodec).get(owner), currentAge, 'feudal-age').food ?? 0,
+        effectiveResearchCost(civilization, currentAge, 'feudal-age').food ?? 0,
       )
       : 0;
     const farmState = {
       darkAgeFarmsWanted,
-      owned: countOwnedFarms(),
-      villagerCount: countOwnedUnits(owner, 'villager'),
+      owned: farmsPlaced,
+      villagerCount: totalVillagers,
       // Farms outrank the rest of the build order only while the food is
       // actually short; a well-fed AI that keeps replacing depleted soil never
       // reaches the halls it has the resources for.
@@ -269,29 +224,27 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     ctx.blockedBuildCost = blocked === null
       ? null
       : ownerConstructionCost(accessor, owner, blocked);
+
+    // A cheap farm can keep emptying the wood pile before a required
+    // building is affordable. Wait only when the research and its usual
+    // buffer are paid for, and the village already has working farmland.
+    // Keep the Market's target above. Automatic reseeding is independent.
+    if (nextBuild === 'farm' && currentAge === 'feudal-age' && !deps.legacyReplay
+      && farmsComplete >= MINIMUM_FARMS && blocked && QUALIFYING_FEUDAL_BUILDINGS.includes(blocked)
+      && stockpile && canAffordWithReserve(
+        stockpile,
+        effectiveResearchCost(civilization, currentAge, 'castle-age'),
+        ageUpResourceBuffer(currentAge),
+      )
+      && !deps.canAdvanceToCastleAge(owner)) return;
+
     if (nextBuild && ongoingBuilds < maxConcurrentBuilds && !wonderPursuit) {
-      const firstId = findAvailableVillagerForBuild(owner);
-      // A drop-off building exists to shorten a carry, so it belongs beside
-      // what it serves rather than beside the Town Center like everything
-      // else. `dropOffAnchorFor` returns null for non-drop-offs and for a
-      // resource too far to be worth walking to, so both fall back here.
-      const anchor = findBuildPlacementNear(
-        dropOffAnchorFor(activeWorld, nextBuild, ownerTownCenterPosition) ?? ownerTownCenterPosition,
+      // A drop-off belongs beside its resource when one is close enough.
+      tryPlace(nextBuild, (first) => findBuildPlacementNear(
+        dropOffAnchorFor(activeWorld, nextBuild, ownerTownCenterPosition, woodlineOwner) ?? ownerTownCenterPosition,
         nextBuild,
-        firstId === null ? undefined : [firstId],
-      );
-      const buildCost = ownerConstructionCost(accessor, owner, nextBuild);
-      if (
-        firstId !== null
-        && anchor
-        && stockpile
-        && canAfford(stockpile, buildCost)
-      ) {
-        const builderId = builderFor(firstId, nextBuild, anchor);
-        purchases.buy({ kind: 'place', builderId, building: nextBuild, anchor, price: buildCost });
-        claimedVillagers.add(builderId);
-        ongoingBuilds += 1;
-      }
+        [first],
+      ));
     }
   }
 }

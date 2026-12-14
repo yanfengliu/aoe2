@@ -5,22 +5,28 @@
 // (fired AFTER the output phase per `civ-engine/world.ts:1746`) sees the
 // flushed values.
 //
-// `accessor.flush()` is a no-op when no slots are dirty, so the per-tick
-// overhead in steady-state is one `Set.size === 0` check.
+// Include writes made between ticks, then release the recorder snapshot guard.
 
+import { createWorkComponentChanges } from './workComponentChanges';
+import { finishTickOutput } from '../commandTransfer';
 import type { GameWorld } from './pureHelpers';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 
 export function registerBridgeSnapshotSystem(deps: {
   world: GameWorld;
   accessor: BridgeStateAccessor;
+  prepareRender?: () => void;
 }): void {
   const { world, accessor } = deps;
+  const publishWork = createWorkComponentChanges(world);
   world.registerSystem({
     name: 'aoe2BridgeSnapshot',
     phase: 'output',
     execute: () => {
-      accessor.flush();
+      publishWork();
+      accessor.flushOutput();
+      deps.prepareRender?.();
+      finishTickOutput(world);
     },
   });
 }

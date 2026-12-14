@@ -19,9 +19,9 @@
 // 2026-09-22), so a forced-CPU browser cannot say that a GPU exists.
 //
 // BOUND: what a green run does NOT prove.
-//   * Windows only. Everywhere else the config draws on SwiftShader by design,
-//     because GitHub's ubuntu runners have no GPU. This spec logs the renderer
-//     there and SKIPS. It says nothing about CI.
+//   * macOS checks Metal unless SwiftShader was requested. Windows uses the
+//     PCI adapter check below. Other systems, including the Linux CI runners,
+//     use SwiftShader by default and skip the hardware check.
 //   * It also skips when Windows lists no PCI display adapter (other than
 //     Microsoft's basic driver), and when BROWSER_RASTERISER=swiftshader asks
 //     for the CPU on purpose.
@@ -76,7 +76,7 @@ function rendererNamesAdapter(renderer: string, adapter: DisplayAdapter): boolea
 }
 
 test.describe('browser suite rasteriser', () => {
-  test('draws the game on the GPU Windows reports, not on a CPU rasteriser', async ({ page }) => {
+  test('draws on the native GPU on macOS and GPU-equipped Windows systems', async ({ page }) => {
     await page.goto('/?seed=aoe2-prototype');
     await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true);
 
@@ -97,9 +97,18 @@ test.describe('browser suite rasteriser', () => {
       + 'WEBGL_debug_renderer_info names its renderer; it returned none.',
     ).not.toBeNull();
 
+    if (process.platform === 'darwin') {
+      if (process.env.BROWSER_RASTERISER === 'swiftshader') {
+        expect(renderer).toMatch(/SwiftShader/i);
+      } else {
+        expect(renderer).toMatch(/Metal/i);
+        expect(renderer).not.toMatch(/SwiftShader|Software|llvmpipe|softpipe/i);
+      }
+      return;
+    }
     test.skip(
       process.platform !== 'win32',
-      `Off Windows the suite draws on SwiftShader by design (no GPU on CI's runners); drew with: ${renderer}`,
+      `On CI the suite draws on SwiftShader by design (no GPU on CI's runners); drew with: ${renderer}`,
     );
     test.skip(
       process.env.BROWSER_RASTERISER === 'swiftshader',

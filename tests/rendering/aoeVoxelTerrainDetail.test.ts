@@ -1,3 +1,4 @@
+import { Matrix4, Plane, Triangle, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { MAX_ACTIVE_INSTANCE_ANIMATIONS_V1 } from 'voxel/core';
 
@@ -7,7 +8,7 @@ import {
   voxelPartWorldCorners,
   voxelPartWorldCornersAtTime,
 } from '../../src/rendering/voxel/aoeVoxelGeometry';
-import type { VoxelPart } from '../../src/rendering/voxel/aoeVoxelRecipeTypes';
+import { matrixForPart } from '../../src/rendering/voxel/aoeVoxelRecipeTypes';
 import { copyAoeVoxelResources, makePartBatches } from '../../src/rendering/voxel/aoeVoxelResources';
 import { createTerrainDetailParts } from '../../src/rendering/voxel/aoeVoxelTerrain';
 
@@ -58,172 +59,97 @@ describe('AoE voxel terrain surface detail', () => {
     expect(keys.some((key) => key.includes('forest-log'))).toBe(true);
     expect(keys.some((key) => key.includes('hill-strata'))).toBe(true);
     expect(keys.some((key) => key.includes('hill-rock'))).toBe(true);
-    expect(keys.some((key) => key.includes('water-ripple'))).toBe(true);
-    expect(keys.some((key) => key.includes('water-reflection'))).toBe(true);
-    expect(keys.some((key) => key.includes('water-shore-surf'))).toBe(true);
-    expect(keys.some((key) => key.includes('water-shore-foam'))).toBe(false);
+    expect(createTerrainDetailParts(patch('water'))).toEqual([]);
+    expect(keys.some(key => key.includes('shore'))).toBe(false);
   });
 
-  it('leaves the shore surf out, and nothing else, when the Natural ground draws the shoreline', () => {
-    // The surf follows each water tile's land edges; the Natural ground's shoreline wanders off them.
-    const entities = (['grass', 'water'] as const)
-      .flatMap((kind, row) => patch(kind, 6).map((entity) => ({ ...entity, y: entity.y + row * 6 })));
-    const withSurf = createTerrainDetailParts(entities);
-    const without = createTerrainDetailParts(entities, { shoreSurf: false });
-    expect(withSurf.some((part) => part.key.includes('water-shore-surf'))).toBe(true);
-    expect(without.some((part) => part.key.includes('water-shore-surf'))).toBe(false);
-    expect(without).toEqual(withSurf.filter((part) => !part.key.includes('water-shore-surf')));
+  it('draws every land detail in one static batch with fewer faces than a box', () => {
+    const land = (['grass', 'forest', 'hill'] as const).flatMap((kind, row) =>
+      patch(kind).map(cell => ({ ...cell, y: cell.y + row * 16, id: cell.id + row * 1024 })));
+    const snapshot = new AoeVoxelAdapter().createSnapshot(land, 1);
+    const details = createTerrainDetailParts(land);
+    const batch = snapshot.batches.find(b => b.instanceKeys.some(k => k.includes('grass-tuft')))!;
+    expect(batch.instanceKeys.length).toBeGreaterThan(500);
+    expect(batch.instanceKeys.slice().sort()).toEqual(details.map(part => part.key).sort());
+    expect(snapshot.batches).toHaveLength(10);
+    expect(batch.animation).toBeUndefined();
+    expect(batch.materialKey).toBe('aoe2:material:matte');
+    const mesh = snapshot.resources.find(r => r.kind === 'geometry' && r.key === batch.geometryKey);
+    if (mesh?.kind !== 'geometry') throw Error('Missing land detail geometry');
+    expect(mesh.indices.length / 3).toBeLessThan(12);
+    expect(mesh.pivot).toEqual({ x: 0.5, y: 0.5, z: 0.5 });
+    const points = Array.from(mesh.indices, i => new Vector3().fromArray(mesh.positions, i * 3));
+    const peak = points.filter(point => point.y > 0.99);
+    expect(peak.length).toBeGreaterThan(0);
+    expect(peak.every(point => point.equals(peak[0]))).toBe(true);
+    for (let i = 0; i < points.length; i += 3) {
+      const triangle = new Triangle(points[i], points[i + 1], points[i + 2]);
+      const plane = triangle.getPlane(new Plane());
+      expect(triangle.getArea()).toBeGreaterThan(0.001);
+      expect(plane.normal.y).toBeGreaterThan(0);
+      expect(Math.max(...points.map(point => plane.distanceToPoint(point)))).toBeLessThan(1e-6);
+      for (let j = i; j < i + 3; j++) {
+        const normal = new Vector3().fromArray(mesh.normals, mesh.indices[j] * 3);
+        expect(normal.distanceTo(plane.normal)).toBeLessThan(1e-6);
+      }
+    }
+    // Even the most steeply leaning blades must touch the ground.
+    const blades = details.filter(part => part.key.includes('grass-tuft'));
+    expect(blades.length).toBeGreaterThan(80);
+    for (const blade of blades) {
+      const pose = new Matrix4().fromArray(matrixForPart(blade));
+      const worldY = points.map(p => p.clone().subScalar(0.5).applyMatrix4(pose).y);
+      expect(Math.min(...worldY)).toBeLessThanOrEqual(0);
+      expect(Math.max(...worldY)).toBeGreaterThan(0);
+    }
+    mesh.positions.fill(NaN);
+    const next = copyAoeVoxelResources().find(r => r.key === batch.geometryKey);
+    expect(next?.kind === 'geometry' && next.positions.every(Number.isFinite)).toBe(true);
   });
 
-  describe('shoreline surf is a connected meandering curve', () => {
-    // A straight 12-tile coastline: grass row at z=0, water at z=1..2.
-    const coastline = () => [
-      ...Array.from({ length: 12 }, (_, x) => terrain('grass', x, 0)),
-      ...Array.from({ length: 12 }, (_, x) => terrain('water', x, 1)),
-      ...Array.from({ length: 12 }, (_, x) => terrain('water', x, 2)),
-    ];
-    const surfOf = (entities: ProjectedEntityView[]) => createTerrainDetailParts(entities)
-      .filter((part) => part.key.includes('water-shore-surf'));
-    const surfByTile = (entities: ProjectedEntityView[]) => {
-      const byTile = new Map<string, VoxelPart[]>();
-      for (const part of surfOf(entities)) {
-        const tile = part.key.split(':').slice(0, 3).join(':');
-        byTile.set(tile, [...(byTile.get(tile) ?? []), part]);
+  it('seats every sampled cairn inside its base while leaving its peak visible', () => {
+    const hills = createTerrainDetailParts(patch('hill', 48));
+    const stones = new Map(hills.map(part => [part.key, part]));
+    const tops = hills.filter(part => part.key.endsWith(':hill-rock-v3-1'));
+    expect(tops.length).toBeGreaterThan(100);
+    const resource = copyAoeVoxelResources().find(r => r.key === 'aoe2:geometry:land-facet');
+    if (resource?.kind !== 'geometry') throw Error('Missing land detail geometry');
+    const points = Array.from(resource.indices, i => new Vector3().fromArray(resource.positions, i * 3));
+    // Test the underside centre against all face planes in the lower stone's local space.
+    for (const top of tops) {
+      const base = stones.get(top.key.slice(0, -1) + '0')!;
+      const inverse = new Matrix4().fromArray(matrixForPart(base)).invert();
+      const seat = new Vector3(top.centerX, top.centerY - top.height / 2, top.centerZ)
+        .applyMatrix4(inverse).addScalar(0.5);
+      expect(seat.y).toBeGreaterThan(0);
+      for (let i = 0; i < points.length; i += 3) {
+        const plane = new Plane().setFromCoplanarPoints(points[i], points[i + 1], points[i + 2]);
+        expect(plane.distanceToPoint(seat)).toBeLessThan(-0.03);
       }
-      return byTile;
-    };
-
-    it('chains overlapping segments that cover the edge with a wandering offset', () => {
-      const byTile = surfByTile(coastline());
-      expect(byTile.size).toBe(12);
-      for (const boxes of byTile.values()) {
-        expect(boxes.length).toBeGreaterThanOrEqual(5);
-        const sorted = [...boxes].sort((a, b) => a.centerX - b.centerX);
-        // Consecutive boxes overlap: the chain is connected, not dashed.
-        for (let i = 1; i < sorted.length; i += 1) {
-          const gap = sorted[i]!.centerX - sorted[i - 1]!.centerX;
-          expect(gap).toBeLessThanOrEqual((sorted[i]!.width + sorted[i - 1]!.width) / 2 * 0.9);
-        }
-        // The chain spans nearly the whole edge.
-        const first = sorted[0]!;
-        const last = sorted[sorted.length - 1]!;
-        expect((last.centerX + last.width / 2) - (first.centerX - first.width / 2))
-          .toBeGreaterThanOrEqual(0.9);
-        // The inshore offset wanders (a curve, not a straight line) and boxes
-        // rotate to follow the local tangent.
-        const offsets = sorted.map((part) => part.centerZ % 1);
-        expect(Math.max(...offsets) - Math.min(...offsets)).toBeGreaterThanOrEqual(0.02);
-        expect(sorted.some((part) => Math.abs(part.yaw ?? 0) > 0.01)).toBe(true);
-      }
-      // Different tiles bend differently: mid-edge offsets vary across the coast.
-      const mids = [...byTile.values()].map((boxes) => {
-        const sorted = [...boxes].sort((a, b) => a.centerX - b.centerX);
-        return Math.round((sorted[Math.floor(sorted.length / 2)]!.centerZ % 1) * 1000);
-      });
-      expect(new Set(mids).size).toBeGreaterThanOrEqual(5);
-    });
-
-    it('agrees at shared tile corners so the curve continues across tiles', () => {
-      const byTile = surfByTile(coastline());
-      for (let x = 0; x < 11; x += 1) {
-        const leftBoxes = [...byTile.get(`terrain:${String(x)}:1`)!]
-          .sort((a, b) => a.centerX - b.centerX);
-        const rightBoxes = [...byTile.get(`terrain:${String(x + 1)}:1`)!]
-          .sort((a, b) => a.centerX - b.centerX);
-        const leftEnd = leftBoxes[leftBoxes.length - 1]!;
-        const rightStart = rightBoxes[0]!;
-        // The terminal boxes approach the shared corner at the same inshore
-        // offset (hashed from the corner, so both tiles compute it).
-        expect(Math.abs((leftEnd.centerZ % 1) - (rightStart.centerZ % 1)))
-          .toBeLessThanOrEqual(0.03);
-        // And they nearly touch across the boundary.
-        expect(rightStart.centerX - leftEnd.centerX)
-          .toBeLessThanOrEqual((leftEnd.width + rightStart.width) / 2 + 0.06);
-      }
-    });
-
-    it('rounds concave corners by joining the two chains inside the tile', () => {
-      // Water at (1,1) with land north and east: the two chains must meet.
-      const entities = [
-        terrain('grass', 0, 0), terrain('grass', 1, 0), terrain('grass', 2, 0),
-        terrain('water', 0, 1), terrain('water', 1, 1), terrain('grass', 2, 1),
-        terrain('water', 0, 2), terrain('water', 1, 2), terrain('water', 2, 2),
-      ];
-      const parts = surfOf(entities).filter((part) => part.key.startsWith('terrain:1:1:'));
-      const north = parts.filter((part) => part.key.includes('-north-'));
-      const east = parts.filter((part) => part.key.includes('-east-'));
-      expect(north.length).toBeGreaterThanOrEqual(5);
-      expect(east.length).toBeGreaterThanOrEqual(5);
-      const northEnd = [...north].sort((a, b) => a.centerX - b.centerX)[north.length - 1]!;
-      const eastTop = [...east].sort((a, b) => a.centerZ - b.centerZ)[0]!;
-      const distance = Math.hypot(
-        northEnd.centerX - eastTop.centerX,
-        northEnd.centerZ - eastTop.centerZ,
-      );
-      expect(distance).toBeLessThanOrEqual(0.24);
-    });
-
-    it('pinches to the land point at convex corners instead of stopping short', () => {
-      // Land finger (x<=5, z=0) surrounded by water; the coast turns at x=6.
-      const entities: ProjectedEntityView[] = [];
-      for (let x = 0; x < 10; x += 1) {
-        for (let z = 0; z < 3; z += 1) {
-          entities.push(terrain(x <= 5 && z === 0 ? 'grass' : 'water', x, z));
-        }
-      }
-      const parts = createTerrainDetailParts(entities);
-      const northChain = parts
-        .filter((part) => part.key.startsWith('terrain:5:1:') && part.key.includes('-north-'))
-        .sort((a, b) => a.centerX - b.centerX);
-      const westChain = parts
-        .filter((part) => part.key.startsWith('terrain:6:0:') && part.key.includes('-west-'))
-        .sort((a, b) => a.centerZ - b.centerZ);
-      expect(northChain.length).toBeGreaterThanOrEqual(5);
-      expect(westChain.length).toBeGreaterThanOrEqual(5);
-      // Both chains run toward the shared land corner at (6, 1): the north
-      // chain's right terminal hugs the waterline, as does the west chain's
-      // bottom terminal.
-      const northEnd = northChain[northChain.length - 1]!;
-      const westEnd = westChain[westChain.length - 1]!;
-      expect(northEnd.centerZ % 1).toBeLessThanOrEqual(0.09);
-      expect(westEnd.centerX % 1).toBeLessThanOrEqual(0.09);
-    });
-
-    it('animates the whole curve with tapered ends so joints never tear', () => {
-      const byTile = surfByTile(coastline());
-      const phases = new Set<number>();
-      for (const boxes of byTile.values()) {
-        const sorted = [...boxes].sort((a, b) => a.centerX - b.centerX);
-        for (const part of sorted) {
-          const animation = part.animation!;
-          expect(animation.periodMs).toBeGreaterThan(0);
-          phases.add(animation.phaseRadians);
-          // Travel stays perpendicular to this north-shore edge.
-          expect(Math.abs(animation.translationAmplitude.x)).toBeLessThan(1e-9);
-          // Connectedness survives the fade: length barely breathes while
-          // thickness and height collapse.
-          expect(animation.scaleAmplitude.x).toBeLessThanOrEqual(0.2);
-          expect(animation.scaleAmplitude.z).toBeGreaterThanOrEqual(0.4);
-          expect(animation.scaleAmplitude.y).toBeGreaterThanOrEqual(0.4);
-        }
-        // Ends are pinned (taper), the middle laps hardest.
-        const middle = sorted[Math.floor(sorted.length / 2)]!;
-        expect(Math.abs(middle.animation!.translationAmplitude.z))
-          .toBeGreaterThanOrEqual(0.02);
-        expect(Math.abs(sorted[0]!.animation!.translationAmplitude.z))
-          .toBeLessThanOrEqual(0.015);
-        expect(Math.abs(sorted[sorted.length - 1]!.animation!.translationAmplitude.z))
-          .toBeLessThanOrEqual(0.015);
-      }
-      expect(phases.size).toBeGreaterThanOrEqual(10);
-    });
+      expect(top.centerY + top.height / 2).toBeGreaterThan(base.centerY + base.height / 2);
+    }
   });
 
   describe('ground decoration variant library', () => {
+    it('keeps rock strata fine, short and scattered across cells', () => {
+      const parts = createTerrainDetailParts(patch('hill', 18)).filter(part => part.key.includes('hill-strata-dark'));
+      expect(parts.length).toBeGreaterThan(12);
+      expect(parts.every(part => part.height < .015 && part.width < .425)).toBe(true);
+      expect(new Set(parts.map(part => Math.round((part.centerX % 1) * 100))).size).toBeGreaterThan(10);
+    });
+
+    it('gives co-cell flecks distinct heights so sparse slot changes cannot flip coplanar paint', () => {
+      const flecks = createTerrainDetailParts(patch('grass', 24)).filter(p => p.key.includes('grass-fleck-'));
+      const first = flecks.find(p => p.key.endsWith('grass-fleck-0'))!;
+      const second = flecks.find(p => p.key.endsWith('grass-fleck-1'))!;
+      expect(second.centerY - first.centerY).toBeGreaterThanOrEqual(.001);
+      expect(flecks.every(p => p.height < .012)).toBe(true);
+    });
     it('pulls grass tufts from several distinct cluster variants with varied blades', () => {
       const parts = createTerrainDetailParts(patch('grass', 24));
       const blades = parts.filter((part) => part.key.includes('grass-tuft'));
       expect(blades.length).toBeGreaterThanOrEqual(80);
+      expect(blades.every(blade => blade.width < .019 && blade.depth < .012)).toBe(true);
       const variants = new Set(blades.map((part) => /grass-tuft-v(\d+)/.exec(part.key)?.[1]));
       variants.delete(undefined);
       expect(variants.size).toBeGreaterThanOrEqual(4);
@@ -239,6 +165,27 @@ describe('AoE voxel terrain surface detail', () => {
       expect(new Set(blades.map((part) => part.tint)).size).toBeGreaterThanOrEqual(3);
       expect(new Set(blades.map((part) => `${String(part.yaw ?? 0)}|${String(part.roll ?? 0)}`)).size)
         .toBeGreaterThanOrEqual(8);
+    });
+
+    it('roots each tuft in one clump and opens its blades out toward the tips', () => {
+      const groups=new Map<string,{foot:Vector3;tip:Vector3}[]>();
+      for(const blade of createTerrainDetailParts(patch('grass',24))){
+        if(!blade.key.includes('grass-tuft-'))continue;
+        const key=blade.key.split(':').slice(0,3).join(':');
+        const matrix=new Matrix4().fromArray(matrixForPart(blade));
+        const group=groups.get(key)??[];
+        group.push({foot:new Vector3(0,-.5,0).applyMatrix4(matrix),tip:new Vector3(0,.5,0).applyMatrix4(matrix)});
+        groups.set(key,group);
+      }
+      expect(groups.size).toBeGreaterThan(60);
+      const spread=(centres:Vector3[])=>Math.max(...centres.flatMap(a=>centres.map(b=>Math.hypot(a.x-b.x,a.z-b.z))));
+      for(const group of groups.values()){
+        expect(group.length).toBeGreaterThanOrEqual(4);
+        expect(group.length).toBeLessThanOrEqual(6);
+        const roots=spread(group.map(leaf=>leaf.foot));
+        expect(roots).toBeLessThan(.041);
+        expect(spread(group.map(leaf=>leaf.tip))).toBeGreaterThan(roots+.028);
+      }
     });
 
     it('scatters flecks with varied placement, size, and tint instead of one centered stamp', () => {
@@ -286,67 +233,32 @@ describe('AoE voxel terrain surface detail', () => {
     });
   });
 
-  it('drives spatially phased wave crests through the pinned instance-animation contract', () => {
-    const parts = createTerrainDetailParts(patch('water'));
-    const waves = parts.filter((part) => part.surface === 'water' && part.animation);
-
-    expect(waves.length).toBeGreaterThan(20);
-    expect(waves.length).toBeLessThanOrEqual(patch('water').length);
-    expect(new Set(waves.map((part) => part.key.split(':').slice(0, 3).join(':'))).size)
-      .toBe(waves.length);
-    expect(new Set(waves.map((part) => part.animation!.phaseRadians)).size)
-      .toBeGreaterThan(8);
-    expect(waves.every((part) => part.animation!.translationAmplitude.y > 0)).toBe(true);
-    expect(waves.every((part) => part.animation!.scaleAmplitude.x > 0)).toBe(true);
-    for (const wave of waves) {
-      const yaw = wave.yaw ?? 0;
-      const translation = wave.animation!.translationAmplitude;
-      const alongCrest = translation.x * Math.cos(yaw) - translation.z * Math.sin(yaw);
-      const acrossCrest = translation.x * Math.sin(yaw) + translation.z * Math.cos(yaw);
-      expect(Math.abs(alongCrest)).toBeLessThan(1e-10);
-      expect(acrossCrest).toBeCloseTo(0.022, 10);
-    }
-
-    const batch = makePartBatches(parts, 7)
-      .find((candidate) => candidate.key === 'aoe2:batch:water-animated-parts');
-    expect(batch).toMatchObject({
-      revision: 7,
-      materialKey: 'aoe2:material:water',
-    });
-    expect(batch?.animation?.schemaVersion).toBe('voxel.instance-transform-animation/1');
-    expect(batch?.animation?.periodsMs.length).toBe(waves.length);
-    const staticWater = new Set(parts
-      .filter((part) => part.surface === 'water' && !part.animation)
-      .map((part) => part.key.split(':').slice(0, 3).join(':')));
-    expect(waves.every((part) => (
-      staticWater.has(part.key.split(':').slice(0, 3).join(':'))
-    ))).toBe(true);
+  it('requires no geometry, materials, animation slots or draw lanes to cover open water', () => {
+    const snapshot = new AoeVoxelAdapter().createSnapshot(patch('water', 32), 531);
+    expect(snapshot.resources.every(r => !/water|ripple/.test(r.key))).toBe(true);
+    expect(snapshot.batches.every(b => !b.animation && !b.instanceKeys.length)).toBe(true);
+    expect(snapshot.batches.every(b => !b.key.includes('water'))).toBe(true);
   });
 
-  it('uses a low-roughness standard material for restrained sky-and-sun reflection cues', () => {
-    const water = copyAoeVoxelResources().find(
-      (resource) => resource.kind === 'material' && resource.key === 'aoe2:material:water',
-    );
-
-    expect(water).toMatchObject({
-      shading: 'standard',
-      transparent: false,
-      vertexColors: false,
-      roughness: 0.18,
-      metalness: 0.06,
-    });
-  });
-
-  it('degrades excess water crests into the static fallback lane without dropping them', () => {
-    const crest = createTerrainDetailParts(patch('water'))
-      .find((part) => part.key.endsWith(':water-ripple-crest'))!;
+  it('keeps excess animated parts in a static fallback lane without dropping any', () => {
+    const sample = createTerrainDetailParts(patch('grass'))[0]!;
+    const base = {
+      ...sample,
+      surface: 'matte' as const,
+      animation: {
+        periodMs: 1500, phaseRadians: 0,
+        translationAmplitude: { x: .02, y: .01, z: .01 },
+        rotationAmplitude: { x: 0, y: .02, z: 0 },
+        scaleAmplitude: { x: 0, y: 0, z: 0 },
+      },
+    };
     const input = Array.from(
       { length: MAX_ACTIVE_INSTANCE_ANIMATIONS_V1 + 1 },
-      (_, index) => ({ ...crest, key: `terrain:overflow:${String(index)}:water-ripple-crest` }),
+      (_, index) => ({ ...base, key: `test:overflow:${String(index)}:part` }),
     );
     const batches = makePartBatches(input, 11);
-    const animated = batches.find((batch) => batch.key === 'aoe2:batch:water-animated-parts')!;
-    const fallback = batches.find((batch) => batch.key === 'aoe2:batch:water-parts')!;
+    const animated = batches.find((batch) => batch.key === 'aoe2:batch:matte-animated-parts')!;
+    const fallback = batches.find((batch) => batch.key === 'aoe2:batch:matte-parts')!;
 
     expect(animated.instanceKeys).toHaveLength(MAX_ACTIVE_INSTANCE_ANIMATIONS_V1);
     expect(fallback.instanceKeys).toHaveLength(1);
@@ -354,20 +266,6 @@ describe('AoE voxel terrain surface detail', () => {
       new Set(input.map((part) => part.key)),
     );
     expect(fallback.animation).toBeUndefined();
-  });
-
-  it('rebuilds identical wave data and produces repeatable equal-time poses', () => {
-    const first = createTerrainDetailParts(patch('water'));
-    const second = createTerrainDetailParts([...patch('water')].reverse());
-    expect(second).toEqual(first);
-
-    const wave = first.find((part) => part.animation)!;
-    const rebuilt = second.find((part) => part.key === wave.key)!;
-    const sampleTimeMs = 731;
-    expect(voxelPartWorldCornersAtTime(rebuilt, sampleTimeMs))
-      .toEqual(voxelPartWorldCornersAtTime(wave, sampleTimeMs));
-    expect(voxelPartWorldCornersAtTime(wave, sampleTimeMs + wave.animation!.periodMs / 4))
-      .not.toEqual(voxelPartWorldCornersAtTime(wave, sampleTimeMs));
   });
 
   it('keeps detail inside each flat cell and out of the terrain picking state', () => {
@@ -396,17 +294,12 @@ describe('AoE voxel terrain surface detail', () => {
           expect(corner.y).toBeGreaterThanOrEqual(-0.02);
           expect(corner.y).toBeLessThan(0.5);
         }
-        if (part.surface === 'water') {
-          expect(Math.min(...samples.map((corner) => corner.y))).toBeGreaterThan(0.005);
-          expect(Math.max(...samples.map((corner) => corner.y))).toBeLessThan(0.12);
-        }
       }
     }
 
     const adapter = new AoeVoxelAdapter();
     const snapshot = adapter.createSnapshot(patch('water', 8), 500);
-    expect(snapshot.chunks.every((chunk) => chunk.origin.y === -1 && chunk.size.y === 1))
-      .toBe(true);
+    expect(snapshot.chunks).toEqual([]);
     expect(adapter.latestHitState()?.entities).toEqual([]);
   });
 
@@ -431,8 +324,6 @@ describe('AoE voxel terrain surface detail', () => {
       .filter((key) => key.startsWith('terrain:'));
 
     expect(terrainKeys).toEqual([]);
-    expect(snapshot.batches.find((batch) => (
-      batch.key === 'aoe2:batch:terrain-water-animated-parts'
-    ))?.instanceKeys).toEqual([]);
+    expect(snapshot.batches.every(batch => !batch.animation)).toBe(true);
   });
 });

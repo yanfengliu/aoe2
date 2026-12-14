@@ -152,7 +152,8 @@ async function main() {
       const canvas = document.querySelector('.voxel-world-canvas');
       const gl = canvas?.getContext('webgl2') ?? canvas?.getContext('webgl');
       const info = gl?.getExtension('WEBGL_debug_renderer_info');
-      return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : undefined;
+      const renderer = info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+      return typeof renderer === 'string' ? renderer : undefined;
     });
     refuseFrameFromOtherRasteriser(launch.rasteriser, drawnBy);
 

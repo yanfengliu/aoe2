@@ -21,6 +21,7 @@ export function selectionControlsScenarios(): ReadonlyArray<readonly [string, (s
     ['building-go-to-keys-fixture', (seed) => createBuildingGoToKeysFixture(seed)],
     // Work 146: sixty-four Militia for DE's 60-unit selection cap.
     ['selection-cap-fixture', (seed) => createSelectionCapFixture(seed)],
+    ['builder-cap-fixture', (seed) => createSelectionCapFixture(seed, 'villager')],
   ];
 }
 

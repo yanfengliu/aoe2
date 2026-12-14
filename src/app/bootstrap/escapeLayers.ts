@@ -64,7 +64,13 @@ export interface EscapeLayerStack {
 /** The collaborators the game's own Escape stack is built from. */
 export interface EscapeLayerHotkeyDeps {
   hotkeyRegistry: { register(binding: { key: string }, handler: () => void): void };
-  hudController: { isGameMenuOpen(): boolean; closeGameMenu(): void; toggleGameMenu(): void };
+  hudController: {
+    isMatchResultOpen(): boolean;
+    dismissMatchResult(): void;
+    isGameMenuOpen(): boolean;
+    closeGameMenu(): void;
+    toggleGameMenu(): void;
+  };
   referencePanels: { isAnyOpen(): boolean; closeAll(): void };
   replayController: { readonly mode: string; exitReplay(): void };
   getBridge(): PlacementCancelBridge;
@@ -74,11 +80,12 @@ export interface EscapeLayerHotkeyDeps {
  * Registers Escape against the game's real layer stack, TOPMOST FIRST:
  *
  *  1. a native `<dialog>` (the replay-load modal) — the browser owns the key;
- *  2. a reference panel (technology tree, civilizations) — these open OVER the
- *     game menu, so they have to outrank it;
- *  3. the game menu;
- *  4. an armed building placement — cancelling it leaves the villagers selected;
- *  5. replay mode.
+ *  2. a live result closes and opens the game menu. In a replay, Esc exits
+ *     playback as usual, including when a seek lands on the result.
+ *  3. a reference panel (technology tree, civilizations) above the game menu;
+ *  4. the game menu;
+ *  5. an armed building placement — cancelling it leaves the villagers selected;
+ *  6. replay mode.
  *
  * With none of them up, Escape opens the game menu, which is what it has meant
  * since v0.1.95.
@@ -87,6 +94,14 @@ export function registerEscapeLayerHotkey(deps: EscapeLayerHotkeyDeps): EscapeLa
   const stack = createEscapeLayerStack({
     isNativeDialogOpen: () => document.querySelector('dialog[open]') !== null,
     layers: [
+      {
+        name: 'live-result',
+        isOpen: () => deps.replayController.mode !== 'replay' && deps.hudController.isMatchResultOpen(),
+        dismiss: () => {
+          deps.hudController.dismissMatchResult();
+          if (!deps.hudController.isGameMenuOpen()) deps.hudController.toggleGameMenu();
+        },
+      },
       {
         name: 'reference-panel',
         isOpen: () => deps.referencePanels.isAnyOpen(),

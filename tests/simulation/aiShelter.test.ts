@@ -1,0 +1,174 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  aiStatesCodec, garrisonedByBuildingCodec, playerResourcesCodec, unitCommandsCodec,
+} from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { createWorld } from '../../src/game/simulation/bridge/createWorld';
+import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
+import { findBaseSighting } from '../../src/game/simulation/bridge/systems/aiSystem';
+import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { createGrassFixtureTerrain, gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
+import { MAP_HEIGHT, MAP_WIDTH, type PrototypeScenario } from '../../src/game/simulation/prototypeScenario';
+import { observeBuilderOrders } from './builderWalkProbe';
+import { codecSlotValue } from './saveBlobTestUtils';
+
+const home = { x: 20, y: 12 };
+const outer = { x: 28, y: 14 };
+const near = { x: 26, y: 14 };
+
+// More workers than places, most several cells away. A second decision
+// comes while the first group is still walking across open grass.
+function village(visitors = [near], detour = false, civilization = 'Britons', boar = false) {
+  const seed = 'shelter';
+  const scenario: PrototypeScenario = {
+    seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(),
+    starts: [
+      { owner: 1, townCenter: { x: 48, y: 28 }, disableAi: true },
+      { owner: 2, townCenter: home, difficulty: 'standard',
+        startingResources: { food: 0, wood: 0, gold: 0, stone: 0 } },
+    ],
+    spawns: [
+      ownedSpawn('town-center', 1, 48, 28, { vision: 4 }),
+      ownedSpawn('town-center', 2, home.x, home.y, { vision: 9 }),
+      ...(boar ? [gaiaSpawn('boar', 22, 19, { amount: 340 })] : []),
+      ...visitors.map(v => ownedSpawn('villager', 1, v.x, v.y, { vision: 4 })),
+      ...(detour ? [
+        ...Array.from({ length: 13 }, (_, i) => ownedSpawn('stone-wall', 2, 15, 6 + i, { vision: 2 })),
+        ownedSpawn('villager', 2, 11, 12, { vision: 4 }),
+      ] : Array.from({ length: 18 }, (_, i) =>
+        ownedSpawn('villager', 2, 20 + (i % 6), 8 + Math.floor(i / 6), { vision: 4 }))),
+    ],
+  };
+  const visibility = new LayeredVisibilityMap(scenario.width, scenario.height);
+  const savedGame = createWorld(seed, visibility, undefined, 'live', {
+    scenario, civilizationsByOwner: new Map([[2, civilization]]),
+  }).saveGame();
+  const bridge = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
+  const town = bridge.getEconomyState().buildings.find(b => b.owner === 2)!;
+  const read = () => {
+    const saved = bridge.saveGame();
+    const state = new Map(codecSlotValue(saved, aiStatesCodec)).get(2)!;
+    const inside = new Map(codecSlotValue(saved, garrisonedByBuildingCodec)).get(town.id) ?? [];
+    const onWay = codecSlotValue(saved, unitCommandsCodec).filter(([, c]) =>
+      c.type === 'garrison' && c.buildingRef?.id === town.id);
+    return { state, onWay, inside, total: inside.length + onWay.length };
+  };
+  const advance = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) bridge.step(100);
+    return read();
+  };
+  function endRaid() {
+    const visitor = bridge.getEconomyState().units.find(u => u.owner === 1 && u.x === near.x)!;
+    bridge.world.runMaintenance(() => bridge.world.setPosition(visitor.id, { x: 46, y: 25 }));
+  }
+  return { bridge, advance, town, endRaid };
+}
+
+describe('computer shelter orders', () => {
+  it('sees the raid inside the alarm radius even with an earlier distant visitor', () => {
+    const { bridge, advance } = village([outer, near]);
+    const { state, total } = advance(2);
+    expect(bridge.isCellVisibleForOwner(2, outer.x, outer.y)).toBe(true);
+    expect(state.lastEnemySightingPosition).toEqual(near);
+    expect(total).toBe(15);
+  });
+
+  it('keeps the distant sighting without sounding an alarm when the nearer visitor is hidden', () => {
+    const { bridge, town } = village([outer, near]);
+    const visible = { isVisible: (_owner: unknown, x: number) => x === outer.x };
+    expect(findBaseSighting(bridge.world, visible, 2, town.id, home)).toEqual(outer);
+    const result = village([outer]).advance(2);
+    expect(result.state.lastEnemySightingPosition).toEqual(outer);
+    expect(result.total).toBe(0);
+  });
+
+  it('lets workers out after four quiet intervals even with a distant enemy still visible', () => {
+    const outside = { x: 30, y: 14 };
+    const { advance, endRaid } = village([near, outside]);
+    expect(advance(2).total).toBe(15);
+    endRaid();
+    expect(advance(120).inside.length).toBeGreaterThan(0);
+    const clear = advance(30);
+    expect(clear.state.lastEnemySightingPosition).toEqual(outside);
+    expect(clear.total).toBe(0);
+  });
+
+  it('ends a long walk to safety on the all-clear even if nobody has made it inside yet', () => {
+    const { advance, endRaid } = village([near], true);
+    expect(advance(2).onWay).toHaveLength(1);
+    endRaid();
+    expect(advance(120).onWay).toHaveLength(1);
+    expect(advance(30).total).toBe(0);
+  });
+
+  it('keeps the inbound worker on shelter duty through a funded building decision', () => {
+    const { bridge, advance, endRaid } = village([near], true);
+    expect(advance(2).onWay).toHaveLength(1);
+    endRaid();
+    expect(advance(88).onWay).toHaveLength(1);
+    const savedGame = bridge.saveGame();
+    if (!('state' in savedGame.worldSnapshot)) throw new Error('Missing game state');
+    const stock = new Map(codecSlotValue(savedGame, playerResourcesCodec));
+    stock.set(2, { ...stock.get(2)!, wood: 600, stone: 400 });
+    savedGame.worldSnapshot.state[playerResourcesCodec.slot] = playerResourcesCodec.serialize(stock);
+    const funded = createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' });
+    const orders = observeBuilderOrders(funded);
+    for (let i = 0; i < 33; i++) funded.step(100);
+    expect(orders).toHaveLength(0);
+    const commands = new Map(codecSlotValue(funded.saveGame(), unitCommandsCodec));
+    expect([...commands.values()].some(c => c.type === 'garrison')).toBe(true);
+    for (let i = 0; i < 90; i++) funded.step(100);
+    expect(orders.length).toBeGreaterThan(0);
+  });
+
+  it('never gives the only worker both a Dock and an alarm order', () => {
+    const game = createSimulationBridge('ai-ferry-train-fixture');
+    const { buildings, units } = game.getEconomyState();
+    const dock = buildings.find(b => b.owner === 2 && b.buildingType === 'dock')!;
+    const visitor = units.find(u => u.owner === 1 && u.unitType === 'villager')!;
+    const worker = units.find(u => u.owner === 2 && u.unitType === 'villager')!;
+    game.world.runMaintenance(() => {
+      game.world.destroyEntity(dock.id);
+      game.world.setPosition(visitor.id, { x: 44, y: 17 });
+    });
+    const orders = observeBuilderOrders(game);
+    for (let i = 0; i < 2; i++) game.step(100);
+    expect(orders).toHaveLength(0);
+    const commands = new Map(codecSlotValue(game.saveGame(), unitCommandsCodec));
+    expect(commands.get(worker.id)?.type).toBe('garrison');
+  });
+
+  it('keeps a requested hunt from replacing the alarm on the same decision', () => {
+    const { bridge, advance, town } = village([near], false, 'Britons', true);
+    const calls = vi.spyOn(bridge.pendingCommands, 'push');
+    advance(2);
+    const orders = calls.mock.calls.flat().filter(c => c.type === 'unit.contextAtEntity');
+    const sheltered = orders.filter(c => c.data.targetEntityId === town.id);
+    const ids = new Set(sheltered.map(c => c.data.unitId));
+    expect(ids.size).toBe(15);
+    expect(orders.filter(c => ids.has(c.data.unitId))).toHaveLength(15);
+  });
+
+  it('uses the extra places in a Teuton Town Center', () => {
+    const { advance } = village([near], false, 'Teutons');
+    expect(advance(2).total).toBe(18);
+    expect(advance(30).total).toBe(18);
+  });
+
+  it('keeps the original scan order in historical replays', () => {
+    const { bridge, town } = village([outer, near]);
+    const visible = { isVisible: () => true };
+    expect(findBaseSighting(bridge.world, visible, 2, town.id, home, new Map(), true)).toEqual(outer);
+  });
+
+  it('counts the villagers still walking to this building on subsequent decisions', () => {
+    const { advance } = village();
+    const first = advance(2);
+    expect(first.total).toBe(15);
+    expect(first.onWay.length).toBeGreaterThan(0);
+    const next = advance(30);
+    expect(next.state.lastDecisionTick).toBeGreaterThan(first.state.lastDecisionTick);
+    expect(next.onWay.length).toBeGreaterThan(0);
+    expect(next.total).toBe(15);
+  });
+});

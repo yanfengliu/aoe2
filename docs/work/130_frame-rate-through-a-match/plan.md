@@ -3,7 +3,7 @@
 Status: active
 Owner: branch-completion integration owner; original frame-rate worktree safely retired after main integration
 Created: 2026-10-15
-Updated: 2026-11-04
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -84,6 +84,8 @@ The trade for M2, the coordinator's to make:
 - B, the runtime's deltas between ticks, would also stop each frame validating and comparing the kept batches in full (the runtime parses every snapshot twice).
 
 ## Outcome
+
+**2026-12-11 · [Work 156](../156_foundry-world/plan.md).** The work 156 saved-town comparison used 1600×900 Chromium on an Apple M5. Both versions drew 60 fps in the loaded four-player town. An eight-player game at tick 24000 averaged 58.1 fps. Those short observations leave the original uninterrupted match target on the reference machine open.
 
 Pending. Record the verified revision, checks and limitations at closure.
 

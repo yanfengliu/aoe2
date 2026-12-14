@@ -12,25 +12,25 @@ import type {
   ResearchableTechnologyType,
   RenderState,
   SelectionState,
-  SimulationDebugSnapshot,
+  DebugSnapshotReader,
   TrainableUnitType,
 } from '../../game/simulation/types';
 import type { SaveBlob } from '../../game/simulation/saveSchema';
 import { createTooltipController } from './tooltips';
+import { preparePortraits } from './icons/portrait';
 import { HUD_TEMPLATE_HTML } from './hudTemplate';
 import { createToastController, showCommandRejections, type ToastHandle } from './toast';
 import {
   createDebugOverlayController,
   type DebugOverlayMode,
+  type DebugPerformance,
 } from './debugOverlay';
 import { createPostGameSummary } from './postGameSummary';
 import { writeAttribute, writeData, writeText } from './hudDomWrites';
 import { createSaveLoadPanel } from './saveLoadPanel';
 import { countdownChipView } from './countdownChip';
-import {
-  formatAgeName,
-  formatMatchTime,
-} from './displayNames';
+import { formatAgeName } from './displayNames';
+import { createClockReadout } from './gameSpeedReadout';
 import {
   drawMinimap,
   minimapCameraSignature,
@@ -84,8 +84,9 @@ interface HudBridge {
   getPopulationState: SimulationBridge['getPopulationState'];
   // Slice 11: drain the oldest pending rejection for a toast; null when none.
   consumeCommandRejection(): string | null;
-  // Slice 11: F2 debug-overlay snapshot, read every frame while it is on.
-  getDebugSnapshot(): SimulationDebugSnapshot;
+  // Read only when an F2 mode needs them.
+  getDebugSnapshot: DebugSnapshotReader;
+  getDebugPerformance?(): DebugPerformance;
   // FU5: serialize the live simulation for the HUD Save button. The HUD
   // writes the returned blob to localStorage and triggers a download.
   saveGame(): SaveBlob;
@@ -111,11 +112,9 @@ interface HudBridge {
   // All optional so tests and the headless HUD can omit them.
   setPaused?(paused: boolean): void;
   isPaused?(): boolean;
+  isPlayerPaused?(): boolean;
   onRestart?(): void;
   onQuit?(): void;
-  // Art style: cycle the frame's look and report the current one; optional.
-  cycleArtStyle?(): string;
-  artStyleLabel?(): string;
 }
 
 // Slice 11: debug-overlay mode type remains part of the HUD facade.
@@ -131,6 +130,8 @@ export interface HudController {
   // v0.3.223: the Escape stack (`escapeLayers.ts`) needs to ask whether the
   // menu is the topmost layer and to close it WITHOUT toggling — a toggle
   // reopens it when something above it has already taken the key.
+  isMatchResultOpen(): boolean;
+  dismissMatchResult(): void;
   isGameMenuOpen(): boolean;
   closeGameMenu(): void;
   // Spec 2 (annotation-ui v0.1.5) AO-5: expose the toast handle so
@@ -192,6 +193,7 @@ export function selectionPanelDepsFor(bridge: SelectionPanelBridge): SelectionPa
 
 export function createHudController(root: HTMLElement, bridge: HudBridge): HudController {
   root.innerHTML = HUD_TEMPLATE_HTML;
+  preparePortraits(root);
 
   // Iter-3 V3-11: collect any teardown work the controller body
   // schedules (window listener removals, sub-controller destroy() calls,
@@ -205,7 +207,7 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
   const resourceWorkers = Array.from(root.querySelectorAll<HTMLElement>('[data-resource-workers]'));
   const age = root.querySelector<HTMLElement>('[data-hud="age"]');
   const pop = root.querySelector<HTMLElement>('[data-hud="pop"]');
-  const time = root.querySelector<HTMLElement>('[data-hud="time"]');
+  const updateClock = createClockReadout(root);
   const matchSummary = root.querySelector<HTMLElement>('[data-hud="match-summary"]');
   const countdownChip = root.querySelector<HTMLElement>('[data-hud="countdown-chip"]');
   const countdownLabel = root.querySelector<HTMLElement>('[data-hud="countdown-label"]');
@@ -241,7 +243,7 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
   );
   // Slice 11: debug-overlay controller owns the F2 cycle, the mode
   // pointer and text summary.
-  const debugOverlayController = createDebugOverlayController(debugOverlay);
+  const debugOverlayController = createDebugOverlayController(debugOverlay, bridge.getDebugPerformance);
   teardownCallbacks.push(() => debugOverlayController.destroy());
 
   let lastMinimapContentSignature = '';
@@ -256,7 +258,9 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
 
   // Slice 11: toast stream for command rejections and FU5 save/load
   // outcomes. `showToast` is passed down into the save/load panel.
-  const { showToast } = createToastController(toastContainer);
+  const toastHandle = createToastController(toastContainer);
+  const { showToast } = toastHandle;
+  teardownCallbacks.push(toastHandle.clear);
 
   // Slice 8: post-game footer card + the result overlay it mounts; both hidden while the match runs.
   const postGameSummary = createPostGameSummary(matchSummary, root, HUMAN_PLAYER_ID);
@@ -310,8 +314,6 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
     onQuit: bridge.onQuit ? () => bridge.onQuit!() : undefined,
     cycleDebugOverlay: () => debugOverlayController.cycleMode(),
     subscribeDebugOverlayModeChange: debugOverlayController.subscribeModeChange,
-    cycleArtStyle: bridge.cycleArtStyle?.bind(bridge),
-    artStyleLabel: bridge.artStyleLabel?.bind(bridge),
   });
   teardownCallbacks.push(() => gameMenu.destroy());
 
@@ -346,7 +348,10 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
 
   // Selection panel: icons + details + queue + command buttons. Skips
   // re-render when the `selectionState` signature is unchanged.
-  const selectionPanelHandle = createSelectionPanel(selectionPanel, selectionPanelDepsFor(bridge));
+  const selectionPanelHandle = createSelectionPanel(selectionPanel, {
+    ...selectionPanelDepsFor(bridge),
+    getRenderState: () => bridge.getRenderState(),
+  });
   teardownCallbacks.push(() => selectionPanelHandle.destroy());
 
   if (minimap) {
@@ -362,7 +367,7 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
 
   let rafHandle: number | null = null;
   let isDestroyed = false;
-  function update(): void {
+  function update(nowMs: number): void {
     // Iter-3 V3-11 follow-up: re-entrant safety. If destroy() fires
     // mid-tick (test teardown / HMR), the next scheduled RAF has
     // already been cancelled but the in-flight `update()` body would
@@ -372,6 +377,7 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
     }
     const hudState = bridge.getHudState();
     const renderState = bridge.getRenderState();
+    const freshProjection = renderState !== latestRenderState;
     latestRenderState = renderState;
     const selectionState = bridge.getSelectionState();
     const cameraState = bridge.getCameraState();
@@ -395,9 +401,9 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
     }
     if (age) writeText(age, formatAgeName(hudState.currentAge));
     if (pop) writeText(pop, `${hudState.population.current}/${hudState.population.cap}`);
-    if (time) writeText(time, formatMatchTime(hudState.tick, hudState.fpsTarget));
+    updateClock(hudState.tick, hudState.fpsTarget, bridge.isPlayerPaused?.() ?? false);
 
-    postGameSummary.update(hudState);
+    postGameSummary.update(hudState, bridge.isReplayMode?.());
 
     if (countdownChip && countdownLabel && countdownValue) {
       // Slice 8: surface the human player's active countdown (Wonder or
@@ -424,16 +430,13 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
     // toast in the words the player reads (work 148 M3).
     showCommandRejections(bridge, showToast);
 
-    // M9: key the redraw on the fog OWNER too (via minimapContentSignature),
-    // not just the tick. In replay, `ReplayController` can swap the bridge to a
-    // different player's fog perspective at the SAME paused tick; without the
-    // owner in the signature the minimap kept showing the prior owner's
-    // visibility until a tick/camera change forced a redraw.
+    // A load or replay seek may replace a projection at the same tick,
+    // owner and camera. Between ticks the bridge reuses its projection.
     const contentSignature = minimapContentSignature(renderState);
-    const cameraSignature = minimapCameraSignature(cameraState);
+    const cameraSignature = minimapCameraSignature(cameraState, minimap);
     if (
       minimap
-      && (contentSignature !== lastMinimapContentSignature
+      && (freshProjection || contentSignature !== lastMinimapContentSignature
         || cameraSignature !== lastMinimapCameraSignature)
     ) {
       drawMinimap(minimap, renderState, cameraState);
@@ -445,7 +448,8 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
       hudState,
       selectionState,
       latestRenderState,
-      () => bridge.getDebugSnapshot(),
+      bridge.getDebugSnapshot,
+      nowMs,
     );
 
     rafHandle = requestAnimationFrame(update);
@@ -456,10 +460,12 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
   return {
     getDebugOverlayMode: debugOverlayController.getMode,
     cycleDebugOverlayMode: debugOverlayController.cycleMode,
+    isMatchResultOpen: postGameSummary.isOpen,
+    dismissMatchResult: postGameSummary.dismiss,
     toggleGameMenu: gameMenu.toggle,
     isGameMenuOpen: gameMenu.isOpen,
     closeGameMenu: gameMenu.close,
-    toastHandle: { showToast },
+    toastHandle,
     refreshSelectionPanel() {
       // Forced: a key acts on the card of the selection now, even while the
       // mouse holds a press in the panel (work 146 M2, review round 1).

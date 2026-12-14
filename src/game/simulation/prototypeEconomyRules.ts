@@ -365,6 +365,10 @@ export function researchCost(
   return RESEARCH_COSTS[technologyType];
 }
 
+export function isBuildableBuildingType(value: unknown): value is BuildableBuildingType {
+  return typeof value === 'string' && Object.hasOwn(CONSTRUCTION_COSTS, value);
+}
+
 export function constructionCost(
   buildingType: BuildableBuildingType,
 ): Partial<PlayerResources> {

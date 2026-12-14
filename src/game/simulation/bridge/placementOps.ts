@@ -19,6 +19,7 @@
 // Note: the move is strictly logic-preserving; behavior matches the
 // pre-extraction bridge byte-for-byte.
 
+import { admitHumanCommand } from './humanCommandBoundary';
 import { ownerConstructionCost } from './ownerCosts';
 import type {
   BuildableBuildingType,
@@ -37,7 +38,6 @@ import {
 } from '../prototypeEconomyRules';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import { playerResourcesCodec } from './bridgeStateSerialize';
-import { removePendingUnitCommands } from './pendingCommandQuery';
 
 export interface PlacementModeHolder {
   // Shared mutable slot. When non-null, the player is in "click a cell
@@ -50,7 +50,6 @@ export interface PlacementModeHolder {
 
 export interface PlacementDeps {
   world: GameWorld;
-  state: import('./bridgeState').BridgeState;
   // Phase 2D: playerResources migrated to world.state.aoe2.* via accessor.
   accessor: BridgeStateAccessor;
   placementMode: PlacementModeHolder;
@@ -86,7 +85,6 @@ export function createPlacementOps(deps: PlacementDeps): PlacementOps {
   const {
     world,
     accessor,
-    state,
     placementMode,
     isMatchRunning,
     getSelectedHumanBuilderIds,
@@ -175,11 +173,8 @@ export function createPlacementOps(deps: PlacementDeps): PlacementOps {
     return true;
   }
 
-  // Phase 1B (building.placeConfirm): bridge facade. Submits
-  // `building.placeConfirm`; validator runs structural + placement +
-  // affordability checks synchronously; handler delegates to
-  // startConstructionDirect at start of next step's processCommands.
-  // Translates validator codes to pre-1B toast strings.
+  // Check the footprint and cost for immediate feedback. Another order
+  // can claim either the site or the funds before construction starts.
   function confirmBuildingPlacement(x: number, y: number, options?: { queue?: boolean }): boolean {
     if (!isMatchRunning()) {
       return false;
@@ -202,7 +197,7 @@ export function createPlacementOps(deps: PlacementDeps): PlacementOps {
     };
     const buildingType = placementMode.current;
     const additionalBuilderIds = selectedVillagerIds.slice(1);
-    const result = world.submitWithResult('building.placeConfirm', {
+    const result = admitHumanCommand(world, 'building.placeConfirm', {
       builderId: primaryId,
       buildingType,
       position: anchor,
@@ -210,17 +205,6 @@ export function createPlacementOps(deps: PlacementDeps): PlacementOps {
       ...(options?.queue ? { queue: true } : {}),
     });
     if (result.accepted) {
-      // Same-window supersession (auto-mine review iter-1 HIGH): an accepted
-      // chain-build placement is an explicit PAID order for every listed
-      // builder. Without eviction it raced the drained post-construction
-      // autoGather intentions in the same processCommands pass and lost by
-      // FIFO order — resources spent, foundation stranded, builders gone
-      // mining. Placement now evicts pending system intentions exactly like
-      // the move/context paths in humanInputOps.
-      removePendingUnitCommands(state.pendingCommands, primaryId);
-      for (const builderId of additionalBuilderIds) {
-        removePendingUnitCommands(state.pendingCommands, builderId);
-      }
       // Shift-queue (v0.3.126): a queued placement keeps the mode armed so
       // the player can stamp the next foundation without re-opening the menu.
       if (!options?.queue) placementMode.current = null;

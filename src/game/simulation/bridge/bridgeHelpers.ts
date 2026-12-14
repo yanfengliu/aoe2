@@ -43,6 +43,7 @@ interface PlayerScoreCounters {
 export interface BridgeHelpersDeps {
   world: GameWorld;
   state: BridgeState;
+  markOutOfBandRenderChange: () => void;
   // Phase 2D — accessor for migrated slots (playerAges read in ensureAiState).
   accessor: import('./bridgeStateAccessor').BridgeStateAccessor;
 }
@@ -129,8 +130,15 @@ export function createBridgeHelpers(deps: BridgeHelpersDeps): BridgeHelpers {
     return set;
   }
 
+  // A stationary worker can switch tools or finish a job with no component
+  // change. Both the old and new command can affect the projected pose.
+  function changesWork(command: UnitCommand | undefined): boolean {
+    return command?.type === 'build' || command?.type === 'repair';
+  }
+
   function clearUnitCommand(unitId: number): void {
     const unitCommands = accessor.get(unitCommandsCodec);
+    if (changesWork(unitCommands.get(unitId))) deps.markOutOfBandRenderChange();
     if (unitCommands.delete(unitId)) {
       accessor.markDirty(unitCommandsCodec);
     }
@@ -142,7 +150,10 @@ export function createBridgeHelpers(deps: BridgeHelpersDeps): BridgeHelpers {
       setResourceOccupation(world, unitId, null);
     }
     movePathCache.delete(unitId);
-    accessor.mutate(unitCommandsCodec, (m) => m.set(unitId, command));
+    accessor.mutate(unitCommandsCodec, (commands) => {
+      if (changesWork(command) || changesWork(commands.get(unitId))) deps.markOutOfBandRenderChange();
+      commands.set(unitId, command);
+    });
   }
 
   function getCurrentEntityId(ref: EntityRef | null): number | null {
@@ -189,11 +200,18 @@ export function createBridgeHelpers(deps: BridgeHelpersDeps): BridgeHelpers {
   };
 }
 
+export type FindBuildingSpawnPosition = (
+  anchor: Position,
+  buildingType: import('../types').BuildingType,
+  options?: { releasedUnitId?: number; domain?: import('../unitDomain').UnitDomain },
+) => Position | null;
+
 // Spawn-finder helpers. Live here because their three callers
 // (scenario seed, training/market construction, AI placement) all need
 // the same egress-aware definition. They take their collaborators as
 // arguments since each pre-existing factory provides a different combo.
 export function createSpawnFinders(deps: {
+  workExits?: ReturnType<typeof import('./aiTownExit').createWorkExits>;
   uniquePositions: (positions: Position[]) => Position[];
   getApproachCellsForFootprint: (
     anchor: Position,
@@ -215,12 +233,7 @@ export function createSpawnFinders(deps: {
 }): {
   findSafeSpawnPosition: (candidates: Position[]) => Position | null;
   findScenarioSpawnPosition: (origin: Position) => Position | null;
-  findBuildingSpawnPosition: (
-    anchor: Position,
-    buildingType: import('../types').BuildingType,
-    preferForeground?: boolean,
-    domain?: import('../unitDomain').UnitDomain,
-  ) => Position | null;
+  findBuildingSpawnPosition: FindBuildingSpawnPosition;
 } {
   const {
     uniquePositions,
@@ -248,12 +261,9 @@ export function createSpawnFinders(deps: {
     return findSafeSpawnPosition(getNearestMoveCandidates(origin));
   }
 
-  function findBuildingSpawnPosition(
-    anchor: Position,
-    buildingType: import('../types').BuildingType,
-    preferForeground = false,
-    domain: import('../unitDomain').UnitDomain = 'land',
-  ): Position | null {
+  const findBuildingSpawnPosition: FindBuildingSpawnPosition = (
+    anchor, buildingType, { releasedUnitId, domain = 'land' } = {},
+  ) => {
     const footprint = buildingFootprint(buildingType);
     const perimeter = getApproachCellsForFootprint(
       anchor,
@@ -261,15 +271,20 @@ export function createSpawnFinders(deps: {
       footprint.height,
       1,
     );
-    if (preferForeground) {
+    if (releasedUnitId !== undefined) {
       // Ungarrison uses the authored south/east exit so units emerge in front
       // of their host; preserve deterministic south-before-east ties.
       perimeter.sort((left, right) =>
         (right.x + right.y) - (left.x + left.y) || right.y - left.y || right.x - left.x,
       );
     }
-    return findSafeSpawnPosition(perimeter, domain);
-  }
+    const front = findSafeSpawnPosition(perimeter, domain);
+    if (front && releasedUnitId !== undefined && buildingType === 'town-center') {
+      const near = deps.workExits?.(releasedUnitId, anchor, front, perimeter);
+      if (near?.length) return findSafeSpawnPosition(near, domain) ?? front;
+    }
+    return front;
+  };
 
   return {
     findSafeSpawnPosition,

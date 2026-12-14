@@ -1,16 +1,17 @@
+import { getBuildingFootprint } from '../../../content/buildingFootprints';
 import type { PlayerStartSpec } from '../../prototypeScenario';
 import { type SpawnList } from '../spawnList';
 import {
-  orientationFor,
   paintDisc,
   projectOffset,
   seedToNumber,
-  type Offset,
+  setTerrainKind,
   type TerrainCellSpec,
 } from '../sharedTerrainHelpers';
-import { sizeOfTerrain } from '../constants';
+import { MAP_WIDTH, sizeOfTerrain } from '../constants';
 import {
   createStartingScoutSpawn,
+  openingCorner,
   STARTING_BERRIES,
   STARTING_BOARS,
   STARTING_GOLD,
@@ -27,8 +28,19 @@ export function applyStandardPlayerOpening(
   spawns: SpawnList,
   seed: string,
 ): void {
+  const size = sizeOfTerrain(terrain);
   for (const start of starts) {
-    paintDisc(terrain, start.townCenter, 4, 'grass');
+    const origin = openingCorner(start.townCenter, size);
+    paintDisc(terrain, origin, 4, 'grass');
+    if (starts.length > 2) {
+      // A radius-four disc misses the opposite corner of a 4x4 building.
+      const { width, height } = getBuildingFootprint('town-center');
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          setTerrainKind(terrain, start.townCenter.x + x, start.townCenter.y + y, 'grass');
+        }
+      }
+    }
 
     spawns.addBuildingSpawn({
       kind: 'town-center',
@@ -42,7 +54,7 @@ export function applyStandardPlayerOpening(
 
     applyResourcePatch(
       terrain,
-      start.townCenter,
+      origin,
       STARTING_SHEEP,
       'sheep',
       100,
@@ -51,7 +63,7 @@ export function applyStandardPlayerOpening(
     );
     applyResourcePatch(
       terrain,
-      start.townCenter,
+      origin,
       STARTING_BOARS,
       'boar',
       340,
@@ -60,7 +72,7 @@ export function applyStandardPlayerOpening(
     );
     applyResourcePatch(
       terrain,
-      start.townCenter,
+      origin,
       STARTING_BERRIES,
       'berry-bush',
       125,
@@ -69,7 +81,7 @@ export function applyStandardPlayerOpening(
     );
     applyResourcePatch(
       terrain,
-      start.townCenter,
+      origin,
       STARTING_GOLD,
       'gold-mine',
       800,
@@ -78,7 +90,7 @@ export function applyStandardPlayerOpening(
     );
     applyResourcePatch(
       terrain,
-      start.townCenter,
+      origin,
       STARTING_STONE,
       'stone-mine',
       350,
@@ -87,7 +99,7 @@ export function applyStandardPlayerOpening(
     );
 
     for (const offset of STARTING_VILLAGERS) {
-      const position = projectOffset(start.townCenter, offset, sizeOfTerrain(terrain));
+      const position = projectOffset(origin, offset, size);
       spawns.addUnitSpawn({
         kind: 'villager',
         x: position.x,
@@ -100,7 +112,7 @@ export function applyStandardPlayerOpening(
     }
 
     spawns.addUnitSpawn(
-      createStartingScoutSpawn(start.owner, start.townCenter, sizeOfTerrain(terrain)),
+      createStartingScoutSpawn(start.owner, origin, size),
     );
   }
 
@@ -131,7 +143,15 @@ export function applyStandardPlayerOpeningProcedural(
   // overlap.
   reservedCells: ReadonlyArray<{ x: number; y: number }> = [],
 ): void {
-  paintDisc(terrain, start.townCenter, 4, 'grass');
+  const size = sizeOfTerrain(terrain);
+  const larger = size.width > MAP_WIDTH;
+  const origin = openingCorner(start.townCenter, size);
+  const villagers = STARTING_VILLAGERS.map((offset) => projectOffset(origin, offset, size));
+  const scout = createStartingScoutSpawn(start.owner, origin, size);
+  // Ponds could close the reserved exits on larger maps, surround a
+  // mine, or strand the entire eighth seat. Clear through the
+  // home mine ring before placing any of the procedural clusters.
+  paintDisc(terrain, start.townCenter, larger ? 7 : 4, 'grass');
 
   spawns.addBuildingSpawn({
     kind: 'town-center',
@@ -145,6 +165,13 @@ export function applyStandardPlayerOpeningProcedural(
   const rng = createSeedPerBaseRng(seed, start.owner);
 
   const cellBlockedByScenarioEntity = (x: number, y: number): boolean => {
+    // Include the reflected units and the extra starting workers a
+    // civilization may add beside the Town Center (civOpeningSeed).
+    if (larger && (
+      villagers.some((p) => p.x === x && p.y === y)
+      || (x === scout.x && y === scout.y)
+      || (y === start.townCenter.y + 5 && x >= start.townCenter.x + 2 && x <= start.townCenter.x + 4)
+    )) return true;
     // Block TC footprint (4x4 starting at TC anchor) plus a 1-cell
     // buffer around it. The buffer keeps a walkable corridor around the
     // TC so villagers and the scout can always path out of the base —
@@ -250,17 +277,7 @@ export function applyStandardPlayerOpeningProcedural(
     spawns,
   );
 
-  const orientation = orientationFor(start.townCenter, sizeOfTerrain(terrain));
-  const villagerOffsets: Offset[] = [
-    { x: -2, y: 0 },
-    { x: -2, y: 1 },
-    { x: -1, y: 1 },
-  ];
-  for (const offset of villagerOffsets) {
-    const position = {
-      x: start.townCenter.x + offset.x * orientation.x,
-      y: start.townCenter.y + offset.y * orientation.y,
-    };
+  for (const position of villagers) {
     spawns.addUnitSpawn({
       kind: 'villager',
       x: position.x,
@@ -272,9 +289,7 @@ export function applyStandardPlayerOpeningProcedural(
     });
   }
 
-  spawns.addUnitSpawn(
-    createStartingScoutSpawn(start.owner, start.townCenter, sizeOfTerrain(terrain)),
-  );
+  spawns.addUnitSpawn(scout);
 }
 
 function createSeedPerBaseRng(seed: string, owner: number): () => number {

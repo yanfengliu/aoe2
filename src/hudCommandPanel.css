@@ -91,7 +91,7 @@
      outside the panel. */
   grid-template-columns: auto minmax(0, 1fr);
   align-content: start;
-  gap: 8px 12px;
+  gap: 5px 12px;
   width: 300px;
   max-width: 100%;
 }
@@ -115,7 +115,7 @@
 /* DE's group panel (work 146 M2): a selection of several is one icon per unit
    with its hit-point bar ("Learn to play", Lesson 5), up to the cap of 60. The
    heading runs across the top of the summary and the icons fill the rows under
-   it, twelve to a row: the old per-type chips were 48px wide, three to a row
+   it, up to fifteen to a row: the old per-type chips were 48px wide, three to a row
    beside a heading 132px wide, and sixty icons there would be 11px. Below
    1120px the summary is a line of its own and the icons sit beside the heading
    (the media block below sets their size). */
@@ -162,8 +162,9 @@
    must not move the stance and formation tiles under the player's cursor
    (§14.2, "No command button moves because the simulation did something"). */
 .hud-selection-group {
+  --member-face: var(--hud-member-tile);
   display: grid;
-  grid-template-columns: repeat(var(--hud-member-columns), var(--hud-member-tile));
+  grid-template-columns: repeat(var(--group-columns, auto-fill), var(--member-face));
   align-content: start;
   gap: var(--hud-member-gap);
   width: calc(var(--hud-member-columns) * var(--hud-member-tile) + (var(--hud-member-columns) - 1) * var(--hud-member-gap));
@@ -171,9 +172,27 @@
   flex: 0 0 auto;
 }
 
+/* Spend the reserved space on bigger portraits when fewer are selected.
+   The outside dimensions still come from the full sixty-unit layout. */
+.hud-selection-group:has(> :last-child:nth-child(-n+30)) {
+  --member-face: 26px;
+  --group-columns: var(--third-group);
+}
+.hud-selection-group:has(> :last-child:nth-child(-n+14)) {
+  --member-face: 39px;
+  --group-columns: var(--half-group);
+  gap: 4px;
+}
+.hud-selection-group:has(> :last-child:nth-child(-n+6)) {
+  --member-face: 45px;
+  --group-columns: auto-fill;
+  gap: 5px;
+}
+
 /* An icon is a native button with no chrome of its own: the portrait, tinted
    with its type's accent, over its unit's hit-point bar. */
 .hud-selection-member {
+  --hud-member-tile: var(--member-face);
   display: grid;
   grid-template-rows: var(--hud-member-tile) var(--hud-member-hp);
   gap: 1px;
@@ -243,18 +262,6 @@
   visibility: hidden;
 }
 
-/* A window too short for the band clamps it (above 1120px wide, 36vh is under
-   the band's 246px below 684px tall), and five rows of 23px no longer fit
-   under the heading there: four rows of fifteen 18px icons do, down to 536px
-   tall (review round 1 of work 146 M2, which found 1280x600 cutting a row). */
-@media (min-width: 1121px) and (max-height: 683px) {
-  :root {
-    --hud-member-tile: 18px;
-    --hud-member-columns: 15;
-    --hud-member-rows: 4;
-  }
-}
-
 /* The stat chips take whatever is left of the summary's line and wrap INSIDE
    it (flex-basis 0). Below 120px of remaining room they take the next line
    instead of being squeezed into a column one chip wide — which is what the
@@ -272,11 +279,14 @@
   display: flex;
   align-items: baseline;
   gap: 6px;
-  padding: 3px 8px;
+  padding: 1px 0;
 }
 
 .hud-panel--selection .hud-selection-detail-label {
-  font-size: 9px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .hud-panel--selection .hud-selection-detail-value {
@@ -400,6 +410,14 @@
 
 .hud-selection-heading .hud-selection-activity {
   margin-top: 1px;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.hud-selection-heading .hud-selection-name {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 22px;
 }
 
 /* Compact chips that wrap within the bar's height, rather than wide columns
@@ -408,7 +426,7 @@
   display: flex;
   flex-wrap: wrap;
   align-content: start;
-  gap: 6px;
+  gap: 3px 15px;
   width: auto;
 }
 
@@ -448,14 +466,9 @@
 
 .hud-command-group__count {
   margin-left: auto;
-  min-width: 20px;
-  padding: 1px 6px;
-  border: 1px solid var(--hud-hairline);
-  border-radius: 999px;
-  color: var(--hud-text-muted);
+  color: var(--hud-text-faint);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
-  text-align: center;
 }
 
 .hud-build-menu {
@@ -745,22 +758,19 @@
   :root {
     --hud-command-tile: 34px;
     --hud-command-gap: 4px;
-    /* The wrapped bar's ONE height: its tallest boot-scenario card plus 2px.
-       Measured 2026-09-05 — every villager selected 232px at 800x600, 1024x768
-       and 1100x700 (a compact chip row beside a two-line name, over the
-       two-row palette); a villager 226.6px at 800x600; a Town Centre with one
-       villager queued 234px at 1024x768 and 1100x700. The queue is a LINE of
-       its own here; at 800x600, where the stat chips take three rows, that
-       card was 262.6px and scrolled inside the band while the queue drew a
-       66px card an entry, and since work 148 M1, DE's row of icons, it is
-       234px and fits. */
-    --hud-selection-bar-height: 236px;
-    /* The group panel's 60 beside the heading on the summary's own line, in
-       four rows of sixteen, short enough that the stance and formation tiles
-       or a villager's two-row palette still fit the band under them. */
+    /* Three rows of 20 leave space for the two-row build palette. */
+    --hud-selection-bar-height: 204px;
     --hud-member-tile: 18px;
-    --hud-member-columns: 16;
-    --hud-member-rows: 4;
+    --hud-member-columns: 20;
+    --hud-member-rows: 3;
+  }
+
+  .hud-selection-group:has(> :last-child:nth-child(n+15):nth-child(-n+30)) {
+    --member-face: 24px;
+    --group-columns: var(--half-group);
+  }
+  .hud-selection-group:has(> :last-child:nth-child(n+7):nth-child(-n+14)) {
+    --member-face: 29px;
   }
 
   .hud-panel--selection {
@@ -874,13 +884,10 @@
  * wooden buttons. Tokens come from hudChrome.css so there is one palette.
  * ===================================================================== */
 
-/* Stat cards: a quiet raised surface, no outline. The label/value contrast
-   carries the hierarchy, exactly as it does in the top bar. */
+/* Values carry the emphasis without a separate surface behind each. */
 .hud-selection-detail {
-  padding: 9px 11px;
-  border: 1px solid transparent;
-  border-radius: var(--hud-radius-md, 11px);
-  background: rgba(255, 255, 255, 0.045);
+  border: 0;
+  background: transparent;
 }
 
 .hud-selection-detail-label {
@@ -939,14 +946,17 @@
   color: rgba(226, 234, 243, 0.34);
 }
 
-/* Menu items share the command-button surface so the menu is recognisably
-   the same interface as the panel behind it. */
 .hud-menu-item {
-  border: 1px solid var(--hud-hairline, rgba(255, 255, 255, 0.09));
-  border-radius: var(--hud-radius-md, 11px);
-  background: var(--hud-surface-raised, rgba(30, 37, 47, 0.72));
-  color: var(--hud-text, #f1f4f8);
+  border: 1px solid transparent;
+  border-radius: var(--hud-radius-md);
+  background: transparent;
+  color: var(--hud-text);
   transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.hud-menu-item--primary {
+  background: var(--hud-surface-raised);
+  color: var(--hud-accent);
 }
 
 .hud-menu-item:hover {
@@ -957,24 +967,6 @@
 .hud-menu-item--danger:hover {
   border-color: var(--hud-danger, #e2685f);
   color: var(--hud-danger, #e2685f);
-}
-
-/* The selection panel scrolls when a unit has more options than fit. A hard
-   cut at the panel edge reads as a rendering bug; a short fade at the bottom
-   reads as "there is more below". Bottom edge only — masking the top would
-   soften the panel's own upper rim, which is the edge that separates it from
-   the world behind. */
-.hud-panel--selection {
-  mask-image: linear-gradient(
-    to bottom,
-    #000 calc(100% - 20px),
-    transparent 100%
-  );
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 calc(100% - 20px),
-    transparent 100%
-  );
 }
 
 /* M6 control: the stance row is a set of radio-like toggles, so the unit's

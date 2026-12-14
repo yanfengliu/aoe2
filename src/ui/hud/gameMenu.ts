@@ -1,13 +1,13 @@
 // v0.1.95: the in-game menu controller. Opened by the ☰ top-bar button or the
 // Esc key (Esc wired through the app's HotkeyRegistry → `toggle`). Owns show /
 // hide, pauses the sim while it is up (restoring the prior pause state on
-// close), and wires Resume / Restart / Quit and the two Settings rows, the
-// debug-overlay cycle and the art-style cycle.
+// close), and wires Resume, Restart, Quit and the debug overlay.
 // Save / Load / Replay live inside the menu markup but keep their original
 // `data-hud` ids, so they stay bound by createSaveLoadPanel + the replay dialog
 // — this controller does not touch them.
 
 import type { DebugOverlayMode } from './debugOverlay';
+import { restoreHudFocus } from './tooltips';
 import { GAME_MENU_SETTING_NAMES } from './gameMenuCaptions';
 
 export interface GameMenuDeps {
@@ -25,10 +25,6 @@ export interface GameMenuDeps {
   subscribeDebugOverlayModeChange?: (
     listener: (mode: DebugOverlayMode) => void,
   ) => () => void;
-  // Advance the art style; returns the new style's label to render in the row.
-  cycleArtStyle?: () => string;
-  // The label to show before the player has cycled anything.
-  artStyleLabel?: () => string;
 }
 
 export interface GameMenuHandle {
@@ -69,21 +65,6 @@ export function createGameMenu(root: HTMLElement, deps: GameMenuDeps): GameMenuH
   };
   const unsubscribeDebugMode = deps.subscribeDebugOverlayModeChange?.(renderDebugMode);
 
-  const artStyleButton = root.querySelector<HTMLButtonElement>('[data-hud="menu-art-style-cycle"]');
-  const artStyleState = root.querySelector<HTMLElement>('[data-hud="menu-art-style"]');
-  const renderArtStyle = (label: string): void => {
-    if (artStyleState) {
-      artStyleState.textContent = label;
-    }
-    artStyleButton?.setAttribute('aria-label', `${GAME_MENU_SETTING_NAMES.artStyle}: ${label}`);
-  };
-  // The markup ships a label, but the live style comes from a persisted
-  // preference, so the row would lie about the frame until first clicked.
-  const initialArtStyle = deps.artStyleLabel?.();
-  if (initialArtStyle !== undefined) {
-    renderArtStyle(initialArtStyle);
-  }
-
   const isOpen = (): boolean => !menu.hidden;
 
   // v0.1.97: whether the sim was ALREADY paused when the menu opened, so close()
@@ -98,7 +79,7 @@ export function createGameMenu(root: HTMLElement, deps: GameMenuDeps): GameMenuH
     menu.hidden = false;
     // The list opens at its top. Where the window is too short for the whole
     // list it scrolls, and the browser keeps a hidden panel's scroll offset:
-    // without this a menu closed while scrolled to its settings rows came
+    // without this a menu closed while scrolled to the debug row came
     // back with its title above the view, the focused first action at the
     // view's very top (work 148).
     if (panel) {
@@ -122,7 +103,7 @@ export function createGameMenu(root: HTMLElement, deps: GameMenuDeps): GameMenuH
     if (!wasPausedBeforeOpen) {
       deps.setPaused?.(false);
     }
-    menuButton?.focus();
+    if (menuButton) restoreHudFocus(menuButton);
   };
 
   const toggle = (): void => {
@@ -147,12 +128,6 @@ export function createGameMenu(root: HTMLElement, deps: GameMenuDeps): GameMenuH
     const mode = deps.cycleDebugOverlay?.();
     if (mode !== undefined) {
       renderDebugMode(mode);
-    }
-  };
-  const onArtStyleCycle = (): void => {
-    const label = deps.cycleArtStyle?.();
-    if (label !== undefined) {
-      renderArtStyle(label);
     }
   };
   const onMenuKeyDown = (event: KeyboardEvent): void => {
@@ -181,7 +156,6 @@ export function createGameMenu(root: HTMLElement, deps: GameMenuDeps): GameMenuH
   restartButton?.addEventListener('click', onRestart);
   quitButton?.addEventListener('click', onQuit);
   debugCycleButton?.addEventListener('click', onDebugCycle);
-  artStyleButton?.addEventListener('click', onArtStyleCycle);
   menu.addEventListener('keydown', onMenuKeyDown);
 
   return {
@@ -196,7 +170,6 @@ export function createGameMenu(root: HTMLElement, deps: GameMenuDeps): GameMenuH
       restartButton?.removeEventListener('click', onRestart);
       quitButton?.removeEventListener('click', onQuit);
       debugCycleButton?.removeEventListener('click', onDebugCycle);
-      artStyleButton?.removeEventListener('click', onArtStyleCycle);
       menu.removeEventListener('keydown', onMenuKeyDown);
       unsubscribeDebugMode?.();
     },

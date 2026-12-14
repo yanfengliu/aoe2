@@ -1,7 +1,7 @@
 // Where the AI puts a building. Split out of trainingMarketOps.ts (2026-09-08)
 // for the 500-line budget, and because the site search is its own subject: it
 // is the one place the AI decides a footprint, and the rules it applies are the
-// three that stop the AI from stranding itself.
+// four that stop the AI from stranding itself.
 //
 //   1. Do not build where you cannot GET (register entry 2026-09-06): the site
 //      has to satisfy the same reachability rule the placement validator
@@ -21,6 +21,9 @@
 //      The same holds a step later for a foundation nobody has started: units
 //      walk over one (update 185872, work 126), but it is a wall the moment it
 //      starts, so the seal guard counts it as one, whoever owns it.
+//   4. Keep at least one approach open to each of the AI's unfinished
+//      buildings that still has one. A dead end may vanish without splitting the
+//      remaining free ground, leaving a builder with nowhere to work.
 //
 // The seal guard walks the SAME predicate the pathfinder and the walk-order
 // flood use, `isCellPassableForUnit`, asked about a probe that is no unit at
@@ -39,12 +42,16 @@
 
 import type { Position } from 'civ-engine';
 
-import type { BuildableBuildingType, BuildingType } from '../types';
+import type { BuildableBuildingType, BuildingComponent, BuildingType, UnitComponent } from '../types';
+import type { BridgeStateAccessor } from './bridgeStateAccessor';
+import { constructionStatesCodec } from './bridgeStateSerialize';
 import type { BridgeState } from './bridgeState';
-import { buildingFootprint } from './pureHelpers';
+import { houseSitePreference, type Hauler } from './houseTraffic';
+import { buildingFootprint, type GameWorld } from './pureHelpers';
 import {
   createPlacementSearchStats,
   findPlacementAnchorNear,
+  openFootprintBorder,
   type PlacementSearchStats,
 } from './placementSearch';
 
@@ -52,7 +59,38 @@ import {
  *  `isCellPassableForUnit` answers for a land walker that owns no gate. */
 export const LAND_PROBE_UNIT_ID = -1;
 
+type AiSite = Position & { width: number; height: number };
+
+/** Owned foundations that still need a builder beside them, including
+ *  this same decision's placements awaiting next tick's confirmation. */
+export function unfinishedSitesForBuilder(
+  world: GameWorld,
+  accessor: BridgeStateAccessor,
+  state: BridgeState,
+  builderId: number,
+): AiSite[] {
+  const owner = world.getComponent<UnitComponent>(builderId, 'unit')?.owner;
+  if (owner === undefined) return [];
+  const sites: AiSite[] = [];
+  for (const [id, construction] of accessor.get(constructionStatesCodec)) {
+    if (construction.isComplete || world.getComponent<BuildingComponent>(id, 'building')?.owner !== owner) continue;
+    const position = world.getComponent<Position>(id, 'position');
+    if (position) sites.push({ ...position, width: construction.width, height: construction.height });
+  }
+  for (const command of state.pendingCommands) {
+    if (command.type !== 'building.placeConfirm') continue;
+    const { builderId: pendingBuilder, buildingType, position } = command.data;
+    if (world.getComponent<UnitComponent>(pendingBuilder, 'unit')?.owner === owner) {
+      sites.push({ ...position, ...buildingFootprint(buildingType) });
+    }
+  }
+  return sites;
+}
+
 export interface AiSitePlacementDeps {
+  canBuild: (builderId: number, buildingType: BuildableBuildingType) => boolean;
+  unfinishedSites: (builderId: number) => readonly AiSite[];
+  haulersForBuilder?: (builderId: number) => readonly Hauler[];
   state: BridgeState;
   mapWidth: number;
   mapHeight: number;
@@ -124,6 +162,11 @@ export function createAiSitePlacement(deps: AiSitePlacementDeps): AiSitePlacemen
     buildingType: BuildableBuildingType,
     builderIds?: readonly number[],
   ): Position | null {
+    // The menu already knows the owner's age, civilization and completed
+    // prerequisites. A Dark Age tower used to reserve a villager and fail
+    // admission even while that villager was needed for a House.
+    const builder = builderIds?.[0];
+    if (builder !== undefined && !deps.canBuild(builder, buildingType)) return null;
     // A gate or wall is exempt from the seal guard: sealing ground is the whole
     // point of building one. (The AI builds neither today; the exemption is
     // kept so the day it does, the rule is already right.)
@@ -135,8 +178,25 @@ export function createAiSitePlacement(deps: AiSitePlacementDeps): AiSitePlacemen
     const pendingAt = (x: number, y: number): boolean =>
       pending !== null && pending[y * mapWidth + x] === 1;
     const futureWalls = unstartedFoundationCells();
+    const passableFor = (unit: number) => (x: number, y: number): boolean =>
+      isCellPassableForUnit(unit, x, y) && !pendingAt(x, y) && futureWalls?.[y * mapWidth + x] !== 1;
+    const isFree = passableFor(LAND_PROBE_UNIT_ID);
+    // Preserve general connectivity even for units that cannot use a gate.
+    // For the route to a project a builder may walk through its owner's gates.
+    const canWalk = builder === undefined ? isFree : passableFor(builder);
+    // On Arena a Lumber Camp buried both approaches to an unstarted Mill
+    // at tick 300. Ignore sites with no access to lose and walkable Farms.
+    // The builder's gate may be the only way out even after work ends.
+    const projectAccess = builder === undefined || buildingType === 'farm' || sealsDeliberately
+      ? undefined
+      : {
+        canWalk,
+        approaches: deps.unfinishedSites(builder)
+          .map((site) => openFootprintBorder(site, mapWidth, mapHeight, canWalk))
+          .filter((border) => border.length > 0),
+      };
     const isBlocked = (x: number, y: number, width: number, height: number): boolean => {
-      if (isPlacementBlocked(x, y, width, height, undefined, builderIds)) return true;
+      if (isPlacementBlocked(x, y, width, height, buildingType, builderIds)) return true;
       if (pending === null) return false;
       for (let cellY = y; cellY < y + height; cellY += 1) {
         for (let cellX = x; cellX < x + width; cellX += 1) {
@@ -145,8 +205,6 @@ export function createAiSitePlacement(deps: AiSitePlacementDeps): AiSitePlacemen
       }
       return false;
     };
-    const isFree = (x: number, y: number): boolean =>
-      isCellPassableForUnit(LAND_PROBE_UNIT_ID, x, y) && !pendingAt(x, y) && futureWalls?.[y * mapWidth + x] !== 1;
     const search = placementSearchInstrument.search ?? findPlacementAnchorNear;
     return search(
       origin,
@@ -154,7 +212,14 @@ export function createAiSitePlacement(deps: AiSitePlacementDeps): AiSitePlacemen
       mapWidth,
       mapHeight,
       isBlocked,
-      { isFree: sealsDeliberately ? undefined : isFree, stats },
+      {
+        isFree: sealsDeliberately ? undefined : isFree,
+        projectAccess,
+        preferred: builder !== undefined && buildingType === 'house' && deps.haulersForBuilder
+          ? houseSitePreference(deps.haulersForBuilder(builder), canWalk)
+          : undefined,
+        stats,
+      },
     );
   }
 

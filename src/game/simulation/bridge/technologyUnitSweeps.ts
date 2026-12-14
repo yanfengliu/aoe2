@@ -50,12 +50,13 @@ export function createTechnologyUnitSweeps(deps: TechnologyUnitSweepDeps) {
 
       const combat = accessor.get(combatStatesCodec).get(id);
       const hpRatio = combat && combat.maxHp > 0 ? combat.currentHp / combat.maxHp : 1;
-      unit.unitType = to;
+      world.setComponent(id, 'unit', { ...unit, unitType: to });
 
       const renderable = world.getComponent<RenderableComponent>(id, 'renderable');
       if (renderable) {
-        renderable.tint = unitTint(to, owner);
-        renderable.size = unitSize(to);
+        world.setComponent(id, 'renderable', {
+          ...renderable, tint: unitTint(to, owner), size: unitSize(to),
+        });
       }
 
       // Through changeUnitSight, not the component: a unit inside a building

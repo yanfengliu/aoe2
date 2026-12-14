@@ -225,6 +225,9 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
     }
     return 'continue';
   }
+  // Publish only the node just worked, after any reseed. A depleted node
+  // removed above already has a removal in this tick's changes.
+  if (gatherAmount > 0 || depleted) activeWorld.setComponent(depletedId, 'resource', targetResource);
   if (gatherer.carriedAmount <= 0) {
     // Empty hands (a Khmer farmer's) take nothing home: it farms a reseeded
     // Farm on.

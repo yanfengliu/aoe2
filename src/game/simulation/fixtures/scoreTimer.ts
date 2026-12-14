@@ -16,6 +16,19 @@ import { createGrassFixtureTerrain, ownedSpawn } from './common';
 //   draw-fixture     P1 tied top   (P1 180 == P2 180)
 //   defeat-fixture   P1 not top    (P1 50 < P3 100 < P2 180), 3 players
 
+// Share seed membership and duration with the loader. A checkpoint needs
+// only the fixed clock, so restoring it never regenerates terrain or spawns.
+const FIXTURE_TICKS = 30;
+export const SCORE_TIMER_FIXTURES: ReadonlyMap<string, (seed: string) => PrototypeScenario> = new Map([
+  ['score-timer-victory-fixture', createScoreTimerVictoryFixture],
+  ['score-timer-draw-fixture', createScoreTimerDrawFixture],
+  ['score-timer-defeat-fixture', createScoreTimerDefeatFixture],
+]);
+
+export function fixedScoreTimerLength(seed: string): number | undefined {
+  return SCORE_TIMER_FIXTURES.has(seed) ? FIXTURE_TICKS : undefined;
+}
+
 interface PlayerLoadout {
   owner: number;
   villagers: number;
@@ -34,7 +47,6 @@ const ANCHORS: Record<
 
 function buildScenario(
   seed: string,
-  gameLength: number,
   loadouts: PlayerLoadout[],
 ): PrototypeScenario {
   const spawns: PrototypeScenario['spawns'] = [];
@@ -53,7 +65,7 @@ function buildScenario(
     width: MAP_WIDTH,
     height: MAP_HEIGHT,
     terrain: createGrassFixtureTerrain(),
-    gameLength,
+    gameLength: FIXTURE_TICKS,
     starts: loadouts.map(({ owner }) => ({
       owner,
       townCenter: ANCHORS[owner].tc,
@@ -65,7 +77,7 @@ function buildScenario(
 
 // P1 sole top: TC + 3 villagers + 2 houses = 180 vs P2 TC = 50 -> victory.
 export function createScoreTimerVictoryFixture(seed: string): PrototypeScenario {
-  return buildScenario(seed, 30, [
+  return buildScenario(seed, [
     { owner: 1, villagers: 3, houses: 2 },
     { owner: 2, villagers: 0, houses: 0 },
   ]);
@@ -73,7 +85,7 @@ export function createScoreTimerVictoryFixture(seed: string): PrototypeScenario 
 
 // P1 tied for top: both players 180 -> draw (human tied at the top score).
 export function createScoreTimerDrawFixture(seed: string): PrototypeScenario {
-  return buildScenario(seed, 30, [
+  return buildScenario(seed, [
     { owner: 1, villagers: 3, houses: 2 },
     { owner: 2, villagers: 3, houses: 2 },
   ]);
@@ -81,7 +93,7 @@ export function createScoreTimerDrawFixture(seed: string): PrototypeScenario {
 
 // P1 not top in a 3-player game: P1 50 < P3 100 < P2 180 -> defeat.
 export function createScoreTimerDefeatFixture(seed: string): PrototypeScenario {
-  return buildScenario(seed, 30, [
+  return buildScenario(seed, [
     { owner: 1, villagers: 0, houses: 0 },
     { owner: 2, villagers: 3, houses: 2 },
     { owner: 3, villagers: 0, houses: 1 },

@@ -26,10 +26,15 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (
-            id.includes('/node_modules/civ-engine/')
-            || id.includes('\\node_modules\\civ-engine\\')
-          ) {
+          const path = id.replaceAll('\\', '/');
+          if (path.includes('/node_modules/three/')) return 'three';
+          if (path.includes('/node_modules/voxel/') || path.includes('/voxel/dist/')) return 'voxel';
+          if (path.includes('/rendering/foundry/baked/')) {
+            if (path.includes('actors')) return /actors[12]\.json/.test(path) ? 'characters' : 'company';
+            if (path.includes('regions')) return 'regional-architecture';
+            return 'settlements';
+          }
+          if (path.includes('/node_modules/civ-engine/')) {
             return 'civ-engine';
           }
 

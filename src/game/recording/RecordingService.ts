@@ -34,8 +34,12 @@ import {
 } from 'civ-engine';
 
 import type { AoeMarkerData } from '../annotations/markerSchema';
+import { TIER_3_SLOTS } from '../simulation/bridge/bridgeStateSerialize';
+import { assertStableCommands } from '../simulation/commandTransfer';
 import { IndexedDBMirror, type PriorSessionDescriptor } from './IndexedDBMirror';
 import { SessionNotFoundError } from './IndexedDBMirrorErrors';
+import { reembedBundle } from './bundleExport';
+import { createRecordedRows, inspectRecordedTick } from './recordedRows';
 
 export type PersistenceErrorListener = (err: Error) => void;
 
@@ -66,6 +70,7 @@ import type { SessionSource } from 'civ-engine';
 class TeeSink implements SessionSink, SessionSource {
   private _metadata: SessionMetadata | null = null;
   private _initialSnapshotWritten = false;
+  private readonly retainRows = createRecordedRows();
 
   constructor(
     private readonly memory: MemorySink,
@@ -83,6 +88,7 @@ class TeeSink implements SessionSink, SessionSource {
   }
 
   writeTick(entry: SessionTickEntry): void {
+    this.retainRows(entry);
     this.memory.writeTick(entry);
     if (this.mirror !== null && this._metadata !== null) {
       this.mirror.recordTick(this._metadata.sessionId, entry);
@@ -191,7 +197,8 @@ export interface RecordingService {
   stop(): Promise<void>;
   addMarker(input: Omit<NewMarker, 'data'> & { data?: AoeMarkerData }): string;
   attachScreenshot(pngBytes: Uint8Array): string;
-  bundle(): SessionBundle | null;
+  /** Add a detached final checkpoint for an export between periodic ones. */
+  bundle(options?: { readonly includeEndSnapshot?: boolean }): SessionBundle | null;
   markers(): readonly Marker[];
   exportBundle(): Promise<Blob>;
   listPriorSessions(): Promise<readonly PriorSessionDescriptor[]>;
@@ -238,6 +245,33 @@ export function createRecordingService(config: RecordingServiceConfig): Recordin
     return next;
   }
 
+  // Mirror the recorder's terminal checkpoint without writing a new frame
+  // to the running session. Repeated reads must leave its history untouched.
+  function currentBundle(active: SessionRecorder, includeEndSnapshot = false): SessionBundle {
+    const bundle = active.toBundle();
+    // Writes stop on the first error. The engine marks the metadata only
+    // at disconnect, so preserve the last good checkpoint on live reads too.
+    if (active.lastError) return { ...bundle, metadata: { ...bundle.metadata, incomplete: true } };
+    const { world } = config;
+    const pending = world.getState(TIER_3_SLOTS.pendingHumanCommands);
+    const tick = world.tick;
+    if (bundle.metadata.incomplete || tick !== bundle.metadata.endTick) return bundle;
+    const parked = Array.isArray(pending) && pending.length > 0;
+    // Only seal an observed tick. A normal timeline read keeps the original
+    // cadence. Pending orders can also update an existing or initial frame.
+    const needsEnd = includeEndSnapshot && tick > bundle.metadata.startTick
+      && bundle.ticks.at(-1)?.tick === tick && bundle.snapshots.at(-1)?.tick !== tick;
+    if (!parked && !needsEnd) return bundle;
+    const snapshot = world.serialize();
+    const snapshots = bundle.snapshots.filter((entry) => entry.tick !== tick);
+    const metadata = { ...bundle.metadata, persistedEndTick: tick };
+    if (tick === metadata.startTick) {
+      return { ...bundle, metadata, initialSnapshot: snapshot, snapshots };
+    }
+    snapshots.push({ tick, snapshot });
+    return { ...bundle, metadata, snapshots };
+  }
+
   async function closeMirror(): Promise<void> {
     try { await mirror?.close(); } catch (err) {
       emitPersistenceError(err instanceof Error ? err : new Error(String(err)));
@@ -245,7 +279,8 @@ export function createRecordingService(config: RecordingServiceConfig): Recordin
   }
 
   return {
-    start(): Promise<void> {
+    async start(): Promise<void> {
+      assertStableCommands(config.world);
       return runLifecycle(async () => {
         if (started) return;
         // Engine sinks are single-use. Each start attempt owns a fresh session.
@@ -286,7 +321,8 @@ export function createRecordingService(config: RecordingServiceConfig): Recordin
       return started && recorder !== null;
     },
 
-    stop(): Promise<void> {
+    async stop(): Promise<void> {
+      assertStableCommands(config.world);
       return runLifecycle(async () => {
         if (!started) {
           // Prior-session queries reopen lazily even after recording has stopped.
@@ -333,18 +369,22 @@ export function createRecordingService(config: RecordingServiceConfig): Recordin
     },
 
     addMarker(input): string {
+      assertStableCommands(config.world);
       if (!recorder) throw new Error('RecordingService.addMarker: not started');
       return recorder.addMarker(input as NewMarker);
     },
 
     attachScreenshot(pngBytes: Uint8Array): string {
+      assertStableCommands(config.world);
       if (!recorder) throw new Error('RecordingService.attachScreenshot: not started');
       return recorder.attach({ mime: 'image/png', data: pngBytes });
     },
 
-    bundle(): SessionBundle | null {
+    bundle(options): SessionBundle | null {
+      assertStableCommands(config.world);
       if (!recorder) return null;
-      return recorder.toBundle() as SessionBundle;
+      const bundle = currentBundle(recorder, options?.includeEndSnapshot);
+      return { ...bundle, ticks: bundle.ticks.map(inspectRecordedTick) };
     },
 
     markers(): readonly Marker[] {
@@ -358,9 +398,12 @@ export function createRecordingService(config: RecordingServiceConfig): Recordin
     },
 
     async exportBundle(): Promise<Blob> {
+      assertStableCommands(config.world);
       if (!recorder) throw new Error('RecordingService.exportBundle: not started');
-      const bundle = recorder.toBundle() as SessionBundle;
-      return reembedBundle(bundle, (id) => memorySink.readSidecar(id));
+      // A concurrent stop/start replaces memorySink while sidecars are read.
+      const sink = memorySink;
+      const bundle = currentBundle(recorder, true);
+      return reembedBundle(bundle, (id) => sink.readSidecar(id));
     },
 
     async listPriorSessions(): Promise<readonly PriorSessionDescriptor[]> {
@@ -376,14 +419,7 @@ export function createRecordingService(config: RecordingServiceConfig): Recordin
         if (mirror === null) {
           throw new SessionNotFoundError(priorId);
         }
-        const bundle = await mirror.reconstructBundle(priorId);
-        return reembedBundle(bundle, async (id) => {
-          const bytes = await mirror.readAttachmentBytes(priorId, id);
-          if (bytes === null) {
-            throw new Error(`exportPriorSession: attachment ${id} bytes not found in IDB`);
-          }
-          return bytes;
-        });
+        return mirror.exportBundle(priorId);
       });
     },
 
@@ -415,42 +451,4 @@ export function createRecordingService(config: RecordingServiceConfig): Recordin
       };
     },
   };
-}
-
-// Per DESIGN §5: re-embedding procedure converts sidecar-stored
-// attachments to dataUrl-embedded ones so the exported JSON Blob is
-// self-contained.
-async function reembedBundle(
-  bundle: SessionBundle,
-  readBytes: (id: string) => Uint8Array | Promise<Uint8Array>,
-): Promise<Blob> {
-  const rewritten = { ...bundle, attachments: [...bundle.attachments] };
-  for (let i = 0; i < rewritten.attachments.length; i += 1) {
-    const desc = rewritten.attachments[i];
-    if ('dataUrl' in desc.ref) continue;
-    if ('sidecar' in desc.ref) {
-      const bytes = await readBytes(desc.id);
-      const b64 = bytesToBase64(bytes);
-      rewritten.attachments[i] = {
-        id: desc.id,
-        mime: desc.mime,
-        sizeBytes: desc.sizeBytes,
-        ref: { dataUrl: `data:${desc.mime};base64,${b64}` },
-      };
-    }
-  }
-  const json = JSON.stringify(rewritten);
-  return new Blob([json], { type: 'application/json' });
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  if (typeof btoa === 'function') {
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
-    return btoa(binary);
-  }
-  // Node fallback for vitest tests in node env.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { Buffer } = require('node:buffer') as { Buffer: typeof globalThis.Buffer };
-  return Buffer.from(bytes).toString('base64');
 }

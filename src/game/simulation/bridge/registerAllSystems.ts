@@ -165,6 +165,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     world,
     accessor,
     isCellPassableForUnit,
+    deferTransformToStep: true,
   });
   const moveUnitWithTraffic: typeof moveUnitOneSubgridStep = (
     entityId,
@@ -175,11 +176,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     const decision = resolveMovementTraffic(entityId, nextStep, activeWorld);
     if (decision.kind === 'wait') return null;
     return moveUnitOneSubgridStep(
-      entityId,
-      nextStep,
-      activeWorld,
-      stepPerTick,
-      decision.laneAxis,
+      entityId, nextStep, activeWorld, stepPerTick, decision.laneAxis, decision.preparedTransform,
     );
   };
   const recordUnitAttack = createUnitAttackRecorder({
@@ -202,10 +199,10 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   }
 
   registerAiSystem({
-    world,
+    world, legacyReplay: deps.legacyReplay,
     humanPlayerId, attacksDisabled: deps.disableAiAttacks, // the coverage lab, spec §15.8
-    isLandCell, findBuildingApproachPlan, canUnitReachRange: deps.canUnitReachRange, nearestSiteBuilder: deps.nearestSiteBuilder, // reachability: the crew phase's, the Monks' (work 128), a site's builder (work 152)
-    visibility,
+    isLandCell, isCellPassableForUnit, findBuildingApproachPlan, canUnitReachRange: deps.canUnitReachRange,
+    nearestSiteBuilder: deps.nearestSiteBuilder, visibility,
     accessor,
     monksByOwner,
     currentEntityId,
@@ -350,7 +347,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   registerGarrisonHealSystem({ world, accessor });
   // Self-healing units: the Berserk line, doubled by Berserkergang.
   registerUnitRegenerationSystem({ world, accessor, markOutOfBandRenderChange });
-  registerBuildingDamageVariantSystem({ world, accessor, markOutOfBandRenderChange });
+  registerBuildingDamageVariantSystem({ world, accessor });
   // Civilization free technologies (spec §9.2): grants ride the same menu and
   // applier a paid research uses, just at zero cost the moment they open.
   registerFreeTechnologySystem({ world, accessor, getResearchOptions, applyTechnology });
@@ -383,7 +380,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   });
 
   registerVillagerEconomySystem({
-    world,
+    world, legacyReplay: deps.legacyReplay,
     accessor,
     popQueuedEntityOrder: deps.popQueuedEntityOrder,
     hasQueuedEntityOrders: deps.hasQueuedEntityOrders,

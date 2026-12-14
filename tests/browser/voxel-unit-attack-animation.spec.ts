@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import * as game from './helpers/gameTestHelpers';
 
-const TOOL_PART = 'villager-tool-head';
-const ANCHOR_PART = 'villager-boot-left';
+const TOOL_PART = 'model-hand';
+const ANCHOR_PART = 'model-body';
 
 // Every presented-part read below waits with game.waitForPresentedHitState, not
 // on the runtime's watermark alone: inspectVoxelUnitMotion forces a view sync,

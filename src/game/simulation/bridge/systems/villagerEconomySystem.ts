@@ -24,6 +24,7 @@ import {
   type GatherAssignmentDeps,
 } from '../villagerGatherAssignment';
 import { createEnemyDefenceLookup } from '../enemyDefenceRange';
+import type { DropOffPass, DropOffWalkFields } from '../dropOffWalkField';
 import {
   type DropOffAssignmentDeps,
 } from '../villagerDropOffAssignment';
@@ -59,6 +60,7 @@ interface PlayerScoreCountersLike {
 
 export interface VillagerEconomySystemDeps {
   world: GameWorld;
+  legacyReplay?: boolean;
   // Phase 2D: sheepMoveOrders migrated to world.state.aoe2.* via accessor.
   // Phase 2D — gathererDropOffStuckSinceTick now flows through the
   // accessor + codec. Hot-loop pattern: get the cached Map once at the
@@ -111,7 +113,7 @@ export interface VillagerEconomySystemDeps {
   ) => UnitMovementPlan | null;
   /** The walk from every node to the owner's nearest drop-off of a kind —
    *  what gather assignment ranks by (dropOffWalkField.ts). */
-  findDropOffWalkField: GatherAssignmentDeps['findDropOffWalkField'];
+  findDropOffWalkField: DropOffWalkFields['fieldFor'];
   ensurePlayerScoreCounters: (owner: number) => PlayerScoreCountersLike;
 }
 
@@ -130,9 +132,12 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
     destroyResourceEntity,
     findNearestDropOffBuilding,
     findBuildingApproachPlan,
-    findDropOffWalkField,
     ensurePlayerScoreCounters,
   } = deps;
+
+  const deliveryPass: DropOffPass = new Map();
+  const findDropOffWalkField: GatherAssignmentDeps['findDropOffWalkField'] = (activeWorld, owner, kind, unitId) =>
+    deps.findDropOffWalkField(activeWorld, owner, kind, unitId, deliveryPass);
 
   // The enemy's static defences, cached per tick: every assignment below keeps
   // its target out of their reach (§6.4, the 2026-09-02 register entry).
@@ -193,6 +198,9 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
     // held only by registration order).
     after: ['prototypePlayerCommands', 'prototypeQueuedEntityOrders'],
     execute(activeWorld) {
+      // No building completes during this pass. Re-read the list on every
+      // execution, even when a replay or test runs twice at the same tick.
+      deliveryPass.clear();
       // Phase 2D — cache the Map once, mutate directly in the gather loop, mark
       // dirty once at the end (avoids accessor.mutate's Set.add per gather step).
       // The helpers short-circuit no-op deletes (Map.delete false when absent),
@@ -272,6 +280,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
         if (gatherer.task === 'to-resource') {
           runToResourceStep({
             activeWorld,
+            legacyReplay: deps.legacyReplay,
             accessor,
             id,
             unit,
