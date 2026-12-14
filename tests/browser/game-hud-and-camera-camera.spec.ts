@@ -7,7 +7,7 @@ test.describe('browser gameplay smoke tests - game-hud-and-camera (camera)', () 
     const gameCanvas = page.locator('.voxel-world-canvas');
     await gameCanvas.click();
 
-    const initialCamera = (await game.getSnapshot(page)).cameraState;
+    const initialCamera = await game.getCameraState(page);
     expect(initialCamera).not.toBeNull();
 
     // Hold the key WHILE the poll runs, rather than releasing it after a fixed
@@ -18,7 +18,7 @@ test.describe('browser gameplay smoke tests - game-hud-and-camera (camera)', () 
     await page.keyboard.down('ArrowRight');
     try {
       await expect.poll(
-        async () => (await game.getSnapshot(page)).cameraState?.scrollX ?? 0,
+        async () => (await game.getCameraState(page))?.scrollX ?? 0,
         {
           message: 'holding Right Arrow pans the view right: scrollX never passed the bar while the key was held',
           timeout: 10_000,
@@ -28,7 +28,7 @@ test.describe('browser gameplay smoke tests - game-hud-and-camera (camera)', () 
       await page.keyboard.up('ArrowRight');
     }
 
-    const movedCamera = (await game.getSnapshot(page)).cameraState;
+    const movedCamera = await game.getCameraState(page);
     expect(movedCamera).not.toBeNull();
 
     const canvasBox = await gameCanvas.boundingBox();
@@ -57,10 +57,8 @@ test.describe('browser gameplay smoke tests - game-hud-and-camera (camera)', () 
     await page.mouse.move(zoomPoint.x, zoomPoint.y);
     await page.mouse.wheel(0, -400);
 
-    await expect.poll(async () => {
-      const snapshot = await game.getSnapshot(page);
-      return snapshot.cameraState?.zoom ?? 0;
-    }).toBeGreaterThan((movedCamera?.zoom ?? 0) + 0.2);
+    await expect.poll(async () => (await game.getCameraState(page))?.zoom ?? 0)
+      .toBeGreaterThan((movedCamera?.zoom ?? 0) + 0.2);
   });
 
   test('supports middle-mouse drag panning on the game canvas', async ({ page }) => {

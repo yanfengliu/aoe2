@@ -133,7 +133,7 @@ test('a Town Center picked from another replay view stays private until that vie
   await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
   await page.keyboard.press('h');
   await page.locator('[data-command="train-villager"]').click();
-  await page.evaluate(() => window.__AOE2_TEST__!.advanceTicks(20));
+  await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(20); });
   await page.locator('[data-hud="menu-button"]').click();
   await page.locator('[data-hud="replay-load-button"]').click();
   await page.getByTestId('replay-load-live-confirm').click();
@@ -174,7 +174,7 @@ test('a replay hides the selected harvest behind fog and restores the updated ca
     const bush = api.getEconomyState().resources.find(r => r.resourceType === 'berry-bush' && r.baseOwner === 1)!;
     if (!api.selectOwnedUnitsByTypeInRect('villager', 0, 0, 39, 39)
       || !api.issueContextCommand(bush.x, bush.y)) throw new Error('Could not start harvesting');
-    api.advanceTicks(125);
+    api.stepTicks(125);
     await api.replay.seedPriorSession();
     return bush;
   });
@@ -205,8 +205,22 @@ test('a replay hides the selected harvest behind fog and restores the updated ca
   const amount = (await game.getSelectionState(page)).resourceAmount!;
   expect(amount).toBeLessThan(bush.amount);
   await expect(supply).toContainText(`${amount} / ${bush.maxAmount}`);
+});
 
-  // A direct click must now use the new perspective's sight.
+test('a replay direct click picks a resource using the active fog perspective', async ({ page }) => {
+  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+  await page.evaluate(async () => {
+    const api = window.__AOE2_TEST__!;
+    api.stepTicks(10);
+    await api.replay.seedPriorSession();
+  });
+  await page.locator('[data-hud="menu-button"]').click();
+  await page.locator('[data-hud="replay-load-button"]').click();
+  await page.getByTestId('replay-load-tab-prior').click();
+  await page.getByTestId('replay-load-prior-row').first().click();
+  const fog = page.getByTestId('timeline-fog-owner');
+  const supply = page.locator('[data-selection-supply="food"]');
+  await expect(fog).toBeVisible();
   await fog.click();
   await expect(fog).toContainText('P2');
   const other = await page.evaluate(() => {

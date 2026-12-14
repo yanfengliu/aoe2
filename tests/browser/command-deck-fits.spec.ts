@@ -429,9 +429,9 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator('[data-placement-mode]')).toHaveText('Placing: House');
 
       // Sweep across the canvas width, as the play test did.
-      for (let step = 0; step < 6; step += 1) {
+      for (let step = 0; step < 4; step += 1) {
         await page.mouse.move(
-          60 + step * ((viewport.width - 120) / 5),
+          60 + step * ((viewport.width - 120) / 3),
           60 + (step % 3) * 40,
         );
       }

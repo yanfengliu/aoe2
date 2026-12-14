@@ -87,6 +87,8 @@ test('keeps a thin foot mark and readable horizontal meter from overview to clos
 
 for (const [zoom, left, top, right, bottom] of [[1.52, 427, 244, 739, 452], [2.4, 858, 476, 362, 202]] as const) {
   test(`shows the whole drag boundary above the hall at ${zoom}x without hiding roof detail`, async ({ page }) => {
+    // Full 1280x800 CSS screenshots over close-zoom hero meshes measured 20.5-25.9s on CI SwiftShader (run 49389545753).
+    test.setTimeout(60_000);
     await page.setViewportSize({ width: 1280, height: 800 });
     await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
     await page.evaluate(z => {
@@ -127,6 +129,8 @@ for (const [zoom, left, top, right, bottom] of [[1.52, 427, 244, 739, 452], [2.4
 // brightest matching line in the grass above him. The test never asks the
 // renderer where it says it put the bar.
 test('health refills from the left, with a visible change at both thresholds', async ({ page }) => {
+  // Three 1280x800 screenshots at 2.4x close zoom plus 960 ticks measured 20.7s on CI SwiftShader (run 49389545753).
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await game.waitForPausedBootWithSeed(page, 'vikings-regeneration-fixture');
   await page.evaluate(() => {
@@ -141,7 +145,7 @@ test('health refills from the left, with a visible change at both thresholds', a
   ];
   let startX: number | undefined;
   for (const [step, matches] of colors.entries()) {
-    if (step > 0) await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(480, 100); });
+    if (step > 0) await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(480, 100); });
     await game.waitForRenderedFrames(page, 2);
     const state = await game.getEntityHealthBarState(page, 1, 'unit', 'berserk');
     expect(state?.currentHp).toBeCloseTo(10 + step * 16, 0);

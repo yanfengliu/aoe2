@@ -209,9 +209,16 @@ for (const viewport of [{ width: 800, height: 600 }, { width: 1280, height: 720 
       const geometry = await barGeometry(page);
       // The same elements are labelled and hovered twice, as they were when one
       // test per width ran the three amounts in turn: a tooltip that kept an
-      // element's first text fails the hovers below.
+      // element's first text fails the hovers below. Move the real pointer to
+      // each cloned static chip centre rather than waiting two stability RAFs per hover.
+      const centers = await page.evaluate(() => Object.fromEntries(
+        ['food', 'wood', 'gold', 'stone'].map((kind) => {
+          const rect = document.querySelector(`[data-hud="${kind}"]`)!.getBoundingClientRect();
+          return [kind, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }];
+        }),
+      ));
       await labelReadouts(page, '0');
-      await page.locator('[data-hud="food"]').hover();
+      await page.mouse.move(centers.food!.x, centers.food!.y);
       await expect(page.locator('[data-hud="tooltip"]')).toContainText('stockpile: 0');
       await page.mouse.move(viewport.width - 1, viewport.height - 1);
       await labelReadouts(page, amount);
@@ -230,7 +237,7 @@ for (const viewport of [{ width: 800, height: 600 }, { width: 1280, height: 720 
         const total = page.locator(`[data-hud="${kind}"]`);
         await expect(total).toHaveText(amount);
         await expect(total).toHaveAttribute('aria-label', new RegExp(`stockpile: ${amount}$`));
-        await total.hover();
+        await page.mouse.move(centers[kind]!.x, centers[kind]!.y);
         await expect(page.locator('[data-hud="tooltip"]')).toBeVisible();
         await expect(page.locator('[data-hud="tooltip"]')).toContainText(`stockpile: ${amount}`);
         if (amount.length > 7 && kind === 'stone') {

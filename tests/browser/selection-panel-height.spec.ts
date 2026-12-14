@@ -80,24 +80,25 @@ async function measurePanel(
   state: string,
   scrollsInsideTheBand?: string,
 ): Promise<PanelMetrics> {
-  // The HUD draws a selection on its next frame; two frames cover a render
-  // that lands on the frame after the one already scheduled.
-  await page.evaluate(() => new Promise<void>((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-  }));
-  const metrics = await page.evaluate((label) => {
-    const panel = document.querySelector<HTMLElement>('[data-hud="selection-panel"]');
-    if (!panel) throw new Error('Expected [data-hud="selection-panel"] in the HUD; it is not in the DOM.');
-    const rect = panel.getBoundingClientRect();
-    return {
-      state: label,
-      name: document.querySelector('[data-selection-name]')?.textContent?.trim() ?? '',
-      top: rect.top,
-      height: rect.height,
-      scrollHeight: panel.scrollHeight,
-      clientHeight: panel.clientHeight,
-    };
-  }, state);
+  // Every caller already waited for the HUD DOM to reflect the new selection;
+  // one animation frame in the same evaluate covers layout after that paint.
+  const metrics = await page.evaluate((label) => new Promise<{
+    state: string; name: string; top: number; height: number; scrollHeight: number; clientHeight: number;
+  }>((resolve) => {
+    requestAnimationFrame(() => {
+      const panel = document.querySelector<HTMLElement>('[data-hud="selection-panel"]');
+      if (!panel) throw new Error('Expected [data-hud="selection-panel"] in the HUD; it is not in the DOM.');
+      const rect = panel.getBoundingClientRect();
+      resolve({
+        state: label,
+        name: document.querySelector('[data-selection-name]')?.textContent?.trim() ?? '',
+        top: rect.top,
+        height: rect.height,
+        scrollHeight: panel.scrollHeight,
+        clientHeight: panel.clientHeight,
+      });
+    });
+  }), state);
   return scrollsInsideTheBand ? { ...metrics, scrollsInsideTheBand } : metrics;
 }
 
@@ -196,7 +197,7 @@ async function measureTownCentreAndFoundation(page: Page): Promise<PanelMetrics[
   // `queue.train` is a command the sim handles at the start of its NEXT step,
   // so a paused match shows no queue entry until one tick runs. `advanceTicks`
   // is atomic — unpause, step, repause — so the match stays paused.
-  await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(1); });
+  await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(1); });
   await expect(page.locator('[data-selection-queue-item="0"]')).toHaveAttribute('data-queue-entry', 'villager');
   // Held like the others at every width since work 148 M1: DE's queue is a
   // row of icons, and the 800x600 card that scrolled (261px) is 234px.
@@ -214,7 +215,7 @@ async function measureTownCentreAndFoundation(page: Page): Promise<PanelMetrics[
   )).toBe(true);
   // `building.placeConfirm` starts the construction at the sim's next step,
   // like `queue.train` above: one tick, and the foundation exists to select.
-  await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(1); });
+  await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(1); });
   expect(await game.selectOwnedBuildingDirect(page, 1, 'house')).toBe(true);
   await expect(page.locator('[data-selection-name]')).toHaveText('House');
   await record('a House foundation');

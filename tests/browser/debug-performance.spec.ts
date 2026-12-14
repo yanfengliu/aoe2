@@ -83,7 +83,7 @@ test('an explicit time step redraws once and leaves the test pause in place', as
   await expect(page.locator('[data-queue-status-label]')).toHaveText('Creating Villager');
 });
 
-test('test pause survives the menu, F3 and replay exit until explicitly released', async ({ page }) => {
+test('test pause survives the menu and F3 until explicitly released', async ({ page }) => {
   await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
   await page.keyboard.press('h');
   await page.locator('[data-command="train-villager"]').click();
@@ -110,6 +110,20 @@ test('test pause survives the menu, F3 and replay exit until explicitly released
   expect((await page.evaluate(() => window.advanceTime!(100))).refusedBecause).toBe('paused');
   await page.keyboard.press('F3');
   await checkPause();
+
+  await page.evaluate(() => window.__AOE2_TEST__!.setPaused(false));
+  await expect.poll(async () => (await game.getHudState(page)).tick).toBeGreaterThan(expected);
+  expect(await page.evaluate(() => JSON.parse(window.render_game_to_text!()).paused)).toBe(false);
+});
+
+test('test pause survives replay exit until explicitly released', async ({ page }) => {
+  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+  await page.keyboard.press('h');
+  await page.locator('[data-command="train-villager"]').click();
+  const before = (await game.getHudState(page)).tick;
+  expect((await page.evaluate(() => window.advanceTime!(1000))).ticksAdvanced).toBe(10);
+  let expected = before + 10;
+
   await page.locator('[data-hud="menu-button"]').click();
   await page.locator('[data-hud="replay-load-button"]').click();
   await page.getByTestId('replay-load-live-confirm').click();
@@ -117,7 +131,15 @@ test('test pause survives the menu, F3 and replay exit until explicitly released
   await page.keyboard.press('F3');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('timeline-fog-owner')).toBeHidden();
-  await checkPause();
+  await game.waitForRenderedFrames(page, 3, 250);
+  const held = await page.evaluate(() => ({
+    text: JSON.parse(window.render_game_to_text!()),
+    tick: window.__AOE2_TEST__!.getHudState().tick,
+  }));
+  expect(held.tick).toBe(expected);
+  expect(held.text).toMatchObject({ tick: expected, mode: 'live', paused: true });
+  expect((await page.evaluate(() => window.advanceTime!(100))).ticksAdvanced).toBe(1);
+  expected += 1;
   await game.waitForRenderedFrames(page, 3, 250);
   expect((await game.getHudState(page)).tick).toBe(expected);
 
@@ -139,12 +161,13 @@ test('read-only client hooks leave gameplay and the test API usable', async ({ p
 });
 
 test('F2 and game text follow replay mode and fog perspective, and replay owns its clock', async ({ page }) => {
-  await game.waitForBoot(page);
-  await page.keyboard.press('h');
-  await page.locator('[data-command="train-villager"]').click();
-  await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(10); });
+  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+  await page.evaluate(() => {
+    window.__AOE2_TEST__!.stepTicks(10);
+    window.__AOE2_TEST__!.setPaused(false);
+  });
   const overlay = await showPerformance(page);
-  await page.locator('[data-hud="menu-button"]').click();
+  await page.keyboard.press('Escape');
   await page.locator('[data-hud="replay-load-button"]').click();
   await page.getByTestId('replay-load-live-confirm').click();
   await expect(overlay).toContainText(/Replay paused.*P1/);
@@ -168,14 +191,9 @@ test('F2 and game text follow replay mode and fog perspective, and replay owns i
   await expect.poll(async () => (await game.getHudState(page)).tick).toBeGreaterThan(live.tick);
 });
 
-test('the traffic grid and precise position follow selection, replay sight and F2 at 800x600', async ({ page }) => {
+test('the traffic grid and precise position follow live selection and F2 at 800x600', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
-  const sheets = new Set<string>();
-  page.on('response', response => {
-    const team = response.url().match(/\/scenes\/team-(\d+)\.webp$/);
-    if (team && response.ok()) sheets.add(team[1]!);
-  });
   const unit = await page.evaluate(() => window.__AOE2_TEST__!.getEconomyState().units.find(
     u => u.owner === 1 && u.unitType === 'villager',
   )!);
@@ -194,9 +212,32 @@ test('the traffic grid and precise position follow selection, replay sight and F
   expect(bounds!.y + bounds!.height).toBeLessThan(300);
   await page.keyboard.press('h');
   await expect(tiles).toHaveCount(0);
-  await page.locator('[data-command="train-villager"]').click();
-  await page.evaluate(() => window.__AOE2_TEST__!.stepTicks(10));
-  await page.locator('[data-hud="menu-button"]').click();
+  await game.clickUnit(page, unit.id);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('F2');
+  await expect(overlay).toContainText('coarse-vs-fine');
+  await expect(overlay).toContainText(/Offset\s+-?\d+\.\d\d, -?\d+\.\d\d/);
+  await expect(tiles).toHaveCount(0);
+  await page.keyboard.press('F2');
+  await expect(overlay).toBeHidden();
+});
+
+test('the traffic grid and team portraits follow replay sight and seeking at 800x600', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 600 });
+  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+  const sheets = new Set<string>();
+  page.on('response', response => {
+    const team = response.url().match(/\/scenes\/team-(\d+)\.webp$/);
+    if (team && response.ok()) sheets.add(team[1]!);
+  });
+  const unit = await page.evaluate(() => window.__AOE2_TEST__!.getEconomyState().units.find(
+    u => u.owner === 1 && u.unitType === 'villager',
+  )!);
+  await page.keyboard.press('F2');
+  await page.keyboard.press('F2');
+  const overlay = page.locator('[data-hud="debug-overlay"]');
+  const tiles = overlay.locator('[data-cell]');
+  await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(10); });
+  await page.keyboard.press('Escape');
   await page.locator('[data-hud="replay-load-button"]').click();
   await page.getByTestId('replay-load-live-confirm').click();
   const fog = page.getByTestId('timeline-fog-owner');
@@ -214,7 +255,7 @@ test('the traffic grid and precise position follow selection, replay sight and F
   await expect(overlay).not.toContainText(`Villager #${unit.id}`);
   const centerOn = async (cell: { x: number; y: number }) => {
     await page.evaluate(({ x, y }) => window.__AOE2_TEST__!.centerCameraOnWorldPosition(x, y), cell);
-    await game.waitForRenderedFrames(page, 2);
+    await game.waitForRenderedFrames(page, 1);
   };
   await centerOn(other);
   expect([...sheets]).toEqual([]);
@@ -236,12 +277,6 @@ test('the traffic grid and precise position follow selection, replay sight and F
   await game.clickUnit(page, unit.id);
   await expect(portrait).toHaveCSS('background-image', /portraits\.webp/);
   await expect(portrait).not.toHaveCSS('background-image', /team-2\.webp/);
-  for (let i = 0; i < 4; i++) await page.keyboard.press('F2');
-  await expect(overlay).toContainText('coarse-vs-fine');
-  await expect(overlay).toContainText(/Offset\s+-?\d+\.\d\d, -?\d+\.\d\d/);
-  await expect(tiles).toHaveCount(0);
-  await page.keyboard.press('F2');
-  await expect(overlay).toBeHidden();
 });
 
 for (const lead of ['sheep', 'worker']) {

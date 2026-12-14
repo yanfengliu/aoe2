@@ -171,6 +171,8 @@ test(`a selected villager remains easy to spot through a roof of the same colour
 });
 
 test('an overlapping silhouette follows selection, then returns to the nearer player', async ({ page }) => {
+  // Eight 1280x800 frames at 2.32x close hero-mesh zoom plus two full captures measured 20.9s on CI SwiftShader (run 49389545753).
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await game.waitForPausedBootWithSeed(page, 'occlusion-showcase-fixture');
   const origin = await page.evaluate(() => {
@@ -187,7 +189,7 @@ test('an overlapping silhouette follows selection, then returns to the nearer pl
   // history. The rear worker crosses the nearer red one at this point.
   for (let i = 0; i < 4; i++) {
     await game.waitForRenderedFrames(page, 2);
-    await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(6, 100); });
+    await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(6, 100); });
   }
   const selected = await capture(page);
   const positions = await page.evaluate(() => {
