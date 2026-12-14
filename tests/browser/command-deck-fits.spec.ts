@@ -148,8 +148,13 @@ async function checkImperialDeck(page: Page, width: number): Promise<void> {
       } : null,
     };
   }, end);
+  const clickCenter = async (selector: string) => {
+    const box = await group.locator(selector).boundingBox();
+    expect(box, `${selector} is drawn`).not.toBeNull();
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  };
   for (const [tab, end] of [['economic', 'town-center'], ['military', 'castle']] as const) {
-    if (tab === 'military') await group.locator('button[data-build-page="military"]').click();
+    if (tab === 'military') await clickCenter('button[data-build-page="military"]');
     const info = await readPage(end);
     expect(info.endVisible, `Imperial ${tab}: build-${end} visible`).toBe(true);
     expect(info.count).toBeGreaterThan(10);
@@ -158,8 +163,8 @@ async function checkImperialDeck(page: Page, width: number): Promise<void> {
     expect(info.last?.inView, `Imperial ${tab}: last button in viewport`).toBe(true);
     if (width >= 1121) expect(info.last).toMatchObject({ width: 44, height: 44 });
   }
-  await group.locator('button[data-build-page="economic"]').click();
-  await group.locator('[data-command="build-house"]').click();
+  await clickCenter('button[data-build-page="economic"]');
+  await clickCenter('[data-command="build-house"]');
   await expect(group.locator('[data-placement-status]')).toBeVisible();
   await expectNothingClipped(page, 'Imperial placement');
   expect(await tabs.boundingBox()).toEqual(first);
@@ -207,6 +212,8 @@ for (const size of IMPERIAL_SIZES) {
 for (const viewport of VIEWPORTS) {
   test.describe(`command deck at ${viewport.width}x${viewport.height}`, () => {
     test.beforeEach(async ({ page }, testInfo) => {
+      // Single 1920x1080 SwiftShader boot plus minimal deck interactions measured up to 21.1s on Azure eastus2 (CI run 49411453051).
+      if (viewport.width >= 1920) testInfo.setTimeout(60_000);
       await page.setViewportSize(viewport);
       if (BOOTS_ITS_OWN_FIXTURE.has(testInfo.title)) return;
       await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
@@ -421,11 +428,13 @@ for (const viewport of VIEWPORTS) {
       const card = page.locator('[data-command="build-house"]');
       await expect(card).toBeAttached();
 
-      await card.hover();
+      const cardBox = await card.boundingBox();
+      expect(cardBox, 'build-house card is drawn').not.toBeNull();
+      await page.mouse.move(cardBox!.x + cardBox!.width / 2, cardBox!.y + cardBox!.height / 2);
       const tooltip = page.locator('[data-hud="tooltip"]');
       await expect(tooltip).toHaveAttribute('data-hud-tooltip-active', 'true');
 
-      await card.click();
+      await page.mouse.click(cardBox!.x + cardBox!.width / 2, cardBox!.y + cardBox!.height / 2);
       await expect(page.locator('[data-placement-mode]')).toHaveText('Placing: House');
 
       // Sweep across the canvas width, as the play test did.
@@ -450,7 +459,7 @@ for (const viewport of VIEWPORTS) {
       // re-render then re-focused the card — one ArrowUp put "Place a House
       // foundation…" back over the world with the cursor 500px away.
       await page.keyboard.press('ArrowUp');
-      await page.waitForTimeout(300);
+      await game.waitForRenderedFrames(page, 2);
       await expect(
         tooltip,
         'a camera key does not bring a clicked card\'s tooltip back',

@@ -33,8 +33,8 @@ async function clickCommand(page: Page, command: string): Promise<void> {
 /** Runs ticks, then waits for the HUD to draw them: the queue only appears once
  *  a tick has handled the clicks (the paused boot holds them till then). */
 async function runTicks(page: Page, ticks: number): Promise<void> {
-  await page.evaluate((count) => { window.__AOE2_TEST__!.advanceTicks(count); }, ticks);
-  await game.waitForRenderedFrames(page, 2);
+  await page.evaluate((count) => { window.__AOE2_TEST__!.stepTicks(count); }, ticks);
+  await game.waitForRenderedFrames(page, 1);
 }
 
 async function selectTownCenter(page: Page): Promise<void> {
@@ -134,7 +134,7 @@ test('a hovered queue icon, and Train Villager, keep their tooltips while the pa
       const out: { redrawn: boolean; active: string | undefined; text: string; copy: string | null }[] = [];
       for (let i = 0; i < 4; i += 1) {
         const before = document.querySelector(sel);
-        api.advanceTicks(3);
+        api.stepTicks(3);
         await new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });
         const now = document.querySelector(sel);
         out.push({
@@ -168,7 +168,6 @@ test('the selected building\'s work line holds one line whatever its label, with
   await expect(line).toHaveAttribute('data-tooltip', 'Creating Villager');
   for (const size of [{ width: 800, height: 600 }, { width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(size);
-    await game.waitForRenderedFrames(page, 2);
     const measure = () => page.evaluate(() => {
       const work = document.querySelector<HTMLElement>('[data-selection-activity]')!;
       const panel = document.querySelector<HTMLElement>('[data-hud="selection-panel"]')!;
@@ -180,7 +179,6 @@ test('the selected building\'s work line holds one line whatever its label, with
       work.textContent = `Creating ${'Villager '.repeat(12).trim()}`;
       return original;
     });
-    await game.waitForRenderedFrames(page, 1);
     const long = await measure();
     expect(long.line, `the long work line holds one line at ${size.width}x${size.height}`).toBeCloseTo(before.line, 0);
     expect(long.content, `the bar keeps its height at ${size.width}x${size.height}`).toBe(before.content);
@@ -199,11 +197,15 @@ test('a villager waiting for houses says so, and the research behind it moves', 
   await selectTownCenter(page);
   // The boot's population is 4 of 5: the first villager fills it.
   await clickCommand(page, 'train-villager');
-  await runTicks(page, 1);
-  await expect.poll(async () => {
-    await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(50); });
-    return page.evaluate(() => window.__AOE2_TEST__!.getSelectionState().queue.length);
-  }, { timeout: 30_000 }).toBe(0);
+  const drained = await page.evaluate(() => {
+    const api = window.__AOE2_TEST__!;
+    api.stepTicks(1);
+    for (let step = 0; step < 20 && api.getSelectionState().queue.length > 0; step += 1) {
+      api.stepTicks(50);
+    }
+    return api.getSelectionState().queue.length;
+  });
+  expect(drained, 'first villager finished training').toBe(0);
   const population = await page.evaluate(() => window.__AOE2_TEST__!.getEconomyState().population[1]!);
   expect(population.current, 'the trained villager filled the population').toBe(population.cap);
 

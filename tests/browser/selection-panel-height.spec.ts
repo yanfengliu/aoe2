@@ -81,24 +81,20 @@ async function measurePanel(
   scrollsInsideTheBand?: string,
 ): Promise<PanelMetrics> {
   // Every caller already waited for the HUD DOM to reflect the new selection;
-  // one animation frame in the same evaluate covers layout after that paint.
-  const metrics = await page.evaluate((label) => new Promise<{
-    state: string; name: string; top: number; height: number; scrollHeight: number; clientHeight: number;
-  }>((resolve) => {
-    requestAnimationFrame(() => {
-      const panel = document.querySelector<HTMLElement>('[data-hud="selection-panel"]');
-      if (!panel) throw new Error('Expected [data-hud="selection-panel"] in the HUD; it is not in the DOM.');
-      const rect = panel.getBoundingClientRect();
-      resolve({
-        state: label,
-        name: document.querySelector('[data-selection-name]')?.textContent?.trim() ?? '',
-        top: rect.top,
-        height: rect.height,
-        scrollHeight: panel.scrollHeight,
-        clientHeight: panel.clientHeight,
-      });
-    });
-  }), state);
+  // getBoundingClientRect forces synchronous layout on that updated DOM without waiting on a full WebGL frame.
+  const metrics = await page.evaluate((label) => {
+    const panel = document.querySelector<HTMLElement>('[data-hud="selection-panel"]');
+    if (!panel) throw new Error('Expected [data-hud="selection-panel"] in the HUD; it is not in the DOM.');
+    const rect = panel.getBoundingClientRect();
+    return {
+      state: label,
+      name: document.querySelector('[data-selection-name]')?.textContent?.trim() ?? '',
+      top: rect.top,
+      height: rect.height,
+      scrollHeight: panel.scrollHeight,
+      clientHeight: panel.clientHeight,
+    };
+  }, state);
   return scrollsInsideTheBand ? { ...metrics, scrollsInsideTheBand } : metrics;
 }
 
@@ -136,12 +132,9 @@ async function selectTownCentre(page: Page): Promise<void> {
   await expect(page.locator('[data-command-group="train"]')).toBeAttached();
 }
 
-/** The villager and scout states, measured in turn from boot. Since work 123 the
- *  states are measured in four groups per viewport, this one and the next
- *  three: one group per viewport ran 26-28 s of its 30 s on slow CI runners at
- *  1920x1080, two left the first at 60-64%, and three left the resources and
- *  groups at 45-54% on 2026-10-13's probe runners, too near the gate's line. */
-async function measureVillagerAndScout(page: Page): Promise<PanelMetrics[]> {
+/** The villager states (Economic page, Military page, placing a House), measured
+ *  in turn from boot against their own "nothing selected". */
+async function measureVillager(page: Page): Promise<PanelMetrics[]> {
   const states: PanelMetrics[] = [];
   const record = async (state: string): Promise<void> => {
     states.push(await measurePanel(page, state));
@@ -162,6 +155,22 @@ async function measureVillagerAndScout(page: Page): Promise<PanelMetrics[]> {
   await page.locator('[data-command="build-house"]').click();
   await expect(page.locator('[data-placement-mode]')).toHaveText('Placing: House');
   await record('a villager placing a House');
+
+  await clearSelection(page);
+  await record('nothing selected again');
+
+  return states;
+}
+
+/** The Scout Cavalry state, measured from boot against its own "nothing selected". */
+async function measureScout(page: Page): Promise<PanelMetrics[]> {
+  const states: PanelMetrics[] = [];
+  const record = async (state: string): Promise<void> => {
+    states.push(await measurePanel(page, state));
+  };
+
+  await clearSelection(page);
+  await record('nothing selected');
 
   expect(await game.selectOwnedUnitDirect(page, 1, 'scout')).toBe(true);
   await expect(page.locator('[data-selection-name]')).toHaveText('Scout Cavalry');
@@ -319,9 +328,15 @@ interface PanelGroup {
 
 const GROUPS: PanelGroup[] = [
   {
-    name: 'villager and scout',
-    minimum: 6,
-    measure: (page: Page) => measureVillagerAndScout(page),
+    name: 'a villager',
+    minimum: 5,
+    measure: (page: Page) => measureVillager(page),
+    excepted: () => [] as string[],
+  },
+  {
+    name: 'the Scout Cavalry',
+    minimum: 3,
+    measure: (page: Page) => measureScout(page),
     excepted: () => [] as string[],
   },
   {
@@ -355,6 +370,8 @@ for (const viewport of VIEWPORTS) {
     test(`the command bar keeps one height at ${viewport.width}x${viewport.height}: ${group.name}`, async ({
       page,
     }) => {
+      // Single 1920x1080 SwiftShader boot plus minimal selection states measured 19.6-23.0s on Azure westus (CI run 49411453051).
+      if (viewport.width >= 1920) test.setTimeout(60_000);
       await page.setViewportSize(viewport);
       await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
 

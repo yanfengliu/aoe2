@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import type {
   BrowserTestSnapshot,
@@ -10,16 +10,8 @@ export async function getSnapshot(
   return page.evaluate(() => window.__AOE2_TEST__!.getSnapshot());
 }
 
-// The boot waits poll the HUD state alone. A full snapshot carries the render
-// state of every entity, the 2,160 terrain tiles included, and one round trip
-// of it cost 0.7-0.9 s on CI's SwiftShader runners (work 123), where these
-// polls run before almost every spec. The HUD state is the same bridge read.
-async function hudSeedAndTick(page: Page): Promise<{ seed: string; tick: number }> {
-  return page.evaluate(() => {
-    const hud = window.__AOE2_TEST__!.getHudState();
-    return { seed: hud.seed, tick: hud.tick };
-  });
-}
+// The boot waits poll the HUD state inside waitForFunction (work 123), avoiding
+// full render snapshots (2,160 terrain tiles) on CI's SwiftShader runners.
 
 /** The selection state alone, the same bridge read a full snapshot carries. */
 export async function getSelectionState(page: Page): Promise<BrowserTestSnapshot['selectionState']> {
@@ -49,10 +41,17 @@ export async function waitForBoot(page: Page): Promise<void> {
 // since v0.3.138, when tech-tree denials made the default Britons unable to
 // reach camels, eagles, hand cannoneers, or Parthian Tactics.
 export async function waitForBootWithSeed(page: Page, seed: string, civ?: string): Promise<void> {
-  await page.goto(`/?seed=${seed}${civ ? `&civ=${civ}` : ''}`);
-  await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true);
-  await expect.poll(async () => (await hudSeedAndTick(page)).seed).toBe(seed);
-  await expect.poll(async () => (await hudSeedAndTick(page)).tick).toBeGreaterThan(0);
+  await page.goto(`/?seed=${seed}${civ ? `&civ=${civ}` : ''}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    (expectedSeed) => {
+      const api = window.__AOE2_TEST__;
+      if (!api?.isBooted()) return false;
+      const hud = api.getHudState();
+      return hud.seed === expectedSeed && hud.tick > 0;
+    },
+    seed,
+    { polling: 50 },
+  );
 }
 
 export async function waitForPausedBootWithSeed(page: Page, seed: string): Promise<void> {
@@ -63,10 +62,18 @@ export async function waitForPausedBootWithSeed(page: Page, seed: string): Promi
       window.clearInterval(timer);
     }, 0);
   });
-  await page.goto(`/?seed=${seed}`);
-  await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true);
-  await expect.poll(async () => (await hudSeedAndTick(page)).seed).toBe(seed);
-  await page.evaluate(() => window.__AOE2_TEST__!.setPaused(true));
+  await page.goto(`/?seed=${seed}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    (expectedSeed) => {
+      const api = window.__AOE2_TEST__;
+      if (!api?.isBooted()) return false;
+      if (api.getHudState().seed !== expectedSeed) return false;
+      api.setPaused(true);
+      return true;
+    },
+    seed,
+    { polling: 50 },
+  );
 }
 
 /**

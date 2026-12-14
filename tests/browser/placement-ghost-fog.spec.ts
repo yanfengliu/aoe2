@@ -67,7 +67,7 @@ async function readGhosts(page: Page, seed: string): Promise<Record<string, Read
     await page.mouse.move(point.x, point.y);
     const state = await page.evaluate(() => window.__AOE2_TEST__!.getPlacementPreviewState());
     expect(state, `no ghost at (${cell.x},${cell.y})`).toMatchObject({ cellX: cell.x, cellY: cell.y });
-    await game.waitForRenderedFrames(page, 2);
+    await game.waitForRenderedFrames(page, 1);
     const drawn = await page.evaluate(() => window.__AOE2_TEST__!.getPlacementPreviewVisualState());
     expect(drawn, `the view drew no ghost at (${cell.x},${cell.y})`).not.toBeNull();
     readings[`(${cell.x},${cell.y})`] = {
@@ -80,6 +80,8 @@ async function readGhosts(page: Page, seed: string): Promise<Record<string, Read
 }
 
 test('the ghost over unexplored ground is drawn the same whatever the fog hides', async ({ page }) => {
+  // Two full 1280x800 SwiftShader boots plus 14 rendered-frame ghost sweeps measured 18.5s on Azure centralus (CI run 49411453051).
+  test.setTimeout(60_000);
   const open = await readGhosts(page, UNEXPLORED_PLACEMENT_OPEN_SEED);
   const hidden = await readGhosts(page, UNEXPLORED_PLACEMENT_HIDDEN_SEED);
   expect(hidden).toEqual(open);

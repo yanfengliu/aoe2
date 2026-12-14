@@ -203,6 +203,8 @@ for (const viewport of [{ width: 800, height: 600 }, { width: 1280, height: 720 
   // every amount did with the geometry measured before the first.
   for (const amount of ['100000', '1000000', '9007199254740991']) {
     test(`large resource readouts stay inside fixed chips at ${viewport.width}px, ${amount}`, async ({ page }) => {
+      // Single 1920x1080 SwiftShader boot plus static cloned bar checks measured 19.2-20.1s on Azure westus (CI run 49411453051).
+      if (viewport.width >= 1920) test.setTimeout(60_000);
       await page.setViewportSize(viewport);
       await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
       await page.evaluate(() => { const bar = document.querySelector('.hud-bar')!; bar.replaceWith(bar.cloneNode(true)); });
@@ -233,10 +235,15 @@ for (const viewport of [{ width: 800, height: 600 }, { width: 1280, height: 720 
         else expect.soft(item).toMatchObject({ totalClipped: true, ellipsis: 'ellipsis', overflow: 'hidden' });
       }
       expect.soft(await barGeometry(page)).toEqual(geometry);
+      const readouts = await page.evaluate(() => ['food', 'wood', 'gold', 'stone'].map((kind) => {
+        const el = document.querySelector(`[data-hud="${kind}"]`)!;
+        return { kind, text: el.textContent?.trim() ?? '', aria: el.getAttribute('aria-label') ?? '' };
+      }));
+      for (const entry of readouts) {
+        expect(entry.text, `${entry.kind} readout`).toBe(amount);
+        expect(entry.aria, `${entry.kind} aria-label`).toMatch(new RegExp(`stockpile: ${amount}$`));
+      }
       for (const kind of ['food', 'wood', 'gold', 'stone']) {
-        const total = page.locator(`[data-hud="${kind}"]`);
-        await expect(total).toHaveText(amount);
-        await expect(total).toHaveAttribute('aria-label', new RegExp(`stockpile: ${amount}$`));
         await page.mouse.move(centers[kind]!.x, centers[kind]!.y);
         await expect(page.locator('[data-hud="tooltip"]')).toBeVisible();
         await expect(page.locator('[data-hud="tooltip"]')).toContainText(`stockpile: ${amount}`);

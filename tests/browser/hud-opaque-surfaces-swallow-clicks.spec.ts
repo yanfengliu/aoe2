@@ -110,13 +110,15 @@ const STATES: HudState[] = [
       expect(await game.selectOwnedBuildingDirect(page, 1, 'town-center')).toBe(true);
       await expect(page.locator('[data-selection-name]')).toHaveText('Town Center');
       const queued = await page.evaluate(() => window.__AOE2_TEST__!.getSelectionState().queue.length);
-      for (let i = queued; i < 4; i += 1) {
-        await page.locator('[data-command="train-villager"]').click();
-      }
       if (queued < 4) {
+        const box = await page.locator('[data-command="train-villager"]').boundingBox();
+        expect(box, 'train-villager button is drawn').not.toBeNull();
+        for (let i = queued; i < 4; i += 1) {
+          await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+        }
         // `queue.train` is handled at the start of the sim's NEXT step, so a
         // paused match shows the entries once a tick runs.
-        await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(1); });
+        await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(1); });
       }
       // DE stacks the four into one icon counting 4 (work 148 M1).
       await expect(page.locator('[data-selection-queue-item="0"]')).toHaveAttribute('data-queue-stack-count', '4');
@@ -169,6 +171,8 @@ async function controlClicks(page: Page, where: string, points: Point[]): Promis
 for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 600 }]) {
   for (const state of STATES) {
     test(`opaque HUD surfaces swallow clicks at ${viewport.width}x${viewport.height}, ${state.name}`, async ({ page }) => {
+      // At 1280x800, sweeping every painted surface (~70 real clicks plus two DOM hit-test sweeps) measured 23.1s on Azure centralus (CI run 49411453051).
+      if (viewport.width >= 1280) test.setTimeout(60_000);
       await page.setViewportSize(viewport);
       await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
       await installCanvasProbe(page);
@@ -227,7 +231,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 600 
       ]);
       // The control right-clicks may have ordered the selection somewhere;
       // flush that before the baseline so it cannot look like the sweep's doing.
-      await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(1); });
+      await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(1); });
       await state.establish(page);
 
       const before = await page.evaluate(() => window.__AOE2_TEST__!.getSelectionState());
@@ -265,7 +269,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 600 
       // order": the control right click above leaves all three villagers
       // walking, so an id-set check would already hold every id and could
       // never see the sweep RETARGET them, which is the reported defect.
-      await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(1); });
+      await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(1); });
       const commandedAfter = await commandsFor(page, before.selectedEntityIds);
       expect.soft(
         commandedAfter,
