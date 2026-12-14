@@ -17,17 +17,20 @@ export function shadeTreeRoots(shader: WebGLProgramParametersWithUniforms, field
       '#include <project_vertex>',
       `
       #include <project_vertex>
-      if (finish == ${Finish.bark}.) {
+      // Use single-iteration loops so CPU rasterisers skip root sampling for
+      // non-bark scenery and upper trunks, and skip the 3x3 neighbourhood loop on single-sample.
+      for (int isBark = finish == ${Finish.bark}. ? 1 : 0; isBark > 0; isBark--) {
         vec3 offset = mat3(batchingMatrix) * position;
         ivec2 size = textureSize(treeFields, 0);
         // A viewer with no terrain uses the renderer's one-pixel fallback.
-        if (offset.y < .39 && max(size.x, size.y) > 1) {
+        for (int nearRoot = offset.y < .39 && max(size.x, size.y) > 1 ? 1 : 0; nearRoot > 0; nearRoot--) {
           vec2 point = batchingMatrix[3].xz + offset.xz;
-          float edge;
-          if (treeSingleSample) {
+          float edge = 1.;
+          for (int fast = treeSingleSample ? 1 : 0; fast > 0; fast--) {
             float known = textureLod(treeFields, point / vec2(size), 0.).g;
             edge = smoothstep(.5, 1., known);
-          } else {
+          }
+          for (int full = treeSingleSample ? 0 : 1; full > 0; full--) {
             ivec2 cell = ivec2(floor(point));
             vec2 delta = fract(point) - .5;
             float nearest = 1.;

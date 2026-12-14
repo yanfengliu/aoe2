@@ -33,7 +33,7 @@ import {
 } from './aoeDeGroundDetail';
 
 /** Bumped whenever the GLSL below changes, so Three compiles the new program rather than reusing a cached one. */
-export const DE_GROUND_PROGRAM_KEY = 'aoe2-de-ground-12';
+export const DE_GROUND_PROGRAM_KEY = 'aoe2-de-ground-13';
 
 function layerIndex(layer: (typeof DE_GROUND_LAYERS)[number]): string {
   return `${String(DE_GROUND_LAYERS.indexOf(layer))}.0`;
@@ -145,6 +145,21 @@ vec3 deBank( vec4 bed, vec3 turf, float water ) {
 	return mix( shore, river, column ) * ( 1.0 - 0.72 * smoothstep( 0.38, 1.0, depth ) );
 }
 
+// Shade flecks in world space so the material switch cannot introduce a seam.
+// Separated into a helper so single-sample can skip the hash on non-litter quads.
+float deLitterGrain( vec2 p, vec4 macro ) {
+	vec2 grainUv = mat2( 34., 9., -7., 28. ) * p + macro.ba * 3.;
+	uvec2 cell = uvec2( ivec2( floor( grainUv ) ) );
+	uvec4 i = cell.x + uvec4(0u, 1u, 0u, 1u);
+	uvec4 j = cell.y + uvec4(0u, 0u, 1u, 1u);
+	uvec4 seed = ( i * 0x9E3779B1u ) ^ ( j * 0x85EBCA77u );
+	seed = ( seed ^ ( seed >> 16u ) ) * 0x7FEB352Du;
+	seed = ( seed ^ ( seed >> 15u ) ) * 0x846CA68Bu;
+	vec4 d = vec4( seed >> 8u ) * ( 1. / 16777216. );
+	vec2 f = smoothstep( vec2(0.), vec2(1.), fract( grainUv ) );
+	return mix( mix( d.x, d.y, f.x ), mix( d.z, d.w, f.x ), f.y );
+}
+
 #ifdef DE_GROUND_SINGLE_SAMPLE
 
 // Each explored fragment takes one surface sample. Filtered forest, hill, dirt and water masks
@@ -215,24 +230,19 @@ vec4 deGround( vec2 p, vec2 gx, vec2 gy, vec2 cut, vec2 cx, vec2 cy ) {
 		float detail = smoothstep( 0.0, 0.5, min( min( edgeLand, edgeShore ), abs( earth - 0.5 ) ) );
 		vec3 surface = water > 0.5 ? texel * wetness
 			: earth > 0.5 ? texel : beach > 0.5 ? texel * wetness : deTinted( ground, texel, macro, 0.0 );
-		// Shade flecks in world space so the material switch cannot
-		// introduce a seam. Blend adjacent samples and fade at distance.
+		// Skip the procedural litter hash, sea surface and shroud rim on quads where they do not apply
+		// using single-statement loops SwiftShader can jump over (unlike predicated if branches).
 		float litter = 4. * land.x * ( 1. - land.x ) * ( 1. - max( earth, beach ) );
-		vec2 grainUv = mat2( 34., 9., -7., 28. ) * p + macro.ba * 3.;
-		uvec2 cell = uvec2( ivec2( floor( grainUv ) ) );
-		uvec4 i = cell.x + uvec4(0u, 1u, 0u, 1u);
-		uvec4 j = cell.y + uvec4(0u, 0u, 1u, 1u);
-		uvec4 seed = ( i * 0x9E3779B1u ) ^ ( j * 0x85EBCA77u );
-		seed = ( seed ^ ( seed >> 16u ) ) * 0x7FEB352Du;
-		seed = ( seed ^ ( seed >> 15u ) ) * 0x846CA68Bu;
-		vec4 d = vec4( seed >> 8u ) * ( 1. / 16777216. );
-		vec2 f = smoothstep( vec2(0.), vec2(1.), fract( grainUv ) );
-		float grain = mix( mix( d.x, d.y, f.x ), mix( d.z, d.w, f.x ), f.y );
-		turf *= 1. + litter * ( grain - .5 ) * .49 * ( 1. - smoothstep( .2, 1.2, lod ) );
-		vec3 colour = deSea( p, gx, gy, cover.w, warp, macro,
-			!side && layer == DE_LAYER_SAND ? bed : vec4(0.), mix( turf, surface, side ? .0 : detail ) );
+		for ( int flecked = litter > 0.0001 && lod < 1.2 ? 1 : 0; flecked > 0; flecked -- )
+			turf *= 1. + litter * ( deLitterGrain( p, macro ) - .5 ) * .49 * ( 1. - smoothstep( .2, 1.2, lod ) );
+		vec3 colour = mix( turf, surface, side ? .0 : detail );
+		for ( int wet = cover.w >= 0.11 ? 1 : 0; wet > 0; wet -- )
+			colour = deSea( p, gx, gy, cover.w, warp, macro, !side && layer == DE_LAYER_SAND ? bed : vec4(0.), colour );
 		float level = pow( field.r, 2.2 );
-		result = deRim( p, colour, level, macro, int( owner.g * 255. + .5 ) );
+		int mask = int( owner.g * 255. + .5 );
+		result = vec4( colour, level );
+		for ( int rim = mask != 0 ? 1 : 0; rim > 0; rim -- )
+			result = deRim( p, colour, level, macro, mask );
 		for ( int edge = side ? 1 : 0; edge > 0; edge -- ) result.rgb = deBank( bed, result.rgb, water );
 	}
 	return result;

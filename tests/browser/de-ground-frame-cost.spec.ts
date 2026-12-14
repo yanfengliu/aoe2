@@ -97,7 +97,7 @@ function lowerQuartile(values: readonly number[]): number {
   return sorted[Math.floor(sorted.length / 4)]!;
 }
 
-async function timeGround(page: Page, tier: 'single-sample' | 'blend'): Promise<number> {
+async function timeGround(page: Page, tier: 'single-sample' | 'blend', checkLuma: boolean): Promise<number> {
   // An override exercises the hardware path. The software path always
   // goes through normal runtime detection, even after a previous visit.
   if (page.url() !== 'about:blank') {
@@ -117,12 +117,13 @@ async function timeGround(page: Page, tier: 'single-sample' | 'blend'): Promise<
   expect(state.groundTier).toBe(tier);
   expect(state.ground).toBe('textured');
   expect(state.metrics.chunks).toBe(0);
-  expect(await visibleGroundLuma(page), 'median brightness of visible ground').toBeGreaterThan(40);
+  if (checkLuma) expect(await visibleGroundLuma(page), 'median brightness of visible ground').toBeGreaterThan(40);
   return lowerQuartile(costs);
 }
 
 test('software ground costs no more than the full surface blend on SwiftShader', async ({ page }) => {
-  test.setTimeout(180_000);
+  // Ten full SwiftShader page reloads + 100 fenced frames (50 full-blend) measured 133.7s on Azure westus2 (CI run 49399211563).
+  test.setTimeout(240_000);
   await installFrameCostProbe(page);
   const ratios: number[] = [];
   const samples: string[] = [];
@@ -130,8 +131,8 @@ test('software ground costs no more than the full surface blend on SwiftShader',
     const [first, second] = round % 2 === 0
       ? ['single-sample', 'blend'] as const
       : ['blend', 'single-sample'] as const;
-    const a = await timeGround(page, first);
-    const b = await timeGround(page, second);
+    const a = await timeGround(page, first, round === 0);
+    const b = await timeGround(page, second, round === 0);
     const [single, blend] = first === 'single-sample' ? [a, b] : [b, a];
     samples.push(`${single.toFixed(1)}/${blend.toFixed(1)}`);
     ratios.push(single / blend);

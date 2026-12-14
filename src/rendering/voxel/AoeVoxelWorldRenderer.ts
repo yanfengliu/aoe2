@@ -26,6 +26,7 @@ import { AoeDeGround } from './aoeDeGround';
 import { KeptDeGroundPacking } from './aoeDeGroundPacking';
 import {
   deGroundTierFor,
+  isCpuRasteriser,
   probeCpuRasteriser,
   readDeGroundTierOverride,
   webglRendererName,
@@ -150,6 +151,7 @@ export class AoeVoxelWorldRenderer {
   // Read once, when the renderer is built; null lets the renderer's name decide.
   private readonly groundTierOverride = readDeGroundTierOverride();
   private rasteriser: string | null = null;
+  private cpuRasteriser = false;
   // A restored context can be a different renderer: Chromium falls back to SwiftShader when its GPU process fails.
   private readonly onContextRestored = (): void => {
     this.frames.contextRestored();
@@ -223,7 +225,13 @@ export class AoeVoxelWorldRenderer {
   private detectGroundTier(): void {
     this.models.useCoverStencil(this.webglRenderer?.getContextAttributes?.()?.stencil ?? true);
     this.rasteriser = webglRendererName(this.webglRenderer?.getContext?.());
+    this.cpuRasteriser = this.rasteriser !== null && isCpuRasteriser(this.rasteriser);
     this.ground.setTier(this.groundTierOverride ?? deGroundTierFor(this.rasteriser));
+    const root = this.canvas.ownerDocument?.documentElement;
+    if (root) {
+      if (this.cpuRasteriser) root.dataset.cpuRasteriser = 'true';
+      else delete root.dataset.cpuRasteriser;
+    }
   }
 
   present(
@@ -281,7 +289,13 @@ export class AoeVoxelWorldRenderer {
       this.runtime.resize(this.width, this.height, this.pixelRatio);
     }
     this.projected?.update(this.pendingShadow, this.pendingModels);
-    const revision = this.models.update(this.pendingModels, this.sunlight.enabled, view, this.ground.coastField);
+    const revision = this.models.update(
+      this.pendingModels,
+      this.sunlight.enabled,
+      view,
+      this.ground.coastField,
+      this.cpuRasteriser,
+    );
     this.ground.frame(view);
     this.sunlight.update(view, revision);
     this.runtime.setView(view.center, view.zoom);
@@ -445,6 +459,9 @@ export class AoeVoxelWorldRenderer {
     this.pendingHitState = null;
     this.presentedHitState = null;
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
+    if (this.rasteriser !== null && isCpuRasteriser(this.rasteriser)) {
+      delete this.canvas.ownerDocument?.documentElement?.dataset.cpuRasteriser;
+    }
     // The ground first: disposing the runtime disposes the WebGL renderer, after which Three no longer tracks
     // the ground's textures and could not free them.
     this.sunlight.dispose();

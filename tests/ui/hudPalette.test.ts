@@ -147,4 +147,9 @@ describe('HUD palette', () => {
     expect(CHROME).toMatch(/prefers-reduced-transparency/);
     expect(CHROME).toMatch(/backdrop-filter:\s*none/);
   });
+
+  it('skips HUD backdrop blur when running on a recognised CPU rasteriser', () => {
+    expect(CHROME).toMatch(/:root\[data-cpu-rasteriser="true"\][\s\S]*backdrop-filter:\s*none/);
+    expect(ALL_SHEETS.join('\n')).toMatch(/:root\[data-cpu-rasteriser="true"\]\s+\.hud-match-result/);
+  });
 });

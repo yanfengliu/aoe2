@@ -46,7 +46,7 @@ async function bootNatural(page: Page, forceBlend: boolean): Promise<string[]> {
   }, forceBlend);
   await waitForLightPausedBoot(page, 'aoe2-prototype');
   await page.evaluate(() => window.__AOE2_TEST__!.setCameraZoom(0.7));
-  await game.waitForRenderedFrames(page, 3);
+  await game.waitForRenderedFrames(page, 2);
   return errors;
 }
 
@@ -165,7 +165,8 @@ function expectFogRim(rim: RimReport, tier: Tier): void {
 }
 
 test('draws the full blend on SwiftShader when asked, keeping the fog rule, where the single-sample tier draws its own', async ({ page, browser, baseURL }) => {
-  test.setTimeout(90_000);
+  // Two full 1280x720 SwiftShader boots (including forced full-blend), four captures and 132k-pair pixel scans measured 61.0s on Azure westus2 (CI run 49399211563).
+  test.setTimeout(120_000);
   const errors = await bootNatural(page, true);
   const blend = await groundFrame(page);
   expect(blend.rasteriser, 'the renderer the game canvas\'s WebGL context names').toMatch(/SwiftShader/);

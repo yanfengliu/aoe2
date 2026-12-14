@@ -12,6 +12,11 @@
   padding: 16px;
 }
 
+:root[data-cpu-rasteriser="true"] .hud-match-result {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* The explicit grid overrides the browser's default [hidden] rule. */
 .hud-match-result[hidden],
 #hud-root:has(> .hud-match-result:not([hidden])) .hud-footer {

@@ -345,10 +345,17 @@ export class WorldModels {
   }
 
   /** Shadow casting follows the submitted geometry, including camera-only detail changes. */
-  update(frame: ModelFrame | null, sunlight = false, view: AoeVoxelCameraView | number = 1, coast?: SeaChart): number {
-    const detailChanged = this.detail.update(view);
+  update(
+    frame: ModelFrame | null,
+    sunlight = false,
+    view: AoeVoxelCameraView | number = 1,
+    coast?: SeaChart,
+    cpuRasteriser = false,
+  ): number {
+    const detailChanged = this.detail.update(cpuRasteriser ? 0 : view);
     // Studio and portrait draws have no viewport. Always use the full sculpture there.
-    const field = typeof view !== 'number' && view.zoom < 1.86;
+    // Recognised CPU rasterisers stay on the shipped field/base meshes so close zooms stay playable.
+    const field = cpuRasteriser || (typeof view !== 'number' && view.zoom < 1.86);
     if (this.previous === frame && this.sunlight === sunlight && !detailChanged
       && this.field === field && this.waves.coast === coast) return this.revision;
     this.waves.coast = coast;

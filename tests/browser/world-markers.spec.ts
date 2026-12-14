@@ -171,6 +171,8 @@ test('health refills from the left, with a visible change at both thresholds', a
 // The full 30/900 HP fraction is less than one CSS pixel at this zoom.
 // Find the red sliver followed by the dark track, even as the smoke passes.
 test('a damaged roof on a paused start never covers its last sliver of health', async ({ page }) => {
+  // Four 1280x800 screenshots across four tick states measured 26.0s on Azure westus2 SwiftShader (CI run 49399211563).
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await game.waitForPausedBootWithSeed(page, 'repair-fixture');
   await page.evaluate(() => {
@@ -180,7 +182,7 @@ test('a damaged roof on a paused start never covers its last sliver of health', 
     api.centerCameraOnWorldPosition(15, 15);
   });
   for (const ticks of [0, 1, 7, 4]) {
-    if (ticks) await page.evaluate(n => { window.__AOE2_TEST__!.advanceTicks(n, 100); }, ticks);
+    if (ticks) await page.evaluate(n => { window.__AOE2_TEST__!.stepTicks(n, 100); }, ticks);
     await game.waitForRenderedFrames(page, 2);
     expect(await page.evaluate(() => window.__AOE2_TEST__!.getWorldRendererState().models.fires)).toBe(2);
     expect(await game.getEntityHealthBarState(page, 1, 'building', 'house')).toMatchObject({ currentHp: 30, maxHp: 900 });

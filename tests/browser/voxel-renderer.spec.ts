@@ -298,7 +298,7 @@ test.describe('voxel world renderer', () => {
     await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true);
     expect(await page.evaluate(() => window.__AOE2_TEST__!.selectEntityAtCell(6, 8))).toBe(true);
     expect(await page.evaluate(() => window.__AOE2_TEST__!.issueMoveCommand(15, 15))).toBe(true);
-    await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(120, 100); });
+    await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(120, 100); });
     await page.evaluate(() => window.__AOE2_TEST__!.replay.seedPriorSession());
 
     await page.locator('[data-hud="menu-button"]').click();
@@ -459,8 +459,8 @@ test.describe('voxel world renderer', () => {
     })).toBe(false);
   });
 
-  test('ignores every legacy or invalid renderer query', async ({ page }) => {
-    for (const renderer of ['phaser', 'voxel', 'unsupported']) {
+  for (const renderer of ['phaser', 'voxel', 'unsupported']) {
+    test(`ignores legacy or invalid renderer query: ${renderer}`, async ({ page }) => {
       await page.goto(`/?seed=aoe2-prototype&renderer=${renderer}`);
       await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true);
 
@@ -468,6 +468,6 @@ test.describe('voxel world renderer', () => {
         .toBe('voxel');
       await expect(page.locator('.voxel-world-canvas')).toHaveCount(1);
       await expect(page.locator('#game-root > canvas')).toHaveCount(1);
-    }
-  });
+    });
+  }
 });

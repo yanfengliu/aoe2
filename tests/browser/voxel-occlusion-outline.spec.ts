@@ -124,6 +124,8 @@ test.describe('voxel behind-building unit silhouette', () => {
 });
 
 test(`a selected villager remains easy to spot through a roof of the same colour`, async ({ page }) => {
+  // Four 1280x800 frames at 2.32x close zoom plus two full captures measured 27.2s on Azure westus2 SwiftShader (CI run 49399211563).
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await game.waitForPausedBootWithSeed(page, 'occlusion-showcase-fixture');
   const { blue, red, width } = await page.evaluate(() => {

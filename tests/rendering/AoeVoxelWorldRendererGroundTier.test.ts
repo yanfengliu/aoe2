@@ -165,4 +165,44 @@ describe('AoeVoxelWorldRenderer ground tier', () => {
     expect(gpu.runtimeOptions().rendererParameters?.antialias).toBe(true);
     gpu.world.dispose();
   });
+
+  it('marks the document root on a CPU rasteriser, updates on context restore, and clears on dispose', () => {
+    const { world, named } = build(RTX);
+    expect(document.documentElement.dataset.cpuRasteriser).toBeUndefined();
+    named.current = SWIFTSHADER;
+    world.canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(document.documentElement.dataset.cpuRasteriser).toBe('true');
+    named.current = RTX;
+    world.canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(document.documentElement.dataset.cpuRasteriser).toBeUndefined();
+    named.current = SWIFTSHADER;
+    world.canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(document.documentElement.dataset.cpuRasteriser).toBe('true');
+    world.dispose();
+    expect(document.documentElement.dataset.cpuRasteriser).toBeUndefined();
+  });
+
+  it('keeps field and base model meshes at close zoom on a CPU rasteriser while keeping full detail on hardware', () => {
+    const bridge = createSimulationBridge('aoe2-prototype');
+    const renderState = bridge.getRenderState();
+    const overlay = { frame: renderState.frame, placementPreview: null, selectionPreviewEntityIds: [] };
+    const camera = {
+      scrollX: 0, scrollY: 320, zoom: 2.4, width: 1280, height: 720,
+      viewX: 0, viewY: 320, viewWidth: 1280 / 2.4, viewHeight: 720 / 2.4, viewCorners: [],
+    };
+    const gpu = build(RTX);
+    gpu.world.present(renderState.entities, 0, overlay);
+    gpu.world.frame(camera, 16);
+    const gpuTriangles = gpu.world.state().models.triangles;
+    gpu.world.dispose();
+
+    const sw = build(SWIFTSHADER);
+    sw.world.present(renderState.entities, 0, overlay);
+    sw.world.frame(camera, 16);
+    const swTriangles = sw.world.state().models.triangles;
+    sw.world.dispose();
+
+    expect(swTriangles).toBeGreaterThan(0);
+    expect(swTriangles).toBeLessThan(gpuTriangles);
+  });
 });

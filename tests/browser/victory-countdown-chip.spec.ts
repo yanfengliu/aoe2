@@ -46,36 +46,45 @@ test.describe('the Wonder/Relic timer in the top bar', () => {
     const strip = page.locator('[data-hud="chips"]');
     await expect(strip.locator('[data-hud-chip="time"] .hud-label')).toHaveText('Paused');
     await expect(strip.locator('[data-hud="speed"]')).toBeVisible();
+    await page.evaluate(async () => { await document.fonts.ready; });
     for (const width of [640, 700, 701, 727, 728, 799, 800, 869, 870, 959, 960, 1280]) {
       await page.setViewportSize({ width, height: 600 });
-      await page.evaluate(async () => { await document.fonts.ready; });
-      expect(await strip.evaluate(el => el.scrollWidth - el.clientWidth), `show both clocks at ${width}px`).toBe(0);
-      const bounds = await strip.evaluate((el) => {
+      const snapshot = await page.evaluate(() => {
+        const el = document.querySelector<HTMLElement>('[data-hud="chips"]')!;
         const icons = Array.from(el.querySelectorAll('.hud-chip:has(.hud-resource-readout) .hud-chip-glyph'));
         const values = Array.from(el.querySelectorAll<HTMLElement>('.hud-value'));
+        const menuRect = document.querySelector<HTMLElement>('[data-hud="menu-button"]')?.getBoundingClientRect() ?? null;
+        const countdownRect = el.querySelector<HTMLElement>('[data-hud="countdown-value"]')?.getBoundingClientRect() ?? null;
+        const crowded = Array.from(el.querySelectorAll('.hud-chip')).filter(chip => {
+          const label = chip.querySelector('.hud-label')!.getBoundingClientRect();
+          const extra = chip.querySelector('.hud-resource-workers, .hud-game-speed')?.getBoundingClientRect();
+          return extra && extra.width > 0 && (label.right + 2 > extra.left || extra.right > chip.getBoundingClientRect().right);
+        }).map(chip => chip.getAttribute('data-hud-chip'));
+        const stripRect = el.getBoundingClientRect();
         return {
-          height: el.getBoundingClientRect().height,
-          width: el.getBoundingClientRect().width,
+          overflow: el.scrollWidth - el.clientWidth,
+          height: stripRect.height,
+          width: stripRect.width,
           icon: Math.min(...icons.map(icon => icon.getBoundingClientRect().width)),
           clipped: values.filter(value => value.scrollWidth > value.clientWidth).map(value => value.dataset.hud),
+          menuRight: menuRect ? menuRect.x + menuRect.width : null,
+          countdownInViewport: countdownRect !== null
+            && countdownRect.left >= 0 && countdownRect.top >= 0
+            && countdownRect.right <= window.innerWidth && countdownRect.bottom <= window.innerHeight,
+          crowded,
         };
       });
-      expect.soft(bounds.height, `compact strip at ${width}`).toBeLessThanOrEqual(48);
-      expect.soft(bounds.clipped, `totals and time at ${width}`).toEqual([]);
+      expect(snapshot.overflow, `show both clocks at ${width}px`).toBe(0);
+      expect.soft(snapshot.height, `compact strip at ${width}`).toBeLessThanOrEqual(48);
+      expect.soft(snapshot.clipped, `totals and time at ${width}`).toEqual([]);
       if (width >= 960) {
-        expect.soft(bounds.icon).toBeGreaterThanOrEqual(20);
-        expect.soft(bounds.width).toBeLessThanOrEqual(800);
+        expect.soft(snapshot.icon).toBeGreaterThanOrEqual(20);
+        expect.soft(snapshot.width).toBeLessThanOrEqual(800);
       }
-      const menu = await page.locator('[data-hud="menu-button"]').boundingBox();
-      expect(menu).not.toBeNull();
-      expect(menu!.x + menu!.width).toBeLessThanOrEqual(width);
-      await expect(strip.locator('[data-hud="countdown-value"]')).toBeInViewport({ ratio: 1 });
-      const crowded = await strip.locator('.hud-chip').evaluateAll(chips => chips.filter(chip => {
-        const label = chip.querySelector('.hud-label')!.getBoundingClientRect();
-        const extra = chip.querySelector('.hud-resource-workers, .hud-game-speed')?.getBoundingClientRect();
-        return extra && extra.width > 0 && (label.right + 2 > extra.left || extra.right > chip.getBoundingClientRect().right);
-      }).map(chip => chip.getAttribute('data-hud-chip')));
-      expect.soft(crowded, `separate the counters at ${width}px`).toEqual([]);
+      expect(snapshot.menuRight).not.toBeNull();
+      expect(snapshot.menuRight!).toBeLessThanOrEqual(width);
+      expect(snapshot.countdownInViewport, `countdown value in viewport at ${width}px`).toBe(true);
+      expect.soft(snapshot.crowded, `separate the counters at ${width}px`).toEqual([]);
     }
   });
 

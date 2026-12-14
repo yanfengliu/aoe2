@@ -244,6 +244,25 @@
   }
 }
 
+/* CPU rasterisers redraw backdrop blur on the CPU every frame across the world
+   canvas; keep the flat translucent slate and skip the blur on software tiers. */
+:root[data-cpu-rasteriser="true"] .hud-chips,
+:root[data-cpu-rasteriser="true"] .hud-panel,
+:root[data-cpu-rasteriser="true"] .hud-footer,
+:root[data-cpu-rasteriser="true"] .hud-tooltip,
+:root[data-cpu-rasteriser="true"] .timeline-panel,
+:root[data-cpu-rasteriser="true"] .hud-game-menu__panel,
+:root[data-cpu-rasteriser="true"] .hud-game-menu__backdrop,
+:root[data-cpu-rasteriser="true"] .hud-load-panel,
+:root[data-cpu-rasteriser="true"] .replay-load-dialog,
+:root[data-cpu-rasteriser="true"] .annotation-form,
+:root[data-cpu-rasteriser="true"] .marker-list-panel,
+:root[data-cpu-rasteriser="true"] .civ-compendium__panel,
+:root[data-cpu-rasteriser="true"] .hud-halt-notice {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* Technology tree viewer (v0.3.157) — spec §11.3's browse-the-tree modal. */
 .tech-tree { position: fixed; inset: 0; z-index: 55; pointer-events: auto; }
 .tech-tree__backdrop {

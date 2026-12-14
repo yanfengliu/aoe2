@@ -66,7 +66,7 @@ test.describe('voxel terrain and water presentation', () => {
     await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
     await page.evaluate(async () => {
       const api = window.__AOE2_TEST__!;
-      api.advanceTicks(86, 100);
+      api.stepTicks(86, 100);
       await api.replay.seedPriorSession();
       api.replay.openReplayLoadDialog();
     });

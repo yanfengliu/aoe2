@@ -174,9 +174,9 @@ async function measureVillagerAndScout(page: Page): Promise<PanelMetrics[]> {
   return states;
 }
 
-/** The Town Centre, empty and with a villager queued, and a House foundation,
- *  from a fresh boot against their own "nothing selected". */
-async function measureTownCentreAndFoundation(page: Page): Promise<PanelMetrics[]> {
+/** The Town Centre, empty and with a villager queued, from a fresh boot against
+ *  its own "nothing selected". */
+async function measureTownCentre(page: Page): Promise<PanelMetrics[]> {
   const states: PanelMetrics[] = [];
   const record = async (state: string, scrollsInsideTheBand?: string): Promise<void> => {
     states.push(await measurePanel(page, state, scrollsInsideTheBand));
@@ -195,16 +195,30 @@ async function measureTownCentreAndFoundation(page: Page): Promise<PanelMetrics[
 
   await page.locator('[data-command="train-villager"]').click();
   // `queue.train` is a command the sim handles at the start of its NEXT step,
-  // so a paused match shows no queue entry until one tick runs. `advanceTicks`
-  // is atomic — unpause, step, repause — so the match stays paused.
+  // so a paused match shows no queue entry until one tick runs.
   await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(1); });
   await expect(page.locator('[data-selection-queue-item="0"]')).toHaveAttribute('data-queue-entry', 'villager');
   // Held like the others at every width since work 148 M1: DE's queue is a
   // row of icons, and the 800x600 card that scrolled (261px) is 234px.
   await record('the Town Centre with a villager queued');
 
-  // A foundation: a villager places a House through the real placement pair,
-  // and the paused simulation leaves it unbuilt.
+  await clearSelection(page);
+  await record('nothing selected again');
+
+  return states;
+}
+
+/** A House foundation placed through the real placement pair, from a fresh boot
+ *  against its own "nothing selected". */
+async function measureHouseFoundation(page: Page): Promise<PanelMetrics[]> {
+  const states: PanelMetrics[] = [];
+  const record = async (state: string): Promise<void> => {
+    states.push(await measurePanel(page, state));
+  };
+
+  await clearSelection(page);
+  await record('nothing selected');
+
   await selectVillager(page);
   await page.locator('[data-command="build-house"]').click();
   await expect(page.locator('[data-placement-mode]')).toHaveText('Placing: House');
@@ -213,8 +227,8 @@ async function measureTownCentreAndFoundation(page: Page): Promise<PanelMetrics[
     ({ x, y }) => window.__AOE2_TEST__!.confirmBuildingPlacement(x, y),
     anchor,
   )).toBe(true);
-  // `building.placeConfirm` starts the construction at the sim's next step,
-  // like `queue.train` above: one tick, and the foundation exists to select.
+  // `building.placeConfirm` starts the construction at the sim's next step:
+  // one tick, and the foundation exists to select.
   await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(1); });
   expect(await game.selectOwnedBuildingDirect(page, 1, 'house')).toBe(true);
   await expect(page.locator('[data-selection-name]')).toHaveText('House');
@@ -311,9 +325,15 @@ const GROUPS: PanelGroup[] = [
     excepted: () => [] as string[],
   },
   {
-    name: 'Town Centre and a House foundation',
-    minimum: 5,
-    measure: (page: Page) => measureTownCentreAndFoundation(page),
+    name: 'the Town Centre',
+    minimum: 4,
+    measure: (page: Page) => measureTownCentre(page),
+    excepted: () => [] as string[],
+  },
+  {
+    name: 'a House foundation',
+    minimum: 3,
+    measure: (page: Page) => measureHouseFoundation(page),
     excepted: () => [] as string[],
   },
   {
