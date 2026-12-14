@@ -109,14 +109,13 @@ const STATES: HudState[] = [
     establish: async (page) => {
       expect(await game.selectOwnedBuildingDirect(page, 1, 'town-center')).toBe(true);
       await expect(page.locator('[data-selection-name]')).toHaveText('Town Center');
-      for (let i = 0; i < 8; i += 1) {
-        const queued = await page.evaluate(() => window.__AOE2_TEST__!.getSelectionState().queue.length);
-        if (queued >= 4) break;
+      const queued = await page.evaluate(() => window.__AOE2_TEST__!.getSelectionState().queue.length);
+      for (let i = queued; i < 4; i += 1) {
         await page.locator('[data-command="train-villager"]').click();
+      }
+      if (queued < 4) {
         // `queue.train` is handled at the start of the sim's NEXT step, so a
-        // paused match shows no entry until one tick runs. `advanceTicks` is
-        // atomic — unpause, step, repause — so the match stays paused, and a
-        // count of 1 cannot be silently under-advanced.
+        // paused match shows the entries once a tick runs.
         await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(1); });
       }
       // DE stacks the four into one icon counting 4 (work 148 M1).

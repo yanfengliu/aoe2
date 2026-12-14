@@ -10,7 +10,9 @@ import {
   deGroundTierFor,
   DE_GROUND_TIER_STORAGE_KEY,
   isCpuRasteriser,
+  probeCpuRasteriser,
   readDeGroundTierOverride,
+  resetCpuRasteriserProbeForTest,
   webglRendererName,
   type RendererNamingContext,
 } from '../../src/rendering/voxel/aoeDeGroundTier';
@@ -89,5 +91,50 @@ describe('the Natural ground tier', () => {
     expect(readDeGroundTierOverride(storage('Blend'))).toBeNull();
     expect(readDeGroundTierOverride({ getItem: () => { throw new Error('storage disabled'); } })).toBeNull();
     expect(readDeGroundTierOverride(null)).toBeNull();
+  });
+
+  it('probes a throwaway 1x1 context once, releases it, and flags only CPU rasterisers', () => {
+    const fakeDoc = (unmasked: string | null, opts: { throws?: boolean; noGl?: boolean } = {}) => {
+      let calls = 0;
+      let lost = 0;
+      const doc = {
+        createElement: () => ({
+          width: 0,
+          height: 0,
+          getContext: () => {
+            calls += 1;
+            if (opts.throws) throw new Error('no webgl');
+            if (opts.noGl) return null;
+            return {
+              RENDERER,
+              getExtension: (name: string) => {
+                if (name === 'WEBGL_debug_renderer_info') return { UNMASKED_RENDERER_WEBGL };
+                if (name === 'WEBGL_lose_context') return { loseContext: () => { lost += 1; } };
+                return null;
+              },
+              getParameter: (parameter: number) => (parameter === UNMASKED_RENDERER_WEBGL ? unmasked : null),
+            };
+          },
+        }),
+      };
+      return { doc: doc as unknown as Pick<Document, 'createElement'>, stats: () => ({ calls, lost }) };
+    };
+
+    resetCpuRasteriserProbeForTest();
+    const sw = fakeDoc('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)');
+    expect(probeCpuRasteriser(sw.doc)).toBe(true);
+    expect(probeCpuRasteriser(sw.doc)).toBe(true);
+    expect(sw.stats()).toEqual({ calls: 1, lost: 1 });
+
+    resetCpuRasteriserProbeForTest();
+    const gpu = fakeDoc('ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)');
+    expect(probeCpuRasteriser(gpu.doc)).toBe(false);
+    expect(gpu.stats()).toEqual({ calls: 1, lost: 1 });
+
+    resetCpuRasteriserProbeForTest();
+    expect(probeCpuRasteriser(fakeDoc(null, { noGl: true }).doc)).toBe(false);
+    expect(probeCpuRasteriser(fakeDoc(null, { throws: true }).doc)).toBe(false);
+    expect(probeCpuRasteriser(null)).toBe(false);
+    resetCpuRasteriserProbeForTest();
   });
 });

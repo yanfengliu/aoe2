@@ -26,6 +26,7 @@ import { AoeDeGround } from './aoeDeGround';
 import { KeptDeGroundPacking } from './aoeDeGroundPacking';
 import {
   deGroundTierFor,
+  probeCpuRasteriser,
   readDeGroundTierOverride,
   webglRendererName,
   type DeGroundTier,
@@ -73,6 +74,8 @@ export interface AoeVoxelWorldRendererOptions {
   readonly createRuntime?: (options: ThreeRenderRuntimeOptions) => AoeVoxelRuntime;
   /** Builds the WebGL renderer the runtime draws with; a seam for tests. */
   readonly createWebGLRenderer?: (parameters: WebGLRendererParameters) => ToneMappedRenderer;
+  /** Probes whether the browser draws WebGL on a CPU rasteriser; a seam for tests. */
+  readonly probeCpuRasteriser?: () => boolean;
 }
 
 export interface AoeVoxelRendererState {
@@ -175,6 +178,9 @@ export class AoeVoxelWorldRenderer {
       this.projected = new ProjectedShadows();
       this.scene.add(this.projected.mesh);
     }
+    const cpuRasteriser = options.probeCpuRasteriser
+      ? options.probeCpuRasteriser()
+      : !options.createRuntime && !options.createWebGLRenderer && probeCpuRasteriser(options.host.ownerDocument);
     this.runtime = createRuntime({
       canvas: this.canvas,
       scene: this.scene,
@@ -195,7 +201,7 @@ export class AoeVoxelWorldRenderer {
       daylight: AOE_DAYLIGHT,
       rendererParameters: {
         alpha: true,
-        antialias: true,
+        antialias: !cpuRasteriser,
         stencil: true,
         powerPreference: 'high-performance',
       },

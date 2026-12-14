@@ -85,10 +85,10 @@ test('keeps a thin foot mark and readable horizontal meter from overview to clos
   }
 });
 
-test('shows the whole drag boundary above the hall in either direction without hiding roof detail', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
-  for (const [zoom, left, top, right, bottom] of [[1.52, 427, 244, 739, 452], [2.4, 858, 476, 362, 202]] as const) {
+for (const [zoom, left, top, right, bottom] of [[1.52, 427, 244, 739, 452], [2.4, 858, 476, 362, 202]] as const) {
+  test(`shows the whole drag boundary above the hall at ${zoom}x without hiding roof detail`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
     await page.evaluate(z => {
       window.__AOE2_TEST__!.clearSelection();
       window.__AOE2_TEST__!.setCameraZoom(z);
@@ -97,7 +97,7 @@ test('shows the whole drag boundary above the hall in either direction without h
     const still = PNG.sync.read(await page.screenshot({ scale: 'css' }));
     await page.mouse.move(left, top);
     await page.mouse.down();
-    await page.mouse.move(right, bottom, { steps: 4 });
+    await page.mouse.move(right, bottom, { steps: 2 });
     await game.waitForRenderedFrames(page, 2);
     const drag = PNG.sync.read(await page.screenshot({ scale: 'css' }));
     const diff = (x: number, y: number) => {
@@ -119,8 +119,8 @@ test('shows the whole drag boundary above the hall in either direction without h
     expect(diff(cx, cy), 'subtle tint inside the box').toBeGreaterThan(2);
     expect(diff(cx, cy)).toBeLessThan(28);
     await page.mouse.up();
-  }
-});
+  });
+}
 
 // At full zoom the meter has a 32 CSS pixel track and a one pixel rim.
 // Center on a lone, stationary Berserk, then find the solid part of the

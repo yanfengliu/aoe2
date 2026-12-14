@@ -194,26 +194,31 @@ test.describe('DE command card and its keys (work 142 M2a)', () => {
     await expect(page.locator('[data-placement-mode]')).toHaveCount(0);
   });
 
-  test('W, A, S and D are command keys and never move the camera; the arrow keys do', async ({ page }) => {
-    await game.waitForBoot(page);
-    await page.locator('.voxel-world-canvas').click();
-    const scroll = async (): Promise<{ x: number; y: number }> => page.evaluate(() => {
-      const camera = window.__AOE2_TEST__!.getSnapshot().cameraState;
-      return { x: camera?.scrollX ?? 0, y: camera?.scrollY ?? 0 };
-    });
-    for (const key of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) {
-      const before = await scroll();
-      await page.keyboard.down(key);
-      try {
-        // FRAMES, not a sleep: the pan accrues per rendered frame, so only a
-        // window that drew frames can show the camera held still.
-        await game.waitForRenderedFrames(page, 12);
-      } finally {
-        await page.keyboard.up(key);
+  for (const [label, keys, pan] of [
+    ['W and A', ['KeyW', 'KeyA'], false],
+    ['S and D', ['KeyS', 'KeyD'], true],
+  ] as const) {
+    test(`${label} are command keys and never move the camera${pan ? '; the arrow keys do' : ''}`, async ({ page }) => {
+      await game.waitForBoot(page);
+      await page.locator('.voxel-world-canvas').click();
+      const scroll = async (): Promise<{ x: number; y: number }> => page.evaluate(() => {
+        const camera = window.__AOE2_TEST__!.getCameraState();
+        return { x: camera?.scrollX ?? 0, y: camera?.scrollY ?? 0 };
+      });
+      for (const key of keys) {
+        const before = await scroll();
+        await page.keyboard.down(key);
+        try {
+          // FRAMES, not a sleep: the pan accrues per rendered frame, so only a
+          // window that drew frames can show the camera held still.
+          await game.waitForRenderedFrames(page, 12);
+        } finally {
+          await page.keyboard.up(key);
+        }
+        expect(await scroll(), `${key} held for 12 frames moved the camera`).toEqual(before);
       }
-      expect(await scroll(), `${key} held for 12 frames moved the camera`).toEqual(before);
-    }
-    // DE's SCROLL_HOTKEYS are the arrow keys alone.
-    expect(await game.panWithKeyUntilMoved(page, 'ArrowRight', 40)).toBeGreaterThanOrEqual(40);
-  });
+      // DE's SCROLL_HOTKEYS are the arrow keys alone.
+      if (pan) expect(await game.panWithKeyUntilMoved(page, 'ArrowRight', 40)).toBeGreaterThanOrEqual(40);
+    });
+  }
 });

@@ -35,7 +35,10 @@ function namingContext(named: { current: string | null }): RendererNamingContext
   };
 }
 
-function build(renderer: string | null, options: { getContext?: boolean; sunlight?: boolean } = {}) {
+function build(
+  renderer: string | null,
+  options: { getContext?: boolean; sunlight?: boolean; probeCpuRasteriser?: () => boolean } = {},
+) {
   const runtime = new FakeRuntime();
   const named = { current: renderer };
   let seen: ThreeRenderRuntimeOptions | null = null;
@@ -43,6 +46,7 @@ function build(renderer: string | null, options: { getContext?: boolean; sunligh
     host: document.createElement('div'),
     width: 320,
     height: 200,
+    probeCpuRasteriser: options.probeCpuRasteriser,
     createRuntime: (runtimeOptions) => {
       seen = runtimeOptions;
       if (options.sunlight) {
@@ -76,7 +80,7 @@ function build(renderer: string | null, options: { getContext?: boolean; sunligh
     if (!(mesh instanceof Mesh)) throw new Error('The runtime was not lent a scene holding aoe2-de-ground.');
     return mesh.material as MeshLambertMaterial;
   };
-  return { world, named, material, runtime };
+  return { world, named, material, runtime, runtimeOptions: () => seen! };
 }
 
 describe('AoeVoxelWorldRenderer ground tier', () => {
@@ -151,5 +155,14 @@ describe('AoeVoxelWorldRenderer ground tier', () => {
     named.current = RTX;
     world.canvas.dispatchEvent(new Event('webglcontextrestored'));
     expect(world.state()).toMatchObject({ groundTier: 'single-sample', rasteriser: SWIFTSHADER });
+  });
+
+  it('disables WebGL MSAA when probing detects a CPU rasteriser and keeps it on hardware', () => {
+    const sw = build(SWIFTSHADER, { probeCpuRasteriser: () => true });
+    expect(sw.runtimeOptions().rendererParameters?.antialias).toBe(false);
+    sw.world.dispose();
+    const gpu = build(RTX, { probeCpuRasteriser: () => false });
+    expect(gpu.runtimeOptions().rendererParameters?.antialias).toBe(true);
+    gpu.world.dispose();
   });
 });

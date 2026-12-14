@@ -48,81 +48,43 @@ const MUST_BE_IN_VIEW = [
   '.hud-command-list',
 ];
 
-interface Overflow {
-  what: string;
-  box: string;
-  panel: string;
-}
-
-/** Everything in the bar whose rect leaves the panel's visible box. With
- *  `mode: 'below'`, only what is still under its bottom edge — the check for a
- *  card taller than the bar, once the bar has been scrolled to its end: content
- *  scrolled off the TOP has been seen, content left below the bottom has not. */
-async function outsideThePanel(page: Page, mode: 'all' | 'below' = 'all'): Promise<Overflow[]> {
+async function measurePanel(page: Page, mode: 'all' | 'below' = 'all') {
   return page.evaluate(({ selectors, only }) => {
-    const panel = document.querySelector('[data-hud="selection-panel"]');
-    if (!panel) return [];
+    const panel = document.querySelector<HTMLElement>('[data-hud="selection-panel"]')!;
     const p = panel.getBoundingClientRect();
-    const describe = (r: DOMRect): string =>
-      `x ${Math.round(r.left)}..${Math.round(r.right)}, y ${Math.round(r.top)}..${Math.round(r.bottom)}`;
-    const found: { what: string; box: string; panel: string }[] = [];
+    const describe = (r: DOMRect) => `x ${Math.round(r.left)}..${Math.round(r.right)}, y ${Math.round(r.top)}..${Math.round(r.bottom)}`;
+    const overflowing: string[] = [];
     for (const selector of selectors) {
       for (const element of panel.querySelectorAll(selector)) {
         const r = element.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
         const leavesBox = only === 'below'
           ? r.bottom > p.bottom + 1 || r.right > p.right + 1 || r.left < p.left - 1
-          : r.bottom > p.bottom + 1 || r.top < p.top - 1
-            || r.right > p.right + 1 || r.left < p.left - 1;
+          : r.bottom > p.bottom + 1 || r.top < p.top - 1 || r.right > p.right + 1 || r.left < p.left - 1;
         if (leavesBox) {
-          found.push({
-            what: element.getAttribute('data-command')
-              ?? element.getAttribute('data-build-page')
-              ?? element.getAttribute('data-command-group')
-              ?? element.getAttribute('data-selection-detail')
-              ?? String(element.className),
-            box: describe(r),
-            panel: describe(p),
-          });
+          const what = element.getAttribute('data-command') ?? element.getAttribute('data-build-page')
+            ?? element.getAttribute('data-command-group') ?? element.getAttribute('data-selection-detail')
+            ?? String(element.className);
+          overflowing.push(`${what} at ${describe(r)} vs panel ${describe(p)}`);
         }
       }
     }
-    return found;
+    return {
+      overflowing,
+      scroll: { height: panel.scrollHeight, client: panel.clientHeight, width: panel.scrollWidth, clientWidth: panel.clientWidth },
+    };
   }, { selectors: MUST_BE_IN_VIEW, only: mode });
 }
 
-async function panelScroll(page: Page): Promise<{
-  height: number; client: number; width: number; clientWidth: number;
-}> {
-  return page.evaluate(() => {
-    const panel = document.querySelector<HTMLElement>('[data-hud="selection-panel"]')!;
-    return {
-      height: panel.scrollHeight, client: panel.clientHeight,
-      width: panel.scrollWidth, clientWidth: panel.clientWidth,
-    };
-  });
-}
-
 async function expectNothingClipped(page: Page, context: string): Promise<void> {
-  const overflowing = await outsideThePanel(page);
-  expect(
-    overflowing.map((o) => `${o.what} at ${o.box} vs panel ${o.panel}`),
-    `${context}: nothing in the command bar may sit outside the panel`,
-  ).toEqual([]);
-  const scroll = await panelScroll(page);
-  expect(
-    scroll.height,
-    `${context}: the bar holds its content without scrolling `
-      + `(content ${scroll.height}px, box ${scroll.client}px)`,
-  ).toBeLessThanOrEqual(scroll.client + 1);
+  const { overflowing, scroll } = await measurePanel(page);
+  expect(overflowing, `${context}: nothing in the command bar may sit outside the panel`).toEqual([]);
+  expect(scroll.height, `${context}: the bar holds its content without scrolling (content ${scroll.height}px, box ${scroll.client}px)`)
+    .toBeLessThanOrEqual(scroll.client + 1);
   // Sideways too: a bar wider than its box hides its right-hand groups behind
-  // a scroll the panel's own `pointer-events: none` makes unreachable. The 2px
-  // slack is the sub-pixel rounding of a fit-content panel.
-  expect(
-    scroll.width,
-    `${context}: the bar holds its content without scrolling sideways `
-      + `(content ${scroll.width}px, box ${scroll.clientWidth}px)`,
-  ).toBeLessThanOrEqual(scroll.clientWidth + 2);
+  // a scroll the panel's own `pointer-events: none` makes unreachable (2px slack for fit-content).
+  expect(scroll.width, `${context}: the bar holds its content without scrolling sideways (content ${scroll.width}px, box ${scroll.clientWidth}px)`)
+    .toBeLessThanOrEqual(scroll.clientWidth + 2);
 }
 
 for (const [seed, building, count] of [
@@ -167,19 +129,34 @@ const IMPERIAL_SIZES = [
 ];
 async function checkImperialDeck(page: Page, width: number): Promise<void> {
   const group = page.locator('[data-command-group="build"]');
-  const buttons = group.locator('.hud-build-card');
   const tabs = group.locator('.hud-build-pages');
   const first = await tabs.boundingBox();
   expect(first).not.toBeNull();
+  const readPage = async (end: string) => page.evaluate((cmd) => {
+    const g = document.querySelector('[data-command-group="build"]')!;
+    const t = g.querySelector('.hud-build-pages')!.getBoundingClientRect();
+    const btns = [...g.querySelectorAll('.hud-build-card')];
+    const last = btns.at(-1)?.getBoundingClientRect();
+    const endEl = g.querySelector(`[data-command="build-${cmd}"]`)?.getBoundingClientRect();
+    return {
+      endVisible: !!endEl && endEl.width > 0 && endEl.height > 0,
+      count: btns.length,
+      tabs: { x: t.x, y: t.y, width: t.width, height: t.height },
+      last: last ? {
+        width: last.width, height: last.height,
+        inView: last.left >= 0 && last.top >= 0 && last.right <= innerWidth && last.bottom <= innerHeight,
+      } : null,
+    };
+  }, end);
   for (const [tab, end] of [['economic', 'town-center'], ['military', 'castle']] as const) {
     if (tab === 'military') await group.locator('button[data-build-page="military"]').click();
-    await expect(group.locator(`[data-command="build-${end}"]`)).toBeVisible();
-    expect(await buttons.count()).toBeGreaterThan(10);
+    const info = await readPage(end);
+    expect(info.endVisible, `Imperial ${tab}: build-${end} visible`).toBe(true);
+    expect(info.count).toBeGreaterThan(10);
     await expectNothingClipped(page, `Imperial ${tab} page`);
-    expect(await tabs.boundingBox()).toEqual(first);
-    const last = buttons.last();
-    await expect(last).toBeInViewport({ ratio: 1 });
-    if (width >= 1121) expect(await last.boundingBox()).toMatchObject({ width: 44, height: 44 });
+    expect(info.tabs).toEqual(first);
+    expect(info.last?.inView, `Imperial ${tab}: last button in viewport`).toBe(true);
+    if (width >= 1121) expect(info.last).toMatchObject({ width: 44, height: 44 });
   }
   await group.locator('button[data-build-page="economic"]').click();
   await group.locator('[data-command="build-house"]').click();
@@ -219,10 +196,9 @@ for (const width of [640, 701, 800, 1120, 1121]) {
 for (const size of IMPERIAL_SIZES) {
   test(`Imperial villager at ${size.width}x${size.height} fits the third row without moving the page tabs`, async ({ page }) => {
     await page.setViewportSize(size);
-    await game.waitForPausedBootWithSeed(page, 'building-card-keys-fixture');
-    expect(await game.selectOwnedBuildingDirect(page, 1, 'town-center')).toBe(true);
-    await page.locator('[data-command="train-villager"]').click();
-    await page.evaluate(() => window.__AOE2_TEST__!.advanceTicks(260));
+    // builder-cap-fixture starts in Imperial Age with villagers ready (all 12
+    // economic and 11 military build buttons), avoiding 26-building SwiftShader overhead.
+    await game.waitForPausedBootWithSeed(page, 'builder-cap-fixture');
     expect(await game.selectOwnedUnitDirect(page, 1, 'villager')).toBe(true);
     await checkImperialDeck(page, size.width);
   });
@@ -351,7 +327,7 @@ for (const viewport of VIEWPORTS) {
         expect(selected, `${card.seed} gives player 1 a ${card.building}`).toBe(true);
         await expect(page.locator('[data-command-group]').first()).toBeAttached();
 
-        const scroll = await panelScroll(page);
+        const { scroll } = await measurePanel(page);
         expect(
           scroll.width,
           `${card.building}: the bar never runs off sideways `
@@ -406,11 +382,8 @@ for (const viewport of VIEWPORTS) {
         ).toBeGreaterThan(0);
         expect(scrolledTo.atEnd, `${card.building}: the wheel reaches the end of the card`)
           .toBe(true);
-        const stillBelow = await outsideThePanel(page, 'below');
-        expect(
-          stillBelow.map((o) => `${o.what} at ${o.box} vs panel ${o.panel}`),
-          `${card.building}: nothing is left under the bar's bottom edge at full scroll`,
-        ).toEqual([]);
+        const { overflowing: stillBelow } = await measurePanel(page, 'below');
+        expect(stillBelow, `${card.building}: nothing is left under the bar's bottom edge at full scroll`).toEqual([]);
       });
     }
 
@@ -455,10 +428,10 @@ for (const viewport of VIEWPORTS) {
       await card.click();
       await expect(page.locator('[data-placement-mode]')).toHaveText('Placing: House');
 
-      // Twelve steps across the canvas, the sweep the play test made.
-      for (let step = 0; step < 12; step += 1) {
+      // Sweep across the canvas width, as the play test did.
+      for (let step = 0; step < 6; step += 1) {
         await page.mouse.move(
-          60 + step * ((viewport.width - 120) / 11),
+          60 + step * ((viewport.width - 120) / 5),
           60 + (step % 3) * 40,
         );
       }

@@ -144,27 +144,32 @@ test.describe("DE's go-to and select-all building keys", () => {
     }
   });
 
-  test('each Ctrl+Shift+letter selects every building of its type the player owns and leaves the camera', async ({ page }) => {
-    await game.waitForPausedBootWithSeed(page, SEED);
-    const placed = await buildings(page);
-    await logKeys(page);
-    for (const [key, buildingTypes] of SELECT_ALL_KEYS) {
-      const own = placed.filter((entry) => entry.owner === 1 && buildingTypes.includes(entry.buildingType)).map((entry) => entry.id)
-        .sort((a, b) => a - b);
-      expect(own.length, `the fixture gives the human a ${buildingTypes.join(' or ')}`).toBeGreaterThan(0);
-      await page.evaluate(() => window.__AOE2_TEST__!.clearSelection());
-      const before = await cameraState(page);
-      await page.keyboard.press(key);
-      await expect.poll(() => selectedIds(page), { message: `${key} did not select every ${buildingTypes.join(', ')} of the human's` })
-        .toEqual(own);
-      await game.waitForRenderedFrames(page, 3, 100);
-      expect(await cameraState(page), `${key} moved the camera`).toEqual(before);
-    }
-    const twoOrMore = SELECT_ALL_KEYS.filter(([, types]) => placed.filter((entry) => entry.owner === 1 && types.includes(entry.buildingType)).length > 1);
-    expect(twoOrMore.map(([key]) => key), 'the fixture must hold two Barracks, two Town Centers and the military buildings')
-      .toEqual(['Control+Shift+b', 'Control+Shift+h', 'Control+Shift+Space']);
-    expect(await keyLog(page), 'the browser kept a select-all key').toEqual(SELECT_ALL_KEYS.map(([key]) => ({ code: codeOf(key), prevented: true })));
-  });
+  for (const [label, slice] of [
+    ['military and trade', SELECT_ALL_KEYS.slice(0, 8)],
+    ['economy, town centers and military group', SELECT_ALL_KEYS.slice(8)],
+  ] as const) {
+    test(`each Ctrl+Shift+letter (${label}) selects every building of its type the player owns and leaves the camera`, async ({ page }) => {
+      await game.waitForPausedBootWithSeed(page, SEED);
+      const placed = await buildings(page);
+      await logKeys(page);
+      for (const [key, buildingTypes] of slice) {
+        const own = placed.filter((entry) => entry.owner === 1 && buildingTypes.includes(entry.buildingType)).map((entry) => entry.id)
+          .sort((a, b) => a - b);
+        expect(own.length, `the fixture gives the human a ${buildingTypes.join(' or ')}`).toBeGreaterThan(0);
+        await page.evaluate(() => window.__AOE2_TEST__!.clearSelection());
+        const before = await cameraState(page);
+        await page.keyboard.press(key);
+        await expect.poll(() => selectedIds(page), { message: `${key} did not select every ${buildingTypes.join(', ')} of the human's` })
+          .toEqual(own);
+        await game.waitForRenderedFrames(page, 3, 100);
+        expect(await cameraState(page), `${key} moved the camera`).toEqual(before);
+      }
+      const twoOrMore = SELECT_ALL_KEYS.filter(([, types]) => placed.filter((entry) => entry.owner === 1 && types.includes(entry.buildingType)).length > 1);
+      expect(twoOrMore.map(([key]) => key), 'the fixture must hold two Barracks, two Town Centers and the military buildings')
+        .toEqual(['Control+Shift+b', 'Control+Shift+h', 'Control+Shift+Space']);
+      expect(await keyLog(page), 'the browser kept a select-all key').toEqual(slice.map(([key]) => ({ code: codeOf(key), prevented: true })));
+    });
+  }
 
   test('the panel shows a select-all key\'s buildings one icon each, as it shows a group of units', async ({ page }) => {
     await game.waitForPausedBootWithSeed(page, SEED);

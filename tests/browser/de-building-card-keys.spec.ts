@@ -49,7 +49,10 @@ async function expectKeysQueue(page: Page, presses: ReadonlyArray<readonly [key:
   for (const [key, queued] of presses) {
     await page.keyboard.press(key);
     expected.push(queued);
-    await expect.poll(() => queuedNow(page), { message: `${key} queues ${queued}` }).toEqual(expected);
+    await expect.poll(() => queuedNow(page), {
+      message: `${key} queues ${queued}`,
+      intervals: [50, 50, 100],
+    }).toEqual(expected);
   }
 }
 
@@ -67,8 +70,7 @@ const commandOrder = async (page: Page, group: string): Promise<string[]> => pag
   .evaluateAll((buttons) => buttons.map((button) => (button as HTMLElement).dataset.command ?? ''));
 
 test.describe('DE building cards and their keys (work 142 M2b-2)', () => {
-  test('the Barracks, Archery Range, Stable and Siege Workshop train and research on DE\'s keys', async ({ page }) => {
-    // The Mongols' Archery Range and Stable hold every key DE gives them here.
+  test('the Barracks trains and researches on DE\'s keys', async ({ page }) => {
     await game.waitForBootWithSeed(page, SEED, 'Mongols');
     await clickOwnBuilding(page, 'barracks');
     await expectKeysQueue(page, [
@@ -77,21 +79,31 @@ test.describe('DE building cards and their keys (work 142 M2b-2)', () => {
     ]);
     // E is DE's Condottiero and Z its Gambesons, neither in this game.
     await expectKeysQueueNothing(page, ['e', 'z', 't', 'g']);
+  });
 
+  test('the Archery Range trains and researches on DE\'s keys', async ({ page }) => {
+    // The Mongols' Archery Range and Stable hold every key DE gives them here.
+    await game.waitForBootWithSeed(page, SEED, 'Mongols');
     await clickOwnBuilding(page, 'archery-range');
     await expectKeysQueue(page, [
       ['q', 'archer'], ['w', 'skirmisher'], ['e', 'cavalry-archer'],
       ['a', 'crossbowman-upgrade'], ['s', 'elite-skirmisher-upgrade'], ['d', 'heavy-cavalry-archer-upgrade'],
       ['z', 'thumb-ring'], ['c', 'parthian-tactics'],
     ]);
+  });
 
+  test('the Stable trains and researches on DE\'s keys', async ({ page }) => {
+    await game.waitForBootWithSeed(page, SEED, 'Mongols');
     await clickOwnBuilding(page, 'stable');
     await expectKeysQueue(page, [
       ['q', 'scout'], ['w', 'knight'], ['e', 'camel'],
       ['a', 'light-cavalry-upgrade'], ['s', 'cavalier-upgrade'], ['d', 'heavy-camel-upgrade'],
       ['z', 'bloodlines'], ['x', 'husbandry'],
     ]);
+  });
 
+  test('the Siege Workshop trains and researches on DE\'s keys', async ({ page }) => {
+    await game.waitForBootWithSeed(page, SEED, 'Mongols');
     await clickOwnBuilding(page, 'siege-workshop');
     await expectKeysQueue(page, [
       ['q', 'battering-ram'], ['w', 'mangonel'], ['e', 'scorpion'],
@@ -99,27 +111,36 @@ test.describe('DE building cards and their keys (work 142 M2b-2)', () => {
     ]);
   });
 
-  test('the Blacksmith, University, Mill, camps and Monastery research on DE\'s keys', async ({ page }) => {
+  test('the Blacksmith researches on DE\'s keys', async ({ page }) => {
     await game.waitForBootWithSeed(page, SEED, 'Britons');
     await clickOwnBuilding(page, 'blacksmith');
     await expectKeysQueue(page, [
       ['q', 'forging'], ['w', 'scale-mail-armor'], ['e', 'scale-barding-armor'],
       ['a', 'fletching'], ['s', 'padded-archer-armor'],
     ]);
+  });
 
+  test('the University researches on DE\'s keys', async ({ page }) => {
+    await game.waitForBootWithSeed(page, SEED, 'Britons');
     await clickOwnBuilding(page, 'university');
     await expectKeysQueue(page, [
       ['q', 'masonry'], ['w', 'treadmill-crane'], ['e', 'heated-shot'], ['r', 'ballistics'], ['t', 'chemistry'],
       ['a', 'siege-engineers'], ['s', 'murder-holes'], ['d', 'fortified-wall'], ['f', 'guard-tower'],
     ]);
+  });
 
+  test('the Mill and resource camps research on DE\'s keys', async ({ page }) => {
+    await game.waitForBootWithSeed(page, SEED, 'Britons');
     await clickOwnBuilding(page, 'mill');
     await expectKeysQueue(page, [['q', 'horse-collar']]);
     await clickOwnBuilding(page, 'lumber-camp');
     await expectKeysQueue(page, [['q', 'double-bit-axe']]);
     await clickOwnBuilding(page, 'mining-camp');
     await expectKeysQueue(page, [['q', 'gold-mining'], ['w', 'stone-mining']]);
+  });
 
+  test('the Monastery trains and researches on DE\'s keys', async ({ page }) => {
+    await game.waitForBootWithSeed(page, SEED, 'Britons');
     await clickOwnBuilding(page, 'monastery');
     await expectKeysQueue(page, [
       ['q', 'monk'], ['r', 'fervor'], ['a', 'sanctity'], ['s', 'faith'], ['d', 'illumination'],

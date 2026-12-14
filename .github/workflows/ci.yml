@@ -243,8 +243,13 @@ jobs:
     # 9.7 and 11.6 minutes of tests, plus about 1.5 minutes of setup and build
     # each. Four rather than three (16.2 minutes at worst) for room to grow: the
     # headroom step fails a shard past 30 minutes, two thirds of 45, which three
-    # shards reach when the tests grow 1.8x and four at 2.4x. The shard count is
-    # `strategy.job-total`, so the matrix and the split cannot disagree.
+    # shards reach when the tests grow 1.8x and four at 2.4x. By v0.4.0
+    # (2026-12-14, run 49370906416), the suite had grown to 462 specs over the
+    # low-poly Natural world and four shards ran 36.3, 22.2, 26.1 and 23.7
+    # minutes (shard 1 crossed 81% of 45m). Eight shards keep every job well
+    # under two thirds while keeping total concurrency at 6 + 8 + 1 = 15 of
+    # GitHub Free's 20-job cap. The shard count is `strategy.job-total`, so the
+    # matrix and the split cannot disagree.
     # Standard runners cost nothing on a public repository (this one since
     # 2026-09-05; run 35896557214's billable time was 0 ms).
     #
@@ -257,7 +262,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     timeout-minutes: 45
 
     # Checkout/engine/voxel/node below are copied from `gates`. Duplicated

@@ -80,3 +80,36 @@ export function readDeGroundTierOverride(storage = defaultStorage()): DeGroundTi
     return null;
   }
 }
+
+let cachedCpuRasteriser: boolean | null = null;
+
+/** Probes a minimal 1x1 WebGL context once to see whether this browser falls back to a CPU rasteriser.
+ *  Used before Three allocates the world canvas so software rendering skips costly 4x MSAA while hardware
+ *  GPUs keep it unchanged. Returns false when WebGL is unavailable or names no renderer. */
+export function probeCpuRasteriser(
+  doc: Pick<Document, 'createElement'> | null | undefined = globalThis.document,
+): boolean {
+  if (cachedCpuRasteriser !== null) return cachedCpuRasteriser;
+  if (!doc) return false;
+  try {
+    const probe = doc.createElement('canvas');
+    probe.width = 1;
+    probe.height = 1;
+    const attrs: WebGLContextAttributes = { antialias: false, depth: false, stencil: false };
+    const gl = (probe.getContext('webgl2', attrs) ?? probe.getContext('webgl', attrs)) as
+      (RendererNamingContext & { getExtension(name: 'WEBGL_lose_context'): { loseContext(): void } | null }) | null;
+    if (!gl) return false;
+    const name = webglRendererName(gl);
+    const cpu = name !== null && isCpuRasteriser(name);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    cachedCpuRasteriser = cpu;
+    return cpu;
+  } catch {
+    return false;
+  }
+}
+
+/** Resets the cached rasteriser probe; for unit tests only. */
+export function resetCpuRasteriserProbeForTest(): void {
+  cachedCpuRasteriser = null;
+}

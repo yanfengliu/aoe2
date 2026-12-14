@@ -24,6 +24,9 @@ import { waitForPausedBootWithSeed } from './helpers/gameTestHelpers';
 const FRAMES = 60;
 
 test('a paused frame writes nothing to the HUD and lays nothing out', async ({ page }) => {
+  // 30 settle + 60 measured frames on CI's slowest SwiftShader runners need
+  // headroom beyond 30s, like presentation-keeps-still-world.spec.ts (120s).
+  test.setTimeout(60_000);
   await waitForPausedBootWithSeed(page, 'aoe2-prototype');
   // Settle: the first frames mount panels, draw the minimap and place the floating controls.
   await page.evaluate(() => new Promise<void>((resolve) => {

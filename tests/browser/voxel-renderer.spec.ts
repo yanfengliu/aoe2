@@ -99,6 +99,8 @@ test.describe('voxel world renderer', () => {
     else expect(result.state.projectedShadowTriangles).toBeGreaterThan(100);
     const sunAttachments = expectMap ? 2 : 0;
     const contactTextures = expectMap ? 1 : 0;
+    // Software projected shadows attach one LandscapeShade alpha-mask atlas.
+    const shadeMask = expectMap ? 0 : 1;
     // Eleven trees near visible water on the opening map. On hardware
     // their mirror uses one colour target and one set of three batch textures.
     expect(models.reflected).toBe(expectMap ? 11 : 0);
@@ -106,7 +108,7 @@ test.describe('voxel world renderer', () => {
     // All opaque models share one mipmapped tile of surface detail.
     const surfaceTexture = 1;
     expect(result.state.metrics!.rendererTextures).toBe(
-      6 + 3 * 3 + 2 + sunAttachments + contactTextures + reflectionTextures + surfaceTexture,
+      6 + 3 * 3 + 2 + sunAttachments + contactTextures + shadeMask + reflectionTextures + surfaceTexture,
     );
     await expect.poll(() => page.evaluate(
       () => window.__AOE2_TEST__!.getWorldRendererState().models.poseUpdates,
