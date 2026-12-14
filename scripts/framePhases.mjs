@@ -40,7 +40,7 @@ export const FRAME_PHASES = Object.freeze([
   { key: 'coordinator', label: '  presentation coordinator: its own code', file: /^src\/rendering\/voxel\/AoeVoxelPresentationCoordinator\.ts$/, text: /^function syncFromBridge\(/ },
   { key: 'smoother', label: '    displayed-position smoother', file: /^src\/rendering\/displayedPositionSmoother\.ts$/, text: /^apply\(entities, tick, interpolationAlpha, sight\)/ },
   { key: 'present', label: '    renderer.present: its own code', file: /^src\/rendering\/voxel\/AoeVoxelWorldRenderer\.ts$/, text: /^present\($/ },
-  { key: 'ground', label: '      textured ground: pack and upload', roots: 2, file: /^src\/rendering\/voxel\/(aoeDeGroundPacking|aoeDeGround)\.ts$/, text: /^(pack\(entities|update\(data: DeGroundData\))/ },
+  { key: 'ground', label: '      textured ground: pack and upload', roots: 2, file: /^src\/rendering\/voxel\/(aoeDeGroundPacking|aoeDeGround)\.ts$/, text: /^(pack\(entities|update\(data: DeGroundData, displayTimeMs = 0\))/ },
   { key: 'snapshot', label: '      createSnapshot: its own code', file: /^src\/rendering\/voxel\/aoeVoxelAdapter\.ts$/, text: /^createSnapshot\($/ },
   { key: 'snapshot.prepare', label: '        posing entities', file: /^src\/rendering\/voxel\/aoeVoxelEntityPrep\.ts$/, text: /^prepare\(entities/ },
   { key: 'snapshot.cast-shadows', label: '          casting each entity\'s shadow', file: /^src\/rendering\/voxel\/aoeVoxelCastShadows\.ts$/, text: /^export function castShadowParts\(/ },

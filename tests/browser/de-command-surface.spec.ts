@@ -34,7 +34,13 @@ async function bootWithStackedVillager(page: Page): Promise<{
 }> {
   await page.setViewportSize({ width: 1280, height: 720 });
   await game.waitForBoot(page);
-  const villagers = await game.getOwnedUnitCells(page, 1, 'villager');
+  // Read each villager's rendered sub-cell position (`worldOccupancy.ts` places
+  // units off the integer cell centre by `id % 16`; `command.ts`).
+  const villagers = await page.evaluate(() =>
+    window.__AOE2_TEST__!.getDisplayedEntities()
+      .filter((entity) => entity.owner === 1 && entity.entityType === 'villager')
+      .map((entity) => ({ x: entity.x, y: entity.y })),
+  );
   expect(villagers.length).toBeGreaterThan(1);
   let stacked: { x: number; y: number } | null = null;
   for (const villager of villagers) {

@@ -178,7 +178,7 @@ describe('Slice 10 AI planner — simulation end-to-end', () => {
       .buildings.filter((b) => b.owner === 2 && b.buildingType === 'watch-tower');
     expect(towers.length).toBeGreaterThan(0);
     // The tower anchor should sit between the AI's Town Center
-    // (30, 20) and the sighting (28, 24) — so y > TC.y.
+    // (30, 20) and the sighting (28, 27) — so y > TC.y.
     expect(towers[0].y).toBeGreaterThanOrEqual(20);
   }, 120_000);
 

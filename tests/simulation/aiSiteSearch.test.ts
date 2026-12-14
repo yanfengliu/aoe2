@@ -130,9 +130,10 @@ describe('the AI searches for sites it can build now', () => {
 
   it('avoids a locked Watch Tower and searches only while a villager can build', () => {
     const { searches, placements, diagnostic } = opening('ai-under-raid-fixture', 90);
-    // Dark Age. After the House is started the other villagers take
-    // shelter. A Watch Tower used to take a builder and fail admission.
-    expect(placements, diagnostic).toMatchObject([{ buildingType: 'house', refusal: null }]);
-    expect(searches, diagnostic).toHaveLength(1);
+    // Dark Age under a close raid (within RAID_RADIUS 8): spec §13.2 reserves
+    // every nearby villager for Town Center shelter before construction runs,
+    // so neither a locked Watch Tower nor a House triggers a placement search.
+    expect(placements, diagnostic).toEqual([]);
+    expect(searches, diagnostic).toHaveLength(0);
   });
 });

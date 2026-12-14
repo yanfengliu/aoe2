@@ -66,10 +66,10 @@ export function createAiScoutingResponseFixture(seed: string): PrototypeScenario
       // the TC so they are adjacent but not overlapping.
       ownedSpawn('barracks', 2, 34, 24),
       ownedSpawn('blacksmith', 2, 26, 21),
-      // Human scout positioned inside the AI's base vision but south
-      // of the Town Center so the Watch Tower anchor ends up south as
-      // well.
-      ownedSpawn('scout', 1, 28, 24, { vision: 6 }),
+      // Human scout positioned inside the AI's base vision (AI_BASE_VISION_RADIUS 12)
+      // and south of the Town Center, but outside the town-bell RAID_RADIUS (8)
+      // so the AI's villagers stay free to place a Watch Tower toward it (§13.2).
+      ownedSpawn('scout', 1, 28, 27, { vision: 6 }),
     ],
   };
 }

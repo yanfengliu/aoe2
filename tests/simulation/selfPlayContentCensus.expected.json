@@ -22,6 +22,7 @@
         "town-center"
       ],
       "units": [
+        "arbalest",
         "archer",
         "crossbowman",
         "knight",
@@ -33,7 +34,6 @@
         "monk",
         "pikeman",
         "scout",
-        "skirmisher",
         "spearman",
         "trade-cart",
         "two-handed-swordsman",
@@ -41,6 +41,7 @@
       ],
       "technologies": [
         "arbalest-upgrade",
+        "blast-furnace",
         "bodkin-arrow",
         "bracer",
         "capped-ram-upgrade",
@@ -61,6 +62,8 @@
         "man-at-arms-upgrade",
         "padded-archer-armor",
         "pikeman-upgrade",
+        "plate-barding",
+        "plate-mail-armor",
         "scale-barding-armor",
         "scale-mail-armor",
         "squires",
@@ -100,13 +103,10 @@
         "monastery",
         "siege-workshop",
         "stable",
-        "town-center",
-        "watch-tower"
+        "town-center"
       ],
       "units": [
         "archer",
-        "battering-ram",
-        "capped-ram",
         "cavalier",
         "crossbowman",
         "knight",
@@ -117,7 +117,6 @@
         "monk",
         "pikeman",
         "scout",
-        "skirmisher",
         "spearman",
         "throwing-axeman",
         "trade-cart",
@@ -149,6 +148,7 @@
         "man-at-arms-upgrade",
         "padded-archer-armor",
         "pikeman-upgrade",
+        "sappers",
         "scale-barding-armor",
         "scale-mail-armor",
         "squires",
@@ -170,7 +170,6 @@
         "castle",
         "market",
         "monastery",
-        "siege-workshop",
         "stable",
         "town-center"
       ]
@@ -190,13 +189,11 @@
     "monastery",
     "siege-workshop",
     "stable",
-    "town-center",
-    "watch-tower"
+    "town-center"
   ],
   "units": [
+    "arbalest",
     "archer",
-    "battering-ram",
-    "capped-ram",
     "cavalier",
     "crossbowman",
     "knight",
@@ -208,7 +205,6 @@
     "monk",
     "pikeman",
     "scout",
-    "skirmisher",
     "spearman",
     "throwing-axeman",
     "trade-cart",
@@ -242,6 +238,9 @@
     "man-at-arms-upgrade",
     "padded-archer-armor",
     "pikeman-upgrade",
+    "plate-barding",
+    "plate-mail-armor",
+    "sappers",
     "scale-barding-armor",
     "scale-mail-armor",
     "squires",

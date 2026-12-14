@@ -26,15 +26,18 @@
 //                                    a 4-lane corridor (rows 13..15) that
 //                                    narrows to ONE cell at row 12, then
 //                                    widens again above. An owner-1 scout at
-//                                    (36,11) is a fresh enemy sighting, and
-//                                    the AI has wood for a barracks and stone
-//                                    for a watch tower, so ONE decision pushes
-//                                    both. The tower's ring lands it at
-//                                    (37,14) — lane 3; the barracks' first fit
-//                                    is (34,13), lanes 0..2 of the same rows.
-//                                    Neither seals alone; together they do,
-//                                    which the barracks' guard can only see if
-//                                    the tower's intention counts as ground.
+//                                    (37,10) is a fresh enemy sighting inside
+//                                    base vision and outside RAID_RADIUS (8),
+//                                    so villagers stay free instead of ringing
+//                                    the town bell (§13.2), and the AI has wood
+//                                    for a blacksmith and stone for a watch
+//                                    tower, so ONE decision pushes both. The
+//                                    tower's ring lands it at (37,14) — lane 3;
+//                                    the blacksmith's first fit is (34,13),
+//                                    lanes 0..2 of the same rows. Neither seals
+//                                    alone; together they do, which the
+//                                    blacksmith's guard can only see if the
+//                                    tower's intention counts as ground.
 //
 // The wall is FOREST TERRAIN — impassable, unbuildable, and what Black
 // Forest's own wall is made of — rather than tree entities, so nothing can be
@@ -60,7 +63,7 @@ export const CORRIDOR_SEAL_TOWN_CENTER = { x: 34, y: 16 };
 export const CORRIDOR_SEAL_FAR_UNIT = {
   'far-open': { x: 45, y: 2 },
   'no-open': { x: 35, y: 1 },
-  'same-decision': { x: 36, y: 11 },
+  'same-decision': { x: 37, y: 10 },
 } as const;
 export type CorridorSealVariant = keyof typeof CORRIDOR_SEAL_FAR_UNIT;
 
@@ -150,7 +153,7 @@ function spawnsFor(variant: CorridorSealVariant): ScenarioSpawnSpec[] {
       ]
     : [];
   return [
-    ownedSpawn('town-center', 2, tc.x, tc.y, { vision: 7 }),
+    ownedSpawn('town-center', 2, tc.x, tc.y, { vision: 8 }),
     ...standing,
     ...villagers.map((cell) => ownedSpawn('villager', 2, cell.x, cell.y, { vision: 4 })),
     ownedSpawn('scout', 1, scout.x, scout.y, { vision: 6 }),
