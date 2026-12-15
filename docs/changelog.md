@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.18
+
+- A lone passing Scout no longer empties the computer’s work sites. Its villagers still take shelter if the rider closes in, reinforcements arrive or another soldier enters town.
+
 ## 0.4.17
 
 - On the tick deployment begins, the computer keeps the current attack if the new target would require movement.

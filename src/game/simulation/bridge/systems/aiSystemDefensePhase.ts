@@ -13,7 +13,7 @@ import type { AiState } from '../../ai';
 import type { BuildingComponent, UnitComponent } from '../../types';
 import { buildingGarrisonCapacity } from '../../prototypeBuildingRules';
 import { garrisonedByBuildingCodec, playerCivilizationsCodec } from '../bridgeStateSerialize';
-import { manhattanDistance } from '../pureHelpers';
+import { buildingFootprint, distanceFromBuildingFootprint, manhattanDistance, type GameWorld } from '../pureHelpers';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
 // How close to the Town Center an enemy has to be before the AI reads it as a
@@ -31,6 +31,21 @@ const ALL_CLEAR_INTERVALS = 4;
 
 export function inRaidRadius(position: Position, townCenter: Position): boolean {
   return manhattanDistance(position, townCenter) <= RAID_RADIUS;
+}
+
+// A lone Scout brushing past the town edge sent nine villagers into
+// shelter. Their first food delivery after the walk back was 89 seconds
+// later. Keep watch when the rider closes on a worker or the town.
+export function scoutThreatensTown(
+  world: GameWorld, owner: number, scout: Position, town: Position,
+): boolean {
+  if (distanceFromBuildingFootprint(town, buildingFootprint('town-center'), scout) <= 2) return true;
+  for (const id of world.queryInRadius(scout.x, scout.y, 2, 'position', 'unit')) {
+    const unit = world.getComponent<UnitComponent>(id, 'unit');
+    if (unit?.owner !== owner || unit.unitType !== 'villager') continue;
+    if (manhattanDistance(world.getComponent<Position>(id, 'position')!, scout) <= 2) return true;
+  }
+  return false;
 }
 
 // A distant unit is still useful for tower placement. It must neither

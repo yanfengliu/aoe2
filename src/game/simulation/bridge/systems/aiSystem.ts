@@ -29,7 +29,7 @@ import { AiPurchases, type FerryBudget, splitPurchaseCommands } from './aiPurcha
 import { buildPendingIntentionMaps, createOwnerProducerHelpers } from './aiSystemGating';
 import { runBuildCrewPhase } from './aiBuildCrewPhase';
 import { runBuildingPhase } from './aiSystemBuildingPhase';
-import { inRaidRadius, rememberBaseSighting, runDefensePhase } from './aiSystemDefensePhase';
+import { inRaidRadius, rememberBaseSighting, runDefensePhase, scoutThreatensTown } from './aiSystemDefensePhase';
 import { withdrawExposedWorkers } from './aiWorkerDanger';
 import { runProductionPhase } from './aiSystemProductionPhase';
 import { runTradePhase } from './aiTradePhase';
@@ -308,12 +308,21 @@ export function findBaseSighting(
     for (const id of world.queryInRadius(cell.x, cell.y, scan.radius, 'position', 'unit')) candidates.add(id);
   }
   let outer: Position | null = null;
+  let passingScout: Position | null = null;
   for (const id of [...candidates].sort((a, b) => a - b)) {
     const unit = world.getComponent<UnitComponent>(id, 'unit');
     if (!unit || !isEnemyOwner(teams, owner, unit.owner)) continue;
     const position = world.getComponent<Position>(id, 'position');
     if (!position || !visibility.isVisible(owner, position.x, position.y)) continue;
-    if (legacyReplay || inRaidRadius(position, townCenterPosition)) return { x: position.x, y: position.y };
+    if (legacyReplay) return { x: position.x, y: position.y };
+    if (inRaidRadius(position, townCenterPosition)) {
+      // A second visible intruder makes this a raid. Keep the first id.
+      if (passingScout) return passingScout;
+      const here = { x: position.x, y: position.y };
+      if (unit.unitType !== 'scout' || scoutThreatensTown(world, owner, position, townCenterPosition)) return here;
+      passingScout = here;
+      continue;
+    }
     outer ??= { x: position.x, y: position.y };
   }
   return outer;
