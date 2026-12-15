@@ -238,8 +238,14 @@ test('the traffic grid and team portraits follow replay sight and seeking at 800
   const tiles = overlay.locator('[data-cell]');
   await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(10); });
   await page.keyboard.press('Escape');
-  await page.locator('[data-hud="replay-load-button"]').click();
-  await page.getByTestId('replay-load-live-confirm').click();
+  // Keyboard activation avoids waiting for layout stability on every button
+  // while the software renderer paints the replay. Keep the real map clicks.
+  const replay = page.locator('[data-hud="replay-load-button"]');
+  const start = page.getByTestId('replay-load-live-confirm');
+  await expect(replay).toBeVisible();
+  await replay.press('Enter');
+  await expect(start).toBeVisible();
+  await start.press('Enter');
   const fog = page.getByTestId('timeline-fog-owner');
   await expect(fog).toBeVisible();
   await game.clickUnit(page, unit.id);
@@ -250,29 +256,34 @@ test('the traffic grid and team portraits follow replay sight and seeking at 800
     return api.getEconomyState().units.find(u => u.owner === 2 && u.unitType === 'villager' && !drawn.has(u.id))!;
   });
   expect(other).toBeDefined();
-  await fog.click();
-  await expect(tiles).toHaveCount(0);
-  await expect(overlay).not.toContainText(`Villager #${unit.id}`);
-  const centerOn = async (cell: { x: number; y: number }) => {
-    await page.evaluate(({ x, y }) => window.__AOE2_TEST__!.centerCameraOnWorldPosition(x, y), cell);
-    await game.waitForRenderedFrames(page, 1);
-  };
+  await fog.press('Enter');
+  await Promise.all([
+    expect(tiles).toHaveCount(0),
+    expect(overlay).not.toContainText(`Villager #${unit.id}`),
+  ]);
+  // The camera hook synchronously refreshes the view before clickUnit reads it.
+  const centerOn = (cell: { x: number; y: number }) =>
+    page.evaluate(({ x, y }) => window.__AOE2_TEST__!.centerCameraOnWorldPosition(x, y), cell);
   await centerOn(other);
   expect([...sheets]).toEqual([]);
   await game.clickUnit(page, other.id);
-  await expect(overlay).toContainText(`Villager #${other.id}`);
   const portrait = page.locator('[data-selection-unit-icons] [data-portrait="villager"]');
-  await expect(portrait).toHaveCSS('background-image', /team-2\.webp.*portraits\.webp/);
+  await Promise.all([
+    expect(overlay).toContainText(`Villager #${other.id}`),
+    expect(portrait).toHaveCSS('background-image', /team-2\.webp.*portraits\.webp/),
+    expect(tiles).toHaveCount(9),
+  ]);
   await expect.poll(() => [...sheets]).toEqual(['2']);
-  await expect(tiles).toHaveCount(9);
   const end = await page.getByTestId('timeline-range').getAttribute('max');
   expect(Number(end)).toBeGreaterThan(0);
   await page.getByTestId('timeline-range').press('End');
   await expect(overlay).toContainText(`Villager #${other.id}   Tick ${end}`);
-  await fog.click();
-  await expect(tiles).toHaveCount(0);
-  await expect(overlay).not.toContainText(`Villager #${other.id}`);
-  await expect.poll(async () => (await game.getSelectionState(page)).selectedCount).toBe(0);
+  await fog.press('Enter');
+  await Promise.all([
+    expect(tiles).toHaveCount(0),
+    expect(overlay).not.toContainText(`Villager #${other.id}`),
+    expect.poll(async () => (await game.getSelectionState(page)).selectedCount).toBe(0),
+  ]);
   await centerOn(unit);
   await game.clickUnit(page, unit.id);
   await expect(portrait).toHaveCSS('background-image', /portraits\.webp/);
