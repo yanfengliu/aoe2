@@ -45,3 +45,9 @@ For a trade redirect, compare the attacker's next available action with the one 
 In the fixed Standard match at v0.4.17 the relic check reported a disappearance at tick 41,012. The command queue at 41,011 showed player two ordering Monk 2479 to deposit in Monastery 2162. Its count rose from one to two at 41,012. The Monk was four cells from the footprint. The command started and finished in a single step, so neither end of the step had an active deposit task.
 
 Use `aiRelicOracle.test.ts` to reproduce in 32 ticks. Check the queued order as well as an active task. Wrong-owner orders still fail. An in-range exchange never counts as long-distance transport. The original 45,000-tick run counted three transported relics and four deposits after a Monastery spilled its contents.
+
+## Browser connection failures
+
+The browser portion of `npm run verify` on Windows recorded six failures on the same preview of v0.4.17. For a boot timeout, open the Playwright trace and check failed requests in the network table before investigating the game. The replay inspector starts at simulation state and cannot see a missing script. The audio test and one command panel case failed at navigation. Four more panel cases fetched the page and some scripts but lost five requests with `net::ERR_ADDRESS_IN_USE`. The other 47 requests in those traces succeeded.
+
+After the browser and the server stopped, 1,122 client connections to port 4793 stayed in TIME_WAIT. Their port set remained identical in two later samples. Counts across address families alone do not prove exhaustion. Use the original audio and panel specs through the real preview, then a complete gate and its receipt, to establish recovery. Keep fresh browser contexts, timeouts and assertions intact.
