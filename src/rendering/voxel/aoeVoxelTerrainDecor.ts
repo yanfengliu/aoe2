@@ -1,5 +1,5 @@
 // Land-cell decoration drawn from small procedural variant libraries —
-// grass tuft clusters, scattered flecks, pebbles, and hill stone formations —
+// grass tufts, wildflowers, scattered flecks, pebbles and hill stones —
 // selected and parameterized per tile by position hashes. Deterministic:
 // equal cells always decorate identically; nothing here reads time.
 import type { ProjectedEntityView, TerrainKind } from '../../game/simulation/types';
@@ -93,12 +93,55 @@ function pebbleParts(
   return parts;
 }
 
+// Flowering herbs share the static land mesh. A patch tends to have one
+// colour, but its plants and their spacing depend only on the individual
+// cell. Revealing another tile or clearing a lot cannot move a neighbour.
+const BLOOMS = [0xfff6ce, 0xffd459, 0xd2befc] as const;
+
+function wildflowers(
+  entity: ProjectedEntityView, identity: string, x: number, z: number,
+): VoxelPart[] | undefined {
+  const patch = hash01(Math.floor(x / 4), Math.floor(z / 4), 351);
+  if (hash01(x, z, 352) >= (patch < .32 ? .165 : .028)) return;
+  const colour = BLOOMS[Math.floor(hash01(Math.floor(x / 3), Math.floor(z / 3), 353) * BLOOMS.length)]!;
+  const cx = x + .34 + .32 * hash01(x, z, 354);
+  const cz = z + .34 + .32 * hash01(x, z, 355);
+  const count = hash01(x, z, 356) < .45 ? 4 : 3;
+  const start = hash01(x, z, 357) * Math.PI * 2;
+  const parts: VoxelPart[] = [];
+  for (let i = 0; i < count; i++) {
+    const salt = 360 + 8 * i;
+    const yaw = start + (i + .38 * hash01(x, z, salt)) * Math.PI * 2 / count;
+    const roll = -.13 - hash01(x, z, salt + 1) * .3;
+    const length = .132 + hash01(x, z, salt + 2) * .084;
+    const base = rotated(.036 + hash01(x, z, salt + 3) * .072, 0, yaw);
+    const rootX = cx + base.dx, rootZ = cz + base.dz;
+    const lean = rotated(-Math.sin(roll) * length, 0, yaw);
+    const rise = length * Math.cos(roll);
+    const diameter = .057 + hash01(x, z, salt + 4) * .039;
+    const leafYaw = yaw + (i % 2 ? 1 : -1) * 1.14;
+    const leaf = rotated(.051, 0, leafYaw);
+    const n = String(i);
+    parts.push(
+      makePart(entity, identity, 'wildflower-leaf-' + n, 'facet', i % 2 ? 0x749f37 : 0x92b84a,
+        rootX + leaf.dx, .041, rootZ + leaf.dz, .033, .134, .023, { yaw: leafYaw, roll: -.87 }),
+      makePart(entity, identity, 'wildflower-stem-' + n, 'facet', 0x62852f,
+        rootX + lean.dx / 2, rise / 2 - .001, rootZ + lean.dz / 2, .014, length, .012, { yaw, roll }),
+      makePart(entity, identity, 'wildflower-bloom-' + n, 'facet', shade(colour, .9 + hash01(x, z, salt + 5) * .18),
+        rootX + lean.dx, rise + .007, rootZ + lean.dz, diameter, .031, diameter * .93, { yaw }),
+    );
+  }
+  return parts;
+}
+
 function grassParts(
   entity: ProjectedEntityView,
   identity: string,
   x: number,
   z: number,
 ): VoxelPart[] {
+  const plants = wildflowers(entity, identity, x, z);
+  if (plants) return plants;
   const parts: VoxelPart[] = [];
   if (hash01(x, z, 131) < 0.55) {
     const count = hash01(x, z, 132) < 0.25 ? 2 : 1;

@@ -11,7 +11,7 @@ Follow [the Natural world release](../156_foundry-world/plan.md) with better fra
 
 ## Scope
 
-Codex owns integration and verification on main. The read-only art and opponent surveys identified gaps in camera focus, terrain, gathering, build orders, routes and building targets. Keep the supplied geometry, existing AI, save formats and engine pins. Use original geometry for the new details. No external model service or art rebuild is needed.
+Codex owns integration and verification on main. The art worker owns the four original cargo meshes and their geometry tests. Codex owns in-game attachment and packaging. The read-only art and opponent surveys identified gaps in camera focus, terrain, gathering, build orders, routes and building targets. Keep the supplied geometry, existing AI, save formats and engine pins. Use original geometry for the new details. No external model service or art rebuild is needed.
 
 ## Approach
 

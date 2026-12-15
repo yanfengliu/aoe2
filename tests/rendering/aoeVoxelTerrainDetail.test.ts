@@ -198,6 +198,42 @@ describe('AoE voxel terrain surface detail', () => {
       expect(new Set(flecks.map((part) => part.tint)).size).toBeGreaterThanOrEqual(2);
     });
 
+    it('groups meadow flowers in sparse rooted clumps with a bloom on each stem', () => {
+      const size = 48;
+      const details = createTerrainDetailParts(patch('grass', size));
+      const flowers = details.filter(part => part.key.includes(':wildflower-'));
+      const tiles = new Set(flowers.map(part => part.key.split(':').slice(0, 3).join(':')));
+      expect(tiles.size).toBeGreaterThan(size * size * .04);
+      expect(tiles.size).toBeLessThan(size * size * .1);
+      // Keep the land lane sparse even on an open grass map.
+      expect(details.length).toBeLessThan(3 * size * size);
+      const blooms = flowers.filter(p => p.key.includes('wildflower-bloom-'));
+      expect(blooms.length).toBeGreaterThanOrEqual(tiles.size * 3);
+      expect(new Set(blooms.map(p => p.tint)).size).toBeGreaterThanOrEqual(3);
+      const byKey = new Map(flowers.map(p => [p.key, p]));
+      for (const bloom of blooms) {
+        const stem = byKey.get(bloom.key.replace('-bloom-', '-stem-'))!;
+        const pose = new Matrix4().fromArray(matrixForPart(stem));
+        const foot = new Vector3(0, -.5, 0).applyMatrix4(pose);
+        // The high point of the land facet must be embedded in the lower
+        // part of the flower head, even when its supporting stem is bent.
+        const tip = new Vector3(-.06, .5, .22).applyMatrix4(pose);
+        expect(foot.y).toBeLessThanOrEqual(0);
+        expect(tip.y).toBeGreaterThan(.085);
+        tip.applyMatrix4(new Matrix4().fromArray(matrixForPart(bloom)).invert());
+        expect(Math.hypot(tip.x, tip.z)).toBeLessThan(.2);
+        expect(tip.y).toBeGreaterThan(-.5);
+        expect(tip.y).toBeLessThan(-.12);
+      }
+      for (const flower of flowers) {
+        const [, x, z] = flower.key.split(':').map(Number);
+        for (const corner of voxelPartWorldCorners(flower)) {
+          if (corner.x < x || corner.z < z || corner.x > x + 1 || corner.z > z + 1
+            || corner.y < -.02 || corner.y > .26) throw Error(`Flower left its plot: ${flower.key}`);
+        }
+      }
+    });
+
     it('drops occasional pebbles on grass with varied sizes and greys', () => {
       const parts = createTerrainDetailParts(patch('grass', 24));
       const pebbles = parts.filter((part) => part.key.includes('grass-pebble'));
