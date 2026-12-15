@@ -1,9 +1,9 @@
 # An animated low-poly world with steadier frames and reliable matches
 
-Status: active
+Status: complete
 Owner: Codex
 Created: 2026-12-11
-Updated: 2026-12-12
+Updated: 2026-12-15
 
 ## Problem and outcome
 
@@ -29,11 +29,11 @@ Take gameplay captures and timings before changing presentation. Bake only the n
 - [x] Locate and synchronize the local game dependencies and establish the base commit.
 - [x] Establish baseline gameplay, prepare the art and integrate it in the world.
 - [x] Integrate engine, AI, replay and diagnostic work.
-- [ ] Play, measure, review, and run verification.
+- [x] Play, measure, review, and run verification.
 
 ## Outcome
 
-Working on main from 73bb02632cd257be3f8cf084bdfb46e630952472. Codex owns integration and the release. The game keeps the two pinned runtime packages and reads historical saves. Schema 3 belongs to the owner's prior approval in work 155.
+Shipped on main in v0.4.0 at `b4f1e7b20a16fa8258e06fb0ba2a9907571fb3ad`. The [final bell review](reviews/214_implementation.md) and [human command review](../155_paused-human-commands/reviews/4_integration.md) describe their coverage. The game keeps the two pinned runtime packages and reads historical saves. Schema 3 belongs to the owner's prior approval in work 155.
 
 - The integrated renderer draws 150 mesh entries, built from 48 Form Foundry recipes, 45 credited Polyfork meshes and new details. Streets have two or three house silhouettes per region. A ladder and a quarry crane mark the new stages between stone footings and a finished building. All 93 unit assemblies are distinguishable at a shared pose. Two bakes produced the same ten pack digests and credits. The same machine also repeated the nine illustrations and portrait sheet byte for byte.
 - Codex review_models and review_bake checked art, provenance, interaction, color, animation, shadows and reset. The berry click that sent a worker to stone now picks fruit. The HUD and setup work includes compact layout, accessible controls, delayed images, portraits and six regional building sets. Codex review_ui checked the HUD and setup.
@@ -186,4 +186,4 @@ Working on main from 73bb02632cd257be3f8cf084bdfb46e630952472. Codex owns integr
 - F108. Matched both 3d-maker metal bell shells by their original materials before packing. Checked all 224 triangles of the castings and verified the other 17,740 triangles retained their exact finishes.
 - Removed leftover terrain detail beneath projected building footprints. Kept the original terrain, fog, water and remembered-building behavior. Checked transitions through construction, overlap, a reused projection, sparse terrain, removal and a moving sight boundary.
 - Gave the sparse grass four to six blades per tuft with a compact root and varied lean. The first clearing pass had reduced the starting scene below the detail check. Kept the check intact and verified that the ground, camera and shroud paths retain their bounds.
-- Both dependency audits passed. Remaining work is the complete local gate, integration on main and the hosted CI and corpus checks. Local recordings, timings and the visual gallery stay under ignored tmp.
+- Both dependency audits passed. The full verification receipt for `15a93342503582ea1e32f556ea1c51aae6a03d50` records both suites passing on a clean tree with no gaps. [CI](https://github.com/yanfengliu/aoe2/actions/runs/49603174633) and the [playtest corpus](https://github.com/yanfengliu/aoe2/actions/runs/49603174708) also passed at that revision. The [next presentation and opponent pass](../157_living-settlements/plan.md) continues this work.
