@@ -22,9 +22,11 @@
         "town-center"
       ],
       "units": [
-        "arbalest",
         "archer",
+        "battering-ram",
+        "capped-ram",
         "crossbowman",
+        "halberdier",
         "knight",
         "light-cavalry",
         "long-swordsman",
@@ -40,8 +42,6 @@
         "villager"
       ],
       "technologies": [
-        "arbalest-upgrade",
-        "blast-furnace",
         "bodkin-arrow",
         "bracer",
         "capped-ram-upgrade",
@@ -50,9 +50,11 @@
         "chain-mail-armor",
         "conscription",
         "crossbowman-upgrade",
+        "elite-skirmisher-upgrade",
         "feudal-age",
         "fletching",
         "forging",
+        "halberdier-upgrade",
         "husbandry",
         "imperial-age",
         "iron-casting",
@@ -62,7 +64,6 @@
         "man-at-arms-upgrade",
         "padded-archer-armor",
         "pikeman-upgrade",
-        "plate-barding",
         "plate-mail-armor",
         "scale-barding-armor",
         "scale-mail-armor",
@@ -84,6 +85,7 @@
         "castle",
         "market",
         "monastery",
+        "siege-workshop",
         "stable",
         "town-center"
       ]
@@ -107,7 +109,6 @@
       ],
       "units": [
         "archer",
-        "cavalier",
         "crossbowman",
         "knight",
         "light-cavalry",
@@ -120,15 +121,12 @@
         "spearman",
         "throwing-axeman",
         "trade-cart",
-        "two-handed-swordsman",
         "villager"
       ],
       "technologies": [
-        "blast-furnace",
         "bodkin-arrow",
         "capped-ram-upgrade",
         "castle-age",
-        "cavalier-upgrade",
         "chain-barding-armor",
         "chain-mail-armor",
         "conscription",
@@ -138,6 +136,8 @@
         "fletching",
         "forging",
         "heavy-plow",
+        "heavy-scorpion-upgrade",
+        "hoardings",
         "horse-collar",
         "husbandry",
         "imperial-age",
@@ -151,8 +151,7 @@
         "sappers",
         "scale-barding-armor",
         "scale-mail-armor",
-        "squires",
-        "two-handed-swordsman-upgrade"
+        "squires"
       ],
       "researchProducers": [
         "archery-range",
@@ -192,10 +191,11 @@
     "town-center"
   ],
   "units": [
-    "arbalest",
     "archer",
-    "cavalier",
+    "battering-ram",
+    "capped-ram",
     "crossbowman",
+    "halberdier",
     "knight",
     "light-cavalry",
     "long-swordsman",
@@ -212,22 +212,23 @@
     "villager"
   ],
   "technologies": [
-    "arbalest-upgrade",
-    "blast-furnace",
     "bodkin-arrow",
     "bracer",
     "capped-ram-upgrade",
     "castle-age",
-    "cavalier-upgrade",
     "chain-barding-armor",
     "chain-mail-armor",
     "conscription",
     "crop-rotation",
     "crossbowman-upgrade",
+    "elite-skirmisher-upgrade",
     "feudal-age",
     "fletching",
     "forging",
+    "halberdier-upgrade",
     "heavy-plow",
+    "heavy-scorpion-upgrade",
+    "hoardings",
     "horse-collar",
     "husbandry",
     "imperial-age",
@@ -238,7 +239,6 @@
     "man-at-arms-upgrade",
     "padded-archer-armor",
     "pikeman-upgrade",
-    "plate-barding",
     "plate-mail-armor",
     "sappers",
     "scale-barding-armor",
