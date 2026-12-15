@@ -121,6 +121,31 @@ export interface TargetFindingOps {
   ): number | null;
 }
 
+/** Use the same sight and start rules for ordinary units and the computer's
+ * building specialists. A single visible footprint cell suffices. */
+export function visibleEnemyBuildings(
+  { world, visibility, accessor }: TargetFindingDeps,
+  viewer: number,
+  origin: Position,
+  minimumRange = 0,
+) {
+  const teams = accessor.get(playerTeamsCodec);
+  const targets: { id: number; position: Position; building: BuildingComponent; distance: number }[] = [];
+  for (const id of world.query('position', 'building')) {
+    const building = world.getComponent<BuildingComponent>(id, 'building');
+    if (!building || !isEnemyOwner(teams, viewer, building.owner) || isUnstartedFoundation(accessor, id)) continue;
+    const position = world.getComponent<Position>(id, 'position');
+    if (!position) continue;
+    const footprint = getBuildingFootprint(building.buildingType);
+    const distance = distanceFromBuildingFootprint(position, footprint, origin);
+    if (distance < minimumRange) continue;
+    if (isFootprintVisible(visibility, viewer, position.x, position.y, footprint.width, footprint.height)) {
+      targets.push({ id, position, building, distance });
+    }
+  }
+  return targets;
+}
+
 export function createTargetFindingOps(deps: TargetFindingDeps): TargetFindingOps {
   // Every "is this an enemy" test in this module goes through the owner's TEAM
   // rather than its id, so an ally is never shot at, never auto-engaged and
@@ -266,41 +291,7 @@ export function createTargetFindingOps(deps: TargetFindingDeps): TargetFindingOp
   }
 
   function findPreferredVisibleEnemyBuilding(viewerOwner: number, origin: Position, minimumRange = 0): number | null {
-    // Iter-2 M2-1: visibility goes through the footprint, not the anchor, so
-    // a large building is targetable as soon as ANY of its cells is seen —
-    // the renderer's rule. An unstarted foundation is never one (work 121).
-    const candidates = [...world.query('position', 'building')]
-      .map((id) => ({
-        id,
-        position: world.getComponent<Position>(id, 'position'),
-        building: world.getComponent<BuildingComponent>(id, 'building'),
-      }))
-      .filter(
-        (
-          entry,
-        ): entry is { id: number; position: Position; building: BuildingComponent } => {
-          if (
-            entry.position === undefined
-            || entry.building === undefined
-            || !isEnemyOwner(teams(), viewerOwner, entry.building.owner)
-            || isUnstartedFoundation(accessor, entry.id)
-          ) {
-            return false;
-          }
-          const footprint = getBuildingFootprint(entry.building.buildingType);
-          if (distanceFromBuildingFootprint(entry.position, footprint, origin) < minimumRange) {
-            return false;
-          }
-          return isFootprintVisible(
-            visibility,
-            viewerOwner,
-            entry.position.x,
-            entry.position.y,
-            footprint.width,
-            footprint.height,
-          );
-        },
-      )
+    const candidates = visibleEnemyBuildings(deps, viewerOwner, origin, minimumRange)
       .sort((left, right) => {
         const priorityDelta =
           buildingTargetPriority(left.building.buildingType)

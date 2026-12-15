@@ -1,7 +1,8 @@
 // AI attack phase: maintains the owner's attack group (prunes dead units, adds
 // new military), and — once the group meets the age-scaled threshold — issues
 // attack/move intentions, preferring the TARGET enemy's villager, then visible
-// enemy units/buildings, then that enemy's Town Center.
+// enemy units/buildings, then that enemy's Town Center. Rams on a push
+// first look for a reachable building (aiRamObjectives).
 //
 // The target is the owner's nearest enemy (aiSystem.pickAttackTarget), not the
 // human player. Looking it up on the human alone meant an AI occupying the
@@ -19,6 +20,8 @@ import { type Position } from 'civ-engine';
 import { getBuildingFootprint } from '../../../content/buildingFootprints';
 import type { BuildingComponent, ResourceComponent, UnitComponent } from '../../types';
 import { attackGroupSize } from '../../ai';
+import { RAM_LINE } from '../../aiSiege';
+import { ramObjective } from './aiRamObjectives';
 import { unitMinAttackRange } from '../../prototypeUnitRules';
 import { wildlifeStatesCodec } from '../bridgeStateSerialize';
 import { distanceFromBuildingFootprint, manhattanDistance, type GameWorld } from '../pureHelpers';
@@ -113,6 +116,15 @@ export function runAttackPhase(
       isOutsideMinimumRange(activeWorld, minimumRange, position, targetId, targetKind);
 
     const currentCommand = unitCommands.get(id);
+    if (shouldPush && !deps.legacyReplay && (RAM_LINE as readonly string[]).includes(unit.unitType)) {
+      const current = currentCommand?.type === 'attack' && currentCommand.targetEntityKind === 'building'
+        ? currentEntityId(activeWorld, currentCommand.targetEntityRef) : null;
+      const objective = ramObjective(deps, ctx, id, position, current);
+      if (objective !== null) {
+        if (objective !== current) submitUnitAttackIntention(id, objective, 'building');
+        continue;
+      }
+    }
     if (currentCommand?.type === 'attack') {
       const targetId = currentEntityId(activeWorld, currentCommand.targetEntityRef);
       if (targetId !== null) {

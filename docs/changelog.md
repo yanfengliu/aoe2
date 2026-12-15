@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.8
+
+- During a push, computer-controlled rams turn toward buildings they can reach. A visible Wonder, Town Center or fortification takes precedence over chasing a villager.
+
 ## 0.4.7
 
 - Stone and gold deposits now show a lower worked face with every quarter mined. The remaining seams are visible at both map and close zoom.
