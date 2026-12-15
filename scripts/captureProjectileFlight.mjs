@@ -10,6 +10,8 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
+const outputDir = process.env.OUT_DIR ?? 'tmp/captures';
+const previewPort = Number(process.env.PREVIEW_PORT ?? 4173);
 const label = process.env.LABEL ?? 'projectile-flight';
 const seed = process.env.SEED ?? 'cavalry-archer-ranged-fixture';
 // How many airborne frames to capture in sequence (a flight strip).
@@ -25,7 +27,7 @@ const browser = await chromium.launch({
 try {
   const context = await browser.newContext({ viewport: { width: 800, height: 600 } });
   const page = await context.newPage();
-  await page.goto(`http://127.0.0.1:4173/?seed=${seed}`);
+  await page.goto(`http://127.0.0.1:${previewPort}/?seed=${seed}`);
   await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true, {
     timeout: 60_000,
   });
@@ -77,8 +79,8 @@ try {
 
   for (let frame = 0; frame < frames; frame += 1) {
     const outputPath = frames === 1
-      ? `docs/devlog/artifacts/2026-04-23-default-map-${label}.png`
-      : `docs/devlog/artifacts/2026-04-23-default-map-${label}-${String(frame + 1)}.png`;
+      ? `${outputDir}/${label}.png`
+      : `${outputDir}/${label}-${String(frame + 1)}.png`;
     await mkdir(dirname(outputPath), { recursive: true });
     await page.waitForTimeout(250);
     await page.screenshot({ path: outputPath, fullPage: false });

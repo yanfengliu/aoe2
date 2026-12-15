@@ -5,6 +5,8 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
+const outputDir = process.env.OUT_DIR ?? 'tmp/captures';
+const previewPort = Number(process.env.PREVIEW_PORT ?? 4173);
 const label = process.env.LABEL ?? 'hud-building';
 const seed = process.env.SEED ?? 'aoe2-prototype';
 const buildingType = process.env.BUILDING ?? 'town-center';
@@ -12,7 +14,7 @@ const queueTicks = Number(process.env.TICKS ?? '25');
 // CLEAR=1 drops the selection panel after framing, so the building is visible.
 const clearAfter = process.env.CLEAR === '1';
 
-const outputPath = `docs/devlog/artifacts/2026-04-23-default-map-${label}.png`;
+const outputPath = `${outputDir}/${label}.png`;
 await mkdir(dirname(outputPath), { recursive: true });
 
 const browser = await chromium.launch({
@@ -23,7 +25,7 @@ const browser = await chromium.launch({
 try {
   const context = await browser.newContext({ viewport: { width: 800, height: 600 } });
   const page = await context.newPage();
-  await page.goto(`http://127.0.0.1:4173/?seed=${seed}`);
+  await page.goto(`http://127.0.0.1:${previewPort}/?seed=${seed}`);
   await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true, {
     timeout: 60_000,
   });

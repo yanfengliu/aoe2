@@ -9,7 +9,7 @@
 // Self time says WHERE the process was; inclusive time says which caller the
 // cost belongs to. The 2026-08-30 pass learned that the hard way: the top
 // self-time function was cheap per call, and the cost was the number of calls
-// its caller made (docs/devlog/detailed/2026-08-25_2026-08-30.md).
+// its caller made.
 //
 // Usage:
 //   npx tsx scripts/profile-selfplay.mjs [--seed aoe2-prototype] [--warmup 12000] [--sample 1000]

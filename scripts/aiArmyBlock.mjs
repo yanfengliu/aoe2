@@ -2,7 +2,7 @@
 // WHY the AI is not fielding an army: attribute the block, per owner, per sample.
 //
 // Promoted out of a scratch probe on 2026-09-03 because the v0.3.199 fix cited
-// its numbers in the changelog, the devlog and the defect register as an
+// its numbers in the changelog and the defect register as an
 // "identical invocation" before/after — and the probe lived under an ignored
 // path, so the headline evidence was not re-runnable by anyone. A review caught
 // that. Evidence that a tracked doc cites has to be a tracked instrument.
