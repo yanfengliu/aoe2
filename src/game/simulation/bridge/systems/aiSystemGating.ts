@@ -29,7 +29,7 @@ export interface OwnerProducerHelpers {
    * reach a site must be within, and that question did not change.
    */
   findAvailableVillagerForBuild: (ownerId: number, site?: BuildSite) => number | null;
-  findIdleProducerLocal: (buildingType: BuildingType) => number | null;
+  findIdleProducerLocal: (buildingType: BuildingType, eligible?: (id: number) => boolean) => number | null;
 }
 
 // Build the pending-intention lookups aiSystem's gates consult (so it does not
@@ -211,7 +211,7 @@ export function createOwnerProducerHelpers(
       : null;
     return spared ?? nearestSiteBuilder(candidates, site, activeWorld) ?? candidates[0]!;
   };
-  const findIdleProducerLocal = (buildingType: BuildingType): number | null => {
+  const findIdleProducerLocal: OwnerProducerHelpers['findIdleProducerLocal'] = (buildingType, eligible) => {
     const candidates = ownerBuildingsByType.get(buildingType);
     if (!candidates) return null;
     let bestId: number | null = null;
@@ -233,6 +233,8 @@ export function createOwnerProducerHelpers(
         queueLength < bestQueueLength
         || (queueLength === bestQueueLength && bestId !== null && id < bestId)
       ) {
+        // An exit search is only worth doing for a contender.
+        if (eligible && !eligible(id)) continue;
         bestId = id;
         bestQueueLength = queueLength;
       }

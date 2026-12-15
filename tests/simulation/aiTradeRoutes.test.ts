@@ -16,7 +16,7 @@ import { asSchema2Blob, codecSlotValue } from './saveBlobTestUtils';
 // exact price, so checking the purse also catches purchases the orders miss.
 function tradeMap(
   divide: 'water' | 'wall' | 'open' | 'corner',
-  { cart = false, farther = false, ally = false, gateOwner = 0, extraHome = false } = {},
+  { cart = false, farther = false, ally = false, gateOwner = 0, extraHome = false, cartBudget = 1 } = {},
 ) {
   const seed = 'ai-cart-route';
   const terrain = createGrassFixtureTerrain();
@@ -36,7 +36,7 @@ function tradeMap(
     starts: [
       { owner: 1, townCenter: { x: 46, y: 26 }, team: 1, disableAi: true },
       { owner: 2, townCenter: { x: 2, y: 2 }, team: 2, startingAge: 'castle-age',
-        startingResources: { wood: 100, gold: 50, food: 0, stone: 0 } },
+        startingResources: { wood: 100 * cartBudget, gold: 50 * cartBudget, food: 0, stone: 0 } },
       { owner: 3, townCenter: { x: 42, y: 2 }, team: 2, disableAi: true },
     ],
     spawns: [
@@ -93,9 +93,25 @@ describe('computer land trade requires a walk between Markets', () => {
     expect(reads).toBe(measured);
     expect(ground(3, start)(4, 0)).toBe(true);
     expect(ground(2, { x: 3, y: 0 })(4, 0)).toBe(true);
+    const bothExits = reads;
     expect(ground(2, start)(4, 0)).toBe(false);
+    expect(reads).toBe(bothExits);
     revision++;
     expect(ground(2, start)(4, 0)).toBe(true);
+  });
+
+  it.each([
+    { divide: 'water' as const, left: 0, right: 2 },
+    { divide: 'open' as const, left: 1, right: 1 },
+  ])('spreads two orders over the usable home Markets ($divide)', ({ divide, left, right }) => {
+    const { game, step } = tradeMap(divide, { extraHome: true, cartBudget: 4 });
+    step(100); // four decision ticks, all before the first cart can leave
+    const { buildings, units, playerResources } = game.getEconomyState();
+    expect(units.some(u => u.unitType === 'trade-cart')).toBe(false);
+    const homes = buildings.filter(b => b.owner === 2 && b.buildingType === 'market');
+    expect(homes.map(b => [b.x, b.queue.filter(entry => entry.unitType === 'trade-cart').length]))
+      .toEqual([[10, left], [19, right]]);
+    expect(playerResources[2]).toMatchObject({ wood: 200, gold: 100 });
   });
 
   it('preserves historical commands for schema 2 replays', () => {

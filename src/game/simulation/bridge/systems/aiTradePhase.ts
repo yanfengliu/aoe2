@@ -9,7 +9,6 @@ import type { Position } from 'civ-engine';
 import type { BuildingComponent, UnitComponent } from '../../types';
 import { canAfford, trainingCost } from '../../prototypeEconomyRules';
 import { reachableGroundFrom } from '../aiWalkableGround';
-import { createApproachPlanCache } from '../approachPlanCache';
 import { constructionStatesCodec, unitCommandsCodec } from '../bridgeStateSerialize';
 import { openFootprintBorder } from '../placementSearch';
 import { buildingFootprint } from '../pureHelpers';
@@ -22,21 +21,26 @@ export const AI_TRADE_CART_CAP = 2;
 export type CartGround = (owner: number, start: Position) => ReturnType<typeof reachableGroundFrom>;
 
 /** One flood from the training Market's actual exit covers every partner,
- *  including ones on the far side of a wall or water. Remember only the
- *  most recent exit per seat, until a structural change such as a gate opening. */
+ *  including ones on the far side of a wall or water. Keep separate exits
+ *  until a structural change so two isolated Markets do not evict each other. */
 export function createCartGround(
   grid: { width: number; height: number },
   canEnter: (owner: number, x: number, y: number) => boolean,
   structuralRevision: () => number,
 ): CartGround {
-  const cache = createApproachPlanCache<ReturnType<typeof reachableGroundFrom>>();
+  const cache = new Map<string, ReturnType<typeof reachableGroundFrom>>();
+  let lastRevision: number | undefined;
   return (owner, start) => {
     const revision = structuralRevision();
-    const key = String(owner);
-    const known = cache.get(key, revision, start);
-    if (known?.plan) return known.plan;
+    if (revision !== lastRevision) {
+      cache.clear();
+      lastRevision = revision;
+    }
+    const key = `${owner}:${start.x},${start.y}`;
+    const known = cache.get(key);
+    if (known) return known;
     const reached = reachableGroundFrom(start, grid, (x, y) => canEnter(owner, x, y));
-    cache.set(key, revision, start, reached);
+    cache.set(key, reached);
     return reached;
   };
 }
@@ -51,20 +55,20 @@ export function runTradePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): ReadonlyS
   // The far end must exist before anything is worth training.
   const constructions = accessor.get(constructionStatesCodec);
   const otherMarkets: Array<{ id: number; position: Position }> = [];
-  let ownMarketExists = false;
+  const homes: number[] = [];
   for (const id of world.query('building', 'position')) {
     const building = world.getComponent<BuildingComponent>(id, 'building');
     if (!building || building.buildingType !== 'market') continue;
     const construction = constructions.get(id);
     if (construction && !construction.isComplete) continue;
     if (building.owner === owner) {
-      ownMarketExists = true;
+      homes.push(id);
       continue;
     }
     const position = world.getComponent<Position>(id, 'position');
     if (position) otherMarkets.push({ id, position });
   }
-  if (!ownMarketExists || otherMarkets.length === 0) return partners;
+  if (homes.length === 0 || otherMarkets.length === 0) return partners;
 
   // Route every idle cart before training more: an unrouted cart is the
   // cheaper fix. A cart is idle when it carries no unit command at all.
@@ -96,6 +100,9 @@ export function runTradePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): ReadonlyS
       if (!deps.legacyReplay) partners.add(nearest.id);
     }
   }
+  if (!deps.legacyReplay && cartCount < AI_TRADE_CART_CAP) {
+    for (const id of homes) cartCount += deps.countQueuedUnits(id, 'trade-cart');
+  }
   if (cartCount < AI_TRADE_CART_CAP) trainCart(deps, ctx, cartCount, otherMarkets);
   return partners;
 }
@@ -106,24 +113,23 @@ function trainCart(
 ): void {
   const { world, getTrainOptions, countQueuedUnits } = deps;
   const { owner, stockpile, findIdleProducerLocal, purchases } = ctx;
-  const marketId = findIdleProducerLocal('market');
-  if (marketId === null) return;
-  if (cartCount + countQueuedUnits(marketId, 'trade-cart') >= AI_TRADE_CART_CAP) return;
   // While DE's escrow holds or has bought anything, the cart goes through the
   // decision's budget like every purchase before it, so it cannot spend the
   // gold held for a Monk or Conscription (work 141 review round 6).
   const cost = trainingCost('trade-cart');
   if (!stockpile || !canAfford(stockpile, cost)) return;
   if (!getTrainOptions(owner, 'market').includes('trade-cart')) return;
-  if (!deps.legacyReplay) {
-    const home = world.getComponent<Position>(marketId, 'position');
+  const marketId = findIdleProducerLocal('market', deps.legacyReplay ? undefined : id => {
+    const home = world.getComponent<Position>(id, 'position');
     const exit = home && deps.findBuildingSpawnPosition(home, 'market', { domain: 'land' });
-    if (!exit) return;
+    if (!exit) return false;
     const reached = deps.cartGround(owner, exit);
     const { width, height } = world.grid;
     const footprint = buildingFootprint('market');
-    if (!otherMarkets.some(({ position }) =>
-      openFootprintBorder({ ...position, ...footprint }, width, height, reached).length > 0)) return;
-  }
+    return otherMarkets.some(({ position }) =>
+      openFootprintBorder({ ...position, ...footprint }, width, height, reached).length > 0);
+  });
+  if (marketId === null) return;
+  if (deps.legacyReplay && cartCount + countQueuedUnits(marketId, 'trade-cart') >= AI_TRADE_CART_CAP) return;
   purchases.buy({ kind: 'train', buildingId: marketId, unit: 'trade-cart', price: cost });
 }

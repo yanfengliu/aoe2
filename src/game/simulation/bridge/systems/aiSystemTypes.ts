@@ -200,7 +200,7 @@ export interface AiOwnerContext {
   /** Named a site: the available villager with the shortest walk to it. With
    *  none: the first available in entity order (aiSystemGating.ts). */
   findAvailableVillagerForBuild: (ownerId: number, site?: BuildSite) => number | null;
-  findIdleProducerLocal: (buildingType: BuildingType) => number | null;
+  findIdleProducerLocal: import('./aiSystemGating').OwnerProducerHelpers['findIdleProducerLocal'];
   pendingTrainsByBuilding: Map<number, number>;
   pendingResearchByBuilding: Map<number, number>;
   pendingResearchKeys: Set<string>;

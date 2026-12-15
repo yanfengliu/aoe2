@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.14
+
+- Computer players can use a second Market when the first has no trade route. All their Markets share the same two-cart limit.
+
 ## 0.4.13
 
 - When a route opens through a wall, computer troops can leave a wall or gate to join an attack on the stronghold inside. They keep working on the barrier when they cannot reach a firing position.
