@@ -5,12 +5,9 @@ import {
   type ScenarioSpawnSpec,
 } from '../../prototypeScenario';
 import { createGrassFixtureTerrain, ownedSpawn, gaiaSpawn } from '../common';
-// Slice 10: AI-vs-inert-human match fixture. Both players start in
-// Feudal Age with deep resource stockpiles so the AI opens the build
-// phase immediately — tests can measure age-up, villager rebalancing,
-// military production, and attack-group push without having to walk
-// through the Dark-Age timing. The human side has no villagers so
-// only the AI's behavior is exercised.
+// Dark Age with a deep stockpile, four computer workers and a
+// scattered opponent. The computer builds up and can win in Feudal.
+// The age progression test adds a remote survivor to keep play going.
 export function createAiPlannerFixture(seed: string): PrototypeScenario {
   const stockpile = { food: 2000, wood: 2000, gold: 1500, stone: 500 };
   return {
@@ -24,25 +21,11 @@ export function createAiPlannerFixture(seed: string): PrototypeScenario {
     ],
     spawns: [
       ownedSpawn('town-center', 2, 30, 20, { vision: 7 }),
-      // Human (owner 1) is inert scaffolding for these AI-behavior tests and
-      // deliberately has NO Town Center. Under the empty-TC-fires-1 rule
-      // (spec §10.8) a human TC would shoot the AI's attack group — the AI
-      // targets the human TC (via townCenterRefs) once the lone villager
-      // dies — killing militia faster than they mass and stalling the AI's
-      // age-up research. With no human TC, the AI's `humanTownCenterId` stays
-      // null, so after the villager dies the AI has no target and its
-      // military survives, letting the "ages up to Castle" and "5+ military"
-      // assertions hold. Conquest presence comes from houses parked in the
-      // far NW corner, outside the AI's vision so they are never attacked and
-      // the match cannot end by conquest before the AI reaches Castle Age.
+      // Houses in the northwest test the march against an opponent
+      // without a Town Center. Its only worker is in the opposite corner.
       ownedSpawn('house', 1, 2, 2),
       ownedSpawn('house', 1, 2, 5),
       ownedSpawn('house', 1, 5, 2),
-      // Lone villager as a soft target for the AI's attack group. The age-up /
-      // 5-military assertions do NOT depend on it dying — it just gives the AI
-      // something to chase SE, away from the human base, so its military isn't
-      // thrown at a TC and ground down. (The browser "AI kills a villager" test
-      // uses ai-rush-fixture, not this one.)
       ownedSpawn('villager', 1, 45, 30, { vision: 4 }),
       // Four AI villagers — enough to drive a non-trivial rebalance
       // test (food/wood/gold/stone across multiple resources).

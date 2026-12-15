@@ -21,6 +21,7 @@ import { getBuildingFootprint } from '../../../content/buildingFootprints';
 import type { BuildingComponent, ResourceComponent, UnitComponent } from '../../types';
 import { attackGroupSize } from '../../ai';
 import { RAM_LINE } from '../../aiSiege';
+import { searchAfterLastBuilding } from './aiEndgameSearch';
 import { ramObjective } from './aiRamObjectives';
 import { unitMinAttackRange } from '../../prototypeUnitRules';
 import { combatStatesCodec, wildlifeStatesCodec } from '../bridgeStateSerialize';
@@ -120,6 +121,7 @@ export function runAttackPhase(
     targetOwner !== null && !ownerHasUnitOnMap(targetOwner);
   const shouldPush = state.attackGroup.length >= threshold || targetHasNothingOnTheMap;
 
+  const searchParty: number[] = [];
   for (const id of state.attackGroup) {
     // The ship is still picking up the rest. A land order would block boarding.
     if (landed && !landed.has(id)) continue;
@@ -222,7 +224,10 @@ export function runAttackPhase(
       }
       if (lastResortTargetPosition) {
         submitUnitMoveIntention(id, lastResortTargetPosition);
+      } else if (!deps.legacyReplay && targetOwner === null) {
+        searchParty.push(id);
       }
     }
   }
+  if (searchParty.length) searchAfterLastBuilding(deps, ctx, searchParty);
 }

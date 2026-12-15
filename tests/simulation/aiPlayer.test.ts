@@ -17,6 +17,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { createWorld } from '../../src/game/simulation/bridge/createWorld';
+import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
+import { createAiPlannerFixture } from '../../src/game/simulation/fixtures/ai/plannerAndMonk';
+import { ownedSpawn } from '../../src/game/simulation/fixtures/common';
+import { createTerrainCell } from '../../src/game/simulation/mapGeneration/sharedTerrainHelpers';
 import {
   attackGroupSize,
   decisionIntervalTicks,
@@ -128,8 +133,28 @@ describe('Slice 10 AI planner — simulation end-to-end', () => {
     expect(count('food'), split).toBeGreaterThan(count('wood'));
   }, 60_000);
 
-  it('ages up through the ages within a generous tick budget', () => {
+  it('finishes the original planner match while the survivor is still reachable', () => {
     const bridge = createSimulationBridge('ai-planner-fixture');
+    for (let tick = 0; tick < 4800 && bridge.getMatchState().outcome === 'running'; tick++) bridge.step(100);
+    expect(bridge.getMatchState().outcome).toBe('defeat');
+    expect(bridge.getEconomyState().ages[2]).toBe('feudal-age');
+    expect(bridge.getEconomyState().units.some(u => u.owner === 1)).toBe(false);
+  }, 120_000);
+
+  it('ages up through the ages within a generous tick budget', () => {
+    // The original match now ends in Feudal. Keep all original targets,
+    // attacks and production, with one extra survivor on a remote pond
+    // so conquest cannot stop the clock before Castle research completes.
+    const seed = 'ai-planner-fixture';
+    const scenario = createAiPlannerFixture(seed);
+    const { width, height, terrain, spawns } = scenario;
+    for (let x = width - 7; x < width; x++) {
+      for (let y = height - 7; y < height; y++) terrain[y][x] = createTerrainCell(x, y, 'water');
+    }
+    spawns.push(ownedSpawn('fishing-ship', 1, width - 1, height - 1));
+    const map = new LayeredVisibilityMap(width, height);
+    const savedGame = createWorld(seed, map, undefined, 'live', { scenario }).saveGame();
+    const bridge = createSimulationBridge(seed, { savedGame });
     const ageSeen = new Set<string>();
     let ticksElapsed = 0;
     const ageSnapshots: Array<{ tick: number; age: string }> = [];
@@ -162,6 +187,8 @@ describe('Slice 10 AI planner — simulation end-to-end', () => {
     // AI further.
     expect(ageSeen.has('feudal-age'), diagnosticMessage).toBe(true);
     expect(ageSeen.has('castle-age'), diagnosticMessage).toBe(true);
+    expect(bridge.getMatchState().outcome).toBe('running');
+    expect(finalEconomy.units.filter(u => u.owner === 1).map(u => u.unitType)).toEqual(['fishing-ship']);
     // 300s: isolated runtime is ~140s but full-suite contention adds
     // 30%+ (187s observed 2026-06-09, tripping the previous 180s cap).
     // Sized per the vitest-timeout-headroom precedent (~2x isolated).

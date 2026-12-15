@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.11
+
+- When the last enemy building falls, computer players send a small search party to find survivors. They cover separate islands and waterways and must see a survivor before attacking.
+
 ## 0.4.10
 
 - Computer armies pursuing an enemy Market that pays their carts switch to another reachable, visible building when one is available. They still finish a last Market for conquest.
