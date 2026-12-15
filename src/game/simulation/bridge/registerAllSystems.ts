@@ -259,7 +259,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   });
 
   registerPlayerCommandsSystem({
-    world,
+    world, legacyReplay: deps.legacyReplay,
     accessor,
     clearUnitCommand,
     setUnitCommand,

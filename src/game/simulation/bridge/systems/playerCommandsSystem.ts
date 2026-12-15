@@ -32,6 +32,7 @@ interface PlayerScoreCountersLike {
 
 export interface PlayerCommandsSystemDeps {
   world: GameWorld;
+  legacyReplay?: boolean;
   // Phase 2D: constructionStates + combatStates + buildingHealthStates +
   // buildingCombatStates migrated to world.state.aoe2.* via accessor.
   accessor: BridgeStateAccessor;
@@ -269,6 +270,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           // Land trade (spec §6.7): the step module owns the whole cycle.
           runTradeStep({
             world: activeWorld,
+            homeApproach: deps.legacyReplay ? undefined : findBuildingApproachPlan,
             accessor,
             id,
             owner: unit.owner,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { tradeProfit } from '../../src/game/simulation/tradeRules';
 import { unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
@@ -15,7 +16,7 @@ import { asSchema2Blob, codecSlotValue } from './saveBlobTestUtils';
 // exact price, so checking the purse also catches purchases the orders miss.
 function tradeMap(
   divide: 'water' | 'wall' | 'open' | 'corner',
-  { cart = false, farther = false, ally = false, gateOwner = 0 } = {},
+  { cart = false, farther = false, ally = false, gateOwner = 0, extraHome = false } = {},
 ) {
   const seed = 'ai-cart-route';
   const terrain = createGrassFixtureTerrain();
@@ -45,6 +46,7 @@ function tradeMap(
       ownedSpawn('market', 2, 10, 10),
       ownedSpawn('market', ally ? 3 : 1, 20, 10),
       ...(farther ? [ownedSpawn('market', 1, 10, 24)] : []),
+      ...(extraHome ? [ownedSpawn('market', 2, 19, 24)] : []),
       ...(cart ? [ownedSpawn('trade-cart', 2, 14, 11, { vision: 7 })] : []),
       ...(divide === 'wall' ? Array.from({ length: MAP_HEIGHT }, (_, y) =>
         gateOwner && y === 13 ? ownedSpawn('stone-gate', gateOwner, 18, y) : ownedSpawn('stone-wall', 1, 18, y)) : []),
@@ -130,6 +132,19 @@ describe('computer land trade requires a walk between Markets', () => {
     expect(orders).toEqual([far]);
     expect(route()).toBe(far);
     expect(queue()).toEqual(['trade-cart']);
+  });
+
+  it('brings gold home even if a closer friendly Market stands across water', () => {
+    const { game, step, orders, far } = tradeMap('water', { cart: true, farther: true, extraHome: true });
+    step(2);
+    const before = game.getEconomyState().playerResources[2]!.gold;
+    expect(before).toBe(0);
+    // The accessible Market is 14 cells from the far end. The other one
+    // is just 9 cells away, but has no return path. One full delivery
+    // should price the 14-cell leg exactly once and retain the route.
+    for (let i = 0; i < 500 && game.getEconomyState().playerResources[2]!.gold === before; i++) step(1);
+    expect(orders).toEqual([far]);
+    expect(game.getEconomyState().playerResources[2]!.gold).toBe(before + tradeProfit({ x: 10, y: 10 }, { x: 10, y: 24 }));
   });
 
   it('starts training and routing again when a wall opens', () => {

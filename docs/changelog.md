@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.6
+
+- Carts and Trade Cogs choose a home Market or Dock they can reach when loading their goods. A closer port on a different waterway no longer breaks a profitable route.
+
 ## 0.4.5
 
 - Computer players check that a land route exists before buying a Trade Cart. Idle carts can pass over an inaccessible Market and trade with a farther one.

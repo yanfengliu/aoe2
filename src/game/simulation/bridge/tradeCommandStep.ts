@@ -9,6 +9,7 @@ import { SPANISH_TEAM_TRADE_GOLD_MULTIPLIER, teamHasCivilization } from '../team
 import type { EntityRef, Position } from 'civ-engine';
 
 import type { BuildingComponent } from '../types';
+import type { UnitMovementPlan } from './movementTypes';
 import type { GameWorld } from './pureHelpers';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import type { UnitCommand } from './sharedTypes';
@@ -31,6 +32,8 @@ export interface TradeStepDeps {
   currentEntityId: (world: GameWorld, ref: EntityRef | undefined) => number | null;
   getEntityRef: (id: number) => EntityRef | null;
   approachStep: Position;
+  /** Historical recordings chose the geometrically nearest home even across a barrier. */
+  homeApproach: ((id: number, home: number, range: number, world: GameWorld) => UnitMovementPlan | null) | undefined;
 }
 
 /** Which building a trade unit trades BETWEEN: Markets by land, Docks by sea. */
@@ -38,13 +41,14 @@ export function tradeAnchorBuildingType(unitType: string): 'market' | 'dock' {
   return unitType === 'trade-cog' ? 'dock' : 'market';
 }
 
-/** The trader's own complete Market (or Dock) nearest to `position`. */
+/** The nearest completed Market or Dock the trader can return to. */
 export function nearestOwnMarket(
   world: GameWorld,
   accessor: BridgeStateAccessor,
   owner: number,
   position: Position,
   buildingType: 'market' | 'dock' = 'market',
+  reachable?: (id: number) => boolean,
 ): { id: number; position: Position } | null {
   let best: { id: number; position: Position } | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
@@ -56,7 +60,7 @@ export function nearestOwnMarket(
     const marketPosition = world.getComponent<Position>(id, 'position');
     if (!marketPosition) continue;
     const distance = Math.hypot(marketPosition.x - position.x, marketPosition.y - position.y);
-    if (distance < bestDistance) {
+    if (distance < bestDistance && (!reachable || reachable(id))) {
       bestDistance = distance;
       best = { id, position: marketPosition };
     }
@@ -93,6 +97,9 @@ export function runTradeStep(deps: TradeStepDeps): boolean {
     const home = nearestOwnMarket(
       world, accessor, owner, cartPosition,
       tradeAnchorBuildingType(unit?.unitType ?? 'trade-cart'),
+      // Use this trader's domain and the same footprint path the next
+      // step will take. Price the leg only once we know its destination.
+      homeId => !deps.homeApproach || deps.homeApproach(id, homeId, 1, world) !== null,
     );
     if (!farPosition || !home) {
       // Nowhere to bring it home: the route cannot run.

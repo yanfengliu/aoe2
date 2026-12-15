@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { createWorld } from '../../src/game/simulation/bridge/createWorld';
+import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
+import { createNavalTradeFixture } from '../../src/game/simulation/fixtures/navalTrade';
+import { ownedSpawn } from '../../src/game/simulation/fixtures/common';
+import { createTerrainCell } from '../../src/game/simulation/mapGeneration/sharedTerrainHelpers';
 import { TRADE_GOLD_PER_TILE, tradeProfit } from '../../src/game/simulation/tradeRules';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { trainingCost, trainingTimeTicks } from '../../src/game/simulation/prototypeEconomyRules';
@@ -162,6 +167,30 @@ describe('naval trade — the Trade Cog', () => {
     expect(afterFirst - before).toBeGreaterThanOrEqual(2);
     expect(goldAt() - afterFirst).toBe(afterFirst - before);
   }, 120_000);
+
+  it.each([true, false])('uses the nearest Dock on the same waterway for every payment (other inlet connected %s)', connected => {
+    const seed = 'naval-trade-fixture';
+    const scenario = createNavalTradeFixture(seed);
+    // The near home Dock faces a second inlet. Two land cells separate
+    // it from the bay unless we dig the channel.
+    for (let y = connected ? 15 : 17; y <= 17; y++) {
+      for (let x = 42; x <= 44; x++) scenario.terrain[y]![x] = createTerrainCell(x, y, 'water');
+    }
+    const setup = { ...scenario, spawns: [...scenario.spawns, ownedSpawn('dock', 1, 42, 18)] };
+    const vision = new LayeredVisibilityMap(scenario.width, scenario.height);
+    const savedGame = createWorld(seed, vision, undefined, 'live', { scenario: setup }).saveGame();
+    const game = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
+    const partner = game.getEconomyState().buildings.find(b => b.owner === 2 && b.buildingType === 'dock')!;
+    expect(selectOwnedUnitDirect(game, 1, 'trade-cog')).toBe(true);
+    expect(game.issueContextCommandAtEntity(partner.id)).toBe(true);
+    const profit = tradeProfit(partner, connected ? { x: 42, y: 18 } : { x: 7, y: 8 });
+    const gold = () => game.getEconomyState().playerResources[1]!.gold;
+    for (let trip = 0; trip < 2; trip++) {
+      const before = gold();
+      expect(stepBridgeUntil(game, () => gold() > before, { maxSteps: 1600 })).toBe(true);
+      expect(gold() - before).toBe(profit);
+    }
+  }, 60_000);
 
   it('opens no route at a building that is not a Dock', () => {
     // The pairing is cart↔Market, cog↔Dock. A cog ordered at some other enemy
