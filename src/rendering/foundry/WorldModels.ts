@@ -275,7 +275,10 @@ export class WorldModels {
     const clip = mine ? rig.mine : harvest ? rig.harvest : rig.action;
     this.atlas.write(this.actors.count - 1, rig, ambient, step, moving, mine ? 2 * action : action, acting, riding, clip);
     this.cue(key, e.owner === null ? dye : occlusionSilhouetteTint(e.owner), e.selected);
-    if (!loss) addOutfit(this.rigid, this.atlas, this.actors.count - 1, m, rig, profile, key, dye, verb, this.field);
+    if (!loss) {
+      const haul = !e.isMemory && !attacking && !verb ? e.haul : undefined;
+      addOutfit(this.rigid, this.atlas, this.actors.count - 1, m, rig, profile, key, dye, verb, this.field, haul);
+    }
   }
 
   private resource(item: PreparedVoxelEntity, key: ArtworkId, time: number): void {

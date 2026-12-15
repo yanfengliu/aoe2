@@ -187,6 +187,7 @@ export interface ProjectedWork {
 }
 
 export interface ProjectedEntityView extends Partial<ProjectedWork> {
+  haul?: EconomyResourceKind; // Only a local villager returning with a load.
   cropRows?: number; // Cut farms show 0–6 standing rows. Omitted for full fields and in fog memory.
   berriesPerBunch?: 1 | 2; // A visible, partly harvested bush. Omitted for full or remembered plants.
   id: number;

@@ -1,5 +1,5 @@
 import { Matrix4 } from 'three';
-import type { UnitActiveVerb } from '../../game/simulation/types';
+import type { EconomyResourceKind, UnitActiveVerb } from '../../game/simulation/types';
 import type { UnitVisualProfile } from '../voxel/aoeVoxelUnitVisualProfiles';
 import { artwork, type ArtworkId } from './artwork';
 import type { AnimationFrames, Socket } from './decodeArtwork';
@@ -58,6 +58,11 @@ function equipment(left: boolean): Partial<Record<ArtworkId, Piece>> {
     pick: carried('pick', left),
   };
 }
+// The load rests against the spine, clear of both swinging arms. The
+// shorter villager has a lower back socket and a deeper tunic.
+const cargo: Record<EconomyResourceKind, ArtworkId> = {
+  wood: 'woodLoad', food: 'foodLoad', stone: 'stoneLoad', gold: 'goldLoad',
+};
 const tools = equipment(false);
 const leftTools = equipment(true);
 
@@ -148,6 +153,7 @@ export function addOutfit(
   tint: number,
   verb?: UnitActiveVerb,
   field = false,
+  haul?: EconomyResourceKind,
 ): void {
   function attach(piece: Piece, joint = piece.joint): void {
     atlas.socket(slot, rig, joint, transform);
@@ -176,6 +182,10 @@ export function addOutfit(
     const item = workTool(verb);
     const tool = item && (key === 'matron' ? leftTools : tools)[item];
     if (tool) attach(tool);
+    else if (haul) {
+      const short = key === 'matron';
+      attach({ model: cargo[haul], joint: 'back', y: short ? -.17 : -.23, z: short ? -.305 : -.282 });
+    }
     return;
   }
   const outfit = costume[profile.signature];

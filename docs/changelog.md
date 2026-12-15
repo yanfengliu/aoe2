@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.4
+
+- Follow villagers on the way home. They carry tied logs or a woven basket of food, stone or gold until delivery. You can select a worker by clicking the load.
+
 ## 0.4.3
 
 - Computer players stop buying or selling supplies for an age upgrade as soon as they have paid for it. Their villagers and workshops can use those resources while research is underway.

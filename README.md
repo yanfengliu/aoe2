@@ -31,7 +31,7 @@ Natural combines textured terrain, daylight and animated low-poly models on one 
 
 ## Renderer and artwork
 
-The game draws a 3d-maker model library inside the existing Three.js voxel renderer. Regional town centers, castles and monuments identify different building traditions. Workers change tools by task, riders move with their mounts and ships have distinct silhouettes. The selection panel uses portraits rendered from the same models. Player colors, moving poses, roof fires and occlusion cues derive from the current player's view.
+The game draws a 3d-maker model library inside the existing Three.js voxel renderer. Regional town centers, castles and monuments identify different building traditions. Workers change tools by task and carry bundles of logs or laden baskets back to the settlement. Riders move with their mounts and ships have distinct silhouettes. The selection panel uses portraits rendered from the same models. Player colors, moving poses, roof fires and occlusion cues derive from the current player's view.
 
 The camera is isometric. Elevation still renders on a level plane. Clicks use the posed triangles of the last presented models and the matching shapes for procedural objects. Input waits during WebGL recovery or a pending revision. Supported graphics cards cast sunlight shadows from the moving models. Software rendering uses projected shadows. The renderer ignores old `?renderer=` options.
 

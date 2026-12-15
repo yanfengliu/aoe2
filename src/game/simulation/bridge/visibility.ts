@@ -18,6 +18,7 @@ import {
 } from './pureHelpers';
 import type {
   BuildingComponent,
+  GathererComponent,
   ProjectedEntityView,
   ProjectedFrameView,
   ProjectedUnitAttackView,
@@ -185,7 +186,10 @@ export function createProjector(
       const work = unit ? getUnitWork(ref.id) : undefined;
       // Never advertise another player's order or a hidden destination.
       // Only a local worker can link to a site in the displayed frame.
-      const site = unit?.owner === playerId && unit.unitType === 'villager' ? work?.workTarget : undefined;
+      const localWorker = unit?.owner === playerId && unit.unitType === 'villager';
+      const site = localWorker ? work?.workTarget : undefined;
+      const carrier = localWorker && !work ? world.getComponent<GathererComponent>(ref.id, 'gatherer') : undefined;
+      const haul = carrier?.task === 'to-dropoff' && carrier.carriedAmount > 0 ? carrier.carriedResource : undefined;
 
       let owner: number | null = null;
       let entityType: ProjectedEntityView['entityType'] = 'grass';
@@ -248,6 +252,7 @@ export function createProjector(
         ...(rows >= 0 && rows < 7 ? { cropRows: rows } : {}),
         ...(density === 1 || density === 2 ? { berriesPerBunch: density } : {}),
         ...(work ? { activeVerb: work.activeVerb } : {}),
+        ...(haul ? { haul } : {}),
         ...(site ? { workTarget: { id: site.id, generation: site.generation } } : {}),
         isMemory: false,
       };

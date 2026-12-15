@@ -22,6 +22,7 @@ import { Box3, Vector3 } from 'three';
 import { wheelSets } from './axles.mjs';
 import { landscape } from './landscape.mjs';
 import { meadow } from './meadow.mjs';
+import { haulLoads } from './haulLoads.mjs';
 
 const dir = 'src/rendering/foundry/baked';
 await mkdir(dir, { recursive: true });
@@ -139,6 +140,7 @@ split('village', { ...bake(await village(), true), ...bake(workSites()) });
 split('regions', bake(regions(), true));
 split('landscape', { ...bake(await landscape()), ...bake({ ...props(), ...insignia(), ...meadow() }, false, false) });
 split('actors', await actors());
+split('hauling', haulLoads());
 
 const pins = Object.fromEntries(Array.from(selected, ([id, src]) => [id, src.sha256]).sort());
 const lock = 'scripts/foundry/sources.json';

@@ -25,7 +25,7 @@ import { worldStateOf } from './saveBlobTestUtils';
 const VIEW_FIELDS = [
   'id', 'generation', 'kind', 'layer', 'entityType', 'owner', 'x', 'y', 'elevation', 'tint', 'size',
   'footprintWidth', 'footprintHeight', 'visualVariant', 'architecture', 'selected', 'currentHp', 'maxHp',
-  'attackAnimation', 'wildlifeAlive', 'berriesPerBunch', 'activeVerb', 'workTarget', 'isMemory',
+  'attackAnimation', 'wildlifeAlive', 'berriesPerBunch', 'haul', 'activeVerb', 'workTarget', 'isMemory',
 ];
 const seenFields = new Set<string>();
 const applyToStore = RenderStore.prototype.apply;
@@ -94,7 +94,7 @@ function playCompared(pair: Pair, ticks: number): { problems: string[]; changed:
     for (const [id, view] of now) {
       const before = previous.get(id);
       if (!before || before.generation !== view.generation) continue;
-      for (const key of ['currentHp', 'owner', 'visualVariant', 'entityType', 'selected', 'activeVerb', 'wildlifeAlive', 'tint'] as const) {
+      for (const key of ['currentHp', 'owner', 'visualVariant', 'entityType', 'selected', 'activeVerb', 'haul', 'wildlifeAlive', 'tint'] as const) {
         if (before[key] !== view[key]) changed.set(key, (changed.get(key) ?? 0) + 1);
       }
       if (view.layer === 'resource' && (before.x !== view.x || before.y !== view.y)) {
@@ -129,6 +129,7 @@ describe('the game\'s render projection', () => {
     expect(other.every(e => !e.workTarget)).toBe(true);
     expect(workers.some(e => e.owner === HUMAN_PLAYER_ID && e.workTarget)).toBe(true);
     expect(problems).toEqual([]);
+    expect(changed.get('haul') ?? 0, 'no local cargo was picked up or delivered').toBeGreaterThan(0);
     expect(changed.get('activeVerb') ?? 0, 'no villager started or stopped work').toBeGreaterThan(10);
     expect(changed.get('visualVariant') ?? 0, 'no construction finished').toBeGreaterThan(0);
   }, 120_000);
