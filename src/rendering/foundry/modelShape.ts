@@ -4,6 +4,7 @@ import type { ProjectedEntityView, UnitType } from '../../game/simulation/types'
 import { ISO_TILE_HEIGHT } from '../isometricProjection';
 import { VOXEL_VERTICAL_PIXELS_PER_WORLD_UNIT as rise } from '../voxel/aoeVoxelGeometry';
 import type { ShadowCasterBand } from '../voxel/aoeVoxelShadowShape';
+import { quarryHeight } from './quarry';
 import { resourceWidth } from './landscapeLight';
 import { shadowFan } from '../voxel/aoeVoxelShadowFan';
 import { casterShadowParts } from '../voxel/aoeVoxelCastShadows';
@@ -61,7 +62,8 @@ export function resourceFit(key: ArtworkId, view: ProjectedEntityView) {
   const sy = (height * (model.rig ? 1 : 0.913 + 0.169 * seed)) / model.size[1];
   const width = resourceWidth[key] ?? 1;
   const yaw = model.rig ? hash01(view.id, 2, 64) * turn : turn * hash01(view.x, view.y, 963);
-  return { sx: sy * (model.rig ? 1.096 : width), sy, sz: sy * width, seed, yaw };
+  const vertical = view.isMemory ? sy : sy * quarryHeight(view.oreCut);
+  return { sx: sy * (model.rig ? 1.096 : width), sy: vertical, sz: sy * width, seed, yaw };
 }
 
 export function vehicleStandard(key: ArtworkId, profile: UnitVisualProfile): ArtworkId | undefined {

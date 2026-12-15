@@ -209,6 +209,82 @@ describe.each(['stone-mine', 'gold-mine'] as const)('%s outcrops', (type) => {
     }
   });
 
+  it('cuts the upper beds in stages while keeping the foot, exposed seams, matching picks and fog intact', () => {
+    const adapter = new AoeVoxelAdapter({ models: true });
+    const scene = new Scene();
+    const models = new WorldModels(scene);
+    const shapes = new Map<ArtworkId, ProjectedEntityView>();
+    for (let i = 0; i < 16; i++) {
+      const e = ore(type, i % 4, i >> 2);
+      shapes.set(modelFor(e)!, e);
+    }
+    expect(shapes.size).toBe(3);
+    const samples = [...shapes.values()];
+    try {
+      for (const zoom of [1, 2.4]) {
+        const draw = (oreCut?: 1 | 2 | 3) => {
+          adapter.createSnapshot(samples.map(e => ({ ...e, oreCut })));
+          const frame = adapter.modelFrame()!;
+          models.update(frame, false, zoom);
+          expect(models.stats().scenery).toBe(3);
+          const batch = scene.getObjectByName('Foundry scenery') as BatchedMesh;
+          const { position, color } = batch.geometry.attributes;
+          return frame.entities.map(({ entity, ground }, i) => {
+            const key = modelFor(entity)!;
+            const { vertexStart, vertexCount } = batch.getGeometryRangeAt(batch.getGeometryIdAt(i))!;
+            const matrix = batch.getMatrixAt(i, new Matrix4());
+            const { sx, sy, sz } = resourceFit(key, entity);
+            const pristine = resourceFit(key, { ...entity, oreCut: undefined });
+            expect(sx).toBe(pristine.sx);
+            expect(sz).toBe(pristine.sz);
+            expect(matrix.elements[5]).toBeCloseTo(sy);
+            expect(resourceFit(key, { ...entity, isMemory: true })).toEqual(pristine);
+            const heights: number[] = [];
+            let seams = 0;
+            for (let j = vertexStart; j < vertexStart + vertexCount; ++j) {
+              heights.push(position.getY(j) * sy);
+              if (color.getX(j) > .68 && color.getX(j) > 2 * color.getZ(j) && color.getY(j) > .24) seams++;
+            }
+            expect(seams > 0).toBe(type === 'gold-mine');
+            expect(Math.min(...heights)).toBeCloseTo(0, 4);
+            const crown = Math.max(...heights);
+            expect(crown).toBeGreaterThan(.132);
+            const pick = projectVoxelPointToIso({ x: entity.x + .5, z: entity.y + .5, y: ground + .08 });
+            expect(models.surfaces.height(i, entity, pick.x, pick.y)).toBeGreaterThan(0);
+            return { heights, crown, id: batch.getGeometryIdAt(i) };
+          });
+        };
+        const full = draw();
+        let previous = full;
+        for (const stage of [1, 2, 3] as const) {
+          const cut = draw(stage);
+          cut.forEach(({ heights, crown, id }, i) => {
+            expect(id).not.toBe(previous[i].id);
+            expect(crown).toBeLessThan(previous[i].crown - .021);
+            expect(heights).toHaveLength(full[i].heights.length);
+            // Leave loose rubble on the floor and work into the standing
+            // rock. Whole-model shrinking would move the chips as well.
+            let bed = 0, exposed = 0, raised = 0;
+            for (let j = 0; j < heights.length; j++) {
+              const y = heights[j];
+              const start = full[i].heights[j];
+              if (y > previous[i].heights[j] + 1e-5) raised++;
+              if (start > .01 && start < .055 && Math.abs(start - y) < 1e-5) bed++;
+              if (start - y > .03) exposed++;
+            }
+            expect(raised).toBe(0);
+            expect(bed).toBeGreaterThan(8);
+            expect(exposed).toBeGreaterThan(12);
+          });
+          previous = cut;
+        }
+        expect(draw()).toEqual(full);
+      }
+    } finally {
+      models.dispose();
+    }
+  });
+
   it('keeps a pickable core in every yaw and a footprint near one tile', () => {
     const adapter = new AoeVoxelAdapter({ models: true });
     const world = new WorldModels(new Scene());

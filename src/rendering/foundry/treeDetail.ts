@@ -1,3 +1,4 @@
+import { quarryDetail, type QuarryDetail } from './quarry';
 import type { ArtworkDetail, PackedArtwork } from './decodeArtwork';
 import { ISO_TILE_HEIGHT, ISO_TILE_WIDTH } from '../isometricProjection';
 import type { AoeVoxelCameraView } from '../voxel/aoeCameraSync';
@@ -47,10 +48,12 @@ export class TreeDetail {
   }
 
   forResource(model: PackedArtwork, x: number, y: number, z: number, seed: number, memory: boolean,
-    density?: number): ArtworkDetail | undefined {
+    density?: number, cut?: QuarryDetail['cut']): ArtworkDetail | undefined {
     if (model.canopy) return this.select(x, y, z, seed, memory, model.canopy[1]);
     if (memory || !model.close) return undefined;
-    if (this.select(x, y, z, seed, false, 0) === 'close') {
+    const close = this.select(x, y, z, seed, false, 0) === 'close';
+    if (cut) return quarryDetail(cut, close);
+    if (close) {
       if (model.close.berryCutoffs && density === 1) return 'oneBerry';
       if (model.close.berryCutoffs && density === 2) return 'twoBerries';
       return 'close';

@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.7
+
+- Stone and gold deposits now show a lower worked face with every quarter mined. The remaining seams are visible at both map and close zoom.
+
 ## 0.4.6
 
 - Carts and Trade Cogs choose a home Market or Dock they can reach when loading their goods. A closer port on a different waterway no longer breaks a profitable route.

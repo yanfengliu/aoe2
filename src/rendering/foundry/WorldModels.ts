@@ -296,7 +296,7 @@ export class WorldModels {
           this.field, x, ground, z, fit);
         return;
       }
-      const detail = this.detail.forResource(model, x, ground, z, seed, e.isMemory, e.berriesPerBunch);
+      const detail = this.detail.forResource(model, x, ground, z, seed, e.isMemory, e.berriesPerBunch, e.oreCut);
       const m = place(x, ground, z, yaw, sx, sy, sz);
       batch.put(key, m, white, light, detail);
       if (this.sunlight && !e.isMemory && e.entityType === 'tree') {

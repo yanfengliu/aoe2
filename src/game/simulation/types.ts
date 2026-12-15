@@ -187,6 +187,7 @@ export interface ProjectedWork {
 }
 
 export interface ProjectedEntityView extends Partial<ProjectedWork> {
+  oreCut?: 1 | 2 | 3; // Quarters taken from a visible mine. Omit for full or remembered deposits.
   haul?: EconomyResourceKind; // Only a local villager returning with a load.
   cropRows?: number; // Cut farms show 0–6 standing rows. Omitted for full fields and in fog memory.
   berriesPerBunch?: 1 | 2; // A visible, partly harvested bush. Omitted for full or remembered plants.
@@ -199,9 +200,8 @@ export interface ProjectedEntityView extends Partial<ProjectedWork> {
   owner: number | null;
   x: number;
   y: number;
-  // Vertical terrain level for 3D/isometric renderers. Optional so existing
-  // projected-view fixtures and external consumers remain source-compatible;
-  // live projection always emits a concrete value.
+  // Live projection always supplies terrain elevation. Earlier view
+  // fixtures and external consumers can omit it.
   elevation?: number;
   tint: number;
   size: number;

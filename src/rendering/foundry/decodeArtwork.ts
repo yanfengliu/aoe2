@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three';
 import { solePoints, type Sole } from './soleContact';
+import { excavate, type QuarryDetail } from './quarry';
 import type { CropDetail } from './cropPlots';
 import type { ArtworkId } from './artwork';
 import { Finish, surfaceType } from './surfaceTypes';
@@ -31,7 +32,7 @@ interface PackedFrames {
   readonly ride?: string;
 }
 
-export type ArtworkDetail = number | 'close' | 'field' | 'oneBerry' | 'twoBerries' | CropDetail;
+export type ArtworkDetail = number | 'close' | 'field' | 'oneBerry' | 'twoBerries' | CropDetail | QuarryDetail;
 
 interface PackedSurface {
   readonly points: string;
@@ -135,8 +136,9 @@ export function decodeArtwork(
   finishFor?: ArtworkId,
 ): Artwork {
   const bunch = detail === 'oneBerry' ? 0 : detail === 'twoBerries' ? 1 : undefined;
-  const crop = typeof detail === 'object' ? detail : undefined;
-  const mesh = detail === 'close' || bunch !== undefined || crop?.close ? source.close : source;
+  const surface = typeof detail === 'object' ? detail : undefined;
+  const crop = surface && 'rows' in surface ? surface : undefined;
+  const mesh = detail === 'close' || bunch !== undefined || surface?.close ? source.close : source;
   if (!mesh) throw new RangeError('No close-up mesh for this model');
   const cutoff = bunch === undefined ? undefined : mesh.berryCutoffs?.[bunch];
   if (bunch !== undefined && cutoff === undefined) throw new RangeError('No fruit for this harvest stage');
@@ -215,6 +217,7 @@ export function decodeArtwork(
       }
     }
   }
+  if (surface && 'cut' in surface) excavate(positions, colors, source.size, surface.cut);
   const geometry = new BufferGeometry();
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
