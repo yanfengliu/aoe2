@@ -14,6 +14,8 @@ it('bakes four distinct bundles identically each time without an art catalog', (
 });
 
 it.each(cargo)('ships the same %s surfaces, topology and colors as the offline recipe', id => {
+  // Compare packed finishes too. The untextured decoder skips material ranges.
+  expect(artwork[id]).toEqual(loads[id]);
   const { geometry: actual } = decodeArtwork(artwork[id]);
   const { geometry: source } = decodeArtwork(loads[id]);
   try {

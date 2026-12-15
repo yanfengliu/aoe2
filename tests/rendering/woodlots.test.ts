@@ -14,6 +14,8 @@ it('bakes four repeatable harvesting stages without an art catalog', () => {
 });
 
 it.each(keys)('ships the %s recipe with the same pick slabs, faces and colors', key => {
+  // Compare packed finishes too. The untextured decoder skips material ranges.
+  expect(artwork[key]).toEqual(models[key]);
   const { geometry: shipped } = decodeArtwork(artwork[key]);
   const { geometry: recipe } = decodeArtwork(models[key]);
   try {
