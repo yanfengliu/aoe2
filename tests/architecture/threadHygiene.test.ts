@@ -15,15 +15,14 @@
 //     still under `current/` is the move forgotten. Without this check the
 //     closure line's own date would keep (3) green forever.
 // (3) Every thread under `current/` carries a YYYY-MM-DD date, in a file or a
-//     folder name, within MAX_STALE_DAYS of the reference clock — the newer of
-//     HEAD's commit date and the newest date in docs/devlog/summary.md. Six
+//     folder name, within MAX_STALE_DAYS of HEAD's commit date. Six
 //     closed threads sat in `current/` for up to seven weeks because nothing
 //     read the folder at the end of a task.
 //
 // Bounds — what a green run does NOT prove. (1) sees literal paths in the
 // listed roots only: a template such as `docs/threads/current/<objective>/...`
 // resolves to the folder, an elided `...` path is checked up to the elision,
-// and history is exempt (the devlog, the changelog, the debugging logs, the
+// and history is exempt (the changelog, the debugging logs, the
 // threads themselves) because those narrate moves and pending states as they
 // were. (2) catches only a thread closed by the ritual. (3) is a 30-day tail:
 // a thread closed WITHOUT a closure line and left here is caught only after
@@ -33,15 +32,14 @@
 // clock is HEAD's date rather than the wall clock, so an idle repo never goes
 // red on its own. Proofs, including the six-thread matrix: gate-proofs.md.
 
-import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { headCommitClock } from './helpers/workDocsStatus.js';
 
 const ROOT = realpathSync.native(fileURLToPath(new URL('../../', import.meta.url)));
 const CURRENT_THREADS = join(ROOT, 'docs', 'threads', 'current');
-const DEVLOG_SUMMARY = join(ROOT, 'docs', 'devlog', 'summary.md');
 
 const POINTER_ROOTS = [
   'src',
@@ -135,23 +133,6 @@ function iso(utc: number): string {
   return new Date(utc).toISOString().slice(0, 10);
 }
 
-function headCommitDate(): number | undefined {
-  const result = spawnSync('git', ['log', '-1', '--format=%cs'], { cwd: ROOT, encoding: 'utf8' });
-  if (result.status !== 0) return undefined;
-  const dates = datesIn(result.stdout);
-  return dates.length === 0 ? undefined : dates[0];
-}
-
-function referenceClock(): number {
-  const candidates = [headCommitDate(), ...datesIn(readFileSync(DEVLOG_SUMMARY, 'utf8'))].filter(
-    (d): d is number => d !== undefined,
-  );
-  if (candidates.length === 0) {
-    throw new Error('neither `git log -1` nor docs/devlog/summary.md yields a YYYY-MM-DD date, so the staleness bound has no reference');
-  }
-  return Math.max(...candidates);
-}
-
 function threadFiles(dir: string): string[] {
   const out: string[] = [];
   const visit = (d: string): void => {
@@ -229,7 +210,7 @@ describe('thread hygiene', () => {
   });
 
   it(`every thread in docs/threads/current carries a date within ${MAX_STALE_DAYS} days of HEAD`, () => {
-    const clock = referenceClock();
+    const clock = headCommitClock(ROOT);
     const stale: string[] = [];
     for (const name of currentThreads()) {
       const newest = newestThreadDate(join(CURRENT_THREADS, name), name);

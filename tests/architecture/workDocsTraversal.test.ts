@@ -89,11 +89,12 @@ describe('real traversal mutation controls',()=>{
 const day=(date:string)=>Date.parse(date+'T00:00:00Z');
 const plans=(text=examplePlan,path='work/0_example/plan.md')=>new Map([[path,Buffer.from(text)]]);
 describe('open-plan lifecycle controls',()=>{
-  test('uses the newer of HEAD and devlog, without falling back to wall time',()=>{
-    expect(referenceClock('2026-09-08','2026-09-05')).toBe(day('2026-09-08'));
-    expect(referenceClock('2026-09-01','2026-09-08')).toBe(day('2026-09-08'));
-    expect(referenceClock(undefined,'2026-09-08')).toBe(day('2026-09-08'));
-    expect(()=>referenceClock(undefined,'no date')).toThrow();
+  test('the HEAD commit date alone determines the 30-day maintenance window',()=>{
+    expect(referenceClock('2026-09-08')).toBe(day('2026-09-08'));
+    expect(referenceClock('2024-02-29')).toBe(day('2024-02-29'));
+  });
+  test.each(['','2026-02-29','dated 2026-09-08'])('an invalid HEAD date fails instead of borrowing another clock: %s',value=>{
+    expect(()=>referenceClock(value)).toThrow(/HEAD/);
   });
   test.each(['planned','active','blocked'])('30 days passes and 31 fails for %s',status=>{
     const files=plans(examplePlan.replace('Status: active',`Status: ${status}`));expect(validateOpenWork(files,day('2026-10-05'))).toEqual([]);expect(validateOpenWork(files,day('2026-10-06'))).not.toEqual([]);

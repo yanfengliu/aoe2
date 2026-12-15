@@ -1,6 +1,7 @@
-// Bound: open structured plans only, their real Updated date, a 30-day tail,
-// and the newer of committed HEAD and dated devlog text. This cannot prove a
-// status sentence truthful. Historical quotations do not maintain an open plan.
+// Measure open plans and retained threads against the same commit. An idle
+// checkout must not age, and a dated quotation must not advance the clock.
+import { execFileSync } from 'node:child_process';
+
 const DAY=24*60*60*1000;
 const OPEN=new Set(['planned','active','blocked']);
 const KNOWN_CURRENT=new Set(['97_lumber-camp-routing','98_concurrency-review-2026-09-02']);
@@ -9,10 +10,16 @@ function isoDate(value:string):number|undefined {
   const date=new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.valueOf())&&date.toISOString().slice(0,10)===value?date.valueOf():undefined;
 }
-export function referenceClock(head:string|undefined,devlog:string):number {
-  const dates=[head??'',...devlog.matchAll(/\b(20\d\d-\d{2}-\d{2})(?!\d)/g)].map(value=>typeof value==='string'?value:value[1]).map(isoDate).filter((value):value is number=>value!==undefined);
-  if(!dates.length)throw new Error('Neither HEAD nor the devlog yields a valid date; restore a dated input before checking the 30-day bound.');
-  return Math.max(...dates);
+export function referenceClock(head: string): number {
+  const date = isoDate(head);
+  if (date === undefined) throw new Error('Expected a valid HEAD commit date for the 30-day maintenance check.');
+  return date;
+}
+export function headCommitClock(root: string): number {
+  const head = execFileSync('git', ['-c', `safe.directory=${root.replaceAll('\\', '/')}`, 'log', '-1', '--format=%cs', 'HEAD'], {
+    cwd: root, encoding: 'utf8', timeout: 10_000,
+  });
+  return referenceClock(head.trim());
 }
 export function validateOpenWork(files:ReadonlyMap<string,Buffer>,clock:number):string[] {
   const errors:string[]=[];

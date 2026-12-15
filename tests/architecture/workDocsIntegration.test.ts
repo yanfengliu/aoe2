@@ -1,6 +1,6 @@
 // Migration of the three existing hygiene checks: the original ten live roots,
 // exact-case references and four independent floors; closure in the current
-// structured plan; and Updated within 30 days of newer HEAD/devlog evidence.
+// structured plan; and Updated within 30 days of HEAD's commit date.
 // The permanent registry and seven raw-import bindings add byte/shape checks.
 // Active legacy threads remain governed by threadHygiene.test.ts; their original
 // maintenance and closure checks are retained through this bounded transition.
@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { auditLivePointers } from './helpers/workDocsPointers.js';
-import { referenceClock, validateOpenWork } from './helpers/workDocsStatus.js';
+import { headCommitClock, validateOpenWork } from './helpers/workDocsStatus.js';
 import { validateGitAttributes, validateWorkDocs } from './helpers/workDocsStructure.js';
 const root=realpathSync.native(fileURLToPath(new URL('../../',import.meta.url)));
 function git(args:string[],input?:string) {
@@ -41,9 +41,7 @@ describe('thread hygiene under permanent work documents',()=>{
     const {files,directories}=documents();expect(validateWorkDocs(files,directories,sourceBytes,{retainLegacyRoots:true})).toEqual([]);
   });
   test('open plans retain their current state and a valid Updated within the 30-day tail',()=>{
-    let head:string|undefined;try{head=git(['log','-1','--format=%cs']).trim();}catch{/* The dated devlog remains the original fallback. */}
-    const clock=referenceClock(head,readFileSync(join(root,'docs/devlog/summary.md'),'utf8'));
-    expect(validateOpenWork(documents().files,clock)).toEqual([]);
+    expect(validateOpenWork(documents().files,headCommitClock(root))).toEqual([]);
   });
   test('Git preserves every work file as the exact bytes its review/import digest names',()=>{
     const paths=[...documents().files.keys()].filter(path=>path.startsWith('work/')).map(path=>`docs/${path}`);
