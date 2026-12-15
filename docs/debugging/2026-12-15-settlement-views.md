@@ -1,4 +1,4 @@
-# Keeping the settlement in frame and funding upgrades once
+# Settlement framing, trade routes and assault decisions
 
 ## Camera
 
@@ -31,3 +31,11 @@ Five assertions failed on the original camera and hotkeys. All 24 camera, projec
 In the Standard Arena match, player two sold 500 wood and 100 stone after paying for Imperial research. The workshop never held the 160 wood needed to order a ram during that sample. Reproduce the decision with the Market fixture in `tests/simulation/aiMarketAgeUp.test.ts`. The self-play audit summarizes construction and ages. The command recorder distinguishes actual trades from other spending.
 
 Age eligibility stayed true while the Town Center queue advanced. The old rule interpreted the balance after payment as a shortfall. The recorder showed a wood sale, repeated food purchases and repeated rejected research requests in the three cases. The corrected rule checks the owner's research in progress, including after load. The 111-wood case uses 60 for a farm and keeps 51. The no-food scenario still buys what it needs for the unpaid age.
+
+## Trade and attacks
+
+Use the Standard self-play audit for match outcomes. For a precise decision inspect recorded orders and firing positions. The first Arena comparison after the endgame search still had 96 soldiers fighting at tick 54,000. At tick 41,000, 13 of 21 soldiers were attacking walls as one ram attacked the Town Center. Their standing order survived as long as the wall did, even when a route inside was open.
+
+The same scenario with assault support redirected 34 orders. The Town Center fell at tick 39,539 instead of about 47,925. The attacker lost 68 units over ticks 30,000 through 47,900 against 150 before. Both rams survived to the end. Their actual targets were economic buildings and walls because the Town Center fell before either reached it. The default Arena game finished at tick 49,114. This is evidence for one scenario.
+
+For a trade redirect, compare the attacker's next available action with the one queued. In `aiTradeTargets.test.ts` the unit was mobile at the moment of decision but its outstanding attack started deployment in that tick. The queued order arrived too late to change position. Assert a hit on the original target as well as the absence of a replacement. Keep the walking control. `aiTradeRoutes.test.ts` exercises the independent cases of a blocked first Market, a cap across producer queues and a cart cut off from every home.

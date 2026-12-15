@@ -11,7 +11,7 @@ Follow [the Natural world release](../156_foundry-world/plan.md) with better fra
 
 ## Scope
 
-Codex owns integration and verification on main. The art worker owns the four original cargo meshes and their geometry tests. Codex owns in-game attachment and packaging. The read-only art and opponent surveys identified gaps in camera focus, terrain, gathering, build orders, routes and building targets. Keep the supplied geometry, existing AI, save formats and engine pins. Use original geometry for the new details. No external model service or art rebuild is needed.
+Codex owns integration and verification on main. The art worker created four original cargo models and four woodlot models with geometry tests. The opponent worker covered the initial land trade routes and measured the Arena assault. Codex owns integration, packaging and follow-up fixes. The read-only art and opponent surveys identified gaps in camera focus, terrain, gathering, build orders, routes and building targets. Keep the supplied geometry, existing AI, save formats and engine pins. Use original geometry for the new details. No external model service or art rebuild is needed.
 
 ## Approach
 
@@ -20,18 +20,24 @@ Use the existing camera and rendering paths, local play and repeatable before an
 ## Acceptance criteria
 
 - [x] The starting settlement and nearby resources stay framed across desktop sizes. Zoom and pan keep the intended point reachable.
-- [ ] New details are visible through the game camera. Fog, selection, animation, level of detail and the software path remain correct.
-- [ ] The computer responds to actual options, routes and targets. Regressions exercise legal alternatives and fallback cases.
+- [x] New details are visible through the game camera. Fog, selection, animation, level of detail and the software path remain correct.
+- [x] The computer responds to actual options, routes and targets. Regressions exercise legal alternatives and fallback cases.
 - [ ] Compare matched games, play the human seat, check screenshots and performance, review the changes independently and run the repository and hosted gates.
 
 ## Implementation steps
 
 - [x] Capture the current game and play 15 Standard matches of 27,000 ticks with three seeds per map on the starting map, Coastal, Gold Rush, Arena and Fortress.
 - [x] Improve opening and zoom framing.
-- [ ] Model terrain and gathering details.
-- [ ] Test and improve opponent decisions.
+- [x] Model terrain and gathering details.
+- [x] Test and improve opponent decisions.
 - [ ] Verify the integrated release.
 
 ## Outcome
 
-The baseline is 15a93342503582ea1e32f556ea1c51aae6a03d50. The external playtest was unavailable. Use local browser play and the deterministic match harness.
+The baseline is `15a93342503582ea1e32f556ea1c51aae6a03d50`. The new opening scale, wildflowers, loads, mine faces, hearths and cut timber have 75 comparisons with before, after and difference images in the local gallery. Eight alternating samples of the same saved settlement at 1440×900 and 1920×1080 held 60 FPS on the test GPU. The comparison was between the new framing alone and the full art at v0.4.12. It does not bound slower devices.
+
+A local player-one match at `3f30eccb1343853bf0f02b5921f86e6eb7607e3a` reached Castle Age, survived a cavalry raid and ended with a computer conquest at 60:09. The recorder verified 36,099 transitions across 37 segments with no gaps or divergence. The online playtest was unavailable. Local observation used the same browser host and a human seat with fog. Of 324 attempted commands, 311 were accepted. The diagnostics reported 89 movement warnings and nine timing outliers, none high severity. Some movement warnings covered active harvesting or a defensive wait. Two patrol scouts circled within small areas for 7,226 and 2,450 ticks. Pursue exploration and crowded-unit readability separately.
+
+In 30 paired Standard games with six seeds per map, 24 ended by 90 minutes versus 16 at baseline. The 15 initial games went from nine to eleven and the 15 held-out games from seven to thirteen. Of the 24, eighteen ended by conquest and six by relics. No seed that previously finished hit the limit. Results vary by map and time to victory increased for some seeds. Both seats use the same logic, so these figures measure match completion. They do not measure a win rate against the previous version.
+
+[Implementation review](reviews/0_implementation.md) and [integration review](reviews/1_integration.md) led to checks for multiple Market queues, a cut return route, a unit starting deployment during an order change, material ranges and click-radius examples. The final timing correction is `51ccb0cbb83457a5b2976bfe785ca436b312f459`. Integrated verification and hosted checks remain.
