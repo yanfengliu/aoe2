@@ -39,3 +39,9 @@ Use the Standard self-play audit for match outcomes. For a precise decision insp
 The same scenario with assault support redirected 34 orders. The Town Center fell at tick 39,539 instead of about 47,925. The attacker lost 68 units over ticks 30,000 through 47,900 against 150 before. Both rams survived to the end. Their actual targets were economic buildings and walls because the Town Center fell before either reached it. The default Arena game finished at tick 49,114. This is evidence for one scenario.
 
 For a trade redirect, compare the attacker's next available action with the one queued. In `aiTradeTargets.test.ts` the unit was mobile at the moment of decision but its outstanding attack started deployment in that tick. The queued order arrived too late to change position. Assert a hit on the original target as well as the absence of a replacement. Keep the walking control. `aiTradeRoutes.test.ts` exercises the independent cases of a blocked first Market, a cap across producer queues and a cart cut off from every home.
+
+## A nearby relic delivery
+
+In the fixed Standard match at v0.4.17 the relic check reported a disappearance at tick 41,012. The command queue at 41,011 showed player two ordering Monk 2479 to deposit in Monastery 2162. Its count rose from one to two at 41,012. The Monk was four cells from the footprint. The command started and finished in a single step, so neither end of the step had an active deposit task.
+
+Use `aiRelicOracle.test.ts` to reproduce in 32 ticks. Check the queued order as well as an active task. Wrong-owner orders still fail. An in-range exchange never counts as long-distance transport. The original 45,000-tick run counted three transported relics and four deposits after a Monastery spilled its contents.

@@ -130,7 +130,20 @@ export function createRelicOracle(bridge: Bridge) {
       trace.last = { ...position };
       trace.travel = Math.max(trace.travel, Math.abs(position.x - trace.pickup.x) + Math.abs(position.y - trace.pickup.y));
       const task = tasks.get(monkId);
-      if (task?.kind === 'deposit') trace.monastery = task.targetEntityRef;
+      // A nearby deposit can start and finish inside the next tick. Its
+      // queued AI order is then the only observable target. Recheck each
+      // tick so a cancelled task cannot vouch for a later disappearance.
+      trace.monastery = task?.kind === 'deposit' ? task.targetEntityRef : null;
+      if (!task) {
+        for (const command of bridge.pendingCommands) {
+          if (command.type !== 'monk.contextAtEntity') continue;
+          const { unitId, intendedTaskKind, expectedOwner, targetEntityId } = command.data;
+          if (unitId === monkId && intendedTaskKind === 'deposit' && expectedOwner === unit.owner
+            && typeof targetEntityId === 'number') {
+            trace.monastery = bridge.world.getEntityRef(targetEntityId) ?? null;
+          }
+        }
+      }
     }
     for (const [referenceKey, trace] of carries) {
       if (heldReferences.has(referenceKey)) continue;
