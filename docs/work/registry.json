@@ -2981,6 +2981,10 @@
     {
       "id": 156,
       "theme": "foundry-world"
+    },
+    {
+      "id": 157,
+      "theme": "living-settlements"
     }
   ]
 }
