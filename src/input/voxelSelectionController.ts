@@ -425,7 +425,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 // "The same place" for both gestures that repeat a click: the stack walk and
-// the double-click. 4 iso pixels is 4.8 screen pixels at the boot zoom of 1.2.
+// the double-click. 4 iso pixels is 4.8 screen pixels at 1.2 zoom.
 const SAME_PLACE_RADIUS_ISO_PX = 4;
 
 function withinSamePlace(fromX: number, fromY: number, toX: number, toY: number): boolean {
