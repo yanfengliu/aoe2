@@ -57,12 +57,14 @@ function isOutsideMinimumRange(
 // if no eligible building is reachable, including a last trade partner.
 function alternateBuilding(
   deps: AiPhaseDeps, ctx: AiOwnerContext, id: number, position: Position,
-  minimum: number, eligible: (target: number) => boolean,
+  minimum: number, eligible: (target: number) => boolean, deploymentDistance?: number,
 ): number | null {
   const range = deps.accessor.get(combatStatesCodec).get(id)?.attackRange;
   if (range === undefined) return null;
-  // A path is usable only when the order can actually start walking.
-  const stationary = deps.isTrebuchetStationary(id);
+  // The old order advances after this decision. A packed trebuchet already
+  // in range will start unpacking before the queued replacement arrives.
+  const stationary = deps.isTrebuchetStationary(id)
+    || (deploymentDistance !== undefined && deploymentDistance >= minimum && deploymentDistance <= range);
   return deps.findPreferredVisibleEnemyBuilding(ctx.owner, position, minimum, (target, distance) =>
     eligible(target)
       && (distance <= range || (!stationary && deps.findBuildingApproachPlan(id, target, range, ctx.activeWorld) !== null)));
@@ -166,8 +168,11 @@ export function runAttackPhase(
           const support = (assaults ??= activeAssaults(deps, ctx, landed));
           if (support.size) eligible = target => support.has(target);
         }
-        if (eligible) {
-          const alternate = alternateBuilding(deps, ctx, id, position, minimumRange, eligible);
+        if (eligible && hasBuildingTarget) {
+          const deploymentDistance = unit.unitType === 'trebuchet'
+            ? distanceFromBuildingFootprint(hasBuildingTarget, getBuildingFootprint(building.buildingType), position)
+            : undefined;
+          const alternate = alternateBuilding(deps, ctx, id, position, minimumRange, eligible, deploymentDistance);
           if (alternate !== null) {
             submitUnitAttackIntention(id, alternate, 'building');
             continue;

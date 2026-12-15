@@ -16,6 +16,7 @@ function crossroads({
   ram = false,
   trebuchet = undefined as 'packed' | 'deployed' | 'unpacking' | undefined,
   alternativeX = 27,
+  shooterY = 11,
   attacking = false,
 } = {}) {
   const seed = 'ai-trade-objective';
@@ -38,7 +39,7 @@ function crossroads({
       ownedSpawn('market', 1, 20, 10, alternative === 'none' ? { startHp: 2 } : {}),
       ...(alternative === 'none' ? [] : [ownedSpawn(alternative, 1, alternativeX, 10)]),
       ...(route === 'none' ? [] : [ownedSpawn('trade-cart', cartOwner, 13, 11, { vision: 2 })]),
-      ownedSpawn(trebuchet ? 'trebuchet' : ram ? 'battering-ram' : 'pikeman', 2, shooterX, 11, { vision }),
+      ownedSpawn(trebuchet ? 'trebuchet' : ram ? 'battering-ram' : 'pikeman', 2, shooterX, shooterY, { vision }),
       ...(ram ? Array.from({ length: 6 }, (_, i) => ownedSpawn('militia', 2, 11 + i, 26)) : []),
     ],
   };
@@ -109,20 +110,30 @@ describe('the computer keeps its own trade destination as a last resort', () => 
     expect(attacks()).toEqual([other]);
   });
 
-  it.each(['deployed', 'unpacking'] as const)('keeps the %s trebuchet firing if the alternative needs a walk', trebuchet => {
+  it.each(['deployed', 'unpacking', 'packed'] as const)('keeps the %s trebuchet firing if the alternative needs a walk', trebuchet => {
     const { game, attacks, market } = crossroads({ trebuchet, attacking: true, vision: 27, alternativeX: 35 });
     const hp = () => game.getEntityHealth(market)?.currentHp ?? 0;
     const before = hp();
     expect(before).toBeGreaterThan(0);
     game.step(100);
     expect(game.isCellVisibleForOwner(2, 35, 10)).toBe(true);
-    expect(attacks()).toEqual([]);
-    for (let i = 0; i < 150 && hp() === before; i++) game.step(100);
-    expect(hp()).toBeLessThan(before);
+    const replacements = attacks();
+    // The current order runs once more before the AI's next one arrives.
+    // Even a packed unit may have committed to unpacking in that interval.
+    for (let i = 0; i < 220 && hp() === before; i++) game.step(100);
+    expect({ replacements, hit: hp() < before }).toEqual({ replacements: [], hit: true });
   });
 
   it('lets a deployed trebuchet switch to a building in range', () => {
     const { game, attacks, other } = crossroads({ trebuchet: 'deployed', attacking: true });
+    game.step(100);
+    expect(attacks()).toEqual([other]);
+  });
+
+  it('can divert a packed trebuchet still walking toward the Market', () => {
+    const { game, attacks, other } = crossroads({
+      trebuchet: 'packed', attacking: true, shooterY: 29, vision: 45, alternativeX: 35,
+    });
     game.step(100);
     expect(attacks()).toEqual([other]);
   });

@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.17
+
+- On the tick deployment begins, the computer keeps the current attack if the new target would require movement.
+
 ## 0.4.16
 
 - When a wall cuts off the return journey, idle computer carts wait for a route home before setting out again.
