@@ -6,11 +6,15 @@ const EDGE_PAN_SPEED_PX_PER_SECOND = 480;
 const EDGE_PAN_HOVER_DELAY_MS = 500;
 const MIN_CAMERA_ZOOM = 0.7;
 const MAX_CAMERA_ZOOM = 2.4;
-// 1.2 frames the whole opening base plus its resource ring, matching AoE2 DE's
-// default framing; 2.0 (the old default) filled half the screen with the Town
-// Center alone and pushed parts of the starting resource ring off-frame.
 export const INITIAL_CAMERA_ZOOM = 1.2;
 const KEYBOARD_SCROLL_SPEED_PX_PER_SECOND = 420;
+
+// Keep the 1280 x 768 opening (base plus resource ring) on bigger desktops.
+// The shorter axis limits the scale. Leave four wheel notches for a closer look.
+export function openingZoom(width: number, height: number): number {
+  const scale = Math.max(1, Math.min(width / 1280, height / 768));
+  return Math.min(2, INITIAL_CAMERA_ZOOM * scale);
+}
 
 export interface VoxelPointerState {
   readonly x: number;
@@ -60,9 +64,13 @@ export function createVoxelCameraController(
 ): VoxelCameraController {
   let width = Math.max(1, deps.canvas.clientWidth || deps.canvas.width || 1);
   let height = Math.max(1, deps.canvas.clientHeight || deps.canvas.height || 1);
-  let zoom = INITIAL_CAMERA_ZOOM;
+  let zoom = openingZoom(width, height);
   let centerX = 0;
   let centerY = 0;
+  // Near an edge the requested point can be outside the legal range of
+  // viewport centres. Zoom and resize may bring it back into range.
+  let focusX = 0;
+  let focusY = 0;
   let edgePanState: EdgePanState | null = null;
 
   function worldExtent(mapWidth: number, mapHeight: number): { minX: number; minY: number; maxX: number; maxY: number } {
@@ -98,10 +106,20 @@ export function createVoxelCameraController(
     const viewHeight = height / zoom;
     centerX = viewWidth >= extent.maxX - extent.minX
       ? (extent.minX + extent.maxX) / 2
-      : clamp(centerX, extent.minX + viewWidth / 2, extent.maxX - viewWidth / 2);
+      : clamp(focusX, extent.minX + viewWidth / 2, extent.maxX - viewWidth / 2);
     centerY = viewHeight >= extent.maxY - extent.minY
       ? (extent.minY + extent.maxY) / 2
-      : clamp(centerY, extent.minY + viewHeight / 2, extent.maxY - viewHeight / 2);
+      : clamp(focusY, extent.minY + viewHeight / 2, extent.maxY - viewHeight / 2);
+  }
+
+  function pan(dx: number, dy: number): void {
+    // A pan starts where the player sees the world. Don't accumulate motion
+    // against a stop or discard a target on the perpendicular axis.
+    if (dx) focusX = centerX + dx;
+    if (dy) focusY = centerY + dy;
+    clampToWorld();
+    if (dx) focusX = centerX;
+    if (dy) focusY = centerY;
   }
 
   function isEdgePanEnabled(): boolean {
@@ -143,17 +161,15 @@ export function createVoxelCameraController(
     const keyboardSpeed = deltaMs / 1_000 * KEYBOARD_SCROLL_SPEED_PX_PER_SECOND / zoom;
     // The arrow keys alone, as DE's SCROLL_HOTKEYS (work 142): W, A, S and D
     // are command-card keys there.
-    if (keys.has('ArrowLeft')) centerX -= keyboardSpeed;
-    if (keys.has('ArrowRight')) centerX += keyboardSpeed;
-    if (keys.has('ArrowUp')) centerY -= keyboardSpeed;
-    if (keys.has('ArrowDown')) centerY += keyboardSpeed;
+    let dx = (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * keyboardSpeed;
+    let dy = (Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'))) * keyboardSpeed;
     if (!deps.isMiddleDragging() && !deps.isDragSelecting()) {
       const edge = edgePan(timeMs);
       const speed = deltaMs / 1_000 * EDGE_PAN_SPEED_PX_PER_SECOND / zoom;
-      centerX += edge.dx * speed;
-      centerY += edge.dy * speed;
+      dx += edge.dx * speed;
+      dy += edge.dy * speed;
     }
-    clampToWorld();
+    pan(dx, dy);
   }
 
   function getState(): CameraState {
@@ -200,7 +216,7 @@ export function createVoxelCameraController(
   }
 
   return {
-    initialZoom: INITIAL_CAMERA_ZOOM,
+    get initialZoom() { return openingZoom(width, height); },
     maxZoom: MAX_CAMERA_ZOOM,
     minimumBaseZoom: MIN_CAMERA_ZOOM,
     update,
@@ -214,9 +230,7 @@ export function createVoxelCameraController(
       clampToWorld();
     },
     panByMiddleDrag(dx, dy) {
-      centerX -= dx / zoom;
-      centerY -= dy / zoom;
-      clampToWorld();
+      pan(-dx / zoom, -dy / zoom);
     },
     setZoom(nextZoom) {
       zoom = nextZoom;
@@ -224,8 +238,8 @@ export function createVoxelCameraController(
     },
     centerOnWorldPosition(cellX, cellY) {
       const point = worldToIso(cellX, cellY);
-      centerX = point.x;
-      centerY = point.y;
+      focusX = point.x;
+      focusY = point.y;
       clampToWorld();
     },
     screenToIso,

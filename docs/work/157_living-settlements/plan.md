@@ -19,7 +19,7 @@ Use the existing camera and rendering paths, local play and repeatable before an
 
 ## Acceptance criteria
 
-- [ ] The starting settlement and nearby resources stay framed across desktop sizes. Zoom and pan keep the intended point reachable.
+- [x] The starting settlement and nearby resources stay framed across desktop sizes. Zoom and pan keep the intended point reachable.
 - [ ] New details are visible through the game camera. Fog, selection, animation, level of detail and the software path remain correct.
 - [ ] The computer responds to actual options, routes and targets. Regressions exercise legal alternatives and fallback cases.
 - [ ] Compare matched games, play the human seat, check screenshots and performance, review the changes independently and run the repository and hosted gates.
@@ -27,7 +27,7 @@ Use the existing camera and rendering paths, local play and repeatable before an
 ## Implementation steps
 
 - [x] Capture the current game and play 15 Standard matches of 27,000 ticks with three seeds per map on the starting map, Coastal, Gold Rush, Arena and Fortress.
-- [ ] Improve opening and zoom framing.
+- [x] Improve opening and zoom framing.
 - [ ] Model terrain and gathering details.
 - [ ] Test and improve opponent decisions.
 - [ ] Verify the integrated release.

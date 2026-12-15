@@ -56,6 +56,66 @@ describe('voxel camera controller', () => {
     expect(controller.getState().zoom).toBe(1.2);
   });
 
+  it.each([
+    [1280, 720, 1.2],
+    [1366, 768, 1.2],
+    [1920, 1080, 1.6875],
+    [2560, 1440, 2],
+    [3440, 720, 1.2],
+    [980, 1440, 1.2],
+  ])('frames the opening village and its surroundings at %dx%d', (width, height, expected) => {
+    const { controller } = harness();
+    controller.resize(width, height);
+    controller.setZoom(controller.initialZoom);
+    controller.centerOnWorldPosition(10, 10);
+    const { viewX, viewY, viewWidth, viewHeight, zoom } = controller.getState();
+    expect(zoom).toBeCloseTo(expected);
+    expect(zoom).toBeLessThan(controller.maxZoom);
+    // The starting ring spans roughly 760 x 460 iso pixels. Neither a tall
+    // panel nor an ultrawide monitor can spend pixels the other axis lacks.
+    expect(viewX).toBeLessThan(-380);
+    expect(viewX + viewWidth).toBeGreaterThan(380);
+    expect(viewY).toBeLessThan(90);
+    expect(viewY + viewHeight).toBeGreaterThan(550);
+    if (width >= 1280 && width / height <= 2) {
+      expect((320 - viewY) / viewHeight).toBeGreaterThan(0.42);
+    }
+  });
+
+  it('keeps the chosen footprint when the map edge temporarily prevents centring it', () => {
+    const { controller } = harness();
+    controller.resize(1920, 1080);
+    controller.setZoom(1.2);
+    controller.centerOnWorldPosition(10, 10);
+    expect(controller.getState().viewY).toBe(0);
+    controller.update(1_000, 16);
+    controller.setZoom(2.4);
+    expect(controller.screenToIso(960, 540)).toEqual({ x: 0, y: 320 });
+    controller.setZoom(1.2);
+    controller.resize(1280, 720);
+    expect(controller.screenToIso(640, 360)).toEqual({ x: 0, y: 320 });
+  });
+
+  it('starts a pan at the visible edge and releases focus on only the axis the player moves', () => {
+    const { controller, keys } = harness();
+    controller.resize(1920, 1080);
+    controller.centerOnWorldPosition(10, 10);
+    controller.panByMiddleDrag(-60, 0);
+    controller.setZoom(2.4);
+    expect(controller.screenToIso(960, 540)).toEqual({ x: 50, y: 320 });
+
+    controller.setZoom(1.2);
+    keys.add('ArrowDown');
+    controller.update(1_000, 100);
+    keys.clear();
+    expect(controller.getState().viewY).toBeCloseTo(35);
+    controller.setZoom(2.4);
+    expect(controller.screenToIso(960, 540)).toEqual({ x: 50, y: 485 });
+    controller.panByMiddleDrag(0, 10_000);
+    controller.panByMiddleDrag(0, -24);
+    expect(controller.getState().viewY).toBeCloseTo(10);
+  });
+
   it('round-trips a centered world cell through screen and iso coordinates', () => {
     const { controller } = harness();
     controller.centerOnWorldPosition(10.5, 12.5);

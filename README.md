@@ -75,7 +75,7 @@ Camera:
 - Arrow keys to pan
 - Middle-mouse drag to pan directly
 - Mouse hover near a screen edge to pan in that direction when the game is fullscreen or the browser window fully fills the monitor
-- Mouse wheel to zoom
+- Mouse wheel to zoom, or Ctrl+Backspace to restore the opening zoom for your window size
 
 Annotations:
 

@@ -2,6 +2,8 @@
 
 **2026-12-12 · Work 156.** The owner chose a single art direction. Natural applies to every match, load, replay, screenshot and preview. A previous browser preference has no effect. The current [world specification](../../../../design/spec-final.md) and [work 156](../../../work/156_foundry-world/plan.md) supersede earlier plans for a selectable presentation. The original 2026-09 survey, measurements and implementation sequence are available in this file at revision `73bb02632cd257be3f8cf084bdfb46e630952472`.
 
+**2026-12-15 · [Work 157](../../../work/157_living-settlements/plan.md).** Large desktop windows frame the opening resource ring. Zoom and resize recover the intended focus near map edges. Check the model and terrain work at the new framing and on small screens.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.

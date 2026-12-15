@@ -14,7 +14,7 @@ function setup(mode: 'live' | 'replay', commands = true) {
   const view = {
     adjustSpeed: vi.fn(() => 1),
     centerCameraOnWorldPosition: vi.fn(),
-    getCameraState: () => ({ zoom: 1.2 }),
+    getCameraState: () => ({ zoom: 1.2, width: 1920, height: 1080 }),
     setCameraZoom: vi.fn((zoom: number) => zoom),
   };
   const metadata = { startTick: 3, endTick: 8 };
@@ -60,6 +60,13 @@ const press = (key: string, code = ''): KeyboardEvent => {
 };
 
 describe('live shortcuts beside the replay viewer', () => {
+  it('resets zoom for the current desktop size', () => {
+    const { view } = setup('live');
+    const event = new KeyboardEvent('keydown', { key: 'Backspace', ctrlKey: true, bubbles: true });
+    document.dispatchEvent(event);
+    expect(view.setCameraZoom).toHaveBeenCalledWith(1.6875);
+  });
+
   it("passes Home on to the replay's own Home in replay mode", () => {
     const { view, replayController } = setup('replay');
     expect(press('Home').defaultPrevented).toBe(true);

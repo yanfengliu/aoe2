@@ -7,7 +7,7 @@
 
 import type { HotkeyHandler, HotkeySpec } from '../../game/control/HotkeyRegistry';
 import type { SimulationBridge } from '../../game/simulation/createSimulationBridge';
-import { INITIAL_CAMERA_ZOOM } from '../../input/voxelCameraController';
+import { openingZoom } from '../../input/voxelCameraController';
 import { centreOnObject } from './goToObject';
 
 /** One wheel notch: the wheel zooms by deltaY x 0.001 and a notch is 100
@@ -28,7 +28,7 @@ interface ReplayControllerLike {
 interface SpeedCameraViewLike {
   adjustSpeed(direction: 1 | -1): number;
   centerCameraOnWorldPosition(x: number, y: number): void;
-  getCameraState(): { zoom: number } | null;
+  getCameraState(): { zoom: number; width: number; height: number } | null;
   setCameraZoom(zoom: number): number;
 }
 
@@ -67,7 +67,10 @@ export function registerDePlayHotkeys(deps: {
   };
   hotkeyRegistry.register({ code: 'Equal', ctrl: true }, () => { zoomBy(ZOOM_KEY_STEP); });
   hotkeyRegistry.register({ code: 'Minus', ctrl: true }, () => { zoomBy(-ZOOM_KEY_STEP); });
-  hotkeyRegistry.register({ key: 'Backspace', ctrl: true }, () => { view.setCameraZoom(INITIAL_CAMERA_ZOOM); });
+  hotkeyRegistry.register({ key: 'Backspace', ctrl: true }, () => {
+    const camera = view.getCameraState();
+    if (camera) view.setCameraZoom(openingZoom(camera.width, camera.height));
+  });
   // Space (GOTO_SELECTED_OBJECT): the camera to the primary selected object.
   // Let ReplayHotkeys check whether the recording can advance and refresh
   // the timeline on each press, just as it handles Home below.

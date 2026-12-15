@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.1
+
+- The opening view scales to larger desktop windows so you can see the town and its resources together. Zooming in near a map edge keeps the place you picked in view. Ctrl+Backspace restores the starting zoom for the current window.
+
 ## 0.4.0
 
 - All nine maps have new setup illustrations with detailed riverbanks, reflected scenery and distant ridges.
