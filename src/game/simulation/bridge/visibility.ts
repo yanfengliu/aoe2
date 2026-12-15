@@ -181,6 +181,8 @@ export function createProjector(
         ? Math.ceil(3 * resource.amount / resource.maxAmount) : 3;
       const cut = (resource?.resourceType === 'stone-mine' || resource?.resourceType === 'gold-mine')
         && resource.maxAmount > 0 ? 4 - Math.ceil(4 * resource.amount / resource.maxAmount) : 0;
+      const woodPile = resource?.resourceType === 'tree' && resource.amount > 0 && resource.amount * 2 <= resource.maxAmount
+        ? (resource.amount * 4 <= resource.maxAmount ? 1 : 3) : undefined;
       // A farm can reseed in the same tick. Read the current capacity
       // after upgrades so loads, replay seeks and live frames agree.
       const rows = building?.buildingType === 'farm' && resource?.resourceType === 'farm' && resource.maxAmount > 0
@@ -253,6 +255,7 @@ export function createProjector(
         ...(wildlifeAlive === undefined ? {} : { wildlifeAlive }),
         ...(rows >= 0 && rows < 7 ? { cropRows: rows } : {}),
         ...(density === 1 || density === 2 ? { berriesPerBunch: density } : {}),
+        ...(woodPile ? { woodPile } : {}),
         ...(cut === 1 || cut === 2 || cut === 3 ? { oreCut: cut } : {}),
         ...(work ? { activeVerb: work.activeVerb } : {}),
         ...(haul ? { haul } : {}),

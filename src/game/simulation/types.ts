@@ -180,53 +180,9 @@ export interface WanderBoundsComponent {
   maxY: number;
 }
 
-/** Local presentation data only. Use a reference, never a hidden position. */
-export interface ProjectedWork {
-  activeVerb: UnitActiveVerb;
-  workTarget?: { id: number; generation: number };
-}
-
-export interface ProjectedEntityView extends Partial<ProjectedWork> {
-  oreCut?: 1 | 2 | 3; // Quarters taken from a visible mine. Omit for full or remembered deposits.
-  haul?: EconomyResourceKind; // Only a local villager returning with a load.
-  cropRows?: number; // Cut farms show 0–6 standing rows. Omitted for full fields and in fog memory.
-  berriesPerBunch?: 1 | 2; // A visible, partly harvested bush. Omitted for full or remembered plants.
-  id: number;
-  // Generation keeps recycled ids from inheriting stale projection state.
-  generation?: number;
-  kind: 'tile' | 'unit' | 'building' | 'resource';
-  layer: 'terrain' | 'resource' | 'building' | 'unit';
-  entityType: TerrainKind | UnitComponent['unitType'] | BuildingComponent['buildingType'] | ResourceKind;
-  owner: number | null;
-  x: number;
-  y: number;
-  // Live projection always supplies terrain elevation. Earlier view
-  // fixtures and external consumers can omit it.
-  elevation?: number;
-  tint: number;
-  size: number;
-  footprintWidth: number;
-  footprintHeight: number;
-  visualVariant: RenderVisualVariant;
-  /** Building set the owner's civilization wears (v0.3.105); absent for
-   *  units/terrain/resources and for pre-architecture snapshots — the
-   *  renderer reads absent as the western-european default. */
-  architecture?: import('./architectureStyles').ArchitectureStyle;
-  selected: boolean;
-  currentHp: number | null;
-  maxHp: number | null;
-  attackAnimation?: import('./attackAnimationTypes').ProjectedUnitAttackAnimationView;
-  // Wildlife life state (spec §14.5 carcass): true live, false for a
-  // persisted corpse, absent for non-wildlife. Explicit on purpose —
-  // `currentHp === null` is a health-display convention shared with every
-  // other resource, so the carcass look must not key off it.
-  wildlifeAlive?: boolean;
-  // Last-seen snapshot of a static building/resource in explored-but-not-visible fog:
-  // renders at reduced opacity, excluded from selection and live HUD interactions.
-  isMemory: boolean;
-}
-
 export type {
+  ProjectedWork,
+  ProjectedEntityView,
   ProjectedUnitDeathView,
   ProjectedProjectileView,
   ProjectedFrameView,

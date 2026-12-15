@@ -29,6 +29,10 @@ const resourceHeight: Partial<Record<ArtworkId, number>> = {
   elm: 1.75,
   oak: 1.636,
   maple: 1.79,
+  cutTrunk: artwork.cutTrunk.size[1],
+  lastTrunk: artwork.lastTrunk.size[1],
+  cutBirch: artwork.cutBirch.size[1],
+  lastBirch: artwork.lastBirch.size[1],
   gold: 0.558,
   berries: 0.58,
   berryTrail: 0.48,
@@ -61,7 +65,12 @@ export function resourceFit(key: ArtworkId, view: ProjectedEntityView) {
   const height = resourceHeight[key] ?? 1;
   const sy = (height * (model.rig ? 1 : 0.913 + 0.169 * seed)) / model.size[1];
   const width = resourceWidth[key] ?? 1;
-  const yaw = model.rig ? hash01(view.id, 2, 64) * turn : turn * hash01(view.x, view.y, 963);
+  const angle = model.rig ? hash01(view.id, 2, 64) : hash01(view.x, view.y, 963);
+  // A whole turn sometimes hid the final log behind the stump. Lay the
+  // stack to either side, angled so one freshly sawn end faces the camera.
+  const yaw = view.woodPile && !view.isMemory
+    ? (angle < .5 ? 0 : Math.PI / 2) + ((2 * angle) % 1 - .5) * .68
+    : angle * turn;
   const vertical = view.isMemory ? sy : sy * quarryHeight(view.oreCut);
   return { sx: sy * (model.rig ? 1.096 : width), sy: vertical, sz: sy * width, seed, yaw };
 }

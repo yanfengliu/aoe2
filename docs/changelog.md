@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.12
+
+- Watch a woodline thin as villagers work. Half-cut trees leave a stump and a stack of logs, then a single log marks the final quarter. Birches keep their pale bark.
+
 ## 0.4.11
 
 - When the last enemy building falls, computer players send a small search party to find survivors. They cover separate islands and waterways and must see a survivor before attacking.

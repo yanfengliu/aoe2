@@ -25,7 +25,7 @@ import { worldStateOf } from './saveBlobTestUtils';
 const VIEW_FIELDS = [
   'id', 'generation', 'kind', 'layer', 'entityType', 'owner', 'x', 'y', 'elevation', 'tint', 'size',
   'footprintWidth', 'footprintHeight', 'visualVariant', 'architecture', 'selected', 'currentHp', 'maxHp',
-  'attackAnimation', 'wildlifeAlive', 'berriesPerBunch', 'oreCut', 'haul', 'activeVerb', 'workTarget', 'isMemory',
+  'attackAnimation', 'wildlifeAlive', 'berriesPerBunch', 'oreCut', 'woodPile', 'haul', 'activeVerb', 'workTarget', 'isMemory',
 ];
 const seenFields = new Set<string>();
 const applyToStore = RenderStore.prototype.apply;
@@ -134,11 +134,12 @@ describe('the game\'s render projection', () => {
     expect(changed.get('visualVariant') ?? 0, 'no construction finished').toBeGreaterThan(0);
   }, 120_000);
 
-  it.each(['gold-mine', 'stone-mine'] as const)('projects all visible %s cuts as unselected workers excavate the ore', kind => {
+  it.each(['gold-mine', 'stone-mine', 'tree'] as const)('projects all stages as unselected workers gather a %s', kind => {
+    const field = kind === 'tree' ? 'woodPile' : 'oreCut';
     const seed = 'shared-gathering-' + kind + '-fixture';
     const pair = openPair(seed, {});
     const deposit = pair.game.getEconomyState().resources.find(r => r.x === 14 && r.y === 16)!;
-    expect(deposit.amount).toBe(160);
+    expect(deposit.amount).toBe(kind === 'tree' ? 100 : 160);
     for (const bridge of [pair.game, pair.full]) {
       const crew = bridge.getEconomyState().units.filter(u => u.owner === 1 && u.unitType === 'villager');
       expect(bridge.selectUnitsByIds(crew.map(u => u.id))).toBe(true);
@@ -153,26 +154,28 @@ describe('the game\'s render projection', () => {
         pair.full.step(100);
       }
       if (tick % 20) continue;
-      expect(compare(pair, 'excavation ' + tick)).toEqual([]);
+      expect(compare(pair, kind + ' harvest ' + tick)).toEqual([]);
       const views = pair.game.getRenderState().entities;
-      expect(views.filter(v => v.id !== deposit.id && v.oreCut)).toHaveLength(0);
-      const mine = views.find(v => v.id === deposit.id);
+      expect(views.filter(v => v.id !== deposit.id && v[field])).toHaveLength(0);
+      const node = views.find(v => v.id === deposit.id);
       const amount = pair.game.getEconomyState().resources.find(r => r.id === deposit.id)?.amount;
       if (!amount) {
-        expect(mine).toBeUndefined();
+        expect(node).toBeUndefined();
         exhausted = true;
         break;
       }
-      const stage = amount > 120 ? 0 : amount > 80 ? 1 : amount > 40 ? 2 : 3;
-      expect(mine?.entityType).toBe(kind);
-      expect(mine!.oreCut ?? 0).toBe(stage);
-      if (stage === 2 && !cuts.has(stage)) {
+      const stage = kind === 'tree'
+        ? (amount > 50 ? 0 : amount > 25 ? 3 : 1)
+        : (amount > 120 ? 0 : amount > 80 ? 1 : amount > 40 ? 2 : 3);
+      expect(node?.entityType).toBe(kind);
+      expect(node![field] ?? 0).toBe(stage);
+      if (stage && !cuts.has(stage)) {
         const loaded = createSimulationBridge(seed, { savedGame: pair.game.saveGame() });
-        expect(loaded.getRenderState().entities.find(v => v.id === deposit.id)?.oreCut).toBe(stage);
+        expect(loaded.getRenderState().entities.find(v => v.id === deposit.id)?.[field]).toBe(stage);
       }
       cuts.add(stage);
     }
-    expect([...cuts]).toEqual([0, 1, 2, 3]);
+    expect([...cuts]).toEqual(kind === 'tree' ? [0, 3, 1] : [0, 1, 2, 3]);
     expect(exhausted).toBe(true);
   }, 90_000);
 

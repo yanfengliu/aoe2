@@ -149,6 +149,14 @@ function patchVariant(x: number, y: number): number {
   return (column + row) % 3;
 }
 
+function standingTree(x: number, y: number): ArtworkId {
+  const t = hash01(x, y, 312);
+  if (t < 0.26) return t < 0.16 ? 'pine' : 'fir';
+  if (t < 0.45) return t < 0.362 ? 'elm' : 'cedar';
+  if (t < 0.651) return t < 0.586 ? 'birch' : 'maple';
+  return t < 0.761 ? 'linden' : 'oak';
+}
+
 /** The same chooser drives model display and suppression of the original
  * proxy bodies. Legacy entities keep their complete recipes. Hit tests use
  * the presented surfaces where available. */
@@ -169,11 +177,10 @@ export function modelFor(view: ProjectedEntityView): ArtworkId | undefined {
       if (view.entityType === 'gold-mine') return ore[patchVariant(view.x, view.y)];
       if (view.entityType === 'berry-bush') return bushes[patchVariant(view.x, view.y)];
       if (view.entityType === 'tree') {
-        const t = hash01(view.x, view.y, 312);
-        if (t < 0.26) return t < 0.16 ? 'pine' : 'fir';
-        if (t < 0.45) return t < 0.362 ? 'elm' : 'cedar';
-        if (t < 0.651) return t < 0.586 ? 'birch' : 'maple';
-        return t < 0.761 ? 'linden' : 'oak';
+        const species = standingTree(view.x, view.y);
+        if (!view.woodPile || view.isMemory) return species;
+        if (species === 'birch') return view.woodPile === 3 ? 'cutBirch' : 'lastBirch';
+        return view.woodPile === 3 ? 'cutTrunk' : 'lastTrunk';
       }
       return resourceModels[view.entityType as ResourceKind];
     }
