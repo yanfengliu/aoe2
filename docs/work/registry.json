@@ -2985,6 +2985,10 @@
     {
       "id": 157,
       "theme": "living-settlements"
+    },
+    {
+      "id": 158,
+      "theme": "scouting-and-craft"
     }
   ]
 }
