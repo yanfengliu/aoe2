@@ -22,7 +22,8 @@ import type { BuildingComponent, ResourceComponent, UnitComponent } from '../../
 import { attackGroupSize } from '../../ai';
 import { RAM_LINE } from '../../aiSiege';
 import { searchAfterLastBuilding } from './aiEndgameSearch';
-import { ramObjective } from './aiRamObjectives';
+import { isWallLineBuilding } from '../../gates';
+import { activeAssaults, ramObjective } from './aiRamObjectives';
 import { unitMinAttackRange } from '../../prototypeUnitRules';
 import { combatStatesCodec, wildlifeStatesCodec } from '../bridgeStateSerialize';
 import { distanceFromBuildingFootprint, manhattanDistance, type GameWorld } from '../pureHelpers';
@@ -52,17 +53,16 @@ function isOutsideMinimumRange(
     || distanceFromBuildingFootprint(targetPosition, getBuildingFootprint(building.buildingType), position) >= minimumRange;
 }
 
-// On Coastal the leading army knocked down the only Market paying its
-// carts, then spent the last 25 minutes below the price of a ram. Keep
-// every partner eligible when there is nothing else we can actually reach.
+// A new objective must have a firing position. Keep the current job
+// if no eligible building is reachable, including a last trade partner.
 function alternateBuilding(
   deps: AiPhaseDeps, ctx: AiOwnerContext, id: number, position: Position,
-  minimum: number, tradePartners: ReadonlySet<number>,
+  minimum: number, eligible: (target: number) => boolean,
 ): number | null {
   const range = deps.accessor.get(combatStatesCodec).get(id)?.attackRange;
   if (range === undefined) return null;
   return deps.findPreferredVisibleEnemyBuilding(ctx.owner, position, minimum, (target, distance) =>
-    !tradePartners.has(target)
+    eligible(target)
       && (distance <= range || deps.findBuildingApproachPlan(id, target, range, ctx.activeWorld) !== null));
 }
 
@@ -122,6 +122,10 @@ export function runAttackPhase(
   const shouldPush = state.attackGroup.length >= threshold || targetHasNothingOnTheMap;
 
   const searchParty: number[] = [];
+  // On Coastal the army removed its own cart income with more targets
+  // in sight, then spent 25 minutes below the price of a ram.
+  const notPartner = (target: number) => !tradePartners.has(target);
+  let assaults: Set<number> | undefined;
   for (const id of state.attackGroup) {
     // The ship is still picking up the rest. A land order would block boarding.
     if (landed && !landed.has(id)) continue;
@@ -149,12 +153,19 @@ export function runAttackPhase(
           currentCommand.targetEntityKind === 'unit'
           && activeWorld.getComponent<UnitComponent>(targetId, 'unit')
           && activeWorld.getComponent<Position>(targetId, 'position');
-        const hasBuildingTarget =
-          currentCommand.targetEntityKind === 'building'
-          && activeWorld.getComponent<BuildingComponent>(targetId, 'building')
-          && activeWorld.getComponent<Position>(targetId, 'position');
+        const building = currentCommand.targetEntityKind === 'building'
+          ? activeWorld.getComponent<BuildingComponent>(targetId, 'building') : undefined;
+        const hasBuildingTarget = building && activeWorld.getComponent<Position>(targetId, 'position');
+        let eligible: ((target: number) => boolean) | undefined;
         if (hasBuildingTarget && tradePartners.has(targetId)) {
-          const alternate = alternateBuilding(deps, ctx, id, position, minimumRange, tradePartners);
+          eligible = notPartner;
+        } else if (hasBuildingTarget && shouldPush && !deps.legacyReplay
+          && unit.unitType !== 'trebuchet' && isWallLineBuilding(building.buildingType)) {
+          const support = (assaults ??= activeAssaults(deps, ctx, landed));
+          if (support.size) eligible = target => support.has(target);
+        }
+        if (eligible) {
+          const alternate = alternateBuilding(deps, ctx, id, position, minimumRange, eligible);
           if (alternate !== null) {
             submitUnitAttackIntention(id, alternate, 'building');
             continue;
@@ -193,7 +204,7 @@ export function runAttackPhase(
     const visibleBuildingId = findPreferredVisibleEnemyBuilding(owner, position, minimumRange);
     if (visibleBuildingId !== null) {
       const alternate = tradePartners.has(visibleBuildingId)
-        ? alternateBuilding(deps, ctx, id, position, minimumRange, tradePartners) : null;
+        ? alternateBuilding(deps, ctx, id, position, minimumRange, notPartner) : null;
       submitUnitAttackIntention(id, alternate ?? visibleBuildingId, 'building');
       continue;
     }

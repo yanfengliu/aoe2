@@ -32,6 +32,26 @@ function priority(type: BuildingType): number {
   }
 }
 
+// A unit which arrived earlier may still be chipping at the perimeter
+// after the rest of the group has found a way inside. Only support an
+// actual assault by this group. The caller checks current visibility,
+// allegiance and a firing position for the particular helper.
+export function activeAssaults(
+  deps: AiPhaseDeps, ctx: AiOwnerContext, landed?: ReadonlySet<number>,
+): Set<number> {
+  const targets = new Set<number>();
+  for (const id of ctx.state.attackGroup) {
+    if (landed && !landed.has(id)) continue;
+    const order = ctx.unitCommands.get(id);
+    if (order?.type !== 'attack' || order.targetEntityKind !== 'building') continue;
+    const target = deps.currentEntityId(ctx.activeWorld, order.targetEntityRef);
+    if (target === null || targets.has(target)) continue;
+    const building = ctx.activeWorld.getComponent<BuildingComponent>(target, 'building');
+    if (building && priority(building.buildingType) <= 1) targets.add(target);
+  }
+  return targets;
+}
+
 /** During a push, replace a chase or a minor objective when a more useful
  * building comes into sight. Don't reset an attack on every decision, or
  * chase equal priorities around town. The attack step already cancels a

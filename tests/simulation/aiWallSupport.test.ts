@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { createWorld } from '../../src/game/simulation/bridge/createWorld';
+import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
+import { unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { createGrassFixtureTerrain, ownedSpawn } from '../../src/game/simulation/fixtures/common';
+import { MAP_HEIGHT, MAP_WIDTH, type PrototypeScenario } from '../../src/game/simulation/prototypeScenario';
+import type { BuildingType, UnitType } from '../../src/game/simulation/types';
+import { asSchema2Blob, codecSlotValue, worldStateOf } from './saveBlobTestUtils';
+
+// The ram has made it inside. An ordinary order from an earlier encounter
+// still has its escort working on the outside face of the wall.
+function ring({
+  barrier = 'stone-wall' as BuildingType,
+  objective = 'town-center' as BuildingType,
+  soldier = 'pikeman' as UnitType,
+  leader = 'own' as 'own' | 'none' | 'ally',
+  sealed = false, ready = true, visible = true, wallX = 20,
+} = {}) {
+  const seed = 'ring-support';
+  const scenario: PrototypeScenario = {
+    seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(),
+    starts: [
+      { owner: 1, townCenter: { x: 22, y: 11 }, team: 1, disableAi: true },
+      { owner: 2, townCenter: { x: 8, y: 24 }, team: 2, startingAge: 'castle-age',
+        startingResources: { food: 0, wood: 0, gold: 0, stone: 0 } },
+      { owner: 3, townCenter: { x: 4, y: 6 }, team: 2, disableAi: true },
+    ],
+    spawns: [
+      ownedSpawn('town-center', 2, 8, 24),
+      ownedSpawn('town-center', 3, 4, 6),
+      ownedSpawn('villager', 1, 34, 10),
+      ownedSpawn(objective, 1, 22, 11),
+      ownedSpawn(barrier, 1, wallX, 12),
+      ...(sealed ? Array.from({ length: MAP_HEIGHT }, (_, y) => y)
+        .filter(y => y !== 12).map(y => ownedSpawn('stone-wall', 1, 20, y)) : []),
+      ownedSpawn(soldier, 2, 19, 12, { vision: visible ? 8 : 1 }),
+      ownedSpawn('battering-ram', leader === 'ally' ? 3 : 2, visible ? 21 : 12, 12, { vision: 1 }),
+      ...(ready ? Array.from({ length: 6 }, (_, i) => ownedSpawn('militia', 2, 3 + i, 28)) : []),
+    ],
+  };
+  const map = new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
+  const before = createSimulationBridge(seed, {
+    savedGame: createWorld(seed, map, undefined, 'live', { scenario }).saveGame(), renderProjection: 'on-read',
+  });
+  const { units, buildings } = before.getEconomyState();
+  const unit = units.find(u => u.x === 19)!.id;
+  const ram = units.find(u => u.unitType === 'battering-ram')!.id;
+  const wall = buildings.find(b => b.x === wallX && b.y === 12)!.id;
+  const goal = buildings.find(b => b.x === 22)!.id;
+  const snapshot = before.saveGame();
+  const orders = codecSlotValue(snapshot, unitCommandsCodec);
+  const attack = (id: number, target: number, x: number, y: number) => orders.push([id, {
+    type: 'attack', target: { x, y }, targetEntityKind: 'building', targetEntityRef: before.world.getEntityRef(target)!,
+  }]);
+  attack(unit, wall, wallX, 12);
+  if (leader !== 'none') attack(ram, goal, 22, 11);
+  worldStateOf(snapshot)[unitCommandsCodec.slot] = orders;
+  const game = createSimulationBridge(seed, { savedGame: snapshot, renderProjection: 'on-read' });
+  const live = () => new Map(codecSlotValue(game.saveGame(), unitCommandsCodec)).get(unit)?.targetEntityRef?.id;
+  expect(live()).toBe(wall);
+  const attacks = (source = game.pendingCommands) => source.filter(c =>
+    c.type === 'unit.attack' && (c.data as { unitId: number }).unitId === unit,
+  ).map(c => (c.data as { targetEntityId: number }).targetEntityId);
+  return { seed, snapshot, game, live, attacks, wall, goal };
+}
+
+describe('a push through an open wall', () => {
+  it.each([
+    ['stone-wall', 'town-center'], ['stone-gate', 'watch-tower'], ['palisade-wall', 'castle'],
+    ['palisade-gate', 'bombard-tower'], ['stone-wall', 'wonder'],
+  ] as const)('leaves a %s to support an attack on a %s once', (barrier, objective) => {
+    const { game, goal, live, attacks } = ring({ barrier, objective });
+    game.step(100);
+    expect(attacks()).toEqual([goal]);
+    for (let i = 0; i < 31; i++) {
+      game.step(100);
+      expect(attacks()).toEqual([]);
+    }
+    expect(live()).toBe(goal);
+  });
+
+  it.each([
+    { sealed: true }, { ready: false }, { visible: false },
+    { soldier: 'bombard-cannon', wallX: 14 }, // Goal is inside its minimum range.
+    { soldier: 'trebuchet', wallX: 14 },
+    { leader: 'none' }, { leader: 'ally' }, { objective: 'house' }, { barrier: 'watch-tower' },
+  ] as const)('keeps useful work and requires an active, visible and reachable objective %j', options => {
+    const { game, wall, attacks, live } = ring(options);
+    game.step(100);
+    expect(game.isCellVisibleForOwner(2, 22, 11)).toBe(!('visible' in options));
+    expect(attacks()).toEqual([]);
+    expect(live()).toBe(wall);
+  });
+
+  it('uses the range of the helper when a wall still closes the route', () => {
+    const { game, goal, attacks } = ring({ soldier: 'archer', sealed: true });
+    game.step(100);
+    expect(attacks()).toEqual([goal]);
+  });
+
+  it('preserves a historical wall order during replay', () => {
+    const { seed, snapshot, attacks } = ring();
+    const old = createWorld(seed, new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT), asSchema2Blob(snapshot), 'replay');
+    old.world.step();
+    expect(attacks(old.pendingCommands)).toEqual([]);
+  });
+});
