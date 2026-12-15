@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.9
+
+- Light wisps rise from open chimneys in occupied settlements. The Blacksmith has a broader plume. Dark smoke and sparks still mark buildings in danger.
+
 ## 0.4.8
 
 - During a push, computer-controlled rams turn toward buildings they can reach. A visible Wonder, Town Center or fortification takes precedence over chasing a villager.

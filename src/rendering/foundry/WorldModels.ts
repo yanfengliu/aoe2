@@ -401,6 +401,7 @@ export class WorldModels {
           propEnd = prop + (fading ? 0 : key === 'mill' ? 2 : 1);
           const appearance = this.appearance;
           appearance.axis = item.axis;
+          appearance.hearth = !fading && view.visualVariant === 'complete';
           appearance.fires = !fading && view.visualVariant === 'damaged' ? (w >= 3 ? 3 : 2) : 0;
           appearance.reflections = reflect ? this.reflections : undefined;
           appearance.detail = key === 'farm' ? this.plots.detail(view, frame.entities, !this.field) : undefined;
