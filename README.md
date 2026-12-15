@@ -1,6 +1,6 @@
 # aoe2
 
-A single-player, real-time strategy game built on `civ-engine`.
+A single-player, real-time strategy game built on `civ-engine`. The installed engine runs the world, grid, pathfinding, recording and replay checks. This repository implements the game rules, computer opponents, 3D models and controls.
 
 ## Requirements
 
@@ -29,11 +29,13 @@ Choose a landscape in **Skirmish**, then your civilization, opponents and match 
 
 Natural combines textured terrain, daylight and animated low-poly models on one WebGL canvas. The HUD and minimap stay in screen space. The top strip shows current resources and worker counts. Select a unit or building to open its commands. The map remains clickable in the gaps between panels. Matching refusals share a repeat count. Each attack warning has its own timer.
 
+Computer players check both legs of a trade route, keep a working partner until other reachable buildings fall, bring troops through wall openings and search for survivors at the end of a match.
+
 ## Renderer and artwork
 
 The game draws a 3d-maker model library inside the existing Three.js voxel renderer. Regional town centers, castles and monuments identify different building traditions. Workers change tools by task and carry bundles of logs or laden baskets back to the settlement. Trees give way to stumps and stacks of cut logs. Rock faces recede as villagers mine them. Riders move with their mounts and ships have distinct silhouettes. The selection panel uses portraits rendered from the same models. Player colors, moving poses, roof fires and occlusion cues derive from the current player's view.
 
-The camera is isometric. Elevation still renders on a level plane. Clicks use the posed triangles of the last presented models and the matching shapes for procedural objects. Input waits during WebGL recovery or a pending revision. Supported graphics cards cast sunlight shadows from the moving models. Software rendering uses projected shadows. The renderer ignores old `?renderer=` options.
+The isometric camera frames the opening village for the desktop window. Zooming in near an edge returns to the requested point. Elevation still renders on a level plane. Clicks use the posed triangles of the last presented models and the matching shapes for procedural objects. Input waits during WebGL recovery or a pending revision. Supported graphics cards cast sunlight shadows from the moving models. Software rendering uses projected shadows. The renderer ignores old `?renderer=` options.
 
 The game ships the baked meshes and illustrations. Normal installation, testing and play need no 3d-maker checkout or model download. [Art credits](public/world-art.txt) list free Polyfork works under CC BY 4.0, source pages, modifications, motion credits and the Form Foundry license. The same file opens from **Art credits** on the setup screen. Keep it with builds and redistributed art.
 
