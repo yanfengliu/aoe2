@@ -30,6 +30,7 @@ import type { PlacementSearchStats } from './placementSearch';
 import { createTransformOps } from './transformOps';
 import { createMovementPlanOps } from './movementPlanOps';
 import { createUnitRangeReach } from './unitRangeReach';
+import { createCartGround } from './systems/aiTradePhase';
 import { createSiteBuilderWalk } from './siteBuilderWalk';
 import { createDropOffWalkFields, type DropOffWalkFieldStats } from './dropOffWalkField';
 import { collectDropOffBuildings, preferSafeDropOffs } from './dropOffBuildings';
@@ -301,6 +302,7 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
     findDropOffWalkField,
     // The computer's Monks ask it of every relic they know of (work 128).
     canUnitReachRange: createUnitRangeReach(planOps.findUnitRangePlan, () => worldOccupancy.structuralRevision()),
+    cartGround: createCartGround(world.grid, placementOccupancy.isCellPassableForLandOwner, () => worldOccupancy.structuralRevision()),
   };
   const {
     uniquePositions,

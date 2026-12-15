@@ -96,6 +96,8 @@ export interface CellPassability {
   /** Spawn passability for a DOMAIN (M5 naval): a ship needs open water, a
    *  land unit needs the ordinary land answer. */
   isCellPassableForSpawnInDomain(x: number, y: number, domain: UnitDomain): boolean;
+  /** A prospective land unit has an owner for gate access, but no entity yet. */
+  isCellPassableForLandOwner(owner: number, x: number, y: number): boolean;
   isCellPassableForUnit(
     unitId: number,
     x: number,
@@ -252,13 +254,16 @@ export function createCellPassability(deps: CellPassabilityDeps): CellPassabilit
     y: number,
     activeWorld: CivWorld = world,
   ): boolean {
+    const unit = activeWorld.getComponent<UnitComponent>(unitId, 'unit');
+    return canEnter(unit ? unitDomain(unit.unitType) : 'land', unit?.owner ?? null, x, y, activeWorld);
+  }
+
+  function canEnter(domain: UnitDomain, owner: number | null, x: number, y: number, activeWorld: CivWorld): boolean {
     // A ship and a villager disagree about every cell on the map, so the
     // occupancy answer (buildings, resources, bounds) is shared but the
     // TERRAIN answer is per-domain.
     const kind = terrainKindAt(x, y, activeWorld);
     if (!kind) return false;
-    const unit = activeWorld.getComponent<UnitComponent>(unitId, 'unit');
-    const domain = unit ? unitDomain(unit.unitType) : 'land';
     if (!terrainPassableForDomain(kind, domain)) return false;
     if (domain === 'water') {
       // Open water is clear (the spawn check rejects it merely for being
@@ -269,7 +274,7 @@ export function createCellPassability(deps: CellPassabilityDeps): CellPassabilit
     // The cell is blocked — but a gate is a wall with a door, and the door is
     // open to the player who built it. Everything else stays blocked, including
     // the gate's own wall segments and an unfinished gate.
-    return admitsThroughGate(unit?.owner ?? null, x, y, activeWorld);
+    return admitsThroughGate(owner, x, y, activeWorld);
   }
 
   // A path search may hit the same tree or wall from hundreds of directions.
@@ -434,6 +439,7 @@ export function createCellPassability(deps: CellPassabilityDeps): CellPassabilit
     isCellBlockedByResource,
     isCellPassableForSpawn,
     isCellPassableForSpawnInDomain,
+    isCellPassableForLandOwner: (owner, x, y) => canEnter('land', owner, x, y, world),
     isCellPassableForUnit,
     isCellPassableForWildlife,
     isHarvestableResource,

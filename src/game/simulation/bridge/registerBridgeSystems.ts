@@ -73,6 +73,7 @@ export interface RegisterBridgeSystemsDeps {
   movementPlanOps: MovementPlanOps & {
     findDropOffWalkField: DropOffWalkFields['fieldFor'];
     canUnitReachRange: UnitRangeReach;
+    cartGround: RegisterAllSystemsArg['cartGround'];
     nearestSiteBuilder: import('./siteBuilderWalk').NearestSiteBuilder;
   };
   entityDestroyOps: EntityDestroyOps;

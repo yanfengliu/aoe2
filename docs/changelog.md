@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.5
+
+- Computer players check that a land route exists before buying a Trade Cart. Idle carts can pass over an inaccessible Market and trade with a farther one.
+
 ## 0.4.4
 
 - Follow villagers on the way home. They carry tied logs or a woven basket of food, stone or gold until delivery. You can select a worker by clicking the load.

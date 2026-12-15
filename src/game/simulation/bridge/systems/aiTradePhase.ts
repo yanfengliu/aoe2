@@ -1,19 +1,45 @@
 // The AI's trade line (spec §6.7 "AI ally trading" — and enemy trading, as in
 // AoE2, since a free-for-all has no allies to trade with). Once a Market
-// stands and any OTHER player's completed Market exists, the AI keeps a small
-// pool of Trade Carts running: train up to the cap when affordable, and route
-// every idle cart at the nearest other-player Market through the same
+// can reach another player's completed Market, the AI keeps a small pool of
+// Trade Carts running: train up to the cap when affordable, and route
+// every idle cart to the nearest reachable other-player Market through the same
 // right-click channel a human uses — recorded, validated, replayed.
 
 import type { Position } from 'civ-engine';
 import type { BuildingComponent, UnitComponent } from '../../types';
 import { canAfford, trainingCost } from '../../prototypeEconomyRules';
+import { reachableGroundFrom } from '../aiWalkableGround';
+import { createApproachPlanCache } from '../approachPlanCache';
 import { constructionStatesCodec, unitCommandsCodec } from '../bridgeStateSerialize';
+import { openFootprintBorder } from '../placementSearch';
+import { buildingFootprint } from '../pureHelpers';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
 // Two carts keep a route visibly alive without starving military spending —
 // the same "presence over optimum" scale as the monk cap.
 export const AI_TRADE_CART_CAP = 2;
+
+export type CartGround = (owner: number, start: Position) => ReturnType<typeof reachableGroundFrom>;
+
+/** One flood from the training Market's actual exit covers every partner,
+ *  including ones on the far side of a wall or water. Remember only the
+ *  most recent exit per seat, until a structural change such as a gate opening. */
+export function createCartGround(
+  grid: { width: number; height: number },
+  canEnter: (owner: number, x: number, y: number) => boolean,
+  structuralRevision: () => number,
+): CartGround {
+  const cache = createApproachPlanCache<ReturnType<typeof reachableGroundFrom>>();
+  return (owner, start) => {
+    const revision = structuralRevision();
+    const key = String(owner);
+    const known = cache.get(key, revision, start);
+    if (known?.plan) return known.plan;
+    const reached = reachableGroundFrom(start, grid, (x, y) => canEnter(owner, x, y));
+    cache.set(key, revision, start, reached);
+    return reached;
+  };
+}
 
 export function runTradePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
   const { world, accessor, pushUnitContextAtEntityIntention, getTrainOptions, countQueuedUnits } = deps;
@@ -47,16 +73,13 @@ export function runTradePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     cartCount += 1;
     if (unitCommands.has(id)) continue;
     const position = world.getComponent<Position>(id, 'position')!;
-    let nearest = otherMarkets[0]!;
-    let nearestDistance = Number.POSITIVE_INFINITY;
-    for (const market of otherMarkets) {
-      const distance = Math.hypot(market.position.x - position.x, market.position.y - position.y);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearest = market;
-      }
-    }
-    pushUnitContextAtEntityIntention(id, nearest.id, false);
+    // Use the same approach as the command step. It caches failures by
+    // cell and structural revision. Sort a copy to preserve entity-order ties.
+    const distance = (p: Position) => Math.hypot(p.x - position.x, p.y - position.y);
+    const nearest = [...otherMarkets]
+      .sort((a, b) => distance(a.position) - distance(b.position))
+      .find(market => deps.legacyReplay || deps.findBuildingApproachPlan(id, market.id, 1, world) !== null);
+    if (nearest) pushUnitContextAtEntityIntention(id, nearest.id, false);
   }
 
   if (cartCount >= AI_TRADE_CART_CAP) return;
@@ -69,5 +92,15 @@ export function runTradePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
   const cost = trainingCost('trade-cart');
   if (!stockpile || !canAfford(stockpile, cost)) return;
   if (!getTrainOptions(owner, 'market').includes('trade-cart')) return;
+  if (!deps.legacyReplay) {
+    const home = world.getComponent<Position>(marketId, 'position');
+    const exit = home && deps.findBuildingSpawnPosition(home, 'market', { domain: 'land' });
+    if (!exit) return;
+    const reached = deps.cartGround(owner, exit);
+    const { width, height } = world.grid;
+    const footprint = buildingFootprint('market');
+    if (!otherMarkets.some(({ position }) =>
+      openFootprintBorder({ ...position, ...footprint }, width, height, reached).length > 0)) return;
+  }
   purchases.buy({ kind: 'train', buildingId: marketId, unit: 'trade-cart', price: cost });
 }
