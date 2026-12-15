@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.3
+
+- Computer players stop buying or selling supplies for an age upgrade as soon as they have paid for it. Their villagers and workshops can use those resources while research is underway.
+
 ## 0.4.2
 
 - Small clusters of wildflowers now grow among the grass. Construction clears them from the lot and they return when the lot is empty.

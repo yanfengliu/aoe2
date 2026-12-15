@@ -1,4 +1,9 @@
+import { MemorySink, SessionRecorder } from 'civ-engine';
 import { describe, expect, it } from 'vitest';
+
+import { playerResourcesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { codecSlotValue, worldStateOf } from './saveBlobTestUtils';
+import { stepBridgeUntil } from './createSimulationBridge.helpers';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { marketActionForAgeUpShortfall } from '../../src/game/simulation/aiMarketPlanning';
@@ -53,6 +58,51 @@ describe('marketActionForAgeUpShortfall — cover an age-up shortfall via the Ma
 });
 
 describe('AI market-for-age-up — advances by trading at the Market (v0.1.91 E2E)', () => {
+  it.each([
+    ['deficient gold', stock({ wood: 111, food: 47, gold: 6, stone: 87 })],
+    ['deficient food', stock({ food: 20, gold: 2_000 })],
+    ['another age price on hand', stock({ food: 1_100, gold: 900 })],
+  ] as const)('does not fund or order a paid Castle Age again with %s after loading', (_, purse) => {
+    const seed = 'ai-market-ageup-fixture';
+    const original = createSimulationBridge(seed, { renderProjection: 'on-read' });
+    const inQueue = (game: typeof original) => game.getEconomyState().buildings.some(b =>
+      b.owner === 2 && b.buildingType === 'town-center' && b.queue.some(q => q.technologyType === 'castle-age'));
+    expect(stepBridgeUntil(original, () => inQueue(original), { maxSteps: 4000 })).toBe(true);
+
+    // Leave the real, paid technology behind two villagers. Test the wallet
+    // on both sides of the Market decision, including an Arena sale of wood.
+    const savedGame = original.saveGame();
+    const wallets = playerResourcesCodec.deserialize(codecSlotValue(savedGame, playerResourcesCodec));
+    wallets.set(2, purse);
+    worldStateOf(savedGame)[playerResourcesCodec.slot] = playerResourcesCodec.serialize(wallets);
+    const game = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
+    expect(game.getEconomyState().playerResources[2]).toEqual(purse);
+    const recorder = new SessionRecorder({
+      world: game.world, sink: new MemorySink({ allowSidecar: true }),
+      snapshotInterval: null, terminalSnapshot: false, sourceKind: 'session', sourceLabel: seed,
+    });
+    recorder.connect();
+    try {
+      // Cover the wait behind both villagers and the start of research.
+      for (let i = 0; i < 520; i++) game.step(100);
+    } finally {
+      recorder.disconnect();
+    }
+    expect(inQueue(game)).toBe(true);
+    const { commands } = recorder.toBundle();
+    expect(commands.filter(c => c.type === 'market.action')).toEqual([]);
+    expect(commands.filter(c => c.type === 'queue.research'
+      && (c.data as { technologyType: string }).technologyType === 'castle-age')).toEqual([]);
+    if (purse.gold === 6) {
+      // Two decisions compete for those first 100 wood. A 60-wood farm
+      // still belongs here. The saved villagers need something to work.
+      expect(commands.filter(c => c.type === 'building.placeConfirm')).toMatchObject([
+        { data: { buildingType: 'farm' }, result: { accepted: true } },
+      ]);
+      expect(game.getEconomyState().playerResources[2]).toEqual({ ...purse, wood: 51 });
+    }
+  });
+
   it('buys food with spare gold to reach CASTLE when it can never gather the 800 food', () => {
     // ai-market-ageup-fixture: owner 2 ages Dark→Feudal on its own (520 food),
     // then — with a Market + blacksmith (the Castle prereqs), a big gold pile, and

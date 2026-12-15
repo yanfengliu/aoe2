@@ -11,6 +11,7 @@ import { marketActionForAgeUpShortfall } from '../../aiMarketPlanning';
 import { MARKET_TRANSACTION_AMOUNT } from '../bridgeConstants';
 import {
   constructionStatesCodec,
+  inFlightTechByOwnerCodec,
   playerAgesCodec,
   playerCivilizationsCodec,
   productionQueuesCodec,
@@ -57,9 +58,14 @@ export function runTownCenterPhase(
   const age = accessor.get(playerAgesCodec).get(owner) ?? 'dark-age';
   let marketActionPushed = false;
 
+  // The handler charges an age on admission, even behind queued villagers.
+  // Until it finishes the current age and its prerequisites still look the
+  // same. Funding it twice sold the workshop's wood during Imperial research.
+  const paid = !deps.legacyReplay && nextAgeTech !== null
+    && accessor.get(inFlightTechByOwnerCodec).get(owner)?.has(nextAgeTech);
   const bufferCost = ageUpResourceBuffer(currentAge);
   const hasBuffer = stockpile ? canAfford(stockpile, bufferCost) : false;
-  const nextAge = pickNextAgeResearch(
+  const nextAge = paid ? null : pickNextAgeResearch(
     currentAge,
     (tech) => {
       if (tech === 'feudal-age') return canAdvanceToFeudalAge(owner);
@@ -93,7 +99,6 @@ export function runTownCenterPhase(
     && !pendingResearchKeys.has(`${owner}:${nextAge}`)
     && tcEffectiveQueueLengthBeforeAgeUp < 3
   ) {
-    // An age-up already in flight is asked for again and refused uncharged, so it is not counted.
     purchases.buy(
       { kind: 'research', buildingId: ownerTownCenterId, technology: nextAge, price: effectiveResearchCost(civ, age, nextAge) },
       { countOnly: true },
@@ -110,7 +115,7 @@ export function runTownCenterPhase(
   // gather-weight tuning (v0.1.91 FIND): self-corrects whichever age-up
   // resource the chaotic AI-vs-AI economy left short.
   if (
-    nextAgeTech
+    !paid && nextAgeTech
     && qualifiesForNextAge
     && stockpile
     && !canAfford(stockpile, effectiveResearchCost(civ, age, nextAgeTech))
