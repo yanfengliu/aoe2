@@ -33,7 +33,7 @@ async function bootWithStackedVillager(page: Page): Promise<{
   stacked: { x: number; y: number };
 }> {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await game.waitForBoot(page);
+  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
   // Read each villager's rendered sub-cell position (`worldOccupancy.ts` places
   // units off the integer cell centre by `id % 16`; `command.ts`).
   const villagers = await page.evaluate(() =>
@@ -94,6 +94,8 @@ test.describe('the command surface behaves the way DE\'s does', () => {
   // and this does not ask it.
   for (const viewport of [{ width: 1280, height: 720 }, { width: 800, height: 600 }]) {
     test(`repeating a production click at one point queues three and rings nothing (${viewport.width}x${viewport.height})`, async ({ page }) => {
+      // Unpaused 1280x720 boot plus three live-ticking production clicks measured 18.5s on Azure westus (CI run 49420046629).
+      if (viewport.width >= 1280) test.setTimeout(60_000);
       await page.setViewportSize(viewport);
       await game.waitForBoot(page);
       expect(await game.selectOwnedBuildingDirect(page, 1, 'town-center')).toBe(true);
@@ -114,7 +116,10 @@ test.describe('the command surface behaves the way DE\'s does', () => {
         await page.mouse.click(point.x, point.y);
         await expect.poll(
           async () => (await game.getSelectionState(page)).queue.length,
-          `click ${String(click + 1)} at (${String(Math.round(point.x))}, ${String(Math.round(point.y))}) queued nothing`,
+          {
+            intervals: [50, 100, 100],
+            message: `click ${String(click + 1)} at (${String(Math.round(point.x))}, ${String(Math.round(point.y))}) queued nothing`,
+          },
         ).toBe(click + 1);
       }
 
@@ -323,6 +328,8 @@ test.describe('the command surface behaves the way DE\'s does', () => {
   // BOUND: the boot scenario's stacked villager at 1280x720, a selection made
   // by one click there; not a selection made by a box or a hotkey.
   test('double-clicking a stacked villager that is already selected selects every villager on screen', async ({ page }) => {
+    // 1280x720 boot plus multiple 600ms double-click-window cooldowns and real canvas clicks measured 18.7s on Azure westus (CI run 49420046629).
+    test.setTimeout(60_000);
     const { villagers, stacked } = await bootWithStackedVillager(page);
 
     await page.evaluate(() => { window.__AOE2_TEST__!.clearSelection(); });

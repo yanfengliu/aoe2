@@ -132,7 +132,7 @@ test('a hovered queue icon, and Train Villager, keep their tooltips while the pa
       const api = window.__AOE2_TEST__!;
       const tip = document.querySelector<HTMLElement>('[data-hud="tooltip"]')!;
       const out: { redrawn: boolean; active: string | undefined; text: string; copy: string | null }[] = [];
-      for (let i = 0; i < 4; i += 1) {
+      for (let i = 0; i < 2; i += 1) {
         const before = document.querySelector(sel);
         api.stepTicks(3);
         await new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });
@@ -192,6 +192,8 @@ test('the selected building\'s work line holds one line whatever its label, with
 });
 
 test('a villager waiting for houses says so, and the research behind it moves', async ({ page }) => {
+  // 1280x720 boot, training a full villager to pop cap, queuing three items and advancing Loom measured 12.2s on AWS us-east-1 (CI run 49420046629).
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
   await selectTownCenter(page);

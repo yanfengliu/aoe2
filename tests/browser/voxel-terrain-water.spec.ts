@@ -63,6 +63,8 @@ test.describe('voxel terrain and water presentation', () => {
   }
 
   test('seeking home after playback returns to the opening water and unit poses', async ({ page }) => {
+    // 86-tick setup, replay open, live playback to tick >= 5 and two full canvas PNG captures measured 18.6s on Azure westcentralus (CI run 49420046629) and 25.7s on westus2 (49399211563).
+    test.setTimeout(60_000);
     await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
     await page.evaluate(async () => {
       const api = window.__AOE2_TEST__!;

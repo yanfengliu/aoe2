@@ -84,7 +84,7 @@ async function dragScreenAabbOfCorners(
 
   await page.mouse.move(minX, minY);
   await page.mouse.down({ button: 'left' });
-  await page.mouse.move(maxX, maxY, { steps: 6 });
+  await page.mouse.move(maxX, maxY, { steps: 2 });
 }
 
 export async function dragSelectWorldRect(

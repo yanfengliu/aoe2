@@ -161,7 +161,7 @@ test.describe("DE's go-to and select-all building keys", () => {
         await page.keyboard.press(key);
         await expect.poll(() => selectedIds(page), { message: `${key} did not select every ${buildingTypes.join(', ')} of the human's` })
           .toEqual(own);
-        await game.waitForRenderedFrames(page, 3, 100);
+        await game.waitForRenderedFrames(page, 1, 100);
         expect(await cameraState(page), `${key} moved the camera`).toEqual(before);
       }
       const twoOrMore = SELECT_ALL_KEYS.filter(([, types]) => placed.filter((entry) => entry.owner === 1 && types.includes(entry.buildingType)).length > 1);

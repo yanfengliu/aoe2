@@ -160,6 +160,8 @@ test.describe('a refused placement says one short sentence', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
   test('something in the way, a tree and unexplored ground, each in a sentence with no cell in it', async ({ page }) => {
+    // Unpaused 1280x720 boot plus three red-ghost placements and a 5s real-time toast-dismiss wait measured 14.0s on AWS us-east-1 (CI run 49420046629).
+    test.setTimeout(60_000);
     await game.waitForBootWithSeed(page, 'aoe2-prototype');
     await logRefusals(page);
     await armWithIdleVillager(page, 'house');

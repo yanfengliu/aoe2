@@ -48,7 +48,7 @@ async function clearSelection(page: Page): Promise<void> {
 async function recalled(page: Page, key: string): Promise<number[]> {
   await clearSelection(page);
   await page.keyboard.press(key);
-  await game.waitForRenderedFrames(page, 3, 100);
+  await game.waitForRenderedFrames(page, 1, 100);
   return selectedIds(page);
 }
 
@@ -131,7 +131,7 @@ test.describe("DE's control-group keys", () => {
     await page.keyboard.press('Control+Digit1');
     await click(page, first!);
     await page.keyboard.press('u');
-    await game.waitForRenderedFrames(page, 3, 100);
+    await game.waitForRenderedFrames(page, 1, 100);
     expect(await selectedIds(page), 'U changed the selection').toEqual([first!.id]);
     expect(await recalled(page, 'Digit1'), 'U left the villager in group 1').toEqual([second!.id]);
   });

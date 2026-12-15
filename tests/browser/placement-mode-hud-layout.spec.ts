@@ -253,12 +253,17 @@ for (const viewport of VIEWPORTS) {
       page,
     }) => {
       const cardCount = await selectVillagerWithPalette(page);
-      const buildCards = page.locator('[data-command-group="build"] [data-command^="build-"]');
+      const cardCenters = await page.locator('[data-command-group="build"] [data-command^="build-"]')
+        .evaluateAll((nodes) => nodes.map((node) => {
+          const r = node.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        }));
+      expect(cardCenters).toHaveLength(cardCount);
 
       // Even before placement: the rightmost cards sit next to the minimap,
       // and a tooltip centred above them used to run over its frame.
-      for (let index = 0; index < cardCount; index += 1) {
-        await buildCards.nth(index).hover();
+      for (const [index, center] of cardCenters.entries()) {
+        await page.mouse.move(center.x, center.y);
         await expectTooltipClearOfMinimap(page, `hovering card ${index} before placement`);
       }
       await page.mouse.move(viewport.width / 2, 8);
@@ -269,13 +274,18 @@ for (const viewport of VIEWPORTS) {
       page,
     }) => {
       const cardCount = await selectVillagerWithPalette(page);
-      const buildCards = page.locator('[data-command-group="build"] [data-command^="build-"]');
 
       await page.locator('[data-command="build-house"]').click();
       await expect(page.locator('[data-placement-mode]')).toHaveText('Placing: House');
+      const cardCenters = await page.locator('[data-command-group="build"] [data-command^="build-"]')
+        .evaluateAll((nodes) => nodes.map((node) => {
+          const r = node.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        }));
+      expect(cardCenters).toHaveLength(cardCount);
 
-      for (let index = 0; index < cardCount; index += 1) {
-        await buildCards.nth(index).hover();
+      for (const [index, center] of cardCenters.entries()) {
+        await page.mouse.move(center.x, center.y);
         await expectTooltipClearOfMinimap(page, `hovering card ${index} during placement`);
       }
     });

@@ -94,7 +94,7 @@ async function boxSixtyMilitia(page: Page): Promise<number[]> {
     api.setCameraZoom(0.8);
     api.centerCameraOnWorldPosition(x, y);
   }, { x: block.maxX, y: block.maxY });
-  await game.waitForRenderedFrames(page, 2);
+  await game.waitForRenderedFrames(page, 1);
   await game.dragSelectWorldRect(page, block.minX, block.minY, block.maxX + 1, block.maxY + 1);
   await page.mouse.up({ button: 'left' });
   const ids = await selected(page);

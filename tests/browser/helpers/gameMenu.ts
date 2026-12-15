@@ -122,9 +122,14 @@ export function rowOf(menu: MenuRead, hook: string): RowRead {
 }
 
 /** Boots the default map at a window size and opens the menu with Escape. */
-export async function openMenu(page: Page, size: { width: number; height: number }): Promise<void> {
+export async function openMenu(
+  page: Page,
+  size: { width: number; height: number },
+  options?: { paused?: boolean },
+): Promise<void> {
   await page.setViewportSize(size);
-  await game.waitForBoot(page);
+  if (options?.paused) await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+  else await game.waitForBoot(page);
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-hud="game-menu"]')).toBeVisible();
   await expect(page.locator('[data-hud="menu-resume"]')).toBeFocused();

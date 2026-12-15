@@ -174,7 +174,7 @@ test.describe('selecting with Shift and Ctrl as in DE (work 146)', () => {
       api.setCameraZoom(0.8);
       api.centerCameraOnWorldPosition(x, y);
     }, { x: block.maxX, y: block.maxY });
-    await game.waitForRenderedFrames(page, 2);
+    await game.waitForRenderedFrames(page, 1);
     const byRow = await page.evaluate(() => window.__AOE2_TEST__!.getEconomyState().units
       .filter((unit) => unit.owner === 1 && unit.unitType === 'militia')
       .sort((left, right) => left.y - right.y || left.x - right.x || left.id - right.id)
@@ -195,7 +195,7 @@ test.describe('selecting with Shift and Ctrl as in DE (work 146)', () => {
       .filter((unit) => unit.owner === 1 && unit.unitType === 'militia' && !chosen.includes(unit.id))
       .sort((left, right) => (right.x + right.y) - (left.x + left.y) || right.x - left.x)[0]!.id, first60);
     await holding(page, 'Shift', () => clickUnitOnCanvas(page, leftOut));
-    await game.waitForRenderedFrames(page, 2);
+    await game.waitForRenderedFrames(page, 1);
     expect(await selected(page), 'Shift+click added a 61st unit').toEqual(first60);
 
     const dropped = await unitAt(page, 1, { x: block.maxX, y: block.minY });

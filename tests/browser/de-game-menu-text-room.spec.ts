@@ -54,7 +54,7 @@ const STATES_SIZE = MENU_SIZES[1];
 test.describe('the in-match menu holds its shape whatever its rows say', () => {
   for (const size of MENU_SIZES) {
     test(`at ${size.width}x${size.height} no caption or settings state can resize the menu`, async ({ page }) => {
-      await openMenu(page, size);
+      await openMenu(page, size, { paused: true });
       const before = await readMenu(page);
 
       // The real captions, each on one line with room to spare in its row.
@@ -173,8 +173,10 @@ test.describe('the in-match menu holds its shape whatever its rows say', () => {
   // neither the row nor the panel changes shape as the state does. Stepped at
   // one size; the last block holds the reason one size is enough.
   test(`every real state of the settings row fits its row, at ${STATES_SIZE.width}x${STATES_SIZE.height} and so at every size`, async ({ page }) => {
+    // 1280x720 menu open, seven real debug-overlay clicks, and resizes through 800x600 and 1920x1080 measured 12.6s on AWS us-east-1 (CI run 49420046629).
+    test.setTimeout(60_000);
     const size = STATES_SIZE;
-    await openMenu(page, size);
+    await openMenu(page, size, { paused: true });
     await wheelToRow(page, MENU_SETTINGS.at(-1)!.hook);
     const settled = await readMenu(page);
     let tightestState = { name: '', textWidth: 0, room: Number.POSITIVE_INFINITY };
