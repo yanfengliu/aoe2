@@ -87,6 +87,7 @@ export interface AiPhaseDeps {
    *  unit cell and structural revision (unitRangeReach.ts), so the AI never
    *  sends a Monk for a relic it cannot reach (work 128). */
   canUnitReachRange: UnitRangeReach;
+  isTrebuchetStationary: (id: number) => boolean;
   findBuildingSpawnPosition: import('../bridgeHelpers').FindBuildingSpawnPosition;
   cartGround: import('./aiTradePhase').CartGround;
   /** Of the villagers a seat could send to a site, the one with the shortest

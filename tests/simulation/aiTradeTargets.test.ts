@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
-import { unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { trebuchetPackStatesCodec, unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { createGrassFixtureTerrain, ownedSpawn } from '../../src/game/simulation/fixtures/common';
 import { createTerrainCell } from '../../src/game/simulation/mapGeneration/sharedTerrainHelpers';
@@ -14,16 +14,19 @@ function crossroads({
   blocked = false,
   vision = 14,
   ram = false,
+  trebuchet = undefined as 'packed' | 'deployed' | 'unpacking' | undefined,
+  alternativeX = 27,
   attacking = false,
 } = {}) {
   const seed = 'ai-trade-objective';
   const terrain = createGrassFixtureTerrain();
   if (blocked) terrain.forEach((row, y) => { row[25] = createTerrainCell(25, y, 'water'); });
   const cartOwner = route === 'foreign' ? 3 : 2;
+  const shooterX = trebuchet ? 15 : 18;
   const scenario: PrototypeScenario = {
     seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain,
     starts: [
-      { owner: 1, townCenter: { x: 27, y: 10 }, team: 1, disableAi: true },
+      { owner: 1, townCenter: { x: alternativeX, y: 10 }, team: 1, disableAi: true },
       { owner: 2, townCenter: { x: 2, y: 2 }, team: 2, startingAge: 'castle-age',
         startingResources: { wood: 0, food: 0, gold: 0, stone: 0 } },
       { owner: 3, townCenter: { x: 52, y: 26 }, team: 2, disableAi: true },
@@ -33,9 +36,9 @@ function crossroads({
       ownedSpawn('town-center', 3, 52, 26),
       ownedSpawn('market', 2, 6, 10),
       ownedSpawn('market', 1, 20, 10, alternative === 'none' ? { startHp: 2 } : {}),
-      ...(alternative === 'none' ? [] : [ownedSpawn(alternative, 1, 27, 10)]),
+      ...(alternative === 'none' ? [] : [ownedSpawn(alternative, 1, alternativeX, 10)]),
       ...(route === 'none' ? [] : [ownedSpawn('trade-cart', cartOwner, 13, 11, { vision: 2 })]),
-      ownedSpawn(ram ? 'battering-ram' : 'pikeman', 2, 18, 11, { vision }),
+      ownedSpawn(trebuchet ? 'trebuchet' : ram ? 'battering-ram' : 'pikeman', 2, shooterX, 11, { vision }),
       ...(ram ? Array.from({ length: 6 }, (_, i) => ownedSpawn('militia', 2, 11 + i, 26)) : []),
     ],
   };
@@ -45,11 +48,14 @@ function crossroads({
   });
   const { units, buildings } = starting.getEconomyState();
   const cart = units.find(u => u.unitType === 'trade-cart');
-  const soldier = units.find(u => u.x === 18)!.id;
+  const soldier = units.find(u => u.x === shooterX)!.id;
   const market = buildings.find(b => b.x === 20)!.id;
   const home = buildings.find(b => b.x === 6)!.id;
-  const other = buildings.find(b => b.x === 27)?.id;
+  const other = buildings.find(b => b.x === alternativeX)?.id;
   const snapshot = starting.saveGame();
+  if (trebuchet) worldStateOf(snapshot)[trebuchetPackStatesCodec.slot] = [[soldier, {
+    packed: trebuchet !== 'deployed', transitionTicksRemaining: trebuchet === 'unpacking' ? 30 : 0,
+  }]];
   const orders = codecSlotValue(snapshot, unitCommandsCodec);
   const ref = (id: number) => starting.world.getEntityRef(id)!;
   const partner = ref(market);
@@ -99,6 +105,32 @@ describe('the computer keeps its own trade destination as a last resort', () => 
 
   it('also diverts a ram to the next reachable objective', () => {
     const { game, attacks, other } = crossroads({ ram: true, alternative: 'house' });
+    game.step(100);
+    expect(attacks()).toEqual([other]);
+  });
+
+  it.each(['deployed', 'unpacking'] as const)('keeps the %s trebuchet firing if the alternative needs a walk', trebuchet => {
+    const { game, attacks, market } = crossroads({ trebuchet, attacking: true, vision: 27, alternativeX: 35 });
+    const hp = () => game.getEntityHealth(market)?.currentHp ?? 0;
+    const before = hp();
+    expect(before).toBeGreaterThan(0);
+    game.step(100);
+    expect(game.isCellVisibleForOwner(2, 35, 10)).toBe(true);
+    expect(attacks()).toEqual([]);
+    for (let i = 0; i < 150 && hp() === before; i++) game.step(100);
+    expect(hp()).toBeLessThan(before);
+  });
+
+  it('lets a deployed trebuchet switch to a building in range', () => {
+    const { game, attacks, other } = crossroads({ trebuchet: 'deployed', attacking: true });
+    game.step(100);
+    expect(attacks()).toEqual([other]);
+  });
+
+  it('can send a packed trebuchet after a more distant alternative', () => {
+    const { game, attacks, other } = crossroads({
+      trebuchet: 'packed', alternative: 'house', vision: 27, alternativeX: 35,
+    });
     game.step(100);
     expect(attacks()).toEqual([other]);
   });

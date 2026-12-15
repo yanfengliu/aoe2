@@ -61,9 +61,11 @@ function alternateBuilding(
 ): number | null {
   const range = deps.accessor.get(combatStatesCodec).get(id)?.attackRange;
   if (range === undefined) return null;
+  // A path is usable only when the order can actually start walking.
+  const stationary = deps.isTrebuchetStationary(id);
   return deps.findPreferredVisibleEnemyBuilding(ctx.owner, position, minimum, (target, distance) =>
     eligible(target)
-      && (distance <= range || deps.findBuildingApproachPlan(id, target, range, ctx.activeWorld) !== null));
+      && (distance <= range || (!stationary && deps.findBuildingApproachPlan(id, target, range, ctx.activeWorld) !== null)));
 }
 
 export function runAttackPhase(

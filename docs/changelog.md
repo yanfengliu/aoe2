@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.15
+
+- Computer Trebuchets keep firing when protecting a trade route would require a move they cannot make. They can still change targets within range.
+
 ## 0.4.14
 
 - Computer players can use a second Market when the first has no trade route. All their Markets share the same two-cart limit.

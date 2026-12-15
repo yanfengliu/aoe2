@@ -202,7 +202,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     world, legacyReplay: deps.legacyReplay,
     humanPlayerId, attacksDisabled: deps.disableAiAttacks, // the coverage lab, spec §15.8
     isLandCell, isCellPassableForUnit, findBuildingApproachPlan, canUnitReachRange: deps.canUnitReachRange,
-    findBuildingSpawnPosition, cartGround: deps.cartGround,
+    findBuildingSpawnPosition, cartGround: deps.cartGround, isTrebuchetStationary,
     nearestSiteBuilder: deps.nearestSiteBuilder, visibility,
     accessor,
     monksByOwner,
