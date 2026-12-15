@@ -16,7 +16,7 @@ import { asSchema2Blob, codecSlotValue } from './saveBlobTestUtils';
 // exact price, so checking the purse also catches purchases the orders miss.
 function tradeMap(
   divide: 'water' | 'wall' | 'open' | 'corner',
-  { cart = false, farther = false, ally = false, gateOwner = 0, extraHome = false, cartBudget = 1 } = {},
+  { cart = false, farther = false, ally = false, gateOwner = 0, extraHome = false, cartBudget = 1, cartX = 14 } = {},
 ) {
   const seed = 'ai-cart-route';
   const terrain = createGrassFixtureTerrain();
@@ -47,7 +47,7 @@ function tradeMap(
       ownedSpawn('market', ally ? 3 : 1, 20, 10),
       ...(farther ? [ownedSpawn('market', 1, 10, 24)] : []),
       ...(extraHome ? [ownedSpawn('market', 2, 19, 24)] : []),
-      ...(cart ? [ownedSpawn('trade-cart', 2, 14, 11, { vision: 7 })] : []),
+      ...(cart ? [ownedSpawn('trade-cart', 2, cartX, 11, { vision: 7 })] : []),
       ...(divide === 'wall' ? Array.from({ length: MAP_HEIGHT }, (_, y) =>
         gateOwner && y === 13 ? ownedSpawn('stone-gate', gateOwner, 18, y) : ownedSpawn('stone-wall', 1, 18, y)) : []),
     ],
@@ -161,6 +161,23 @@ describe('computer land trade requires a walk between Markets', () => {
     for (let i = 0; i < 500 && game.getEconomyState().playerResources[2]!.gold === before; i++) step(1);
     expect(orders).toEqual([far]);
     expect(game.getEconomyState().playerResources[2]!.gold).toBe(before + tradeProfit({ x: 10, y: 10 }, { x: 10, y: 24 }));
+  });
+
+  it('waits beside the partner when the way home is cut and resumes on reopening', () => {
+    const { game, step, route, orders, near } = tradeMap('wall', { cart: true, cartX: 19 });
+    step(95); // A cart beside the Market can load, but has nowhere to deliver.
+    expect(orders).toEqual([]);
+    expect(route()).toBeUndefined();
+    const wall = game.getEconomyState().buildings.find(b => b.buildingType === 'stone-wall' && b.y === 11)!;
+    expect(game.selectEntityById(wall.id)).toBe(true);
+    expect(game.deleteSelectedEntity()).toBe(true);
+    step(40);
+    expect(orders).toEqual([near]);
+    expect(route()).toBe(near);
+    const balance = () => game.getEconomyState().playerResources[2]!.gold;
+    expect(balance()).toBe(0); // the second cart is now worth buying
+    for (let i = 0; i < 300 && !balance(); i++) step(1);
+    expect(balance()).toBe(tradeProfit({ x: 20, y: 10 }, { x: 10, y: 10 }));
   });
 
   it('starts training and routing again when a wall opens', () => {

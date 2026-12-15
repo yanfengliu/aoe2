@@ -88,6 +88,9 @@ export function runTradePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): ReadonlyS
       }
       continue;
     }
+    // Loading clears the order if no home can accept the goods. A cart
+    // stranded on the far bank would otherwise restart the route forever.
+    if (!deps.legacyReplay && !homes.some(home => deps.findBuildingApproachPlan(id, home, 1, world) !== null)) continue;
     const position = world.getComponent<Position>(id, 'position')!;
     // Use the same approach as the command step. It caches failures by
     // cell and structural revision. Sort a copy to preserve entity-order ties.

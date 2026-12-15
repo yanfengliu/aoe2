@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.16
+
+- When a wall cuts off the return journey, idle computer carts wait for a route home before setting out again.
+
 ## 0.4.15
 
 - Computer Trebuchets keep firing when protecting a trade route would require a move they cannot make. They can still change targets within range.
