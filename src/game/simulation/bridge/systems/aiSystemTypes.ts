@@ -135,7 +135,7 @@ export interface AiPhaseDeps {
   ) => void;
   pushMonkContextAtEntityIntention: PushMonkContextAtEntityIntention;
   findPreferredVisibleEnemyUnit: (owner: number, position: Position, minimumRange?: number) => number | null;
-  findPreferredVisibleEnemyBuilding: (owner: number, position: Position, minimumRange?: number) => number | null;
+  findPreferredVisibleEnemyBuilding: import('../targetFindingOps').TargetFindingOps['findPreferredVisibleEnemyBuilding'];
   // Phase 1C: AI-decision systems push intentions; the dispatcher submits
   // between ticks. These are NOT synchronous facades — return value is
   // always true (queued; handler runs at next tick). Renamed from

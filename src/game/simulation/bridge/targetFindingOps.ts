@@ -74,7 +74,10 @@ export interface TargetFindingOps {
   ): number | null;
   // Scan every enemy building visible to `viewerOwner`, pick the one
   // with the best priority/distance, none nearer than `minimumRange`.
-  findPreferredVisibleEnemyBuilding(viewerOwner: number, origin: Position, minimumRange?: number): number | null;
+  findPreferredVisibleEnemyBuilding(
+    viewerOwner: number, origin: Position, minimumRange?: number,
+    accept?: (id: number, distance: number) => boolean,
+  ): number | null;
   // Nearest owned, complete building that accepts drop-off of
   // `resourceKind`. `activeWorld` parameter lets system-loop callers
   // thread the world reference they already hold.
@@ -290,7 +293,10 @@ export function createTargetFindingOps(deps: TargetFindingDeps): TargetFindingOp
     return candidates[0]?.id ?? null;
   }
 
-  function findPreferredVisibleEnemyBuilding(viewerOwner: number, origin: Position, minimumRange = 0): number | null {
+  function findPreferredVisibleEnemyBuilding(
+    viewerOwner: number, origin: Position, minimumRange = 0,
+    accept?: (id: number, distance: number) => boolean,
+  ): number | null {
     const candidates = visibleEnemyBuildings(deps, viewerOwner, origin, minimumRange)
       .sort((left, right) => {
         const priorityDelta =
@@ -302,6 +308,7 @@ export function createTargetFindingOps(deps: TargetFindingDeps): TargetFindingOp
         return manhattanDistance(origin, left.position) - manhattanDistance(origin, right.position);
       });
 
+    if (accept) return candidates.find(t => accept(t.id, t.distance))?.id ?? null;
     return candidates[0]?.id ?? null;
   }
 

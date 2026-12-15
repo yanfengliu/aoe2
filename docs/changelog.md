@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.10
+
+- Computer armies pursuing an enemy Market that pays their carts switch to another reachable, visible building when one is available. They still finish a last Market for conquest.
+
 ## 0.4.9
 
 - Light wisps rise from open chimneys in occupied settlements. The Blacksmith has a broader plume. Dark smoke and sparks still mark buildings in danger.

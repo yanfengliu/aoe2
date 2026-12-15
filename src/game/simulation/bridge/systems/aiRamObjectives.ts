@@ -38,15 +38,17 @@ function priority(type: BuildingType): number {
  * lost, converted or unreachable target. */
 export function ramObjective(
   deps: AiPhaseDeps, ctx: AiOwnerContext, id: number, position: Position, current: number | null,
+  tradePartners: ReadonlySet<number>,
 ): number | null {
   const building = current === null ? undefined : ctx.activeWorld.getComponent<BuildingComponent>(current, 'building');
-  const rank = building ? priority(building.buildingType) : Infinity;
+  const score = (entity: number, type: BuildingType) => tradePartners.has(entity) ? 6 : priority(type);
+  const rank = building && current !== null ? score(current, building.buildingType) : Infinity;
   if (!rank) return current;
   const range = deps.accessor.get(combatStatesCodec).get(id)?.attackRange;
   if (range === undefined) return null;
   const candidates = visibleEnemyBuildings(deps, ctx.owner, position)
-    .filter(t => priority(t.building.buildingType) < rank)
-    .sort((a, b) => priority(a.building.buildingType) - priority(b.building.buildingType)
+    .filter(t => score(t.id, t.building.buildingType) < rank)
+    .sort((a, b) => score(a.id, a.building.buildingType) - score(b.id, b.building.buildingType)
       || a.distance - b.distance || a.id - b.id);
   for (const target of candidates) {
     if (target.distance <= range || deps.findBuildingApproachPlan(id, target.id, range, ctx.activeWorld)) {

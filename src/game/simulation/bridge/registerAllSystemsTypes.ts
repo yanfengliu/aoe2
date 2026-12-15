@@ -152,7 +152,7 @@ export interface RegisterAllSystemsDeps {
     options: { expectedOwner: number; intendedTaskKind: MonkTask['kind'] },
   ) => void;
   findPreferredVisibleEnemyUnit: (owner: number, position: Position, minimumRange?: number) => number | null;
-  findPreferredVisibleEnemyBuilding: (owner: number, position: Position, minimumRange?: number) => number | null;
+  findPreferredVisibleEnemyBuilding: import('./targetFindingOps').TargetFindingOps['findPreferredVisibleEnemyBuilding'];
   findPreferredEnemyUnitInRadius: (owner: number, position: Position, radius: number, minimumRange?: number, scan?: TargetScanIndex) => number | null;
   findPreferredEnemyBuildingInRadius: (owner: number, position: Position, radius: number, minimumRange?: number, scan?: TargetScanIndex) => number | null;
   findPreferredVisibleEnemyUnitInRangeOfBuilding: (

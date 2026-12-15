@@ -248,7 +248,7 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
         }
         runBuildCrewPhase(deps, ctx);
         runProductionPhase(deps, ctx);
-        runTradePhase(deps, ctx);
+        const tradePartners = runTradePhase(deps, ctx);
         runTributePhase(deps, ctx);
         // After production, because a villager trained this tick is not idle yet,
         // and before the attack phase, which is about military rather than food.
@@ -256,7 +256,7 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
         // The coverage lab turns the attack phase off wholesale: the match
         // then runs to its horizon and the census reads the tech tree.
         if (!deps.attacksDisabled && (!ferry || ferry.landed.size > 0)) {
-          runAttackPhase(deps, ctx, ferry?.landed);
+          runAttackPhase(deps, ctx, tradePartners, ferry?.landed);
         }
       }
     },

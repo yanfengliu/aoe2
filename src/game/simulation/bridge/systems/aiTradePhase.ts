@@ -41,9 +41,12 @@ export function createCartGround(
   };
 }
 
-export function runTradePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
-  const { world, accessor, pushUnitContextAtEntityIntention, getTrainOptions, countQueuedUnits } = deps;
-  const { owner, stockpile, findIdleProducerLocal, purchases } = ctx;
+/** Return just this seat's partners for the attack phase. Orders entered on
+ * this decision are still in the dispatcher, so account for them here too. */
+export function runTradePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): ReadonlySet<number> {
+  const { world, accessor, pushUnitContextAtEntityIntention } = deps;
+  const { owner } = ctx;
+  const partners = new Set<number>();
 
   // The far end must exist before anything is worth training.
   const constructions = accessor.get(constructionStatesCodec);
@@ -61,7 +64,7 @@ export function runTradePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     const position = world.getComponent<Position>(id, 'position');
     if (position) otherMarkets.push({ id, position });
   }
-  if (!ownMarketExists || otherMarkets.length === 0) return;
+  if (!ownMarketExists || otherMarkets.length === 0) return partners;
 
   // Route every idle cart before training more: an unrouted cart is the
   // cheaper fix. A cart is idle when it carries no unit command at all.
@@ -71,7 +74,16 @@ export function runTradePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     const unit = world.getComponent<UnitComponent>(id, 'unit');
     if (!unit || unit.owner !== owner || unit.unitType !== 'trade-cart') continue;
     cartCount += 1;
-    if (unitCommands.has(id)) continue;
+    const command = unitCommands.get(id);
+    if (command) {
+      if (!deps.legacyReplay && command.type === 'trade') {
+        // buildingRef points home on the return leg. A destroyed Market's
+        // entity id can already have been reused before the cart unloads.
+        const far = deps.currentEntityId(world, command.tradeFarMarketRef);
+        if (far !== null && otherMarkets.some(m => m.id === far)) partners.add(far);
+      }
+      continue;
+    }
     const position = world.getComponent<Position>(id, 'position')!;
     // Use the same approach as the command step. It caches failures by
     // cell and structural revision. Sort a copy to preserve entity-order ties.
@@ -79,10 +91,21 @@ export function runTradePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     const nearest = [...otherMarkets]
       .sort((a, b) => distance(a.position) - distance(b.position))
       .find(market => deps.legacyReplay || deps.findBuildingApproachPlan(id, market.id, 1, world) !== null);
-    if (nearest) pushUnitContextAtEntityIntention(id, nearest.id, false);
+    if (nearest) {
+      pushUnitContextAtEntityIntention(id, nearest.id, false);
+      if (!deps.legacyReplay) partners.add(nearest.id);
+    }
   }
+  if (cartCount < AI_TRADE_CART_CAP) trainCart(deps, ctx, cartCount, otherMarkets);
+  return partners;
+}
 
-  if (cartCount >= AI_TRADE_CART_CAP) return;
+function trainCart(
+  deps: AiPhaseDeps, ctx: AiOwnerContext, cartCount: number,
+  otherMarkets: ReadonlyArray<{ position: Position }>,
+): void {
+  const { world, getTrainOptions, countQueuedUnits } = deps;
+  const { owner, stockpile, findIdleProducerLocal, purchases } = ctx;
   const marketId = findIdleProducerLocal('market');
   if (marketId === null) return;
   if (cartCount + countQueuedUnits(marketId, 'trade-cart') >= AI_TRADE_CART_CAP) return;

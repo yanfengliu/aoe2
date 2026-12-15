@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { createWorld } from '../../src/game/simulation/bridge/createWorld';
+import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
+import { unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { createGrassFixtureTerrain, ownedSpawn } from '../../src/game/simulation/fixtures/common';
+import { createTerrainCell } from '../../src/game/simulation/mapGeneration/sharedTerrainHelpers';
+import { MAP_HEIGHT, MAP_WIDTH, type PrototypeScenario } from '../../src/game/simulation/prototypeScenario';
+import { asSchema2Blob, codecSlotValue, worldStateOf } from './saveBlobTestUtils';
+
+function crossroads({
+  route = 'new' as 'new' | 'none' | 'out' | 'back' | 'expired' | 'foreign',
+  alternative = 'town-center' as 'town-center' | 'house' | 'none',
+  blocked = false,
+  vision = 14,
+  ram = false,
+  attacking = false,
+} = {}) {
+  const seed = 'ai-trade-objective';
+  const terrain = createGrassFixtureTerrain();
+  if (blocked) terrain.forEach((row, y) => { row[25] = createTerrainCell(25, y, 'water'); });
+  const cartOwner = route === 'foreign' ? 3 : 2;
+  const scenario: PrototypeScenario = {
+    seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain,
+    starts: [
+      { owner: 1, townCenter: { x: 27, y: 10 }, team: 1, disableAi: true },
+      { owner: 2, townCenter: { x: 2, y: 2 }, team: 2, startingAge: 'castle-age',
+        startingResources: { wood: 0, food: 0, gold: 0, stone: 0 } },
+      { owner: 3, townCenter: { x: 52, y: 26 }, team: 2, disableAi: true },
+    ],
+    spawns: [
+      ownedSpawn('town-center', 2, 2, 2),
+      ownedSpawn('town-center', 3, 52, 26),
+      ownedSpawn('market', 2, 6, 10),
+      ownedSpawn('market', 1, 20, 10, alternative === 'none' ? { startHp: 2 } : {}),
+      ...(alternative === 'none' ? [] : [ownedSpawn(alternative, 1, 27, 10)]),
+      ...(route === 'none' ? [] : [ownedSpawn('trade-cart', cartOwner, 13, 11, { vision: 2 })]),
+      ownedSpawn(ram ? 'battering-ram' : 'pikeman', 2, 18, 11, { vision }),
+      ...(ram ? Array.from({ length: 6 }, (_, i) => ownedSpawn('militia', 2, 11 + i, 26)) : []),
+    ],
+  };
+  const map = new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
+  const starting = createSimulationBridge(seed, {
+    savedGame: createWorld(seed, map, undefined, 'live', { scenario }).saveGame(), renderProjection: 'on-read',
+  });
+  const { units, buildings } = starting.getEconomyState();
+  const cart = units.find(u => u.unitType === 'trade-cart');
+  const soldier = units.find(u => u.x === 18)!.id;
+  const market = buildings.find(b => b.x === 20)!.id;
+  const home = buildings.find(b => b.x === 6)!.id;
+  const other = buildings.find(b => b.x === 27)?.id;
+  const snapshot = starting.saveGame();
+  const orders = codecSlotValue(snapshot, unitCommandsCodec);
+  const ref = (id: number) => starting.world.getEntityRef(id)!;
+  const partner = ref(market);
+  if (cart && route !== 'new') {
+    const loaded = route === 'back' || route === 'expired';
+    orders.push([cart.id, {
+      type: 'trade', target: { x: loaded ? 6 : 20, y: 10 },
+      buildingRef: loaded ? ref(home) : partner,
+      tradeFarMarketRef: route === 'expired' ? { ...partner, generation: partner.generation + 1 } : partner,
+      ...(loaded ? { tradeCarriedGold: 5 } : {}),
+    }]);
+  }
+  if (attacking) orders.push([soldier, {
+    type: 'attack', target: { x: 20, y: 10 }, targetEntityRef: partner, targetEntityKind: 'building',
+  }]);
+  worldStateOf(snapshot)[unitCommandsCodec.slot] = orders;
+  const game = createSimulationBridge(seed, { savedGame: snapshot, renderProjection: 'on-read' });
+  expect(codecSlotValue(game.saveGame(), unitCommandsCodec)).toEqual(orders);
+  const attacks = (source = game.pendingCommands) => source.filter(c =>
+    c.type === 'unit.attack' && (c.data as { unitId: number }).unitId === soldier,
+  ).map(c => (c.data as { targetEntityId: number }).targetEntityId);
+  return { seed, snapshot, game, attacks, market, other, cart, soldier };
+}
+
+describe('the computer keeps its own trade destination as a last resort', () => {
+  it.each(['new', 'out', 'back'] as const)('chooses another objective while a cart is on the %s leg', route => {
+    const { game, attacks, market, other, cart } = crossroads({ route });
+    game.step(100);
+    expect(game.isCellVisibleForOwner(2, 20, 10)).toBe(true);
+    expect(game.isCellVisibleForOwner(2, 27, 10)).toBe(true);
+    expect(attacks()).toEqual([other]);
+    game.step(100);
+    const command = new Map(codecSlotValue(game.saveGame(), unitCommandsCodec)).get(cart!.id);
+    expect(command?.tradeFarMarketRef?.id).toBe(market);
+    expect(command?.tradeCarriedGold !== undefined).toBe(route === 'back');
+  });
+
+  it('replaces a standing order when a new route opens and leaves the replacement alone', () => {
+    const { game, attacks, other } = crossroads({ attacking: true });
+    game.step(100);
+    expect(attacks()).toEqual([other]);
+    for (let i = 0; i < 31; i++) {
+      game.step(100);
+      expect(attacks()).toEqual([]);
+    }
+  });
+
+  it('also diverts a ram to the next reachable objective', () => {
+    const { game, attacks, other } = crossroads({ ram: true, alternative: 'house' });
+    game.step(100);
+    expect(attacks()).toEqual([other]);
+  });
+
+  it.each(['none', 'expired', 'foreign'] as const)('keeps the ordinary priority for a %s route', route => {
+    const { game, attacks, market } = crossroads({ route });
+    game.step(100);
+    expect(attacks()).toEqual([market]);
+  });
+
+  it.each([
+    { alternative: 'none' as const }, { blocked: true }, { vision: 4 },
+  ])('can still take a Market with no other visible reachable choice %j', options => {
+    const { game, market, attacks } = crossroads(options);
+    game.step(100);
+    expect(game.isCellVisibleForOwner(2, 27, 10)).toBe(options.vision !== 4);
+    expect(attacks()).toEqual([market]);
+  });
+
+  it('finishes conquest through the last trading partner', () => {
+    const { game, market, attacks } = crossroads({ alternative: 'none', route: 'back' });
+    expect(game.getMatchState().outcome).toBe('running');
+    game.step(100);
+    expect(attacks()).toEqual([market]);
+    for (let i = 0; i < 250 && game.getMatchState().outcome === 'running'; i++) game.step(100);
+    expect(game.getEconomyState().buildings.filter(b => b.owner === 1)).toEqual([]);
+    expect(game.getMatchState().outcome).toBe('defeat');
+  });
+
+  it('retains historical targeting during replay', () => {
+    const { seed, snapshot, attacks, market } = crossroads({ route: 'back' });
+    const replay = createWorld(seed, new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT), asSchema2Blob(snapshot), 'replay');
+    replay.world.step();
+    expect(attacks(replay.pendingCommands)).toEqual([market]);
+  });
+});

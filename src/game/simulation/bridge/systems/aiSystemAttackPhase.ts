@@ -23,7 +23,7 @@ import { attackGroupSize } from '../../ai';
 import { RAM_LINE } from '../../aiSiege';
 import { ramObjective } from './aiRamObjectives';
 import { unitMinAttackRange } from '../../prototypeUnitRules';
-import { wildlifeStatesCodec } from '../bridgeStateSerialize';
+import { combatStatesCodec, wildlifeStatesCodec } from '../bridgeStateSerialize';
 import { distanceFromBuildingFootprint, manhattanDistance, type GameWorld } from '../pureHelpers';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
@@ -51,9 +51,24 @@ function isOutsideMinimumRange(
     || distanceFromBuildingFootprint(targetPosition, getBuildingFootprint(building.buildingType), position) >= minimumRange;
 }
 
+// On Coastal the leading army knocked down the only Market paying its
+// carts, then spent the last 25 minutes below the price of a ram. Keep
+// every partner eligible when there is nothing else we can actually reach.
+function alternateBuilding(
+  deps: AiPhaseDeps, ctx: AiOwnerContext, id: number, position: Position,
+  minimum: number, tradePartners: ReadonlySet<number>,
+): number | null {
+  const range = deps.accessor.get(combatStatesCodec).get(id)?.attackRange;
+  if (range === undefined) return null;
+  return deps.findPreferredVisibleEnemyBuilding(ctx.owner, position, minimum, (target, distance) =>
+    !tradePartners.has(target)
+      && (distance <= range || deps.findBuildingApproachPlan(id, target, range, ctx.activeWorld) !== null));
+}
+
 export function runAttackPhase(
   deps: AiPhaseDeps,
   ctx: AiOwnerContext,
+  tradePartners: ReadonlySet<number>,
   landed?: ReadonlySet<number>,
 ): void {
   const {
@@ -119,7 +134,7 @@ export function runAttackPhase(
     if (shouldPush && !deps.legacyReplay && (RAM_LINE as readonly string[]).includes(unit.unitType)) {
       const current = currentCommand?.type === 'attack' && currentCommand.targetEntityKind === 'building'
         ? currentEntityId(activeWorld, currentCommand.targetEntityRef) : null;
-      const objective = ramObjective(deps, ctx, id, position, current);
+      const objective = ramObjective(deps, ctx, id, position, current, tradePartners);
       if (objective !== null) {
         if (objective !== current) submitUnitAttackIntention(id, objective, 'building');
         continue;
@@ -136,6 +151,13 @@ export function runAttackPhase(
           currentCommand.targetEntityKind === 'building'
           && activeWorld.getComponent<BuildingComponent>(targetId, 'building')
           && activeWorld.getComponent<Position>(targetId, 'position');
+        if (hasBuildingTarget && tradePartners.has(targetId)) {
+          const alternate = alternateBuilding(deps, ctx, id, position, minimumRange, tradePartners);
+          if (alternate !== null) {
+            submitUnitAttackIntention(id, alternate, 'building');
+            continue;
+          }
+        }
         const hasResourceTarget =
           currentCommand.targetEntityKind === 'resource'
           && activeWorld.getComponent<ResourceComponent>(targetId, 'resource')
@@ -168,7 +190,9 @@ export function runAttackPhase(
 
     const visibleBuildingId = findPreferredVisibleEnemyBuilding(owner, position, minimumRange);
     if (visibleBuildingId !== null) {
-      submitUnitAttackIntention(id, visibleBuildingId, 'building');
+      const alternate = tradePartners.has(visibleBuildingId)
+        ? alternateBuilding(deps, ctx, id, position, minimumRange, tradePartners) : null;
+      submitUnitAttackIntention(id, alternate ?? visibleBuildingId, 'building');
       continue;
     }
 
