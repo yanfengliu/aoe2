@@ -64,6 +64,7 @@ export interface AiPhaseDeps {
   ownerHasUnitOnMap: (owner: number) => boolean;
   /** Whether a land unit can stand on this cell — the shore test for fish. */
   isLandCell: (x: number, y: number) => boolean;
+  hasPendingUnitCommand: (unitId: number) => boolean;
   /** Same structural obstacles and gate rights as the unit's path search. */
   isCellPassableForUnit: (unitId: number, x: number, y: number, activeWorld: GameWorld) => boolean;
   ownedMilitaryUnitIds: (owner: number) => Set<number>;

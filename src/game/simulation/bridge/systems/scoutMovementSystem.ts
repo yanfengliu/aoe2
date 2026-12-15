@@ -1,4 +1,4 @@
-// AI-owned scout wander. Bounces a scout's velocity off its WanderBounds,
+// Fallback between AI scouting orders. Bounces a scout's velocity off its WanderBounds,
 // rotates it away from impassable cells, and steps the unit one subgrid
 // step per tick — without going through the command queue. A scout on a
 // player-controlled slot (the human owner without a forced AI state) skips
@@ -77,6 +77,7 @@ export interface ScoutMovementSystemDeps {
   humanPlayerId: number;
   accessor: import('../bridgeStateAccessor').BridgeStateAccessor;
   unitAttackFeed: UnitAttackFeedRuntime;
+  hasPendingUnitCommand: (unitId: number) => boolean;
   isCellPassableForUnit: (
     entityId: number,
     x: number,
@@ -113,7 +114,7 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
       const unitCommands = accessor.get(unitCommandsCodec);
       const aiStates = accessor.get(aiStatesCodec);
       for (const id of activeWorld.query('position', 'velocity', 'wanderBounds')) {
-        if (unitCommands.has(id)) {
+        if (unitCommands.has(id) || deps.hasPendingUnitCommand(id)) {
           continue;
         }
 
@@ -178,8 +179,8 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
         // instead teleported it to the box edge in one tick (multi-cell
         // jump, 2026-07-10 review finding). A scout walled off behind
         // impassable terrain patrols in place until the wall opens; the
-        // pinned-units oracle reports that state honestly (bounded wander is
-        // patrol, not navigation — fog-directed exploration is future work).
+        // pinned-units oracle reports that state. aiScoutPhase can
+        // subsequently find a longer route outside this patrol box.
         const insideBox =
           position.x >= bounds.minX && position.x <= bounds.maxX
           && position.y >= bounds.minY && position.y <= bounds.maxY;
@@ -198,7 +199,7 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
         // edge to one fine coordinate: every outward step was flipped by the
         // reflection and snapped back by the clamp, and it covered three cells
         // in 1,200 ticks. `scoutWanderCorner.test.ts` holds three of the four
-        // corners; the fourth pins for a different, still-open reason.
+        // corners. The fourth needs a route beyond these bounds.
         const fineMinX = effectiveBounds.minX * UNIT_SUBGRID_RESOLUTION;
         const fineMaxX = (effectiveBounds.maxX + 1) * UNIT_SUBGRID_RESOLUTION - 1;
         const fineMinY = effectiveBounds.minY * UNIT_SUBGRID_RESOLUTION;

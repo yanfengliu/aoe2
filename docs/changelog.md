@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.19
+
+- Computer Scouts split up to reveal new ground, back away from danger and patrol home when wounded. Your own Scout remains under your control.
+
 ## 0.4.18
 
 - A lone passing Scout no longer empties the computer’s work sites. Its villagers still take shelter if the rider closes in, reinforcements arrive or another soldier enters town.

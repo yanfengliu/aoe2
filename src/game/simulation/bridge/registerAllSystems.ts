@@ -201,7 +201,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   registerAiSystem({
     world, legacyReplay: deps.legacyReplay,
     humanPlayerId, attacksDisabled: deps.disableAiAttacks, // the coverage lab, spec §15.8
-    isLandCell, isCellPassableForUnit, findBuildingApproachPlan, canUnitReachRange: deps.canUnitReachRange,
+    isLandCell, isCellPassableForUnit, hasPendingUnitCommand, findBuildingApproachPlan, canUnitReachRange: deps.canUnitReachRange,
     findBuildingSpawnPosition, cartGround: deps.cartGround, isTrebuchetStationary,
     nearestSiteBuilder: deps.nearestSiteBuilder, visibility,
     accessor,
@@ -246,6 +246,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
 
   registerAutoAggressionSystem({
     world,
+    explores: !deps.legacyReplay && !deps.disableAiAttacks,
     humanPlayerId,
     accessor,
     isGarrisonedUnit,
@@ -372,6 +373,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
 
   registerScoutMovementSystem({
     world,
+    hasPendingUnitCommand: deps.legacyReplay ? () => false : hasPendingUnitCommand,
     humanPlayerId,
     accessor,
     unitAttackFeed: state.unitAttackFeed,

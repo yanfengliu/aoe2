@@ -37,6 +37,7 @@ import { createTargetScanIndex, type TargetScanIndex } from '../targetScanIndex'
 export interface AutoAggressionSystemDeps {
   world: GameWorld;
   humanPlayerId: number;
+  explores: boolean;
   // Phase 2D: combatStates + aiStates migrated to world.state.aoe2.* via accessor.
   // Sentinel: reading accessor.get(aiStatesCodec).has(owner) gates whether
   // auto-aggression runs for that owner.
@@ -121,6 +122,12 @@ export function registerAutoAggressionSystem(deps: AutoAggressionSystemDeps): vo
         if (!unit || !position) {
           continue;
         }
+        // On reaching a lookout a scout waits at most one decision
+        // interval. A guard chase in that gap used to drag it under a
+        // Town Center before the next leg could start. Explicit
+        // attack-moves and a human seat still use the ordinary stance.
+        if (deps.explores && !onAttackMove && unit.unitType === 'scout'
+          && activeWorld.getComponent(id, 'wanderBounds') && accessor.get(aiStatesCodec).has(unit.owner)) continue;
         if (isMonasticUnit(unit.unitType)) {
           continue;
         }

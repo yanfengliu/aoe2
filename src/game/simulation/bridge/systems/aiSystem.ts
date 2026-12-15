@@ -36,6 +36,7 @@ import { runTradePhase } from './aiTradePhase';
 import { runTributePhase } from './aiTributePhase';
 import { createFerryRoutes, runFerryPhase } from './aiFerryPhase';
 import { runAttackPhase } from './aiSystemAttackPhase';
+import { runScoutPhase } from './aiScoutPhase';
 import { runHuntPhase } from './aiSystemHuntPhase';
 import { isEnemyOwner } from '../../alliances';
 import type { BridgeStateAccessor } from '../bridgeStateAccessor';
@@ -258,6 +259,7 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
         if (!deps.attacksDisabled && (!ferry || ferry.landed.size > 0)) {
           runAttackPhase(deps, ctx, tradePartners, ferry?.landed);
         }
+        if (!deps.legacyReplay && !deps.attacksDisabled) runScoutPhase(deps, ctx);
       }
     },
   });

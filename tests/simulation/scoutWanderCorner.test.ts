@@ -58,8 +58,9 @@ interface Bounds { minX: number; maxX: number; minY: number; maxY: number }
 function cellsRoamedFrom(
   pick: (bounds: Bounds) => { x: number; y: number },
   ticks = 1200,
+  patrolOnly = false,
 ): number {
-  const bridge = createSimulationBridge('aoe2-canary');
+  const bridge = createSimulationBridge('aoe2-canary', { renderProjection: 'on-read', disableAiAttacks: patrolOnly });
   const world = bridge.world as { getComponent<T>(id: number, name: string): T | null };
   const scout = bridge
     .getEconomyState()
@@ -114,10 +115,14 @@ describe('a scout at the edge of its wander box', () => {
     expect(cellsRoamedFrom((b) => ({ x: b.minX, y: b.minY }), 400)).toBeGreaterThanOrEqual(9);
   }, 120_000);
 
-  // (maxX, minY) is deliberately absent: 2 cells before this change and 2
-  // after, so it is a second and independent defect in the same system. It is
-  // recorded OPEN in `docs/learning/defect-register.md` with its repro rather
-  // than gated here, because the only way to include it would be to drop the
-  // bar below every value it could produce — which is what made the first
-  // version of this file useless.
+  // A normal game now also has navigation. Test the old patrol in
+  // isolation so a path order can't hide an off-by-one in reflection.
+  it('preserves all three floors with exploration disabled', () => {
+    expect(cellsRoamedFrom(b => ({ x: b.maxX, y: b.maxY }), 1200, true)).toBeGreaterThanOrEqual(28);
+    expect(cellsRoamedFrom(b => ({ x: b.minX, y: b.maxY }), 400, true)).toBeGreaterThanOrEqual(15);
+    expect(cellsRoamedFrom(b => ({ x: b.minX, y: b.minY }), 400, true)).toBeGreaterThanOrEqual(9);
+  }, 120_000);
+
+  // aiScouting.test.ts covers (maxX, minY), which needs a route
+  // outside the patrol box. It is still a two-cell pocket without one.
 });

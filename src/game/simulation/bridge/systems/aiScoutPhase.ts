@@ -1,0 +1,62 @@
+import type { Position } from 'civ-engine';
+import type { UnitComponent, VisionSourceComponent } from '../../types';
+import { combatStatesCodec, patrolRoutesCodec } from '../bridgeStateSerialize';
+import { isCellSeen, readSightOwners } from '../humanSight';
+import { scoutClearance } from './aiScoutDanger';
+import { scoutWaypoint, scoutWithdrawal } from './aiScoutRoute';
+import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
+
+interface Lookout { at: Position; radius: number }
+
+// Circle the town by successive points along its border. Choosing by
+// time and id keeps different patrols apart and needs no saved index.
+const watch = [[-3, 1], [-2, -2], [2, -3], [5, -2], [6, 2], [5, 5], [1, 6], [-2, 5]];
+function homePost(town: Position, tick: number, id: number): Position {
+  const [dx, dy] = watch[(Math.floor(tick / 90) + id) % watch.length];
+  return { x: town.x + dx, y: town.y + dy };
+}
+
+// Ordinary commands carry the whole trip across a save. Reconstruct
+// the other scouts' plans from those same orders.
+export function runScoutPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
+  const { activeWorld: world, owner, unitCommands } = ctx;
+  const { accessor, visibility } = deps;
+  const reserved: Lookout[] = [];
+  const scouts: (Lookout & { id: number; target?: Position })[] = [];
+  for (const id of world.query('unit', 'position', 'velocity', 'wanderBounds', 'visionSource')) {
+    const unit = world.getComponent<UnitComponent>(id, 'unit')!;
+    if (unit.owner !== owner || unit.unitType !== 'scout') continue;
+    if (deps.hasPendingUnitCommand(id) || accessor.get(patrolRoutesCodec).has(id)) continue;
+    const order = unitCommands.get(id);
+    if (order && (order.type !== 'move' || order.queuedTargets?.length)) continue;
+    const radius = world.getComponent<VisionSourceComponent>(id, 'visionSource')!.radius;
+    const at = world.getComponent<Position>(id, 'position')!;
+    scouts.push({ id, at, radius, target: order?.target });
+    if (order) reserved.push({ at: order.target, radius });
+  }
+  if (!scouts.length) return;
+
+  const sight = readSightOwners(accessor, owner);
+  const clearance = scoutClearance(deps, ctx, sight);
+  for (const { id, at, radius, target } of scouts.sort((a, b) => a.id - b.id)) {
+    const danger = clearance(at.x, at.y) <= 0;
+    if (target && clearance(target.x, target.y) > 0) continue;
+    const hp = accessor.get(combatStatesCodec).get(id);
+    const home = ctx.ownerTownCenterPosition;
+    const post = home && hp && hp.currentHp < hp.maxHp ? homePost(home, ctx.currentTick, id) : undefined;
+    const explored = (x: number, y: number) => sight.some(p => visibility.isExplored(p, x, y));
+    // Occupants can change behind fog. Ask about live blockers only
+    // where the seat has sight. The mover checks the actual walk.
+    const passable = (x: number, y: number) => isCellSeen(visibility, sight, x, y)
+      ? deps.isCellPassableForUnit(id, x, y, world) : deps.isLandCell(x, y);
+    const next = danger
+      ? scoutWithdrawal(world.grid, at, radius, (x, y) => explored(x, y) && passable(x, y), clearance)
+      : scoutWaypoint(world.grid, at, radius, {
+        explored, passable,
+        dangerous: (x, y) => clearance(x, y) <= 0,
+        reserved: (x, y) => reserved.some(r => (r.at.x - x) ** 2 + (r.at.y - y) ** 2 <= r.radius ** 2),
+      }, post);
+    if (next && (next.x !== target?.x || next.y !== target.y)
+      && deps.submitUnitMoveIntention(id, next)) reserved.push({ at: next, radius });
+  }
+}
