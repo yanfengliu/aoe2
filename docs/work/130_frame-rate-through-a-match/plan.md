@@ -27,7 +27,7 @@ Separate the two candidate causes before anything else: a fresh page that loads 
 - After the fix, a late-match frame (about 20 minutes of game time, or its saved state) costs close to an opening frame on this machine, with numbers before and after and their spread.
 - A gate that goes red with the defect put back, preferably on a count rather than a timing, and its bound stated in its header.
 - Visual output is unchanged where the fix is not meant to change it: before and after captures with a pixel diff, per the repo's visual rule.
-- A register entry, a changelog line and version at landing, the devlog lines, and the spec if it states a performance target.
+- A register entry, a changelog line and version at landing, and the spec if it states a performance target.
 - `npm run verify` exits 0 with its log read through the build, `node scripts/verify-receipt.mjs check` prints OK, and the change is on main.
 
 ## Implementation steps

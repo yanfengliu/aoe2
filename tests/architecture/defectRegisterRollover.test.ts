@@ -1,10 +1,8 @@
 // Defect-register rollover — the mechanical half of the rule "the register
 // rolls over in the task that overflows it" (docs/policies/local-rules.md,
 // 2026-09-05). The register reached 1,437 lines and 58 entries before anything
-// split it, while every other long-lived doc here already rolls over: the
-// devlog archives its detailed file past 500 lines, engine-feedback splits
-// current/past, threads split current/done. Its value is that it stays
-// readable, so it is capped. Five checks plus an instrument check.
+// split it. The cap keeps the current register readable.
+// Five checks plus an instrument check.
 //
 // (1) Instrument. The scan finds at least as many entries as both files are
 //     known to hold — the ACTIVE floor is the closed cap itself, because the

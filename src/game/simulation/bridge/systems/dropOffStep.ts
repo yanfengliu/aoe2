@@ -169,10 +169,9 @@ export interface DropOffStepContext {
       // same as the step landing, and the refusals were coming from traffic
       // arbitration: every wedged carrier was told to wait on every tick, by
       // `movementTrafficOps`, forever. Three separate rules there each admitted
-      // nobody in a head-on jam (see that file). The three fixes tried here —
-      // `setStuck` on a single non-moving step, a consecutive-miss count, and
-      // wiring `resolveArrivalRedirect` — are recorded in
-      // `docs/devlog/detailed/2026-08-17_2026-08-20.md` with their numbers.
+      // nobody in a head-on jam (see that file). A single-step `setStuck`,
+      // a consecutive-miss count and `resolveArrivalRedirect` all failed
+      // here because none of them changed traffic arbitration.
       //
       // The lead they left behind was wrong: four carriers appearing to share
       // one fine transform read as broken slot allocation, and slot allocation

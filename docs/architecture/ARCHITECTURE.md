@@ -1,9 +1,6 @@
 # Architecture
 
-This document describes the structural boundaries of the project. Update it only for
-structural changes (new modules, shifted boundaries, new build or data pipelines). Do
-not update it for UI tweaks, bug fixes, refactors, or test-only work. When it does
-change, also append a row to `drift-log.md` and mention the update in the devlog.
+Update this map and `drift-log.md` when modules, boundaries, build steps or data pipelines change. Keep current design choices in `docs/design/`.
 
 ## Section map
 
@@ -390,7 +387,7 @@ Read this map first, then only the sections the work needs.
 - `scripts/` — content and build scripts
 - `design/` — game design spec, stat CSVs, implementation plan
 - `generated/` — build-time content output (`generated/content/content.json`)
-- `docs/` — architecture, devlog, engine feedback, learning, debugging
+- `docs/` — architecture, design decisions, work records, engine feedback, learning, debugging
 
 ## Runtime layers
 

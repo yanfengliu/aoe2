@@ -1,10 +1,6 @@
 # Key Architectural Decisions
 
-Durable decisions that shape the codebase. Never delete a decision; if a decision
-no longer holds, add a newer decision that explicitly supersedes it and mark the
-old one as superseded with a pointer to the new entry.
-
-Entries are append-only and ordered oldest first.
+These historical decisions are ordered oldest first. Keep current architectural choices and rejected approaches in [design](../design/).
 
 ---
 
@@ -578,9 +574,9 @@ Consequences:
 
 **Decision.** `scripts/captureMapScreenshot.mjs` and `scripts/diffMapScreenshots.mjs` write to `tmp/captures/<LABEL>.png` by default; `OUT_DIR` overrides it, and the diff script now REQUIRES `LABEL` instead of falling back to a bare `before`/`after`/`diff` set.
 
-**Why.** The old default wrote into `docs/devlog/artifacts/`, which is tracked — so the ordinary act of checking a change put evidence into Git, against the fleet rule that task-run evidence lives under ignored paths and enters the repository only when review promotes it. The old no-LABEL fallback made it worse: it silently overwrote committed baseline artifacts.
+**Why.** Writing captures into tracked documentation put temporary evidence into Git and risked overwriting baselines.
 
-**Consequence.** The 57 artifacts already tracked under `docs/devlog/artifacts/` stay where they are and keep their names; nothing regenerates them by accident, because a capture no longer lands there without `OUT_DIR`. Any command line copied from a devlog entry older than this date now writes to a different place than the entry describes, which is the intended trade — the entry's conclusion is the durable part, not its file path.
+**Current behavior.** The fishing, HUD and projectile capture commands also use `tmp/captures/` and honor `OUT_DIR`. Git history retains the former tracked captures.
 
 **Also decided:** the same capture script grew `ZOOM` and `SIZE` (and the `setCameraZoom` browser-test hook behind it), so the multi-view sweep the local rules require comes from the maintained pair rather than from a one-off script per view.
 
@@ -624,7 +620,7 @@ Both are spec §5.6 required, and the first implementation gave each player two 
 
 Deer stay per-player, because a deer hunt is something a player does with their own villagers and each player needs their own. Wolves become a map-level pass placed in the ground between the bases, at least 16 tiles from any Town Center — beyond the widest scout wander box.
 
-Neither is seeded into generated maps yet: adding deer breaks an unrelated scout test on the canary map for a reason not yet root-caused (see the devlog for what was eliminated). The placement code was reverted with the spawns rather than left dead in the tree; the design is recorded here because it was reached by measurement and should not be re-derived when the blocker clears.
+Neither is seeded into generated maps yet: adding deer breaks an unrelated scout test on the canary map for a reason not yet root-caused (see `tests/simulation/darkAgeWildlife.test.ts` for the cases ruled out). The placement code was reverted with the spawns rather than left dead in the tree; the design is recorded here because it was reached by measurement and should not be re-derived when the blocker clears.
 
 ## 2026-08-30 — The AI reserves wood for what makes it ELIGIBLE, not only for the age-up itself
 

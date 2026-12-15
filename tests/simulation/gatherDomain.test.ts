@@ -107,9 +107,7 @@ describe('an AI whose wild food runs out', () => {
   it('keeps growing its villager force instead of losing it', () => {
     // Before these fixes the AI's villager count PEAKED around ten and then
     // fell as it spent food it could no longer replace. This is deliberately a
-    // low bar — the food and wood routes are still broken (see the devlog and
-    // the roadmap) — but it separates "the economy runs" from "the economy is
-    // dead", which is what the fixed bugs were the difference between.
+    // low bar. It catches an economy that stops replacing spent food.
     const bridge: Bridge = createSimulationBridge('aoe2-prototype');
     expect(stepBridgeUntil(
       bridge,

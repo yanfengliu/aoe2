@@ -10,8 +10,7 @@
 // breaks the canary map's stranded-scout return for a reason isolated to "deer
 // exist on the map" and not to the flee system, to proximity (the deer land 15
 // tiles from the affected scout), to terrain painting, or to cluster ordering.
-// See the devlog for the full elimination. Asserting map presence here would
-// mean either a red suite or a weakened bar, so the gap is recorded instead.
+// Map presence needs its own check once that regression is resolved.
 
 import { describe, expect, it } from 'vitest';
 

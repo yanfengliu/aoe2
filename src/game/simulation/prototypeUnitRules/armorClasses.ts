@@ -7,7 +7,7 @@
 // a pikeman's +cavalry and a hypothetical +infantry would both apply to a unit
 // that is in both classes.
 //
-// Divergences from Slice 2b-i (deliberate, AoE2-accurate — see the devlog):
+// Divergences from Slice 2b-i (deliberate, AoE2-accurate):
 // - Spear line now hits ALL cavalry at the CSV flat value (spearman +15 /
 //   pikeman +22 / halberdier +32), retiring the ad-hoc light/heavy split, with
 //   a SEPARATE `camel` class (+7/+11/+16) since AoE2 camels are not `cavalry`.
