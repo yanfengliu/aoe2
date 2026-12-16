@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { captureClient, verifyCapturePreview } from './captureClient.mjs';
 import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { captureRasteriserLaunch, refuseFrameFromOtherRasteriser } from './captureRasteriser.mjs';
@@ -90,33 +91,6 @@ if (sourceAt > builtAt) {
     + 'PREVIOUS build. Run `npm run build` first.',
   );
 }
-// ...and prove the server on PREVIEW_PORT is serving THIS dist: vite names
-// every asset by its content hash — the JS bundle AND the extracted CSS, with
-// independent hashes, so a styles-only build is told apart too — and a
-// mismatch means another checkout's preview holds the port (vite preview reads
-// dist/ on every request, so one started from THIS checkout serves each rebuild
-// without a restart).
-const bundleOf = (html) => [...new Set(html.match(/assets\/[\w.-]+/g) ?? [])].sort().join(' ');
-const localBundle = bundleOf(await readFile('dist/index.html', 'utf8'));
-const servedHtml = await fetch(`http://127.0.0.1:${previewPort}/`).then(
-  (response) => response.text(),
-  (error) => {
-    throw new Error(
-      `No vite preview answered on port ${previewPort} (${error.message}). Start one from this `
-      + `checkout (npm run preview -- --host 127.0.0.1 --port ${previewPort} --strictPort) or set `
-      + 'PREVIEW_PORT to the port of the one that is running.',
-    );
-  },
-);
-const servedBundle = bundleOf(servedHtml);
-if (servedBundle !== localBundle) {
-  throw new Error(
-    `The preview on port ${previewPort} serves [${servedBundle || 'no hashed assets'}] but this `
-    + `checkout's dist/ holds [${localBundle}]: another checkout's (or a stale) vite preview holds `
-    + 'the port. Restart it from this checkout, or capture with PREVIEW_PORT=<its port>.',
-  );
-}
-
 // RASTERISER=swiftshader|gpu chooses what draws the frame: `swiftshader` (the
 // default, and what every capture before 2026-09-24 used) is the CPU rasteriser
 // CI's browser suite draws with, and `gpu` is ANGLE Metal on macOS
@@ -127,15 +101,22 @@ const launch = captureRasteriserLaunch(process.env.RASTERISER, process.platform)
 
 await mkdir(dirname(outputPath), { recursive: true });
 
-const browser = await chromium.launch({
-  headless: true,
-  args: launch.args,
-});
-
+const client = captureClient(previewPort, process.env.CAPTURE_CLIENT_PORT);
+let browser;
+let context;
 async function capture() {
-  const context = await browser.newContext({
+  await verifyCapturePreview(previewPort, await readFile('dist/index.html', 'utf8'), client);
+  browser = await chromium.launch({
+    headless: true,
+    args: launch.args,
+  });
+  context = await browser.newContext({
     viewport: parseSize(size),
   });
+  if (client) {
+    await client.attach(context);
+    console.log(`Capturing through the Vite preview with client port ${process.env.CAPTURE_CLIENT_PORT}`);
+  }
   const page = await context.newPage();
   // The replay title includes the recording date. Make paired picks
   // reproducible without pausing the browser's ordinary animation timers.
@@ -484,6 +465,12 @@ async function capture() {
 
 try {
   await capture();
+  client?.check();
 } finally {
-  await browser.close();
+  try {
+    await context?.close();
+  } finally {
+    client?.close();
+    await browser?.close();
+  }
 }
