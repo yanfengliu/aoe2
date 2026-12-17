@@ -89,6 +89,53 @@ describe('LayeredVisibilityMap', () => {
     expect(problems.slice(0, 8)).toEqual([]);
   });
 
+  it('exposes ordered, independent index lists through every player key without allocating positions', () => {
+    const plain = new VisibilityMap(20, 15);
+    apply(plain, [
+      { kind: 'set', player: 1, id: 1, x: 3, y: 5, radius: 0 },
+      { kind: 'set', player: buildingSightKey(1), id: 2, x: 3, y: 5, radius: 0 },
+      { kind: 'set', player: 1, id: 1, x: 1, y: 2, radius: 0 },
+      { kind: 'set', player: 'observer', id: 3, x: 7, y: 2, radius: 0 },
+      { kind: 'set', player: 1, id: 1, x: 9, y: 3, radius: 0 },
+    ]);
+    const map: VisibilityMap = LayeredVisibilityMap.fromState(plain.getState());
+    const positions = vi.spyOn(VisibilityMap.prototype, 'getVisibleCells');
+    const explored = vi.spyOn(VisibilityMap.prototype, 'getExploredCells');
+    try {
+      function check(player: number | string, visible: number[], known = visible) {
+        const a = map.getVisibleCellIndices(player);
+        const b = map.getExploredCellIndices(player);
+        expect(a).toEqual(visible);
+        expect(b).toEqual(known);
+        a.splice(0, a.length, -1);
+        b.splice(0, b.length, -1);
+        expect(map.getVisibleCellIndices(player)).toEqual(visible);
+        expect(map.getExploredCellIndices(player)).toEqual(known);
+      }
+      check(1, [69, 103], [41, 69, 103]);
+      check(buildingSightKey(1), [103]);
+      check('observer', [47]);
+      check(2, []);
+      check('absent', []);
+      map.setSource(1, 1, { x: 3, y: 5, radius: 0 });
+      check(1, [103], [41, 69, 103]);
+      map.clearPlayer(buildingSightKey(1));
+      check(buildingSightKey(1), []);
+      check(1, [103], [41, 69, 103]);
+      map.setSource(buildingSightKey(1), 2, { x: 4, y: 3, radius: 0 });
+      check(1, [64, 103], [41, 64, 69, 103]);
+      map.clearPlayer(1);
+      check(1, []);
+      check(buildingSightKey(1), []);
+      check('observer', [47]);
+      expect(positions).not.toHaveBeenCalled();
+      expect(explored).not.toHaveBeenCalled();
+    } finally {
+      positions.mockRestore();
+      explored.mockRestore();
+    }
+  });
+
   it('returns independent visible and explored positions even for building-only cells', () => {
     const map = new LayeredVisibilityMap(20, 15);
     map.setSource(buildingSightKey(1), 1, { x: 4, y: 2, radius: 0 });
@@ -123,7 +170,7 @@ describe('LayeredVisibilityMap', () => {
     const state = map.getUnitLayerState();
     expect(state.players[0]![1].explored).toEqual([63, 69]);
     state.players[0]![1].explored.splice(0, 2, 20);
-    const read = vi.spyOn(VisibilityMap.prototype, 'getExploredCells');
+    const read = vi.spyOn(VisibilityMap.prototype, 'getExploredCellIndices');
     try {
       expect(map.getExploredCells(1)).toEqual([{ x: 3, y: 3 }, { x: 9, y: 3 }]);
       expect(read).not.toHaveBeenCalledWith(1);

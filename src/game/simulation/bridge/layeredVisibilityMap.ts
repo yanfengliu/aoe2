@@ -208,25 +208,31 @@ export class LayeredVisibilityMap extends VisibilityMap {
   }
 
   override getVisibleCells(playerId: VisibilityPlayerId): Position[] {
-    if (isBuildingLayer(playerId)) return this.buildings.getVisibleCells(playerId);
-    if (typeof playerId !== 'number') return this.units.getVisibleCells(playerId);
-    return this.positions(this.getCellIndices(playerId, 'visible'));
+    return this.positions(this.getVisibleCellIndices(playerId));
+  }
+
+  override getVisibleCellIndices(playerId: VisibilityPlayerId): number[] {
+    if (isBuildingLayer(playerId)) return this.buildings.getVisibleCellIndices(playerId);
+    if (typeof playerId !== 'number') return this.units.getVisibleCellIndices(playerId);
+    return this.getCellIndices(playerId, 'visible');
   }
 
   override getExploredCells(playerId: VisibilityPlayerId): Position[] {
-    if (isBuildingLayer(playerId)) return this.buildings.getExploredCells(playerId);
-    if (typeof playerId !== 'number') return this.units.getExploredCells(playerId);
-    return this.positions(this.getCellIndices(playerId, 'explored'));
+    return this.positions(this.getExploredCellIndices(playerId));
+  }
+
+  override getExploredCellIndices(playerId: VisibilityPlayerId): number[] {
+    if (isBuildingLayer(playerId)) return this.buildings.getExploredCellIndices(playerId);
+    if (typeof playerId !== 'number') return this.units.getExploredCellIndices(playerId);
+    return this.getCellIndices(playerId, 'explored');
   }
 
   /** The live frame needs cell IDs, in the engine's order, without a round
    * trip through positions. A direct read before output still sees new land. */
-  getCellIndices(owner: number, kind: 'visible' | 'explored'): number[] {
+  private getCellIndices(owner: number, kind: 'visible' | 'explored'): number[] {
     const visible = kind === 'visible';
-    const read = (layer: VisibilityMap, id: VisibilityPlayerId) => {
-      const cells = visible ? layer.getVisibleCells(id) : layer.getExploredCells(id);
-      return cells.map(({ x, y }) => y * this.width + x);
-    };
+    const read = (layer: VisibilityMap, id: VisibilityPlayerId) =>
+      visible ? layer.getVisibleCellIndices(id) : layer.getExploredCellIndices(id);
     const cache = visible ? this.buildingVisibleCache : this.buildingExploredCache;
     let buildings = cache.get(owner);
     if (!buildings) {
@@ -290,7 +296,7 @@ export class LayeredVisibilityMap extends VisibilityMap {
     if (this.buildingSlotCache === null) {
       this.buildingSlotCache = [...this.buildingKeys]
         .sort((a, b) => (normalizedKey(a) < normalizedKey(b) ? -1 : 1))
-        .map((key) => [key, this.buildings.getExploredCells(key).map(({ x, y }) => y * this.width + x).filter(unexploredBy(key))]);
+        .map((key) => [key, this.buildings.getExploredCellIndices(key).filter(unexploredBy(key))]);
     } else {
       this.buildingSlotCache = this.buildingSlotCache.map(([key, cells]) => [key, cells.filter(unexploredBy(key))]);
     }

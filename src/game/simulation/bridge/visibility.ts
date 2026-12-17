@@ -88,7 +88,7 @@ function unionCells(
 ): number[] {
   const read = (owner: number) => {
     if (visibility instanceof LayeredVisibilityMap && visibility.width === mapWidth) {
-      return visibility.getCellIndices(owner, kind);
+      return kind === 'visible' ? visibility.getVisibleCellIndices(owner) : visibility.getExploredCellIndices(owner);
     }
     const cells = kind === 'visible' ? visibility.getVisibleCells(owner) : visibility.getExploredCells(owner);
     return cells.map(({ x, y }) => toCellIndex(x, y, mapWidth));
