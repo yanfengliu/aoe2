@@ -24,7 +24,10 @@ export function withdrawCollectors(deps: AiPhaseDeps, ctx: AiOwnerContext): void
     return gap;
   };
   const tasks = accessor.get(monkTasksCodec);
-  for (const id of deps.monksByOwner.get(owner) ?? []) {
+  // A recycled ID is last in the live index. A load rebuilds that index
+  // in ascending ID order. Emit the same FIFO on both sides of a seek.
+  const ids = [...(deps.monksByOwner.get(owner) ?? [])].sort((a, b) => a - b);
+  for (const id of ids) {
     const task = tasks.get(id);
     if (task && task.kind !== 'pickup' && task.kind !== 'deposit') continue;
     if (unitCommands.has(id) || deps.hasPendingUnitCommand(id)) continue;

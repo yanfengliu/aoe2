@@ -1,5 +1,6 @@
 import type { Position } from 'civ-engine';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as stateFactory from '../../src/game/simulation/bridge/bridgeState';
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
 import { monkCarriedRelicCodec, relicsInMonasteryCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
@@ -13,6 +14,8 @@ import { asSchema2Blob, worldStateOf } from './saveBlobTestUtils';
 interface Trip {
   x?: number;
   start?: number;
+  pair?: boolean;
+  vision?: number;
   alternate?: boolean;
   human?: boolean;
   view?: 'known' | 'hidden' | 'team' | 'allied' | 'foundation';
@@ -21,7 +24,7 @@ interface Trip {
 
 // The house sees the relic at 28,17 but stops short of the Castle.
 // The distant lookout can add that missing information for either ally.
-function journey({ start = 13, x = 28, alternate = false, human = false, view = 'known', unit = 'monk' }: Trip = {}) {
+function journey({ start = 13, pair = false, vision = 4, x = 28, alternate = false, human = false, view = 'known', unit = 'monk' }: Trip = {}) {
   const seed = 'through-the-pass';
   const owner = human ? 1 : 2, foe = human ? 2 : 1;
   const map = () => new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
@@ -39,7 +42,8 @@ function journey({ start = 13, x = 28, alternate = false, human = false, view = 
       ownedSpawn('town-center', 3, 48, 30),
       ownedSpawn('castle', view === 'allied' ? 3 : foe, 23, 16, { vision: 9, unstartedFoundation: view === 'foundation' }),
       ownedSpawn('monastery', owner, 4, 14),
-      ownedSpawn(unit, owner, start, 17, { vision: 4 }),
+      ownedSpawn(unit, owner, start, 17, { vision }),
+      ...(pair ? [ownedSpawn('monk', owner, start, 18, { vision: 4 })] : []),
       ownedSpawn('house', owner, 36, 17, { vision: 9 }),
       ownedSpawn('house', view === 'team' ? 3 : owner, 7, 4, { vision: view === 'hidden' ? 3 : 35 }),
       gaiaSpawn('relic', x, 17, { amount: 0 }),
@@ -133,7 +137,7 @@ describe('collectors under enemy fire', () => {
     expect({ reloaded, carried, returned }).toEqual({ reloaded: true, carried: true, returned: true });
   });
 
-  it.each(['monk', 'missionary'] as const)('walks an exposed %s out after it abandons a guarded pickup', unit => {
+  it.each(['monk', 'missionary'] as const)('walks an exposed idle %s out of range', unit => {
     const { game, monk } = journey({ start: 15, unit });
     game.step(100);
     const escape = game.pendingCommands.find(order => order.type === 'unit.move');
@@ -141,6 +145,48 @@ describe('collectors under enemy fire', () => {
     expect(assignments(game)).toEqual([]);
     for (let t = 0; t < 100; t++) game.step(100);
     expect(game.world.getComponent(monk, 'position')).toEqual({ x: 11, y: 17 });
+  });
+
+  it('turns back on a live pickup when the Castle comes into view', () => {
+    const { game, monk, relic } = journey({ vision: 9, view: 'hidden' });
+    game.step(100);
+    expect(assignments(game)).toEqual([relic]);
+    let fetching = false, escaped = false;
+    for (let t = 0; t < 100; t++) {
+      game.step(100);
+      const task = (game.world.getState('aoe2.monkTasks') as [number, { kind: string }][] | undefined);
+      if (new Map(task).get(monk)?.kind === 'pickup') fetching = true;
+      const at = game.world.getComponent<Position>(monk, 'position')!;
+      if (fetching && at.x < 13) { escaped = true; break; }
+    }
+    expect({ fetching, escaped }).toEqual({ fetching: true, escaped: true });
+  });
+
+  it('gives simultaneous escapes the same order after recycled IDs and a reload', () => {
+    const factory = vi.spyOn(stateFactory, 'createBridgeState');
+    try {
+      const { game } = journey({ start: 15, pair: true });
+      const ids = game.getEconomyState().units.filter(u => u.unitType === 'monk').map(u => u.id).sort((a, b) => a - b);
+      expect(ids).toHaveLength(2);
+      // A new actor reusing a low ID arrives at the END of this live set.
+      // Loading the same world rebuilds it in entity order.
+      const created = factory.mock.results.at(-1);
+      if (created?.type !== 'return') throw new Error('Expected the live bridge state.');
+      const live = created.value.monksByOwner.get(2)!;
+      expect([...live]).toEqual(ids);
+      live.delete(ids[0]!);
+      live.add(ids[0]!);
+      const restored = createSimulationBridge(undefined, { savedGame: game.saveGame(), renderProjection: 'on-read' });
+      const orders = (b: Bridge) => {
+        b.step(100);
+        return b.pendingCommands.filter(c => c.type === 'unit.move').map(c => c.data);
+      };
+      const original = orders(game);
+      expect(original).toHaveLength(2);
+      expect(orders(restored)).toEqual(original);
+    } finally {
+      factory.mockRestore();
+    }
   });
 
   it('escapes with the relic and resumes the deposit after a save', () => {
