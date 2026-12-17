@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.36
+
+When a siege party takes losses, idle Imperial soldiers can join a teammate already in reach of an enemy Castle, Town Center or Wonder. They deal with nearby threats first and keep existing orders.
+
 ## 0.4.35
 
 When a heavy hit takes down a building’s colors, a ragged strip of its banner falls among the rubble. You can still tell who holds the ruins. Repairs put the original markings back.

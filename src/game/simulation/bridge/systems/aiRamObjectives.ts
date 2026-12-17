@@ -1,5 +1,8 @@
 import type { Position } from 'civ-engine';
-import type { BuildingComponent, BuildingType } from '../../types';
+import type { BuildingComponent, BuildingType, UnitComponent } from '../../types';
+import { getBuildingFootprint } from '../../../content/buildingFootprints';
+import { unitMinAttackRange } from '../../prototypeUnitRules';
+import { distanceFromBuildingFootprint } from '../pureHelpers';
 import { combatStatesCodec } from '../bridgeStateSerialize';
 import { visibleEnemyBuildings } from '../targetFindingOps';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
@@ -37,7 +40,7 @@ function priority(type: BuildingType): number {
 // actual assault by this group. The caller checks current visibility,
 // allegiance and a firing position for the particular helper.
 export function activeAssaults(
-  deps: AiPhaseDeps, ctx: AiOwnerContext, landed?: ReadonlySet<number>,
+  deps: AiPhaseDeps, ctx: AiOwnerContext, landed?: ReadonlySet<number>, requireContact = false,
 ): Set<number> {
   const targets = new Set<number>();
   for (const id of ctx.state.attackGroup) {
@@ -47,7 +50,21 @@ export function activeAssaults(
     const target = deps.currentEntityId(ctx.activeWorld, order.targetEntityRef);
     if (target === null || targets.has(target)) continue;
     const building = ctx.activeWorld.getComponent<BuildingComponent>(target, 'building');
-    if (building && priority(building.buildingType) <= 1) targets.add(target);
+    if (!building || priority(building.buildingType) > 1) continue;
+    if (requireContact) {
+      // An order on the way to a distant sighting must not pull a
+      // second wave out of town. Use the attack step's footprint range.
+      const kind = building.buildingType;
+      if (kind !== 'castle' && kind !== 'town-center' && kind !== 'wonder') continue;
+      const unit = ctx.activeWorld.getComponent<UnitComponent>(id, 'unit');
+      const from = ctx.activeWorld.getComponent<Position>(id, 'position');
+      const to = ctx.activeWorld.getComponent<Position>(target, 'position');
+      const range = deps.accessor.get(combatStatesCodec).get(id)?.attackRange;
+      if (!unit || !from || !to || range === undefined) continue;
+      const distance = distanceFromBuildingFootprint(to, getBuildingFootprint(kind), from);
+      if (distance < unitMinAttackRange(unit.unitType) || distance > range) continue;
+    }
+    targets.add(target);
   }
   return targets;
 }

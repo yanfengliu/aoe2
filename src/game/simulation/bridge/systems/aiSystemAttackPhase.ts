@@ -236,6 +236,17 @@ export function runAttackPhase(
       continue;
     }
 
+    // An Imperial group cut down below nine can still finish a siege.
+    // Check home first, keep existing orders and send only idle units
+    // with a route to a defended objective already under attack.
+    if (!shouldPush && !currentCommand && !deps.legacyReplay && currentAge === 'imperial-age') {
+      const support = (assaults ??= activeAssaults(deps, ctx, landed, true));
+      if (support.size) {
+        const target = alternateBuilding(deps, ctx, id, position, minimumRange, other => support.has(other), Infinity);
+        if (target !== null) submitUnitAttackIntention(id, target, 'building');
+      }
+    }
+
     if (shouldPush) {
       if (targetTownCenterId !== null) {
         if (canFireAt(targetTownCenterId, 'building')) {

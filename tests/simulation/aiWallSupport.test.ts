@@ -16,6 +16,7 @@ function ring({
   soldier = 'pikeman' as UnitType,
   leader = 'own' as 'own' | 'none' | 'ally',
   sealed = false, ready = true, visible = true, wallX = 20,
+  imperial = false, approaching = false, busy = false,
   mark = { x: 34, y: 10, owner: 1 },
 } = {}) {
   const seed = 'ring-support';
@@ -23,7 +24,7 @@ function ring({
     seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(),
     starts: [
       { owner: 1, townCenter: { x: 22, y: 11 }, team: 1, disableAi: true },
-      { owner: 2, townCenter: { x: 8, y: 24 }, team: 2, startingAge: 'castle-age',
+      { owner: 2, townCenter: { x: 8, y: 24 }, team: 2, startingAge: imperial ? 'imperial-age' : 'castle-age',
         startingResources: { food: 0, wood: 0, gold: 0, stone: 0 } },
       { owner: 3, townCenter: { x: 4, y: 6 }, team: 2, disableAi: true },
     ],
@@ -36,7 +37,7 @@ function ring({
       ...(sealed ? Array.from({ length: MAP_HEIGHT }, (_, y) => y)
         .filter(y => y !== 12).map(y => ownedSpawn('stone-wall', 1, 20, y)) : []),
       ownedSpawn(soldier, 2, 19, 12, { vision: visible ? 8 : 1 }),
-      ownedSpawn('battering-ram', leader === 'ally' ? 3 : 2, visible ? 21 : 12, 12, { vision: 1 }),
+      ownedSpawn('battering-ram', leader === 'ally' ? 3 : 2, visible && !approaching ? 21 : 12, 12, { vision: 1 }),
       ...(ready ? Array.from({ length: 6 }, (_, i) => ownedSpawn('militia', 2, 3 + i, 28)) : []),
     ],
   };
@@ -55,6 +56,8 @@ function ring({
   const attack = (id: number, target: number, x: number, y: number) => orders.push([id, {
     type: 'attack', target: { x, y }, targetEntityKind: 'building', targetEntityRef: before.world.getEntityRef(target)!,
   }]);
+  const helper = units.find(u => u.x === 3 && u.y === 28)?.id;
+  if (busy) orders.push([helper!, { type: 'move', target: { x: 7, y: 29 } }]);
   attack(unit, wall, wallX, 12);
   if (leader !== 'none') attack(ram, goal, 22, 11);
   worldStateOf(snapshot)[unitCommandsCodec.slot] = orders;
@@ -64,8 +67,40 @@ function ring({
   const attacks = (source = game.pendingCommands) => source.filter(c =>
     c.type === 'unit.attack' && (c.data as { unitId: number }).unitId === unit,
   ).map(c => (c.data as { targetEntityId: number }).targetEntityId);
-  return { seed, snapshot, game, live, attacks, wall, goal, victim, unit };
+  const support = (source = game.pendingCommands) => source.filter(c =>
+    c.type === 'unit.attack' && (c.data as { unitId: number }).unitId === helper,
+  ).map(c => (c.data as { targetEntityId: number }).targetEntityId);
+  return { seed, snapshot, game, live, attacks, wall, goal, victim, unit, support, helper };
 }
+
+describe('an Imperial assault reduced below its original nine soldiers', () => {
+  it.each(['castle', 'town-center', 'wonder'] as const)('reinforces contact with a %s from home', objective => {
+    const { game, goal, support, helper } = ring({ imperial: true, objective });
+    const hp = game.getEntityHealth(goal)!.currentHp;
+    game.step(100);
+    expect(game.isCellVisibleForOwner(2, 22, 11)).toBe(true);
+    expect(game.getEntityHealth(goal)!.currentHp).toBeLessThan(hp);
+    expect(support()).toEqual([goal]);
+    game.step(100);
+    expect(new Map(codecSlotValue(game.saveGame(), unitCommandsCodec)).get(helper!)?.targetEntityRef?.id).toBe(goal);
+    expect(support()).toEqual([]);
+  });
+
+  it.each([
+    { leader: 'none' }, { leader: 'ally' }, { approaching: true }, { sealed: true },
+    { objective: 'house' }, { objective: 'watch-tower' }, { busy: true }, { visible: false },
+  ] as const)('does not abandon home or an existing job without reachable contact %j', options => {
+    const { game, support } = ring({ imperial: true, objective: 'castle', ...options });
+    game.step(100);
+    expect(support()).toEqual([]);
+  });
+
+  it('answers a local raid before the request from the front', () => {
+    const { game, victim, support } = ring({ imperial: true, mark: { x: 4, y: 27, owner: 1 } });
+    game.step(100);
+    expect(support()).toEqual([victim]);
+  });
+});
 
 describe('ranged troops caught on a wall', () => {
   it.each(['stone-wall', 'palisade-wall', 'stone-gate', 'palisade-gate'] as const)(
