@@ -4,7 +4,7 @@ This changelog lists user-visible changes. See the first-parent commit history f
 
 ## 0.4.43
 
-Soldiers on a raid now engage visible enemies they can already hit before chasing a distant villager. Siege engines keep their orders.
+Soldiers on a raid now engage visible enemies they can already hit before chasing a distant villager or aiming at one hidden in the fog. Siege engines keep their orders.
 
 ## 0.4.42
 

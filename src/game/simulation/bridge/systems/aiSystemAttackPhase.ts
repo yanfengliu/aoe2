@@ -154,7 +154,11 @@ export function runAttackPhase(
     const intercept = (destination: Position): number | null => {
       if (deps.legacyReplay || isSiegeUnit(unit.unitType)) return null;
       const reach = accessor.get(combatStatesCodec).get(id)?.attackRange;
-      if (reach === undefined || manhattanDistance(position, destination) <= reach) return null;
+      if (reach === undefined) return null;
+      // A Longbowman can outrange its own sight. Only protect a shot
+      // against the raid objective while the army can still see it.
+      if (manhattanDistance(position, destination) <= reach
+        && deps.visibility.isVisible(owner, destination.x, destination.y)) return null;
       return findPreferredVisibleEnemyUnit(owner, position, minimumRange, reach);
     };
     const currentCommand = unitCommands.get(id);
