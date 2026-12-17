@@ -430,6 +430,20 @@ async function capture() {
   // key's command at the next tick (a Town Center's Q queues its villager
   // there), so without it the frame shows the panel before the keys (work 148).
   await advance(Number(process.env.HOTKEY_TICKS ?? 0), 'HOTKEY_TICKS');
+  // FINISH_MS samples a presentation after the last live tick. HOTKEY=Enter
+  // dismisses the result card. The simulation must already be over.
+  if (process.env.FINISH_MS !== undefined) {
+    const ms = Number(process.env.FINISH_MS);
+    if (!Number.isFinite(ms) || ms < 0) throw new Error('FINISH_MS needs non-negative milliseconds');
+    await page.evaluate(elapsed => {
+      const api = window.__AOE2_TEST__;
+      const tick = api.getRenderState().tick;
+      const report = elapsed ? window.advanceTime(elapsed) : api.stepTicks(1);
+      if (report.refusedBecause !== 'match-over' || report.ticksAdvanced || api.getRenderState().tick !== tick) {
+        throw new Error('FINISH_MS requires a finished live match');
+      }
+    }, ms);
+  }
   // HOVER='<css selector>' rests the real mouse on one element before the shot,
   // so a capture can show what a TOOLTIP says — the price a command button
   // quotes (work 125), which no click-free frame draws. It goes last, after
