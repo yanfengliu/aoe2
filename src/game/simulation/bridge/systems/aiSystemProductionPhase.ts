@@ -37,6 +37,7 @@ import { flushBufferGate } from './aiFlushBufferPhase';
 import { ramGoalInputs, ramToTrain } from './aiSiegePhase';
 import { RAM_LINE, type RamGoalInputs } from '../../aiSiege';
 import { runTownCenterPhase } from './aiTownCenterPhase';
+import { withdrawCollectors } from './aiCollectorWithdrawal';
 import { MONK_ACTION_RANGE } from './monkBehaviorSystem';
 
 const addCosts = (a: Partial<PlayerResources>, b: Partial<PlayerResources>): Partial<PlayerResources> => ({
@@ -435,6 +436,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   // an AI has Monks. The side map is maintained in entityCreateOps,
   // entityDestroyOps, and monkTaskAppliers.flipConvertedUnit.
   if ((monksByOwner.get(owner)?.size ?? 0) > 0) {
+    if (!deps.legacyReplay) withdrawCollectors(deps, ctx);
     pushAiMonkTaskIntentions(owner, pushMonkContextAtEntityIntention, (unitId, target) => (
       canUnitReachRange(unitId, target, MONK_ACTION_RANGE, activeWorld)
     ), (unitId, buildingId) => (

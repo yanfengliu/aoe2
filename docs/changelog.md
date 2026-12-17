@@ -4,7 +4,7 @@ This changelog lists user-visible changes. See the first-parent commit history f
 
 ## 0.4.47
 
-Computer Monks and Missionaries plan both legs of a relic trip around enemy Castles, Towers and Town Centers they or an ally can see. They can still collect from a safe position at the edge of a guarded area.
+Computer Monks and Missionaries plan both legs of a relic trip around enemy Castles, Towers and Town Centers they or an ally can see. They can still collect from a safe position at the edge of a guarded area. A collector caught under fire looks for a way out before resuming its trip.
 
 ## 0.4.46
 

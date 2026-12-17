@@ -36,9 +36,11 @@ import {
   monkCarriedRelicCodec,
   monkTasksCodec,
   playerTeamsCodec,
+  unitCommandsCodec,
 } from './bridgeStateSerialize';
 import { isEnemyOwner } from '../alliances';
 import { readSightOwners } from './humanSight';
+import { hasPendingUnitCommand } from './pendingCommandQuery';
 import { relicHolder } from './relicGround';
 import { TRAFFIC_STARVATION_TICKS, trafficProgressClock } from './movementTrafficElection';
 
@@ -203,6 +205,10 @@ export function createMonkTaskOps(deps: MonkTaskDeps): MonkTaskOps {
       if (!unit || unit.owner !== owner || !isMonasticUnit(unit.unitType)) {
         continue;
       }
+      // An escape can still be queued, or can outlast the next decision
+      // and the sighting itself. Let the collector finish its walk.
+      if (!deps.legacyReplay && (accessor.get(unitCommandsCodec).has(monkId)
+        || hasPendingUnitCommand(state.pendingCommands, monkId))) continue;
       // Skip Monks already on a task — let the existing one finish so
       // we don't thrash mid-walk.
       if (accessor.get(monkTasksCodec).has(monkId)) {

@@ -8,10 +8,11 @@ import { createUnitRangeReach } from '../../src/game/simulation/bridge/unitRange
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { createGrassFixtureTerrain, gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
 import { MAP_HEIGHT, MAP_WIDTH, type PrototypeScenario } from '../../src/game/simulation/prototypeScenario';
-import { asSchema2Blob } from './saveBlobTestUtils';
+import { asSchema2Blob, worldStateOf } from './saveBlobTestUtils';
 
 interface Trip {
   x?: number;
+  start?: number;
   alternate?: boolean;
   human?: boolean;
   view?: 'known' | 'hidden' | 'team' | 'allied' | 'foundation';
@@ -20,7 +21,7 @@ interface Trip {
 
 // The house sees the relic at 28,17 but stops short of the Castle.
 // The distant lookout can add that missing information for either ally.
-function journey({ x = 28, alternate = false, human = false, view = 'known', unit = 'monk' }: Trip = {}) {
+function journey({ start = 13, x = 28, alternate = false, human = false, view = 'known', unit = 'monk' }: Trip = {}) {
   const seed = 'through-the-pass';
   const owner = human ? 1 : 2, foe = human ? 2 : 1;
   const map = () => new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
@@ -38,7 +39,7 @@ function journey({ x = 28, alternate = false, human = false, view = 'known', uni
       ownedSpawn('town-center', 3, 48, 30),
       ownedSpawn('castle', view === 'allied' ? 3 : foe, 23, 16, { vision: 9, unstartedFoundation: view === 'foundation' }),
       ownedSpawn('monastery', owner, 4, 14),
-      ownedSpawn(unit, owner, 13, 17, { vision: 4 }),
+      ownedSpawn(unit, owner, start, 17, { vision: 4 }),
       ownedSpawn('house', owner, 36, 17, { vision: 9 }),
       ownedSpawn('house', view === 'team' ? 3 : owner, 7, 4, { vision: view === 'hidden' ? 3 : 35 }),
       gaiaSpawn('relic', x, 17, { amount: 0 }),
@@ -130,6 +131,34 @@ describe('collectors under enemy fire', () => {
     expect(nearestOut).toBeGreaterThan(9);
     expect(nearestHome).toBeGreaterThan(9);
     expect({ reloaded, carried, returned }).toEqual({ reloaded: true, carried: true, returned: true });
+  });
+
+  it.each(['monk', 'missionary'] as const)('walks an exposed %s out after it abandons a guarded pickup', unit => {
+    const { game, monk } = journey({ start: 15, unit });
+    game.step(100);
+    const escape = game.pendingCommands.find(order => order.type === 'unit.move');
+    expect(escape).toMatchObject({ data: { unitId: monk, target: { x: 11, y: 17 } } });
+    expect(assignments(game)).toEqual([]);
+    for (let t = 0; t < 100; t++) game.step(100);
+    expect(game.world.getComponent(monk, 'position')).toEqual({ x: 11, y: 17 });
+  });
+
+  it('escapes with the relic and resumes the deposit after a save', () => {
+    const { game, monk, relic, home } = journey({ start: 15 });
+    const save = game.saveGame();
+    worldStateOf(save)[monkCarriedRelicCodec.slot] = [[monk, relic]];
+    let party = createSimulationBridge(undefined, { savedGame: save, renderProjection: 'on-read' });
+    let delivered = false;
+    for (let t = 0; t < 450; t++) {
+      party.step(100);
+      if (t === 9) party = createSimulationBridge(undefined, {
+        savedGame: party.saveGame(), renderProjection: 'on-read',
+      });
+      const shelves = party.world.getState(relicsInMonasteryCodec.slot) as [number, number][] | undefined;
+      if (new Map(shelves).get(home) === 1) { delivered = true; break; }
+    }
+    expect(delivered).toBe(true);
+    expect(party.world.getComponent(monk, 'unit')).toBeDefined();
   });
 
   it('changes both cached answers in place as the enemy is spotted and lost', () => {
