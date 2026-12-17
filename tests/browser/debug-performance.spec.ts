@@ -221,7 +221,10 @@ test('the traffic grid and precise position follow live selection and F2 at 800x
   await expect(overlay).toBeHidden();
 });
 
-test('the traffic grid and team portraits follow replay sight and seeking at 800x600', async ({ page }) => {
+// The inspector and the portrait sheet have different failure modes. Keep the
+// real replay, camera clicks and owner switches in both, with independent
+// timing on software renderers (run 49994306746, 21.0s of 30s combined).
+async function openVillageReplay(page: Page, inspecting: boolean) {
   await page.setViewportSize({ width: 800, height: 600 });
   await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
   const sheets = new Set<string>();
@@ -232,8 +235,10 @@ test('the traffic grid and team portraits follow replay sight and seeking at 800
   const unit = await page.evaluate(() => window.__AOE2_TEST__!.getEconomyState().units.find(
     u => u.owner === 1 && u.unitType === 'villager',
   )!);
-  await page.keyboard.press('F2');
-  await page.keyboard.press('F2');
+  if (inspecting) {
+    await page.keyboard.press('F2');
+    await page.keyboard.press('F2');
+  }
   const overlay = page.locator('[data-hud="debug-overlay"]');
   const tiles = overlay.locator('[data-cell]');
   await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(10); });
@@ -248,35 +253,43 @@ test('the traffic grid and team portraits follow replay sight and seeking at 800
   await start.press('Enter');
   const fog = page.getByTestId('timeline-fog-owner');
   await expect(fog).toBeVisible();
-  await game.clickUnit(page, unit.id);
-  await expect(tiles).toHaveCount(9);
   const other = await page.evaluate(() => {
     const api = window.__AOE2_TEST__!;
     const drawn = new Set(api.getRenderState().entities.filter(e => e.kind === 'unit').map(e => e.id));
     return api.getEconomyState().units.find(u => u.owner === 2 && u.unitType === 'villager' && !drawn.has(u.id))!;
   });
   expect(other).toBeDefined();
+  // The camera hook synchronously refreshes the view before clickUnit reads it.
+  const centerOn = (cell: { x: number; y: number }) =>
+    page.evaluate(({ x, y }) => window.__AOE2_TEST__!.centerCameraOnWorldPosition(x, y), cell);
+  return { unit, other, overlay, tiles, fog, sheets, centerOn };
+}
+
+async function seekVillageEnd(page: Page) {
+  const end = await page.getByTestId('timeline-range').getAttribute('max');
+  expect(Number(end)).toBeGreaterThan(0);
+  await page.getByTestId('timeline-range').press('End');
+  return end;
+}
+
+test('the traffic grid follows replay sight and seeking at 800x600', async ({ page }) => {
+  const { unit, other, overlay, tiles, fog, sheets, centerOn } = await openVillageReplay(page, true);
+  await game.clickUnit(page, unit.id);
+  await expect(tiles).toHaveCount(9);
   await fog.press('Enter');
   await Promise.all([
     expect(tiles).toHaveCount(0),
     expect(overlay).not.toContainText(`Villager #${unit.id}`),
   ]);
-  // The camera hook synchronously refreshes the view before clickUnit reads it.
-  const centerOn = (cell: { x: number; y: number }) =>
-    page.evaluate(({ x, y }) => window.__AOE2_TEST__!.centerCameraOnWorldPosition(x, y), cell);
   await centerOn(other);
   expect([...sheets]).toEqual([]);
   await game.clickUnit(page, other.id);
-  const portrait = page.locator('[data-selection-unit-icons] [data-portrait="villager"]');
   await Promise.all([
     expect(overlay).toContainText(`Villager #${other.id}`),
-    expect(portrait).toHaveCSS('background-image', /team-2\.webp.*portraits\.webp/),
+    expect.poll(() => [...sheets]).toEqual(['2']),
     expect(tiles).toHaveCount(9),
   ]);
-  await expect.poll(() => [...sheets]).toEqual(['2']);
-  const end = await page.getByTestId('timeline-range').getAttribute('max');
-  expect(Number(end)).toBeGreaterThan(0);
-  await page.getByTestId('timeline-range').press('End');
+  const end = await seekVillageEnd(page);
   await expect(overlay).toContainText(`Villager #${other.id}   Tick ${end}`);
   await fog.press('Enter');
   await Promise.all([
@@ -284,6 +297,23 @@ test('the traffic grid and team portraits follow replay sight and seeking at 800
     expect(overlay).not.toContainText(`Villager #${other.id}`),
     expect.poll(async () => (await game.getSelectionState(page)).selectedCount).toBe(0),
   ]);
+});
+
+test('team portraits follow replay sight and seeking at 800x600', async ({ page }) => {
+  const { unit, other, fog, sheets, centerOn } = await openVillageReplay(page, false);
+  await fog.press('Enter');
+  await centerOn(other);
+  expect([...sheets]).toEqual([]);
+  await game.clickUnit(page, other.id);
+  const portrait = page.locator('[data-selection-unit-icons] [data-portrait="villager"]');
+  await Promise.all([
+    expect(portrait).toHaveCSS('background-image', /team-2\.webp.*portraits\.webp/),
+    expect.poll(() => [...sheets]).toEqual(['2']),
+  ]);
+  const end = await seekVillageEnd(page);
+  await expect.poll(() => page.evaluate(() => window.__AOE2_TEST__!.replay.getReplayCurrentTick())).toBe(Number(end));
+  await fog.press('Enter');
+  await expect.poll(async () => (await game.getSelectionState(page)).selectedCount).toBe(0);
   await centerOn(unit);
   await game.clickUnit(page, unit.id);
   await expect(portrait).toHaveCSS('background-image', /portraits\.webp/);
