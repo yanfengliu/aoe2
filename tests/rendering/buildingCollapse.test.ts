@@ -21,11 +21,11 @@ function district() {
   const models = new WorldModels(scene);
   const adapter = new AoeVoxelAdapter({ models: true });
   const batch = scene.getObjectByName('Foundry scenery') as BatchedMesh;
-  function draw(elapsed: number, losses: ProjectedBuildingLossView[] = [hit], views: ProjectedEntityView[] = []) {
+  function draw(elapsed: number, losses: ProjectedBuildingLossView[] = [hit], views: ProjectedEntityView[] = [], playerId = 1) {
     adapter.createSnapshot(views, impact + elapsed, {
       ...EMPTY_VOXEL_OVERLAYS,
       frame: {
-        seed: 'collapse', tick: tick + Math.floor(elapsed * TPS / 1000), playerId: 1,
+        seed: 'collapse', tick: tick + Math.floor(elapsed * TPS / 1000), playerId,
         mapWidth: 60, mapHeight: 36, visibleCells: [], exploredCells: [], projectiles: [],
         recentUnitDeaths: [], recentBuildingLosses: losses,
       },
@@ -129,6 +129,34 @@ describe('terminal building damage', () => {
       models.update(null);
       expect(batch.visible).toBe(false);
       expect(models.stats().scenery).toBe(0);
+    } finally {
+      models.dispose();
+    }
+  });
+
+  it('keeps the struck join through neighbor changes, scoped to its viewer, event and bridge', () => {
+    const { draw, models, adapter } = district();
+    const panel = { ...building, entityType: 'stone-wall' as const, footprintWidth: 1, footprintHeight: 1 };
+    const adjacent = { ...panel, id: 18, y: panel.y + 1 };
+    const corner = { ...panel, id: 19, x: panel.x - 1 };
+    const loss = { building: panel, tick };
+    const axis = () => adapter.modelFrame()?.falling?.[0]?.axis;
+    try {
+      draw(0, [loss], [adjacent]);
+      expect(axis()).toBe('z');
+      draw(120, [structuredClone(loss)]);
+      expect(axis()).toBe('z');
+      draw(220, [loss], [adjacent, corner]);
+      expect(axis()).toBe('z');
+      draw(310, [loss], [corner], 2);
+      expect(axis()).toBe('x');
+      draw(450, [{ building: { ...panel, generation: 3 }, tick }], [adjacent], 2);
+      expect(axis()).toBe('z');
+      draw(520, [{ building: panel, tick: tick + 5 }], [adjacent, corner], 2);
+      expect(axis()).toBe('junction');
+      adapter.resetForBridgeSwap();
+      draw(530, [{ building: panel, tick: tick + 5 }], [], 2);
+      expect(axis()).toBe('x');
     } finally {
       models.dispose();
     }

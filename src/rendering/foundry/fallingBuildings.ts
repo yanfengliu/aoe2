@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { isWallLineBuilding } from '../../game/simulation/gates';
 import { TPS } from '../../game/simulation/prototypeScenario';
 import { COLLAPSE_TICKS, type ProjectedBuildingLossView } from '../../game/simulation/renderViewTypes';
-import type { BuildingType, ProjectedEntityView } from '../../game/simulation/types';
+import type { BuildingType, ProjectedEntityView, ProjectedFrameView } from '../../game/simulation/types';
 import { smoothstep } from '../voxel/voxelMath';
 import type { PreparedVoxelEntity } from '../voxel/aoeVoxelEntityPrep';
 import { artwork, type ArtworkId } from './artwork';
@@ -119,13 +119,15 @@ function overlaps(a: ProjectedEntityView, b: ProjectedEntityView) {
 export interface FallingLot {
   loss: ProjectedBuildingLossView;
   axis?: WallAxis;
+  viewer: number;
 }
 
 export function fallingLots(
-  losses: readonly ProjectedBuildingLossView[] | undefined, items: readonly PreparedVoxelEntity[],
-  time: number, covered: Set<number>,
+  frame: ProjectedFrameView | null | undefined, items: readonly PreparedVoxelEntity[],
+  time: number, covered: Set<number>, previous?: readonly FallingLot[],
 ): FallingLot[] | undefined {
-  if (!losses?.length) return;
+  if (!frame?.recentBuildingLosses?.length) return;
+  const { recentBuildingLosses: losses, playerId: viewer } = frame;
   const lots = items.filter(item => item.entity.layer === 'building').map(item => item.entity);
   const result: FallingLot[] = [];
   const ticks = time * TPS / 1000;
@@ -136,10 +138,15 @@ export function fallingLots(
     // The footprint is already free. Never cover a new building or
     // scaffold on the same ground, even if the engine reused its ID.
     if (lots.some(e => overlaps(b, e)) || losses.some(o => o.tick > loss.tick && overlaps(b, o.building))) continue;
-    const axis = isWallLineBuilding(b.entityType as BuildingType)
-      ? wallJunctions([...lots, ...losses.filter(o => o.tick >= loss.tick).map(o => o.building)]).get(b.id)
-      : undefined;
-    result.push({ loss, axis });
+    let axis: WallAxis | undefined;
+    if (isWallLineBuilding(b.entityType as BuildingType)) {
+      // Join the wall once, when this viewer first sees it fall. A neighbor
+      // can vanish into fog or be replaced while these stones are airborne.
+      axis = previous?.find(p => p.viewer === viewer && p.loss.tick === loss.tick
+        && p.loss.building.id === b.id && p.loss.building.generation === b.generation)?.axis
+        ?? wallJunctions([...lots, ...losses.filter(o => o.tick >= loss.tick).map(o => o.building)]).get(b.id);
+    }
+    result.push({ loss, axis, viewer });
     if (age > TPS) continue;
     // Just nominate nearby units. Actual occlusion is still determined by
     // the moving triangles in the depth and cover passes.

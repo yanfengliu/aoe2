@@ -173,7 +173,8 @@ export class AoeVoxelAdapter {
         visibleTerrain: this.terrainFrame.visibleTiles, unknownTile: this.terrainFrame.unknownTile,
         losses: lossPoses(overlays.frame), preview: overlays.placementPreview,
         previewUnits: overlays.selectionPreviewEntityIds, selectionBox: overlays.selectionBox ?? null,
-        covered, falling: fallingLots(overlays.frame?.recentBuildingLosses, prepared.entities, sampleTimeMs, covered),
+        covered,
+        falling: fallingLots(overlays.frame, prepared.entities, sampleTimeMs, covered, this.currentModels?.falling),
       };
     }
 
