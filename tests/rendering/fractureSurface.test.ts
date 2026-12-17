@@ -2,6 +2,8 @@ import { expect, it } from 'vitest';
 import { artwork, type ArtworkId } from '../../src/rendering/foundry/artwork';
 import { decodeArtwork } from '../../src/rendering/foundry/decodeArtwork';
 import { dressBuilding, builtSurface } from '../../src/rendering/foundry/dressedBuilding';
+import { dropRubble } from '../../src/rendering/foundry/damageDebris';
+import { SiteMesh } from '../../src/rendering/foundry/SiteMesh';
 import { breakBuilding } from '../../src/rendering/foundry/breakBuilding';
 
 function cut(key: ArtworkId, damage: number) {
@@ -11,6 +13,38 @@ function cut(key: ArtworkId, damage: number) {
   const seats = breakBuilding(geometry, key, { course: 1, damage, key: 'broken' });
   return { geometry, seats, span: Math.max(source.size[0], source.size[2]) };
 }
+
+it('keeps whole stones, tiles and snapped beams within their plot at every damage level', () => {
+  const keys = (Object.keys(artwork) as ArtworkId[]).filter(builtSurface);
+  expect(keys).toContain('stoneBend');
+  expect(keys).toContain('stonePier');
+  const escaped: string[] = [];
+  for (const key of keys) {
+    const [width, , depth] = artwork[key].size;
+    const { geometry } = decodeArtwork(artwork[key], undefined, key);
+    try {
+      // Rubble grows by appending fragments. Test both fall directions and
+      // full piles to cover every prefix, including narrow piers and gates.
+      for (const right of [false, true]) {
+        for (let seed = 0; seed < 5; seed++) {
+          const mesh = new SiteMesh(geometry);
+          dropRubble(mesh, width, depth, seed, 9, right);
+          expect(mesh.faces.length).toBeGreaterThan(0);
+          for (const v of mesh.faces) {
+            const x = Math.abs(mesh.xyz[3 * v]), z = Math.abs(mesh.xyz[3 * v + 2]);
+            if (x > width / 2 || z > depth / 2) {
+              escaped.push(key);
+              break;
+            }
+          }
+        }
+      }
+    } finally {
+      geometry.dispose();
+    }
+  }
+  expect([...new Set(escaped)]).toEqual([]);
+});
 
 it('breaks up broad slanted sheets across the open rooms of a damaged building', () => {
   for (const key of ['keep', 'town', 'university', 'chapel', 'gable', 'watch', 'stoneWall', 'gate'] as const) {

@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.34
+
+Fallen stone, broken tiles and timbers stay inside their building’s plot. Rubble beside a damaged wall no longer extends its clickable area into a neighboring tile.
+
 ## 0.4.33
 
 An Imperial army attacking buildings can sell spare wood for its first ram. It keeps enough timber for the ram and another 100 wood for the settlement, and leaves the usual spending priorities in place when a sale is unavailable.

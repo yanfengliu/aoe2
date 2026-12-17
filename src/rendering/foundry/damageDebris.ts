@@ -98,10 +98,14 @@ export function dropRubble(mesh: SiteMesh, w: number, d: number, seed: number, s
     // onto the front steps. A second runs down the side of the lot.
     const side = n % 4 === 2;
     const hand = right ? 1 : -1;
-    const x = (side ? 0.4 + 0.084 * rand() : 0.23 + (rand() - 0.5) * 0.48) * w * hand;
-    const z = (side ? 0.15 + (rand() - 0.5) * 0.51 : 0.394 + 0.094 * rand()) * d;
-    const y = support(p, footing, x, z, cap);
+    const along = (side ? 0.4 + 0.084 * rand() : 0.23 + (rand() - 0.5) * 0.48) * w;
+    const across = (side ? 0.15 + (rand() - 0.5) * 0.51 : 0.394 + 0.094 * rand()) * d;
     const r = (0.014 + 0.026 * rand()) * s * (1 - 0.27 * (n % 2));
+    // The picking mesh includes these pieces. Leave room for their
+    // outer corners before sampling the ground, especially on thin walls.
+    const x = hand * Math.min(along, w / 2 - r);
+    const z = Math.min(across, d / 2 - r);
+    const y = support(p, footing, x, z, cap);
     if (n % 6 === 4) {
       const length = r * (1.52 + 2 * rand());
       const endX = x + length * (x > 0 ? -1 : 1),
