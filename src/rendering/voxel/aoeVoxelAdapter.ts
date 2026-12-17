@@ -126,7 +126,7 @@ export class AoeVoxelAdapter {
     if (!Number.isSafeInteger(nextRevision)) throw new RangeError('AoE voxel revision overflow.');
     const prepared = this.entityPreparer.prepare(entities, sampleTimeMs);
     const hitEntityIdentities = this.updateHitFeedback(prepared.entities, sampleTimeMs);
-    const plots = this.models ? this.plots.update(prepared.entities, this.entityPreparer.stillVersion) : undefined;
+    const plots = this.models ? this.plots.update(prepared.entities, this.entityPreparer.stillVersion, overlays.frame) : undefined;
     const detail = this.terrainFrame.detailParts(terrain, overlays.frame, plots);
     const occlusion = computeOcclusionSilhouettes(prepared.entities, !this.models, this.roofProjections);
     this.currentOccludedUnits = occlusion.occluded;

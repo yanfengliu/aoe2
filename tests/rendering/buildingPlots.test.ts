@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { COLLAPSE_TICKS } from '../../src/game/simulation/renderViewTypes';
 import type { ProjectedEntityView, ProjectedFrameView } from '../../src/game/simulation/types';
 import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
 import { createTerrainDetailParts } from '../../src/rendering/voxel/aoeVoxelTerrain';
@@ -90,6 +91,23 @@ it('clears only occupied cells and restores the original tufts when a plot is va
   expect(draw([hall])).toEqual(yard);
   expect(draw([{ ...hall, selected: true }])).toEqual(yard);
   expect(draw([])).toEqual(empty);
+});
+
+it('keeps meadow details out of falling masonry until it settles, including across a seek', () => {
+  const draw = field();
+  const yard = expected(cells.filter(c => outside(c, hall)));
+  const open = expected(cells);
+  const tick = 37;
+  const view = (age: number): ProjectedFrameView => ({
+    ...daylight, tick: tick + age, recentBuildingLosses: [{ tick, building: hall }],
+  });
+  expect(draw([hall])).toEqual(yard);
+  expect(draw([], view(-1))).toEqual(open);
+  expect(draw([], view(0))).toEqual(yard);
+  expect(draw([], view(COLLAPSE_TICKS - 1))).toEqual(yard);
+  expect(draw([], view(COLLAPSE_TICKS))).toEqual(open);
+  expect(draw([], view(4))).toEqual(yard);
+  expect(draw([])).toEqual(open);
 });
 
 it('follows overlapping, moved and remembered buildings through changes of sight', () => {

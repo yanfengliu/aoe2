@@ -1,3 +1,4 @@
+import { COLLAPSE_TICKS, type ProjectedFrameView } from '../../game/simulation/renderViewTypes';
 import type { ProjectedEntityView } from '../../game/simulation/types';
 
 // A foundation displaces surface detail on the same cells as the dirt
@@ -43,21 +44,31 @@ function indexPlots(plots: readonly Plot[]): Occupied | undefined {
 
 export class ProjectedPlots {
   private revision = -1;
+  private falling = false;
   private previous: Plot[] = [];
   private occupied: Occupied | undefined;
 
   // A building is a still entity. Motion, water and camera frames cannot
   // change plots. Selection or health can change the revision alone.
-  update(poses: readonly { readonly entity: ProjectedEntityView }[], revision: number): Occupied | undefined {
-    if (this.revision === revision) return this.occupied;
+  update(
+    poses: readonly { readonly entity: ProjectedEntityView }[], revision: number, frame?: ProjectedFrameView | null,
+  ): Occupied | undefined {
+    const losses = frame?.recentBuildingLosses;
+    if (this.revision === revision && !this.falling && !losses?.length) return this.occupied;
+    this.falling = !!losses?.length;
     const plots: Plot[] = [];
     let same = true;
-    for (const { entity } of poses) {
-      if (entity.layer !== 'building') continue;
+    const include = (entity: ProjectedEntityView) => {
       const p = buildingPlot(entity);
       const old = this.previous[plots.length];
       if (!old || p.x0 !== old.x0 || p.y0 !== old.y0 || p.w !== old.w || p.h !== old.h) same = false;
       plots.push(p);
+    };
+    for (const { entity } of poses) if (entity.layer === 'building') include(entity);
+    if (frame && losses) {
+      for (const { tick, building } of losses) {
+        if (frame.tick >= tick && frame.tick - tick < COLLAPSE_TICKS) include(building);
+      }
     }
     if (!same || plots.length !== this.previous.length) {
       this.occupied = indexPlots(plots);
