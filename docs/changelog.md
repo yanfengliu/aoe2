@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.28
+
+- Computer players keep a single villager on an exposed last-resort gathering trip when all safer work runs out. The rest of the economy stays available.
+
 ## 0.4.27
 
 - Buildings now rise on their own foundations. Look through the open rooms and rafters as the crew adds stone courses and roof tiles. Ladders, hoists and stacked lumber leave the lot at completion.

@@ -53,6 +53,7 @@ import { isShoreFish } from '../shoreFishing';
 import type { UnitMovementPlan } from './movementTypes';
 import { isInsideDefenceReach, type EnemyStaticDefenceLookup } from './enemyDefenceRange';
 import type { DropOffWalkField } from './dropOffWalkField';
+import type { LastResortGathering } from './lastResortGathering';
 
 // Cap on how many candidates the reachability-aware reroute pathfinds against
 // per call. The success case (a reachable resource exists) short-circuits at
@@ -66,6 +67,7 @@ import type { DropOffWalkField } from './dropOffWalkField';
 const MAX_REACHABILITY_PROBES = 16;
 
 export interface GatherAssignmentDeps {
+  lastResort?: LastResortGathering;
   isHarvestableResource: (id: number, resource: ResourceComponent) => boolean;
   /** Whether a land unit can stand on this cell — the shore test for fish. */
   isLandCell: (x: number, y: number) => boolean;
@@ -391,6 +393,15 @@ export function assignNearestResource(
     // this kind's reachable-but-dangerous nodes for good and could leave the
     // villager with no work at all.
     return options.requireSafe && refusedForDanger ? 'dangerous-only' : 'none';
+  }
+
+  // Only a proven last resort spends the trip. In particular a blocked
+  // candidate in the bounded reachability probe reserves nothing.
+  if (deps.lastResort && !options.requireSafe && refusedForDanger && gathererUnitType === 'villager'
+      && !gatherer.hasExplicitGatherOrder && isInsideDefenceReach(target.position, defences)
+      && !deps.lastResort.claim(activeWorld, owner, villagerId, defences)) {
+    parkOrDeliver(gatherer);
+    return 'none';
   }
 
   // Reserve the chosen resource so other villagers assigned later THIS tick

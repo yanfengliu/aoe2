@@ -9,6 +9,7 @@ import { runDropOffStep } from './dropOffStep';
 import { runToResourceStep } from './toResourceStep';
 import { runGatheringStep } from './gatheringStep';
 import { assignIdleGatherer } from '../idleGatherAssignment';
+import { LastResortGathering } from '../lastResortGathering';
 import type { Position } from 'civ-engine';
 import type {
   GathererComponent,
@@ -143,6 +144,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
   // its target out of their reach (§6.4, the 2026-09-02 register entry).
   const enemyStaticDefences = createEnemyDefenceLookup(accessor);
   const assignmentDeps: GatherAssignmentDeps = {
+    lastResort: deps.legacyReplay ? undefined : new LastResortGathering(),
     isHarvestableResource,
     isLandCell,
     findNearestDropOffBuilding,
@@ -201,6 +203,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
       // No building completes during this pass. Re-read the list on every
       // execution, even when a replay or test runs twice at the same tick.
       deliveryPass.clear();
+      assignmentDeps.lastResort?.beginPass();
       // Phase 2D — cache the Map once, mutate directly in the gather loop, mark
       // dirty once at the end (avoids accessor.mutate's Set.add per gather step).
       // The helpers short-circuit no-op deletes (Map.delete false when absent),
@@ -273,7 +276,10 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
           ));
         };
         maintainIdle();
-        if (gatherer.task === 'idle') {
+        // An idle villager who found no work cannot deliver this tick.
+        // Trying all four kinds twice is costly with a large idle crew.
+        const stillIdle = gatherer.task === 'idle';
+        if (stillIdle) {
           popQueuedEntityOrder(id);
         }
 
@@ -342,7 +348,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
         // one `desired=gold`, target a mine three cells from owner 1's Town
         // Centre). It takes the same walk as the first site now. The human
         // player's villager goes back to the node it carried the load from.
-        maintainIdle();
+        if (!stillIdle || deps.legacyReplay) maintainIdle();
         if (gatherer.task === 'idle') {
           popQueuedEntityOrder(id);
         }
