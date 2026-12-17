@@ -11,6 +11,7 @@ import { wallJunctions, wallModel, type WallAxis } from './buildingShape';
 import { markFirelight, markWeather } from './buildingWear';
 import { collapseParts, type StructuralPiece } from './collapseParts';
 import { fallTransform, impactDust } from './collapseMotion';
+import { drawRubble, salvage } from './collapseRubble';
 import { buildingCondition, siteModel, standing, type ConstructionStage } from './constructionStage';
 import { decodeArtwork } from './decodeArtwork';
 import { builtSurface } from './dressedBuilding';
@@ -26,6 +27,7 @@ interface Section extends Omit<StructuralPiece, 'geometry'> {
 }
 
 interface Ruin {
+  mix: ReturnType<typeof salvage>;
   sections: Section[];
   hearths: readonly number[][];
   sockets: Matrix4[];
@@ -58,6 +60,7 @@ function bake(batch: ModelBatch, key: ArtworkId, fires: number, stage?: Construc
     const [width, , depth] = artwork[key].size;
     markFirelight(geometry, Math.max(width, depth), built.fire, fires);
   }
+  const mix = salvage(geometry);
   const sections = collapseParts(geometry).map(({ geometry: part, ...shape }) => ({
     ...shape, matrix: new Matrix4(), put: batch.section(part),
   }));
@@ -70,7 +73,7 @@ function bake(batch: ModelBatch, key: ArtworkId, fires: number, stage?: Construc
     axle = closest(sections, pin.set(-origin[0] - size[0] / 2, windshaft.height - origin[1],
       windshaft.front - origin[2] - size[2] / 2));
   }
-  return { sections, hearths, sockets, axle };
+  return { sections, hearths, sockets, axle, mix };
 }
 
 // Keep the geometry with the batch that uploaded it. Two houses with
@@ -105,6 +108,7 @@ function drawLoss(
     rotor.elements[13] -= 2.8 * smoothstep((seconds - 0.55) / 0.7);
     batch.put('sails', rotor, tint);
   }
+  drawRubble(batch, loss, ruin.mix, seconds, tint);
   impactDust(effects.smoke, loss, seconds);
   if (!fires || seconds >= 0.68) return 0;
   const size = Math.min(0.95, Math.max(0.46, Math.max(w, d) * 0.273));

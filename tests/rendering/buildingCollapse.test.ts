@@ -1,4 +1,4 @@
-import { BatchedMesh, Color, Matrix4, Scene, Vector3 } from 'three';
+import { BatchedMesh, Color, Matrix4, Raycaster, Scene, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { TPS } from '../../src/game/simulation/prototypeScenario';
 import { COLLAPSE_TICKS, type ProjectedBuildingLossView } from '../../src/game/simulation/renderViewTypes';
@@ -153,6 +153,41 @@ describe('terminal building damage', () => {
       expect(draw(414, [{ ...hit, push: { x: -1, y: 0 } }])).not.toEqual(at);
       expect(draw(0)).toEqual(start);
       expect(batch.unusedVertexCount).toBe(available);
+    } finally {
+      models.dispose();
+    }
+  });
+
+  it('leaves broken masonry across the floor and loose wood on a dismantled site', () => {
+    const { draw, batch, models } = district();
+    const ray = new Raycaster();
+    ray.ray.direction.set(0, -1, 0);
+    const reach = 14;
+    function heightMap(view: ProjectedEntityView) {
+      const heights: number[] = [];
+      for (let j = 0; j < reach; j++) for (let i = 0; i < reach; i++) {
+        ray.ray.origin.set(
+          view.x + (i + 0.5) * view.footprintWidth / reach, 3,
+          view.y + (j + 0.5) * view.footprintHeight / reach,
+        );
+        heights.push(ray.intersectObject(batch, false)[0]?.point.y ?? 0);
+      }
+      return heights;
+    }
+    try {
+      for (const view of [building, { ...building, entityType: 'barracks' as const, visualVariant: 'construction' as const,
+        buildProgress: 0.61, footprintWidth: 3, footprintHeight: 3 }]) {
+        const impacts = [{ ...hit, building: view }];
+        const pieces = draw(990, impacts);
+        const occupied = heightMap(view).filter(h => h > 0.12);
+        expect(occupied.length, view.entityType).toBeGreaterThan(reach * reach * 0.25);
+        expect(new Set(occupied.map(h => Math.round(h * 100))).size).toBeGreaterThan(8);
+        expect(Math.max(...occupied)).toBeLessThan(0.55);
+        expect(draw(1330, impacts).length).toBe(pieces.length);
+        expect(heightMap(view).filter(h => h > 0.09).length).toBeGreaterThan(reach * reach * 0.2);
+        expect(draw(990, impacts)).toEqual(pieces);
+        expect(draw(990, impacts, [{ ...view, id: 99 }])).toHaveLength(1);
+      }
     } finally {
       models.dispose();
     }

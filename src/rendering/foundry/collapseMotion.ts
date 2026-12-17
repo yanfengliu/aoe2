@@ -56,7 +56,9 @@ export function fallTransform(
   out.setPosition(offset).premultiply(rotation);
   offset.setFromMatrixPosition(out);
   const spread = tier === 0 ? 0 : (0.18 + seed * 0.22) * phase;
-  const height = top - (top - rest) * travel + rebound;
+  // As the footing breaks up it disappears under the heap in pieces.
+  const crush = tier === 0 ? 0.145 * smoothstep((seconds - 0.49) / 0.23) : 0;
+  const height = top - (top - rest) * travel + rebound - crush;
   const settle = smoothstep((seconds - 1.14 - seed * 0.15) / 0.44);
   return out.setPosition(
     pivot.x + offset.x + dx * spread,
