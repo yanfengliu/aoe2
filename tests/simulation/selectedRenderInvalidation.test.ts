@@ -10,7 +10,7 @@
 
 import { isDeepStrictEqual } from 'node:util';
 import { RenderAdapter, stateDigest } from 'civ-engine';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import type { SimulationBridge } from '../../src/game/simulation/createSimulationBridge';
@@ -25,8 +25,9 @@ import { worldStateOf } from './saveBlobTestUtils';
 const VIEW_FIELDS = [
   'id', 'generation', 'kind', 'layer', 'entityType', 'owner', 'x', 'y', 'elevation', 'tint', 'size',
   'footprintWidth', 'footprintHeight', 'visualVariant', 'architecture', 'selected', 'currentHp', 'maxHp',
-  'attackAnimation', 'wildlifeAlive', 'berriesPerBunch', 'oreCut', 'woodPile', 'haul', 'activeVerb', 'workTarget', 'isMemory',
-];
+  'buildProgress', 'contactFacing', 'attackAnimation', 'wildlifeAlive', 'berriesPerBunch', 'cropRows', 'oreCut',
+  'woodPile', 'haul', 'activeVerb', 'workTarget', 'isMemory',
+] as const;
 const seenFields = new Set<string>();
 const applyToStore = RenderStore.prototype.apply;
 
@@ -363,7 +364,29 @@ describe('the game\'s render projection', () => {
     expect(fresh.getEntities().map((entity) => entity.id)).toEqual([3, 9]);
   });
 
+  it('checks cut rows on a farm before the first tick', () => {
+    const pair = openPair('rally-gather-eligibility-fixture', {});
+    expect(compare(pair, 'initial farm')).toEqual([]);
+    const farm = pair.gameStore.getEntities().find(e => e.entityType === 'farm' && e.x === 8 && e.y === 12);
+    expect(farm?.cropRows).toBe(4);
+  });
+
+  it('checks the local ram’s heading between strikes against a visible house', () => {
+    const pair = openPair('ram-vs-building-fixture', {});
+    for (const bridge of [pair.game, pair.full]) {
+      const { units, buildings } = bridge.getEconomyState();
+      const ram = units.find(u => u.owner === 1 && u.unitType === 'battering-ram')!;
+      const house = buildings.find(b => b.owner === 2 && b.buildingType === 'house')!;
+      expect(bridge.selectEntityById(ram.id)).toBe(true);
+      expect(bridge.issueContextCommandAtEntity(house.id)).toBe(true);
+    }
+    expect(playCompared(pair, 3).problems).toEqual([]);
+    const ram = pair.gameStore.getEntities().find(e => e.entityType === 'battering-ram');
+    expect(ram?.contactFacing?.[0]).toBeGreaterThan(0);
+  });
+
   it('checked every field the projector writes for its JSON shape', () => {
+    expectTypeOf<(typeof VIEW_FIELDS)[number]>().toEqualTypeOf<keyof ProjectedEntityView>();
     // The reference adapter ran civ-engine's assertJsonCompatible over each of
     // these on every comparison above; a field never seen was never checked.
     expect([...seenFields].sort()).toEqual([...VIEW_FIELDS].sort());
