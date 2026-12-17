@@ -16,6 +16,7 @@ function ring({
   soldier = 'pikeman' as UnitType,
   leader = 'own' as 'own' | 'none' | 'ally',
   sealed = false, ready = true, visible = true, wallX = 20,
+  mark = { x: 34, y: 10, owner: 1 },
 } = {}) {
   const seed = 'ring-support';
   const scenario: PrototypeScenario = {
@@ -29,7 +30,7 @@ function ring({
     spawns: [
       ownedSpawn('town-center', 2, 8, 24),
       ownedSpawn('town-center', 3, 4, 6),
-      ownedSpawn('villager', 1, 34, 10),
+      ownedSpawn('villager', mark.owner, mark.x, mark.y),
       ownedSpawn(objective, 1, 22, 11),
       ownedSpawn(barrier, 1, wallX, 12),
       ...(sealed ? Array.from({ length: MAP_HEIGHT }, (_, y) => y)
@@ -45,7 +46,8 @@ function ring({
   });
   const { units, buildings } = before.getEconomyState();
   const unit = units.find(u => u.x === 19)!.id;
-  const ram = units.find(u => u.unitType === 'battering-ram')!.id;
+  const ram = units.find(u => u.unitType === 'battering-ram' && u.id !== unit)!.id;
+  const victim = units.find(u => u.unitType === 'villager')!.id;
   const wall = buildings.find(b => b.x === wallX && b.y === 12)!.id;
   const goal = buildings.find(b => b.x === 22)!.id;
   const snapshot = before.saveGame();
@@ -62,8 +64,53 @@ function ring({
   const attacks = (source = game.pendingCommands) => source.filter(c =>
     c.type === 'unit.attack' && (c.data as { unitId: number }).unitId === unit,
   ).map(c => (c.data as { targetEntityId: number }).targetEntityId);
-  return { seed, snapshot, game, live, attacks, wall, goal };
+  return { seed, snapshot, game, live, attacks, wall, goal, victim, unit };
 }
+
+describe('ranged troops caught on a wall', () => {
+  it.each(['stone-wall', 'palisade-wall', 'stone-gate', 'palisade-gate'] as const)(
+    'fires across a closed %s at a visible worker in reach without starting another walk', barrier => {
+      const { game, attacks, live, victim, unit } = ring({
+        soldier: 'archer', leader: 'none', sealed: true, ready: false, barrier,
+        mark: { x: 21, y: 14, owner: 1 },
+      });
+      const initial = { ...game.world.getComponent(unit, 'position')! };
+      game.step(100);
+      expect(attacks()).toEqual([victim]);
+      game.step(100);
+      expect(live()).toBe(victim);
+      expect(attacks()).toEqual([]);
+      expect(game.world.getComponent(unit, 'position')).toEqual(initial);
+    },
+  );
+
+  it.each([
+    { visible: false }, { mark: { x: 21, y: 15, owner: 1 } }, { mark: { x: 21, y: 14, owner: 3 } },
+    { barrier: 'watch-tower' }, { soldier: 'militia' }, { soldier: 'trebuchet', wallX: 14 }, { soldier: 'battering-ram' },
+  ] as const)('keeps a useful order without a suitable shot %o', options => {
+    const { game, attacks, wall, live } = ring({
+      soldier: 'archer', leader: 'none', ready: false, mark: { x: 21, y: 14, owner: 1 }, ...options,
+    });
+    game.step(100);
+    expect(attacks()).toEqual([]);
+    expect(live()).toBe(wall);
+  });
+
+  it('keeps a reachable group objective ahead of an incidental shot', () => {
+    const { game, attacks, goal } = ring({ soldier: 'archer', mark: { x: 21, y: 14, owner: 1 } });
+    game.step(100);
+    expect(attacks()).toEqual([goal]);
+  });
+
+  it('preserves the recorded wall order in an older game', () => {
+    const { seed, snapshot, attacks } = ring({
+      soldier: 'archer', leader: 'none', ready: false, mark: { x: 21, y: 14, owner: 1 },
+    });
+    const old = createWorld(seed, new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT), asSchema2Blob(snapshot), 'replay');
+    old.world.step();
+    expect(attacks(old.pendingCommands)).toEqual([]);
+  });
+});
 
 describe('a push through an open wall', () => {
   it.each([

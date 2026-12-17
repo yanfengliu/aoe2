@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.32
+
+Computer archers and other ranged troops can fire across a wall or gate at an enemy already in reach. Siege crews keep working on the breach, and a reachable group assault still has priority.
+
 ## 0.4.31
 
 Use `npm run replay:inspect -- recording.json --trace` to find the first changed tick between checkpoints. Verification now reports the number of accepted and rejected submissions checked. The trace also shows a field path and the affected entity IDs when available. Existing replays need no changes.

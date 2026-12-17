@@ -24,7 +24,7 @@ import { RAM_LINE } from '../../aiSiege';
 import { searchAfterLastBuilding } from './aiEndgameSearch';
 import { isWallLineBuilding } from '../../gates';
 import { activeAssaults, ramObjective } from './aiRamObjectives';
-import { unitMinAttackRange } from '../../prototypeUnitRules';
+import { firesProjectile, isSiegeUnit, unitMinAttackRange } from '../../prototypeUnitRules';
 import { combatStatesCodec, wildlifeStatesCodec } from '../bridgeStateSerialize';
 import { distanceFromBuildingFootprint, manhattanDistance, type GameWorld } from '../pureHelpers';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
@@ -183,6 +183,17 @@ export function runAttackPhase(
           const alternate = alternateBuilding(deps, ctx, id, position, minimumRange, eligible, limit, deploymentDistance);
           if (alternate !== null) {
             submitUnitAttackIntention(id, alternate, 'building');
+            continue;
+          }
+        }
+        // A clear shot across a wall costs no approach. Keep siege on
+        // the breach and give an active assault first call on its escort.
+        if (hasBuildingTarget && !deps.legacyReplay && isWallLineBuilding(building.buildingType)
+          && firesProjectile(unit.unitType) && !isSiegeUnit(unit.unitType)) {
+          const range = accessor.get(combatStatesCodec).get(id)?.attackRange ?? 0;
+          const shot = findPreferredVisibleEnemyUnit(owner, position, minimumRange, range);
+          if (shot !== null) {
+            submitUnitAttackIntention(id, shot, 'unit');
             continue;
           }
         }
