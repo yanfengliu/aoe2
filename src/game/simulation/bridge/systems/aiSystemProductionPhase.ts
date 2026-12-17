@@ -26,6 +26,7 @@ import {
 import { MARKET_TRANSACTION_AMOUNT } from '../bridgeConstants';
 import {
   constructionStatesCodec,
+  productionQueuesCodec,
   playerResourcesCodec,
   playerAgesCodec,
   playerCivilizationsCodec,
@@ -128,6 +129,12 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   // COMPLETE buildings only, matching `countCompletedOwnedBuildings`, which is
   // what the age-advance rule itself counts — a foundation is not a
   // prerequisite and must not release the reserve.
+  const militaryCount = ownedMilitaryUnitIds(owner).size;
+  // Recover the same small guard the Feudal wood reserve protects. Count
+  // troops still training so two deep queues cannot double that guard.
+  let replacements = !deps.legacyReplay && !ctx.populationBlocked && !savingForAgeUp && currentAge === 'castle-age'
+    && qualifiesForNextAge && stockpile && !canAfford(stockpile, ageUpReserve)
+    ? AGE_PREREQUISITE_MILITARY_FLOOR - militaryCount : 0;
   const ownedQualifying = new Set<string>();
   for (const id of activeWorld.query('building')) {
     const building = activeWorld
@@ -136,13 +143,20 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
     const construction = accessor.get(constructionStatesCodec).get(id);
     if (construction && !construction.isComplete) continue;
     ownedQualifying.add(building.buildingType);
+    if (replacements > 0 && (building.buildingType === 'barracks' || building.buildingType === 'archery-range'
+      || building.buildingType === 'stable' || building.buildingType === 'siege-workshop' || building.buildingType === 'castle')) {
+      replacements -= pendingTrainsByBuilding.get(id) ?? 0;
+      for (const entry of accessor.get(productionQueuesCodec).get(id) ?? []) {
+        if (entry.kind === 'unit') replacements--;
+      }
+    }
   }
   const nextQualifying = QUALIFYING_FEUDAL_BUILDINGS
     .find((type) => !ownedQualifying.has(type));
   const prerequisiteWood = agePrerequisiteWoodReserve(
     currentAge,
     qualifiesForNextAge,
-    ownedMilitaryUnitIds(owner).size,
+    militaryCount,
     AGE_PREREQUISITE_MILITARY_FLOOR,
     // The OWNER's discounted price, not the base table — the Malians build
     // every building for 15% less, and the sibling age-up reserve was fixed
@@ -180,7 +194,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   // DE's ram goal (`aiSiege.ts`, work 141 M2a-2b): a ram it can pay for is bought
   // ahead of the army, as DE's train order buys it, unless the army is paused.
   const armyPaused = savingForAgeUp
-    || militaryGrowthPausedForAgeUp(currentAge, qualifiesForNextAge, ownedMilitaryUnitIds(owner).size);
+    || militaryGrowthPausedForAgeUp(currentAge, qualifiesForNextAge, militaryCount);
   // The decision's army census, taken once for the ram and DE's flush buffers (work 147 M2).
   let census: RamGoalInputs | undefined;
   const ramCensus = (): RamGoalInputs => (census ??= ramGoalInputs(deps, ctx));
@@ -188,6 +202,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   const ram = armyPaused ? null : ramToTrain(deps, ctx, ramCensus);
   const request = ram ? { unit: ram, census: ramCensus() } : null;
   const escrow = runEscrowPhase(deps, ctx, ageUpReserve, savingForAgeUp, request, soldierReserve);
+  if (escrow?.ramBought) replacements--;
   // The Castle's list drops only what is researched (`castleTechOptions`), so a
   // technology already queued there is asked for again, refused by the handler
   // and counted as a slot taken (work 141 review round 5). Skipping it moves the
@@ -281,11 +296,11 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   // Handlers charge in the order asked and none of these pushes is charged yet,
   // so while a villager is due each soldier is priced on top of those asked
   // before it (work 141 review round 0, F0: a Spearman and a Scout each passed
-  // with 130 food and left the villager 15). Only while one is due: that is the
-  // purchase this protects, and Imperial research asked before it is not counted.
+  // with 130 food and left the villager 15). Also count orders against the
+  // three-soldier guard, even when no villager is due.
   let soldiersAsked: Partial<PlayerResources> = {};
   // v0.1.92: pause military growth when stuck short of the next age → frees pop/wood for the 2nd Feudal-prereq building (see helper).
-  if (!savingForAgeUp && !militaryGrowthPausedForAgeUp(currentAge, qualifiesForNextAge, ownedMilitaryUnitIds(owner).size)) {
+  if (!armyPaused) {
     for (const { unitType, producer } of mix) {
       const producerId = findIdleProducerLocal(producer);
       if (producerId === null) continue;
@@ -320,8 +335,18 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
       // names the Skirmisher only in Feudal and its upgrade is Castle. If any
       // tier is ever repriced, this is already right.
       const cost = trainingCost(offered);
-      const soldierFits = canAffordWithReserve(stockpile, cost, addCosts(soldierReserve, soldiersAsked))
-        && purchases.buy({ kind: 'train', buildingId: producerId, unit: offered, price: cost }, { reserve: soldierReserve });
+      // A Castle Age seat out of food can still afford a Crossbowman
+      // entirely above Imperial's gold price. Likewise for a Spearman
+      // short of gold. Leave the next villager and all earlier claims intact.
+      const replace = replacements > 0 && producer !== 'siege-workshop';
+      const reserve = replace ? {
+        ...soldierReserve,
+        food: cost.food ? soldierReserve.food : nextVillager.food ?? 0,
+        gold: cost.gold ? soldierReserve.gold : nextVillager.gold ?? 0,
+      } : soldierReserve;
+      const purse = replace ? ctx.afterConstruction ?? stockpile : stockpile;
+      const soldierFits = canAffordWithReserve(purse, cost, addCosts(reserve, soldiersAsked))
+        && purchases.buy({ kind: 'train', buildingId: producerId, unit: offered, price: cost }, { reserve });
       if (!soldierFits) {
         // The Market sees the budget this check used (work 141 review round 1):
         // the unit plus what this decision already holds for the villager and
@@ -329,7 +354,8 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
         unaffordableWants.push(addCosts(cost, addCosts(nextVillager, soldiersAsked)));
         continue;
       }
-      if (nextVillager.food !== undefined) soldiersAsked = addCosts(soldiersAsked, cost);
+      if (replace || nextVillager.food !== undefined) soldiersAsked = addCosts(soldiersAsked, cost);
+      if (replace) replacements--;
       // Phase 1C — increment so subsequent same-producer pushes (feudal+
       // pickUnitMix returns multiple unit types per producer) see this
       // push in their findIdleProducerLocal queue-length gate. Without

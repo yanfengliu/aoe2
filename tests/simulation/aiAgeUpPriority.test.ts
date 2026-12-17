@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { createWorld } from '../../src/game/simulation/bridge/createWorld';
+import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
+import { createAiEscrowMonkFixture } from '../../src/game/simulation/fixtures/aiEscrow';
+import { ownedSpawn } from '../../src/game/simulation/fixtures/common';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { ageUpReserveCost, canAffordWithReserve } from '../../src/game/simulation/ai';
@@ -63,4 +67,79 @@ describe('AI age-up priority — end-to-end (campaign-11 finding c)', () => {
       `age=${eco.ages[2]} food=${eco.playerResources[2]?.food} militia=${aiMilitia}`;
     expect(reachedFeudal, diagnostic).toBe(true);
   }, 120_000);
+});
+
+// A Castle Age seat with a completed Workshop and Monastery qualifies for
+// Imperial. The standard match went at least 12,450 ticks without a soldier.
+// At tick 30,000 the seat had 40 workers, three Monks, 978 gold and an idle Range.
+function castleDecision({
+  food = 78, gold = 845, wood = 801, villagers = 40, soldiers = 0, monks = 3,
+  houses = 5, enemyMonastery = false,
+} = {}) {
+  const seed = 'ai-escrow-monk-fixture';
+  const scenario = createAiEscrowMonkFixture(seed, { food, gold, siegeWorkshop: true, relics: 0, enemyMonastery });
+  const start = scenario.starts[1]!;
+  start.startingResources!.wood = wood;
+  // Isolate the training reserve. Otherwise the later research phase
+  // can spend another 130 gold on Elite Skirmisher at the same Range.
+  start.startingResearchedTechnologies = ['crossbowman-upgrade', 'elite-skirmisher-upgrade'];
+  for (let i = 3; i < villagers; i++) {
+    scenario.spawns.push(ownedSpawn('villager', 2, 35 + (i % 10), 8 + Math.floor(i / 10), { vision: 4 }));
+  }
+  for (let i = 0; i < houses; i++) scenario.spawns.push(ownedSpawn('house', 2, 32 + 3 * i, 3, { vision: 3 }));
+  for (let i = 0; i < monks; i++) scenario.spawns.push(ownedSpawn('monk', 2, 22 + i, 19, { vision: 5 }));
+  for (let i = 0; i < soldiers; i++) scenario.spawns.push(ownedSpawn('spearman', 2, 22 + i, 29, { vision: 4 }));
+  const visibility = new LayeredVisibilityMap(scenario.width, scenario.height);
+  const world = createWorld(seed, visibility, undefined, 'live', { scenario });
+  const game = createSimulationBridge(seed, { savedGame: world.saveGame(), renderProjection: 'on-read' });
+  const opening = game.getEconomyState();
+  expect(opening.ages[2]).toBe('castle-age');
+  expect(opening.population[2]?.current).toBe(villagers + monks + soldiers);
+  expect(opening.playerResources[2]).toMatchObject({ food, wood, gold });
+  const queued = () => game.getEconomyState().buildings.filter(b => b.owner === 2)
+    .flatMap(b => b.queue.filter(q => q.kind === 'unit').map(q => q.unitType));
+  game.step(100);
+  game.step(100);
+  return { game, queued };
+}
+
+describe('rebuilding a Castle Age guard while saving for Imperial', () => {
+  it('can pay for a Crossbowman without food, using only gold above the Imperial price', () => {
+    const { game, queued } = castleDecision();
+    expect(queued()).toEqual(['crossbowman']);
+    expect(game.getEconomyState().playerResources[2]).toMatchObject({ food: 78, gold: 800 });
+    expect(castleDecision({ gold: 844 }).queued()).toEqual([]);
+    expect(castleDecision({ food: 0 }).queued()).toEqual(['crossbowman']);
+  });
+
+  it('can use food and wood to replace infantry when only gold is short', () => {
+    expect(castleDecision({ food: 1035, gold: 0 }).queued()).toEqual(['spearman']);
+    expect(castleDecision({ food: 1034, gold: 0 }).queued()).toEqual([]);
+  });
+
+  it('keeps the next villager, the saving pause, the farm buffer and housing', () => {
+    expect(castleDecision({ food: 50, villagers: 39 }).queued().sort()).toEqual(['crossbowman', 'villager']);
+    expect(castleDecision({ food: 49, villagers: 39 }).queued()).toEqual([]);
+    expect(castleDecision({ food: 600 }).queued()).toEqual([]);
+    expect(castleDecision({ wood: 84 }).queued()).toEqual([]);
+    expect(castleDecision({ soldiers: 2, houses: 4 }).queued()).toEqual([]);
+  });
+
+  it('counts an earlier Monk purchase against the same gold', () => {
+    const afterMonk = (gold: number) => castleDecision({ monks: 0, enemyMonastery: true, gold }).queued().sort();
+    // A second Monk may train in the routine phase after the army.
+    expect(afterMonk(944)).toEqual(['monk', 'monk']);
+    expect(afterMonk(945)).toEqual(['crossbowman', 'monk', 'monk']);
+  });
+
+  it('counts the queued replacement in the three-soldier floor', () => {
+    // Enough surplus for several Spearmen, including one on the next pass.
+    const { game, queued } = castleDecision({ food: 1400, gold: 0, soldiers: 2 });
+    expect(queued()).toEqual(['spearman']);
+    for (let tick = 0; tick < 32; tick++) game.step(100);
+    expect(queued()).toEqual(['spearman']);
+    expect(castleDecision({ food: 1400, gold: 0, soldiers: 3 }).queued()).toEqual([]);
+    // A ram bought by escrow fills the last position first.
+    expect(castleDecision({ gold: 1000, soldiers: 2 }).queued()).toEqual(['battering-ram']);
+  });
 });
