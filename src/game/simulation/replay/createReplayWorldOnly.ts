@@ -12,6 +12,8 @@ export interface CreateReplayWorldOnlyOptions {
   seed?: string;
   /** Original playtest score deadline, in ticks from the start of the match. */
   gameLength?: number;
+  /** Older bundles only wrote the human queue on certain input ticks. */
+  legacyHumanQueue?: boolean;
 }
 
 export function createReplayWorldOnly(
@@ -28,7 +30,9 @@ export function createReplayWorldOnly(
     worldSnapshot: snapshot,
   };
   const visibility = LayeredVisibilityMap.fromState(readVisibilityState(snapshot));
-  const result = createWorld(seed, visibility, savedGame, 'replay', { gameLength: options.gameLength });
+  const result = createWorld(seed, visibility, savedGame, 'replay', {
+    gameLength: options.gameLength, legacyHumanQueue: options.legacyHumanQueue,
+  });
   attachReplayWorldApi(result.world, result);
   return result.world;
 }

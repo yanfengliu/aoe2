@@ -1,3 +1,4 @@
+import { HUMAN_QUEUE_OUTPUT } from '../simulation/bridge/humanQueueOutput';
 import { fixedScoreTimerLength } from '../simulation/fixtures/scoreTimer';
 import type { ReplayBundle, ReplayWorldFactory } from './ReplayController';
 
@@ -24,10 +25,14 @@ export function replayClockFactory(
 ): ReplayWorldFactory {
   const timer = recordedTimer(bundle);
   const limit = gameLength ?? timer?.defaultTicks;
-  if (limit === undefined) return factory;
+  // Preserve the original output contract even on a seek. Never infer
+  // it from the writes being checked. Early recordings lack a manifest.
+  const queue = bundle.metadata.registration?.systems.some(s => s.name === HUMAN_QUEUE_OUTPUT);
+  if (limit === undefined) return queue ? factory : snapshot => factory(snapshot, { legacyHumanQueue: true });
   if (!timer) throw new Error('The recording has no score timer.');
   if (!Number.isSafeInteger(limit) || limit <= 0) {
     throw new Error('Enter a positive whole number of ticks.');
   }
-  return snapshot => factory(snapshot, { gameLength: limit });
+  const options = queue ? { gameLength: limit } : { gameLength: limit, legacyHumanQueue: true };
+  return snapshot => factory(snapshot, options);
 }

@@ -432,7 +432,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
   // Tier-3 slots before tick 1.
   initializeBridgeOutput({
     prepareRender: deps.prepareRender,
-    systemMode,
+    systemMode, legacyHumanQueue: deps.legacyHumanQueue,
     world,
     accessor,
     visibilityCell,

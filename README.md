@@ -121,7 +121,7 @@ npm run replay:inspect -- recording.json --ticks 0,500,900 --detail 900 1
 
 Use `--verify` to check checkpoints, events, submissions (including rejections) and executions. It returns a nonzero status on a mismatch, malformed evidence or incomplete coverage. A successful check covers the evidence in that file.
 
-Use `--trace` to perform those checks and compare the changes published at every tick. It costs more and reports even an extra write of an unchanged value. The first five differing ticks show a field path and the recorded and replayed entity IDs when present. A trace can differ while every checkpoint agrees.
+Use `--trace` to perform those checks and compare the changes published at every tick. It costs more and reports even an extra write of an unchanged value. The first five differing ticks show a field path and the recorded and replayed entity IDs when present. A trace can differ while every checkpoint agrees. Older recordings can show an extra write to the empty human order queue after input between checkpoints. New recordings publish that queue every tick.
 
 The last command shows economy snapshots and details for player 1 at tick 900. The inspector can see all players regardless of fog.
 

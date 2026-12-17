@@ -3,11 +3,12 @@
 import { bootstrapFlush } from './bootstrapFlush';
 import { TIER_3_SLOTS } from './bridgeStateSerialize';
 import { registerOutputTail } from './registerOutputTail';
+import { registerHumanQueueOutput } from './humanQueueOutput';
 
 type OutputDeps = Omit<Parameters<typeof registerOutputTail>[0],
-  'syncReplayUnitAttacks' | 'syncBuildingVisibility'> & { systemMode: 'live' | 'replay' };
+  'syncReplayUnitAttacks' | 'syncBuildingVisibility'> & { systemMode: 'live' | 'replay'; legacyHumanQueue?: boolean };
 
-export function initializeBridgeOutput({ systemMode, ...deps }: OutputDeps): void {
+export function initializeBridgeOutput({ systemMode, legacyHumanQueue, ...deps }: OutputDeps): void {
   const { world } = deps;
   const syncReplayUnitAttacks = systemMode !== 'replay'
     || world.getState(TIER_3_SLOTS.replayUnitAttacks) !== undefined;
@@ -16,6 +17,10 @@ export function initializeBridgeOutput({ systemMode, ...deps }: OutputDeps): voi
   const syncBuildingVisibility = systemMode !== 'replay'
     || world.getState(TIER_3_SLOTS.buildingVisibility) !== undefined;
   const output = { ...deps, syncReplayUnitAttacks, syncBuildingVisibility };
+  if (systemMode === 'live'
+    || (!legacyHumanQueue && world.getState(TIER_3_SLOTS.pendingHumanCommands) !== undefined)) {
+    registerHumanQueueOutput(world);
+  }
   registerOutputTail(output);
   bootstrapFlush({ ...output, mapWidth: world.grid.width, mapHeight: world.grid.height });
 }

@@ -41,6 +41,7 @@ export interface WireBridgeOpsDeps {
   disableAiAttacks?: boolean;
   prepareRender?: () => void;
   gameLength?: number;
+  legacyHumanQueue?: boolean;
   worldOccupancy: WorldOccupancy;
   tiles: number[][];
   selection: { refs: EntityRef[]; focusCell: Position | null };

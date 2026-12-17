@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.46
+
+Recordings now publish the same human order queue during play and playback. Moving a Monk also records the end of its previous task consistently. Old recordings keep their original checks.
+
 ## 0.4.45
 
 When a building falls in combat, its surviving walls, roof or scaffolding give way in sections. Broken stone, timber and tiles tumble out of the dust and settle across the plot. You can reuse the ground immediately. The last building finishes falling even when its loss ends the match.

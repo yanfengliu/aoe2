@@ -445,6 +445,7 @@ design/stats ──build──► generated/content.json ──load──► Sim
 ## Determinism contract
 
 - `bridge/humanCommandBoundary.ts` and `humanCommandCodec.ts` stage detached human gestures separately from autonomous intentions. `commandTransfer.ts` fences reentrant transfers. Live steps submit the human queue before AI. Schema 3 stores this queue in `aoe2.pendingHumanCommands`. Schema 1 and 2 hydrate without a queue. Only replay worlds with the historical layout keep the key absent and use the old walk tie order.
+- `bridge/humanQueueOutput.ts` publishes this queue before the final two output systems. Executed moves also publish the Monk task map. The normal output tail still owns dirty task changes. `replayScoreTimer.ts` selects the publication behavior from the recorded system list at every seek. Older recordings without that system keep sparse output.
 - `moveDestinationSearch.ts` derives a stable remaining walk on a cold route cache. The goal, movement permissions and occupancy revision bound reuse. `worldOccupancyAllocators.ts` precomputes the fixed search order and iterates it only as needed. Transient route and graphics caches never become inputs to a replay.
 - `scripts/replay-inspect-lib.mjs` checks coverage, submission outcomes, executions, events and ordered state through the installed civ-engine replayer. Its `--trace` mode also compares published changes for each tick. `app/frameTimings.ts` reports recent scheduled frame intervals. `browserTestGlobals.ts` owns the active instance of the diagnostic browser hooks through teardown and hot reload.
 

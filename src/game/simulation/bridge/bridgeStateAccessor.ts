@@ -172,9 +172,8 @@ export class BridgeStateAccessor {
   // Maintenance writes make immediate checkpoints accurate, but the engine
   // starts a fresh dirty set for each step. Remember only the keys we touched
   // so diff-only readers also see those changes on the next recorded tick.
-  flushBeforeTick(directSlot?: string): void {
+  flushBeforeTick(): void {
     for (const slot of this._dirty) this._beforeTick.add(slot);
-    if (directSlot) this._beforeTick.add(directSlot);
     this.flush();
   }
 

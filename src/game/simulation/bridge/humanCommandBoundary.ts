@@ -183,7 +183,7 @@ export function createHumanCommandBoundary(deps: BoundaryDeps) {
           pending.splice(0, attempted);
           world.runMaintenance(() => {
             publish();
-            accessor.flushBeforeTick(slot);
+            accessor.flushBeforeTick();
           });
         }
       }
