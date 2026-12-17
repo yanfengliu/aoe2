@@ -12,6 +12,8 @@ A construction site starts with some health and can lose health independently of
 
 `tests/rendering/constructionProgress.test.ts` steps an actual crew, checks every visible stage against the construction ledger and then loads an injured site through the live and replay adapters. The walls stay at their earned height, the injury survives completion and the last-seen view has no live progress. The construction health rules and the save format stay the same.
 
+Completed and partly built structures also kept every solid part through an attack. A damaged house still had all 5,468 measured points of the original above-ground structure. Fire sat on the baked roof regardless of what stood underneath. `tests/rendering/buildingCondition.test.ts` checks loss and restoration of the actual mesh, including work sites and fog. `tests/rendering/fractureSurface.test.ts` checks that the open rooms have no broad slanted sheets and that fire sits on surviving faces across all building models.
+
 ## 2026-12-15 — Buildings looked factory-made even up close (owner report, FIXED and gated)
 
 Shingles and stone courses shared clean straight edges. A grain texture covered whole planes, so corners and joints on adjacent blocks aged together. Existing checks could count triangles and identify a material without testing how the pieces met.

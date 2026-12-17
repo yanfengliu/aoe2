@@ -14,7 +14,7 @@ import { artwork, type ArtworkId } from './artwork';
 import { resourceFit, unitFit, vehicleStandard } from './modelShape';
 import { CropPlots } from './cropPlots';
 import { placeBuilding, type BuildingAppearance } from './placeBuilding';
-import { constructionStage, siteModel } from './constructionStage';
+import { buildingCondition, siteModel, standing } from './constructionStage';
 import { wallModel } from './buildingShape';
 import type { RoofEffects } from './fire';
 import type { LossPose } from './lossPose';
@@ -398,11 +398,11 @@ export class WorldModels {
           const pier = key === 'dock' || key === 'fishTrap';
           const reflect = this.sunlight && !fading && pier
             && this.wakes.nearWater(view.x + w / 2, view.y + d / 2, 1 + Math.max(w, d) * .5);
-          const stage = constructionStage(view);
-          propEnd = prop + (fading ? 0 : key === 'mill' && !stage ? 2 : 1);
+          const stage = buildingCondition(view);
+          propEnd = prop + (fading ? 0 : key === 'mill' && standing(stage) ? 2 : 1);
           const appearance = this.appearance;
           appearance.axis = item.axis;
-          appearance.hearth = !fading && view.visualVariant === 'complete';
+          appearance.hearth = !fading && !stage && view.visualVariant === 'complete';
           appearance.fires = !fading && view.visualVariant === 'damaged' ? (w >= 3 ? 3 : 2) : 0;
           appearance.reflections = reflect ? this.reflections : undefined;
           appearance.detail = key === 'farm' ? this.plots.detail(view, frame.entities, !this.field) : stage;
@@ -420,7 +420,7 @@ export class WorldModels {
             fading ? 0.404 : 1,
             appearance,
           );
-          if (key === 'stable' && !fading && !stage) this.paddock(prop, view.id, time);
+          if (key === 'stable' && !fading && standing(stage)) this.paddock(prop, view.id, time);
         } else this.resource(item, key, time);
         this.markers.put(item, key, this.scenery.mesh, prop);
         this.surfaces.record(actor, props, prop, propEnd ?? props.count, key === 'stable' || horseDrawn(key));

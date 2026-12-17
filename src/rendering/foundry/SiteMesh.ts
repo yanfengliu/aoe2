@@ -96,27 +96,8 @@ export class SiteMesh {
 
   write(): void {
     if (!this.faces.length || this.surface.length > 65535) throw new Error('Building exceeds the site mesh budget');
-    // Two intersections that differ in double precision can become
-    // identical once packed for the GPU. Reject those slivers using
-    // the same coordinates the light and hit tests will see.
     const vertices = Float32Array.from(this.xyz);
-    const a = new Vector3(),
-      b = new Vector3(),
-      c = new Vector3();
-    let stop = 0;
-    for (let i = 0; i < this.faces.length; i += 3) {
-      const u = this.faces[i],
-        v = this.faces[i + 1],
-        w = this.faces[i + 2];
-      a.fromArray(vertices, 3 * u);
-      b.fromArray(vertices, 3 * v);
-      c.fromArray(vertices, 3 * w);
-      if (b.sub(a).cross(c.sub(a)).lengthSq() === 0) continue;
-      this.faces[stop++] = u;
-      this.faces[stop++] = v;
-      this.faces[stop++] = w;
-    }
-    this.faces.length = stop;
+    pruneSlivers(this.faces, vertices);
     const g = this.source;
     g.setIndex(new BufferAttribute(Uint16Array.from(this.faces), 1));
     g.setAttribute('position', new BufferAttribute(vertices, 3));
@@ -125,4 +106,27 @@ export class SiteMesh {
     g.setAttribute('heraldry', new BufferAttribute(Uint8Array.from(this.stain), 1, true));
     g.setAttribute('finish', new BufferAttribute(Uint8Array.from(this.surface), 1));
   }
+}
+
+export function pruneSlivers(faces: number[], vertices: Float32Array) {
+  // Two intersections that differ in double precision can become
+  // identical once packed for the GPU. Reject those slivers using
+  // the same coordinates the light and hit tests will see.
+  const a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3();
+  let stop = 0;
+  for (let i = 0; i < faces.length; i += 3) {
+    const u = faces[i],
+      v = faces[i + 1],
+      w = faces[i + 2];
+    a.fromArray(vertices, 3 * u);
+    b.fromArray(vertices, 3 * v);
+    c.fromArray(vertices, 3 * w);
+    if (b.sub(a).cross(c.sub(a)).lengthSq() === 0) continue;
+    faces[stop++] = u;
+    faces[stop++] = v;
+    faces[stop++] = w;
+  }
+  faces.length = stop;
 }

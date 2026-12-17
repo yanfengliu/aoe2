@@ -5,6 +5,7 @@ import { buildingFamily, buildingModels } from './modelSelection';
 import { buildingScale } from './buildingShape';
 import { SiteMesh, type Point } from './SiteMesh';
 import { raiseWalls } from './raiseWalls';
+import { breakBuilding } from './breakBuilding';
 import { Finish } from './surfaceTypes';
 
 const widths = new Map(
@@ -141,49 +142,70 @@ function bank(
   }
 }
 
-export function raiseSite(g: BufferGeometry, key: ArtworkId, course: number) {
+export function raiseSite(g: BufferGeometry, key: ArtworkId, course: number, damage = 0) {
   const mesh = new SiteMesh(g);
   const width = widths.get(buildingFamily(key)) ?? 1;
   const { sx, sy, height } = buildingScale(key, width, width);
   const level = artwork[key].size[1] * course;
   raiseWalls(mesh, level, 1 / sx, key);
-  const deck = Math.min(height * 0.73, height - 0.257, Math.max(0.26, height * course - 0.15));
-  const reach = width / 2;
-  const near = reach - (deck < 0.346 ? 0.077 : 0.192);
-  bank(mesh, true, near, -reach * 0.836, width > 1 ? reach * 0.232 : reach * 0.702, deck, 1 / sx, 1 / sy, true);
-  if (width > 1) {
-    bank(mesh, false, reach - 0.066, -reach * 0.85, reach * 0.37, Math.max(0.276, deck * 0.874), 1 / sx, 1 / sy, false);
+  // The lifting gear stands on its own posts. Cutting it with the wall
+  // can leave a loaded sling in mid-air, with no jib or rope above it.
+  if (damage) {
+    mesh.write();
+    breakBuilding(g, key, { key, course, damage }, addGear);
+    return;
   }
-  if (width > 1 && course < 0.86) {
-    // Stacked, strapped stock occupies the garden or work yard until
-    // the last lift. The approach to the central doorway stays clear.
-    const bed = key === 'range' || key === 'stable' || key === 'barracks' ? 0.069 : 0;
-    const stock = key === 'gable' || key === 'croft' || key === 'range' || key === 'stable';
-    if (stock) {
-      const left = reach - 0.572,
-        right = reach - 0.08,
-        z = reach - 0.222;
-      const pile = course < 0.4 ? 3 : course < 0.67 ? 2 : 1;
-      for (let i = 0; i < pile; i++)
-        for (let j = -1; j <= 1; j++) {
-          const h = (bed + 0.035 + i * 0.071) / sy;
-          mesh.beam(
-            [(left + j * 0.015) / sx, h, (z + j * 0.082) / sx],
-            [(right - i * 0.016) / sx, h, (z + j * 0.082) / sx],
-            0.079 / sx,
-            0.069 / sy,
-            [0x995532, 0x6f401e, 0xb87e4d][(i + j + 1) % 3],
-          );
-        }
-      for (const t of [left + 0.109, right - 0.127]) {
-        const top = (bed + pile * 0.071) / sy;
-        mesh.beam([t / sx, top, (z - 0.134) / sx], [t / sx, top, (z + 0.134) / sx], 0.028 / sx, 0.017 / sy, oak);
-        for (const side of [-1, 1]) {
-          const at = (z + side * 0.124) / sx;
-          mesh.beam([t / sx, bed / sy, at], [t / sx, top, at], 0.028 / sx, 0.013 / sx, oak);
+  addGear(mesh);
+  mesh.write();
+
+  function addGear(mesh: SiteMesh) {
+    const deck = Math.min(height * 0.73, height - 0.257, Math.max(0.26, height * course - 0.15));
+    const reach = width / 2;
+    const near = reach - (deck < 0.346 ? 0.077 : 0.192);
+    bank(mesh, true, near, -reach * 0.836, width > 1 ? reach * 0.232 : reach * 0.702, deck, 1 / sx, 1 / sy, true);
+    if (width > 1) {
+      bank(
+        mesh,
+        false,
+        reach - 0.066,
+        -reach * 0.85,
+        reach * 0.37,
+        Math.max(0.276, deck * 0.874),
+        1 / sx,
+        1 / sy,
+        false,
+      );
+    }
+    if (width > 1 && course < 0.86) {
+      // Stacked, strapped stock occupies the garden or work yard until
+      // the last lift. The approach to the central doorway stays clear.
+      const bed = key === 'range' || key === 'stable' || key === 'barracks' ? 0.069 : 0;
+      const stock = key === 'gable' || key === 'croft' || key === 'range' || key === 'stable';
+      if (stock) {
+        const left = reach - 0.572,
+          right = reach - 0.08,
+          z = reach - 0.222;
+        const pile = course < 0.4 ? 3 : course < 0.67 ? 2 : 1;
+        for (let i = 0; i < pile; i++)
+          for (let j = -1; j <= 1; j++) {
+            const h = (bed + 0.035 + i * 0.071) / sy;
+            mesh.beam(
+              [(left + j * 0.015) / sx, h, (z + j * 0.082) / sx],
+              [(right - i * 0.016) / sx, h, (z + j * 0.082) / sx],
+              0.079 / sx,
+              0.069 / sy,
+              [0x995532, 0x6f401e, 0xb87e4d][(i + j + 1) % 3],
+            );
+          }
+        for (const t of [left + 0.109, right - 0.127]) {
+          const top = (bed + pile * 0.071) / sy;
+          mesh.beam([t / sx, top, (z - 0.134) / sx], [t / sx, top, (z + 0.134) / sx], 0.028 / sx, 0.017 / sy, oak);
+          for (const side of [-1, 1]) {
+            const at = (z + side * 0.124) / sx;
+            mesh.beam([t / sx, bed / sy, at], [t / sx, top, at], 0.028 / sx, 0.013 / sx, oak);
+          }
         }
       }
     }
   }
-  mesh.write();
 }

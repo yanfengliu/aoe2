@@ -6,6 +6,7 @@ import { artwork, type ArtworkId } from './artwork';
 import { fixedBuildingView } from './buildingFaces';
 import { buildingScale, type WallAxis } from './buildingShape';
 import type { ArtworkDetail } from './decodeArtwork';
+import { standing } from './constructionStage';
 import { setWindmillRotor } from './windshaft';
 import { addHearth } from './hearth';
 import { addFire, type RoofEffects } from './fire';
@@ -55,7 +56,8 @@ export function placeBuilding(
   batch.put(key, m, tint, light, appearance?.detail, fixed ? 'isometric' : undefined);
   const stage = typeof appearance?.detail === 'object' && 'course' in appearance.detail ? appearance.detail : undefined;
   appearance?.reflections?.put(key, m, tint, light, stage);
-  if (key === 'mill' && !stage) {
+  const sources = appearance?.fires ? batch.fireSources() : undefined;
+  if (key === 'mill' && standing(stage)) {
     setWindmillRotor(rotor, m, -time * 0.000432, artwork.mill, artwork.sails);
     batch.put('sails', rotor, tint, light);
   }
@@ -64,5 +66,5 @@ export function placeBuilding(
     return 0;
   }
   const size = Math.min(0.95, Math.max(0.46, Math.max(width, depth) * 0.273));
-  return addFire(appearance.effects, key, m, time, appearance.fires, size);
+  return addFire(appearance.effects, key, m, time, appearance.fires, size, sources);
 }

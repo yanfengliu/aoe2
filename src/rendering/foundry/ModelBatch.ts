@@ -2,6 +2,7 @@ import { BatchedMesh, BufferAttribute, Color, FrontSide, Matrix4, Vector4, type 
 import { artwork, type ArtworkId } from './artwork';
 import { decodeArtwork, type AnimationFrames, type ArtworkDetail } from './decodeArtwork';
 import { builtSurface, dressBuilding } from './dressedBuilding';
+import { breakBuilding } from './breakBuilding';
 import { raiseSite } from './raiseSite';
 import { markWeather } from './buildingWear';
 import { trimBuildingFaces } from './buildingFaces';
@@ -24,6 +25,7 @@ interface BatchOptions {
 interface MeshEntry {
   readonly id: number;
   readonly triangles: number;
+  readonly fire?: number[][];
   readonly rig?: AnimationFrames;
 }
 
@@ -51,6 +53,7 @@ const dye = new Vector4();
 export class ModelBatch {
   private readonly entries = new Map<string, MeshEntry>();
   private readonly slots: Slot[] = [];
+  private last?: MeshEntry;
   readonly mesh: BatchedMesh;
   private readonly material;
   private vertexBudget = 16384;
@@ -114,9 +117,13 @@ export class ModelBatch {
   private load(key: ArtworkId, detail?: ArtworkDetail, camera?: 'isometric'): MeshEntry {
     const building = builtSurface(key);
     const { geometry, rig } = decodeArtwork(artwork[key], detail, this.textured || building ? key : undefined);
+    let fire: number[][] | undefined;
     if (building) {
       dressBuilding(key, geometry);
-      if (typeof detail === 'object' && 'course' in detail) raiseSite(geometry, key, detail.course);
+      if (typeof detail === 'object' && 'course' in detail) {
+        if (detail.course < 1) raiseSite(geometry, key, detail.course, detail.damage);
+        else if (detail.damage) fire = breakBuilding(geometry, key, detail);
+      }
       if (!this.textured) geometry.deleteAttribute('finish');
     }
     if (this.weathered) markWeather(geometry, building);
@@ -139,9 +146,14 @@ export class ModelBatch {
       this.indexBudget = Math.max(this.indexBudget * 2, this.indexBudget + indices);
       this.mesh.setGeometrySize(this.vertexBudget, this.indexBudget);
     }
-    const entry = { id: this.mesh.addGeometry(geometry), triangles: indices / 3, rig };
+    const entry = { id: this.mesh.addGeometry(geometry), triangles: indices / 3, rig, fire };
     geometry.dispose();
     return entry;
+  }
+
+  // Read immediately after placing the building, before any moving parts.
+  fireSources(): number[][] | undefined {
+    return this.last?.fire;
   }
 
   // The fourth color channel carries the signed tail bend in this pass.
@@ -177,6 +189,7 @@ export class ModelBatch {
       entry = this.load(key, detail, camera);
       this.entries.set(model, entry);
     }
+    this.last = entry;
     const n = this.count++;
     this.triangles += entry.triangles;
     let slot = this.slots[n];

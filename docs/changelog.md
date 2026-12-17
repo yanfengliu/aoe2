@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.29
+
+As buildings take damage, roof tiles and timbers give way, rooms open up and rubble gathers at the foot of the walls. Fires cling to what remains. Damage to an unfinished building leaves the crew’s progress intact. Repairs restore the original structure.
+
 ## 0.4.28
 
 - Computer players keep a single villager on an exposed last-resort gathering trip when all safer work runs out. The rest of the economy stays available.

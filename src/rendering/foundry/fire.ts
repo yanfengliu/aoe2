@@ -50,7 +50,7 @@ function plume(batch: ModelBatch, time: number, size: number, phase: number): vo
   }
 }
 
-/** The bake found solid triangles beneath candidate points on each mesh.
+/** Use the fractured mesh where available and the baked points on intact surfaces.
  * Use the building's own transform to follow its architecture and orientation. */
 export function addFire(
   effects: RoofEffects,
@@ -59,8 +59,9 @@ export function addFire(
   time: number,
   count: number,
   size: number,
+  damaged?: readonly number[][],
 ): number {
-  const sources = artwork[key].hull?.fire ?? [];
+  const sources = damaged ?? artwork[key].hull?.fire ?? [];
   const n = Math.min(count, sources.length);
   for (let i = 0; i < n; i++) {
     point.fromArray(sources[i]).applyMatrix4(base);
