@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
 import { createAiEscrowMonkFixture } from '../../src/game/simulation/fixtures/aiEscrow';
-import { worldStateOf } from './saveBlobTestUtils';
-import { marketExchangeRatesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { codecSlotValue, worldStateOf } from './saveBlobTestUtils';
+import { marketExchangeRatesCodec, playerResourcesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { ownedSpawn } from '../../src/game/simulation/fixtures/common';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
@@ -138,6 +138,36 @@ describe('rebuilding a Castle Age guard while saving for Imperial', () => {
   it('can use food and wood to replace infantry when only gold is short', () => {
     expect(castleDecision({ food: 1035, gold: 0 }).queued()).toEqual(['spearman']);
     expect(castleDecision({ food: 1034, gold: 0 }).queued()).toEqual([]);
+  });
+
+  it.each([
+    { soldiers: 0, food: 0, gold: 45 },
+    { soldiers: 3, food: 0, gold: 45 },
+    { soldiers: 3, food: 600, gold: 480 },
+    { soldiers: 6, food: 0, gold: 45 },
+    { soldiers: 7, food: 0, gold: 45 },
+  ])('resumes rebuilding up to a march after reloading a paid Imperial advance ($soldiers soldiers, $gold gold)', ({ soldiers, food, gold }) => {
+    const { game } = castleDecision({ gold: 800, food: 1000, soldiers, wood: 85, market: true });
+    const economy = game.getEconomyState();
+    expect(economy.playerResources[2]).toMatchObject({ food: 0, gold: 0 });
+    const tc = economy.buildings.find(b => b.owner === 2 && b.buildingType === 'town-center')!;
+    expect(tc.queue.map(q => q.technologyType)).toEqual(['imperial-age']);
+
+    // Match the interval before the next decision. The player has just
+    // earned enough for a Crossbowman or reached the 60% saving mark
+    // again. The age-up is still in progress.
+    const savedGame = game.saveGame();
+    const purses = playerResourcesCodec.deserialize(codecSlotValue(savedGame, playerResourcesCodec));
+    Object.assign(purses.get(2)!, { food, wood: 1200, gold });
+    worldStateOf(savedGame)[playerResourcesCodec.slot] = playerResourcesCodec.serialize(purses);
+    const restored = createSimulationBridge('ai-escrow-monk-fixture', { savedGame, renderProjection: 'on-read' });
+    for (let i = 0; i < 32; i++) restored.step(100);
+    const { buildings, ages, playerResources } = restored.getEconomyState();
+    expect(ages[2]).toBe('castle-age');
+    expect(buildings.find(b => b.id === tc.id)!.queue.map(q => q.technologyType)).toEqual(['imperial-age']);
+    const range = buildings.find(b => b.owner === 2 && b.buildingType === 'archery-range')!;
+    expect(range.queue.map(q => q.unitType)).toEqual(soldiers < 7 ? ['crossbowman'] : []);
+    if (gold === 45) expect(playerResources[2]).toMatchObject({ food: 0, gold: soldiers < 7 ? 0 : 45 });
   });
 
   it('does not offer a Spearman’s food to the age-up trade', () => {

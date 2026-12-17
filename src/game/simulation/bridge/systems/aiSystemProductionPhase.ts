@@ -15,6 +15,7 @@ import {
   AGE_PREREQUISITE_MILITARY_FLOOR,
   agePrerequisiteWoodReserve,
   ageUpReserveCost,
+  attackGroupSize,
   canAffordWithReserve,
   militaryGrowthPausedForAgeUp,
   QUALIFYING_FEUDAL_BUILDINGS,
@@ -27,6 +28,7 @@ import {
 import { MARKET_TRANSACTION_AMOUNT } from '../bridgeConstants';
 import {
   constructionStatesCodec,
+  inFlightTechByOwnerCodec,
   productionQueuesCodec,
   playerResourcesCodec,
   playerAgesCodec,
@@ -98,8 +100,15 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
     : currentAge === 'feudal-age' ? 'castle-age'
     : currentAge === 'castle-age' ? 'imperial-age'
     : null;
+  const militaryCount = ownedMilitaryUnitIds(owner).size;
+  // Admission has already paid for Imperial, even behind a villager.
+  // Rebuild a missing attack group from new income. Once it can march,
+  // keep banking for siege and upgrades when the advance finishes.
+  const rebuilding = !deps.legacyReplay && nextAgeTech === 'imperial-age'
+    && militaryCount < attackGroupSize(currentAge)
+    && accessor.get(inFlightTechByOwnerCodec).get(owner)?.has(nextAgeTech);
   const savingForAgeUp = ((): boolean => {
-    if (!nextAgeTech) return false;
+    if (!nextAgeTech || rebuilding) return false;
     const s = accessor.get(playerResourcesCodec).get(owner);
     if (!s) return false;
     const cost = effectiveResearchCost(civOf(owner), ageOf(owner), nextAgeTech);
@@ -125,11 +134,10 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
     : nextAgeTech === 'castle-age' ? canAdvanceToCastleAge(owner)
     : nextAgeTech === 'imperial-age' ? canAdvanceToImperialAge(owner)
     : false;
-  const ageUpReserve = ageUpReserveCost(currentAge, qualifiesForNextAge, civOf(owner));
+  const ageUpReserve = ageUpReserveCost(currentAge, qualifiesForNextAge && !rebuilding, civOf(owner));
   // COMPLETE buildings only, matching `countCompletedOwnedBuildings`, which is
   // what the age-advance rule itself counts — a foundation is not a
   // prerequisite and must not release the reserve.
-  const militaryCount = ownedMilitaryUnitIds(owner).size;
   // Recover the same small guard the Feudal wood reserve protects. Count
   // troops still training so two deep queues cannot double that guard.
   const shortOfImperial = currentAge === 'castle-age' && qualifiesForNextAge

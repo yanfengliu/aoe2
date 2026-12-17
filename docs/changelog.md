@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.58
+
+Opponents short of a full attack group can rebuild with new income while the Town Center finishes Imperial Age. At full strength they keep saving for siege and upgrades.
+
 ## 0.4.57
 
 Miners and woodcutters in a second row break down loose ore, stone and timber. You can see the edge of the pick or axe hit the piece and lift clear.
