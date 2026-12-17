@@ -4,7 +4,7 @@
 // all get the same position without moving a unit in the simulation.
 import { faceSite, spaceWorkCrews, visibleWorkSites, workSite, type WorkSite } from './displayedWork';
 import type { ShoreFooting } from './shoreFooting';
-import { markRam, ramStance, type RamStance } from './displayedRam';
+import { markRam, ramStance, spaceRamLine, type RamStance } from './displayedRam';
 import type { ProjectedEntityView, ProjectedFrameView } from '../game/simulation/types';
 
 // Only projections that have moved for readability need a second
@@ -162,6 +162,7 @@ export function spaceDisplayedUnits(
 ): void {
   const units: Root[] = [];
   let settling = false;
+  let rams: RamStance[] | undefined;
   let sites: Map<number, ProjectedEntityView> | undefined;
   for (let i = 0; i < frame.length; i++) {
     const view = frame[i]!;
@@ -170,6 +171,7 @@ export function spaceDisplayedUnits(
     const { before, current } = beginSample(track, time);
     if (view.attackAnimation || view.contactFacing || before?.ram) {
       current.ram = ramStance(sources[i]!, frame, losses, before?.ram);
+      if (current.ram) (rams ??= []).push(current.ram);
     }
     if (before?.across || before?.down || current.ram) settling = true;
     const root: Root = { index: i, view, x: view.x, y: view.y, density: 0, track };
@@ -187,6 +189,7 @@ export function spaceDisplayedUnits(
     units.push(root);
   }
   if (units.length < 2 && !settling && !footing) return;
+  if (rams && rams.length > 1) spaceRamLine(rams);
   if (sites && units.length > 1) spaceWorkCrews(units, LIMIT);
   units.sort((a, b) => a.x - b.x || a.y - b.y || a.view.id - b.view.id);
   const pairs: Pair[] = [];
@@ -245,7 +248,7 @@ export function spaceDisplayedUnits(
     current.down = ((root.x - view.x) + (root.y - view.y)) * 0.5;
     // A bank moves the presented root only. It must not send a correction
     // back into the history of a crowd that is already dispersing.
-    footing?.(root);
+    footing?.(root, current.ram);
     const { x, y } = root;
     if (site || current.ram || x !== view.x || y !== view.y) {
       const spaced = { ...view, x, y };

@@ -1,6 +1,7 @@
 import {
   DataTexture, InstancedMesh, LinearFilter, Matrix4, MeshBasicMaterial, PlaneGeometry, type Scene, Vector3,
 } from 'three';
+import { halfTrack } from './rolling';
 
 // A small amount of the ambient sky is blocked under the figure even
 // when its soles fall between two samples of the directional shadow map.
@@ -74,7 +75,7 @@ export class GroundContacts {
     yaw: number, scale: number,
   ): void {
     if (!this.active) return;
-    const track = pair === 'highAxle' ? .72 : pair === 'lowAxle' ? .6136 : .539;
+    const track = halfTrack(pair);
     for (let sign = -1; sign <= 1; sign += 2) {
       const foot = this.scale.set(seat.x + sign * track, 0, seat.z).applyMatrix4(body);
       this.put(foot.x, foot.y, foot.z, yaw, .45 * scale, .68 * scale);

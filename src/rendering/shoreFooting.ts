@@ -4,6 +4,11 @@
 // on the original trajectory.
 import type { ProjectedEntityView as View, ProjectedFrameView, UnitType } from '../game/simulation/types';
 import { isWaterUnit } from '../game/simulation/unitDomain';
+import { artwork } from './foundry/artwork';
+import { modelFor } from './foundry/modelSelection';
+import { halfTrack, vehicleScale } from './foundry/rolling';
+import { unitVisualProfile } from './voxel/aoeVoxelUnitVisualProfiles';
+import type { RamStance } from './displayedRam';
 
 interface Foot {
   view: View;
@@ -11,7 +16,7 @@ interface Foot {
   y: number;
 }
 
-export type ShoreFooting = (foot: Foot) => void;
+export type ShoreFooting = (foot: Foot, seat?: RamStance) => void;
 
 // Position within one tile. Reserve most of the bank for the path
 // and bend only the outward portion of a crowd offset into the remaining
@@ -73,7 +78,27 @@ function indexGround(terrain: readonly View[], width: number, height: number) {
     const cell = tiles.get(y * width + x);
     return cell?.seen === version && cell.wet !== water;
   }
-  const place: ShoreFooting = foot => constrain(foot, blocked);
+  const place: ShoreFooting = (foot, seat) => {
+    if (!seat) return constrain(foot, blocked);
+    // A planted axle already has an absolute position. Test its tyre
+    // contacts, not just the centre, and spend only the necessary inset.
+    const key = modelFor(foot.view);
+    const axles = key && artwork[key].axles;
+    if (!key || !axles) return;
+    const scale = vehicleScale(key, unitVisualProfile(foot.view.entityType as UnitType)!);
+    const x = Math.floor(seat.fromX), y = Math.floor(seat.fromY);
+    const { directionX: s, directionZ: c } = seat;
+    for (const axle of axles) {
+      for (let sign = -1; sign <= 1; sign += 2) {
+        const across = axle.x + sign * halfTrack('cartAxle');
+        const dx = (s * axle.z + c * across) * scale, dy = (c * axle.z - s * across) * scale;
+        const u = Math.round(foot.x + dx), v = Math.round(foot.y + dy);
+        if (!blocked(u, v, false)) continue;
+        if (u !== x) foot.x = x + Math.sign(u - x) * .47 - dx;
+        if (v !== y) foot.y = y + Math.sign(v - y) * .47 - dy;
+      }
+    }
+  };
   function sample(frame: ProjectedFrameView): ShoreFooting {
     if (last !== frame) {
       version++;

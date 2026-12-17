@@ -56,6 +56,11 @@ export function vehicleScale(key: ArtworkId, profile: UnitVisualProfile) {
   return (size + profile.tier * 0.065) / Math.max(w, d);
 }
 
+// Half the distance between the two treads in scripts/foundry/axles.mjs.
+export function halfTrack(pair: 'highAxle' | 'lowAxle' | 'cartAxle') {
+  return pair === 'highAxle' ? .72 : pair === 'lowAxle' ? .6136 : .539;
+}
+
 export function axleModel(key: ArtworkId, index: number) {
   if (key !== 'catapult') return 'cartAxle';
   return index === 0 ? 'highAxle' : 'lowAxle';
