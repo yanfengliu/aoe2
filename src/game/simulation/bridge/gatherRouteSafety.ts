@@ -6,7 +6,8 @@ import type { Position } from 'civ-engine';
 import type { GathererComponent, UnitComponent } from '../types';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import { aiStatesCodec } from './bridgeStateSerialize';
-import type { EnemyStaticDefenceLookup, StaticDefenceView } from './enemyDefenceRange';
+import type { EnemyStaticDefenceLookup } from './enemyDefenceRange';
+import type { Defence } from './visibleDefences';
 import { isPlayerTaskedVillager } from './gatherCarryOn';
 import { buildingFootprint, distanceFromBuildingFootprint, type GameWorld } from './pureHelpers';
 
@@ -16,7 +17,7 @@ export interface GatherDanger {
 }
 export type GatherDangerLookup = (world: GameWorld, unitId: number) => GatherDanger | undefined;
 
-function coveredCells(world: GameWorld, threats: readonly StaticDefenceView[]): Uint8Array {
+function coveredCells(world: GameWorld, threats: readonly Defence[]): Uint8Array {
   const { width, height } = world.grid;
   const cells = new Uint8Array(width * height);
   for (const { anchor, attackRange, buildingType } of threats) {
@@ -37,7 +38,7 @@ function coveredCells(world: GameWorld, threats: readonly StaticDefenceView[]): 
 }
 
 interface Entry {
-  threats: readonly StaticDefenceView[];
+  threats: readonly Defence[];
   geometry: string;
   mask: GatherDanger;
 }
@@ -49,9 +50,7 @@ export function createGatherDangerLookup(
   accessor: BridgeStateAccessor,
   enemies: EnemyStaticDefenceLookup,
 ): GatherDangerLookup {
-  const owners = new Map<number, Entry>();
-  let previousWorld: GameWorld | undefined;
-  let revision = 0;
+  const danger = createDefenceMask();
   return (world, unitId) => {
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
     if (unit?.unitType !== 'villager') return undefined;
@@ -59,11 +58,19 @@ export function createGatherDangerLookup(
     if (!gatherer || gatherer.hasExplicitGatherOrder) return undefined;
     const { owner } = unit;
     if (isPlayerTaskedVillager(owner, unit.unitType, accessor.get(aiStatesCodec).has(owner))) return undefined;
+    return danger(world, owner, enemies(world, owner));
+  };
+}
+
+export function createDefenceMask() {
+  const owners = new Map<number, Entry>();
+  let previousWorld: GameWorld | undefined;
+  let revision = 0;
+  return (world: GameWorld, owner: number, threats: readonly Defence[]): GatherDanger | undefined => {
     if (previousWorld !== world) {
       previousWorld = world;
       owners.clear();
     }
-    const threats = enemies(world, owner);
     if (threats.length === 0) return undefined;
     const cached = owners.get(owner);
     if (cached?.threats === threats) return cached.mask;

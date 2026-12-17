@@ -2,11 +2,11 @@ import type { Position } from 'civ-engine';
 
 import { isEnemyOwner } from '../../alliances';
 import { isDeCivilianUnit } from '../../deCivilianUnits';
-import type { BuildingComponent, UnitComponent } from '../../types';
-import { buildingCombatStatesCodec, combatStatesCodec, constructionStatesCodec,
-  playerTeamsCodec, wildlifeStatesCodec } from '../bridgeStateSerialize';
-import { isCellSeen, isFootprintSeen } from '../humanSight';
+import type { UnitComponent } from '../../types';
+import { combatStatesCodec, playerTeamsCodec, wildlifeStatesCodec } from '../bridgeStateSerialize';
+import { isCellSeen } from '../humanSight';
 import { buildingFootprint, distanceFromBuildingFootprint } from '../pureHelpers';
+import { visibleDefences } from '../visibleDefences';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
 interface Threat {
@@ -24,17 +24,8 @@ export function scoutClearance(deps: AiPhaseDeps, ctx: AiOwnerContext, sight: nu
   const { accessor, visibility } = deps;
   const { activeWorld: world, owner } = ctx;
   const teams = accessor.get(playerTeamsCodec);
-  const construction = accessor.get(constructionStatesCodec);
-  const threats: Threat[] = [];
-  for (const [id, combat] of accessor.get(buildingCombatStatesCodec)) {
-    const building = world.getComponent<BuildingComponent>(id, 'building');
-    const at = world.getComponent<Position>(id, 'position');
-    if (!at || !building || !isEnemyOwner(teams, owner, building.owner)) continue;
-    const footprint = buildingFootprint(building.buildingType);
-    if (!isFootprintSeen(visibility, sight, at.x, at.y, footprint.width, footprint.height)) continue;
-    if (construction.get(id)?.isComplete === false) continue;
-    threats.push({ at, footprint, range: combat.attackRange + 1 });
-  }
+  const threats: Threat[] = visibleDefences(world, owner, accessor, visibility, sight)
+    .map(d => ({ at: d.anchor, footprint: buildingFootprint(d.buildingType), range: d.attackRange }));
   for (const [id, combat] of accessor.get(combatStatesCodec)) {
     const unit = world.getComponent<UnitComponent>(id, 'unit');
     if (!unit || !isEnemyOwner(teams, owner, unit.owner) || isDeCivilianUnit(unit.unitType)) continue;
