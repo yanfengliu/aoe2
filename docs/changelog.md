@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.37
+
+With simplified shadows, a fallen roof or a broken timber now changes the shadow cast by a building or construction site.
+
 ## 0.4.36
 
 When a siege party takes losses, idle Imperial soldiers can join a teammate already in reach of an enemy Castle, Town Center or Wonder. They deal with nearby threats first and keep existing orders.

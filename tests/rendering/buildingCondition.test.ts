@@ -5,6 +5,7 @@ import { AUTHORITATIVE_BUILDING_FOOTPRINTS } from '../../src/game/content/buildi
 import { constructionEarnedHp } from '../../src/game/simulation/bridge/constructionHealth';
 import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
 import { WorldModels } from '../../src/rendering/foundry/WorldModels';
+import { buildingHull } from '../../src/rendering/foundry/buildingShape';
 import { Finish } from '../../src/rendering/foundry/surfaceTypes';
 
 function view(entityType: BuildingType, health: number, progress = 1): ProjectedEntityView {
@@ -48,6 +49,7 @@ function sceneReader() {
       point = new Vector3();
     mesh.getMatrixAt(0, matrix);
     let floor = Infinity;
+    let ceiling = -Infinity;
     const original = new Set<string>(),
       rope = new Set<string>(),
       load = new Set<string>();
@@ -56,6 +58,7 @@ function sceneReader() {
       const j = indices.getX(i);
       point.fromBufferAttribute(position, j).applyMatrix4(matrix);
       floor = Math.min(floor, point.y);
+      ceiling = Math.max(ceiling, point.y);
       if (e.buildProgress !== undefined) {
         const tone = dye.fromBufferAttribute(mesh.geometry.getAttribute('color'), j).getHex();
         if (tone === 0xd9b776) rope.add(point.toArray().join(','));
@@ -66,7 +69,7 @@ function sceneReader() {
     // Global scenery statistics include smoke and flames. Count only the solid pieces on this lot.
     let pieces = 0;
     for (let i = 0; i < mesh.instanceCount; i++) if (mesh.getVisibleAt(i)) pieces++;
-    return { id, original, floor, pieces, rope, load, ...models.stats() };
+    return { id, original, floor, ceiling, pieces, rope, load, ...models.stats() };
   }
   return { read, models };
 }
@@ -117,6 +120,35 @@ it('loses progressively more of the actual structure and restores the same undam
     models.dispose();
   }
 });
+it('casts fallback shadows from the surviving structure and restores them on repair', () => {
+  const { read, models } = sceneReader();
+  const shape = (e: ProjectedEntityView) => {
+    const parts = buildingHull(e, 'lot', 0)!;
+    const shadows = parts.filter((p) => p.surface === 'shadow');
+    const solid = parts.filter((p) => p.surface !== 'shadow');
+    const peak = Math.max(...solid.map((p) => p.centerY + p.height / 2));
+    if (e.isMemory) expect(shadows).toHaveLength(0);
+    else expect(shadows.length).toBeGreaterThan(0);
+    return { shadows, peak };
+  };
+  try {
+    for (const type of ['town-center', 'mill', 'castle', 'house', 'barracks', 'stone-wall'] as const) {
+      const intact = shape(view(type, 1));
+      for (const progress of [1, 0.74]) {
+        const after = view(type, 0.05, progress);
+        const broken = shape(after);
+        expect(broken.shadows, type).not.toEqual(shape(view(type, 1, progress)).shadows);
+        const drawn = read(after);
+        expect(broken.peak, type).toBeCloseTo(drawn.ceiling - drawn.floor, 3);
+      }
+      expect(shape(view(type, 1))).toEqual(intact);
+      expect(shape({ ...view(type, 0.05), isMemory: true })).toEqual(shape({ ...view(type, 1), isMemory: true }));
+    }
+  } finally {
+    models.dispose();
+  }
+});
+
 it('keeps raised stone attached to the working crane when the wall behind it is hit', () => {
   const { read, models } = sceneReader();
   try {

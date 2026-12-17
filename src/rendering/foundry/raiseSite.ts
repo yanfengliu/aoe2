@@ -2,7 +2,7 @@ import type { BufferGeometry } from 'three';
 import { AUTHORITATIVE_BUILDING_FOOTPRINTS } from '../../game/content/buildingFootprints';
 import { artwork, type ArtworkId } from './artwork';
 import { buildingFamily, buildingModels } from './modelSelection';
-import { buildingScale } from './buildingShape';
+import { buildingScale } from './buildingScale';
 import { SiteMesh, type Point } from './SiteMesh';
 import { raiseWalls } from './raiseWalls';
 import { breakBuilding } from './breakBuilding';

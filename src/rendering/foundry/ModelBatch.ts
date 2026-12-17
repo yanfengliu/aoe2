@@ -1,9 +1,8 @@
 import { BatchedMesh, BufferAttribute, Color, FrontSide, Matrix4, Vector4, type Scene, type DataTexture } from 'three';
 import { artwork, type ArtworkId } from './artwork';
 import { decodeArtwork, type AnimationFrames, type ArtworkDetail } from './decodeArtwork';
-import { builtSurface, dressBuilding } from './dressedBuilding';
-import { breakBuilding } from './breakBuilding';
-import { raiseSite } from './raiseSite';
+import { builtSurface } from './dressedBuilding';
+import { prepareBuilding } from './buildingMesh';
 import { markFirelight, markWeather } from './buildingWear';
 import { trimBuildingFaces } from './buildingFaces';
 import { actorDepth, memoryMaterial, modelMaterial, reflectionMaterial, smokeMaterial } from './material';
@@ -119,16 +118,10 @@ export class ModelBatch {
 
   private load(key: ArtworkId, detail?: ArtworkDetail, camera?: 'isometric', fires = 0): MeshEntry {
     const building = builtSurface(key);
-    const { geometry, rig } = decodeArtwork(artwork[key], detail, this.textured || building ? key : undefined);
-    let fire: number[][] | undefined;
-    if (building) {
-      dressBuilding(key, geometry);
-      if (typeof detail === 'object' && 'course' in detail) {
-        if (detail.course < 1) raiseSite(geometry, key, detail.course, detail.damage);
-        else if (detail.damage) fire = breakBuilding(geometry, key, detail);
-      }
-      if (!this.textured) geometry.deleteAttribute('finish');
-    }
+    const prepared = building ? prepareBuilding(key, detail) : undefined;
+    const { geometry, rig } = prepared ?? decodeArtwork(artwork[key], detail, this.textured ? key : undefined);
+    const fire = prepared?.fire;
+    if (building && !this.textured) geometry.deleteAttribute('finish');
     if (this.weathered) {
       markWeather(geometry, building);
       if (fires && fire?.length) {

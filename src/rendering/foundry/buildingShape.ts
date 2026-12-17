@@ -1,12 +1,15 @@
-import type { ArchitectureStyle } from '../../game/simulation/architectureStyles';
-import { architectureRoofGeometry } from '../voxel/aoeVoxelArchitecture';
 import { isGateBuilding, isWallLineBuilding } from '../../game/simulation/gates';
 import type { BuildingType, ProjectedEntityView } from '../../game/simulation/types';
 import { castShadowParts } from '../voxel/aoeVoxelCastShadows';
 import { makePart, type VoxelPart } from '../voxel/aoeVoxelRecipeTypes';
 import { artwork, type ArtworkId } from './artwork';
-import { constructionStage, siteModel } from './constructionStage';
-import { buildingFamily, modelFor } from './modelSelection';
+import { brokenSlabs } from './buildingMesh';
+import { buildingScale } from './buildingScale';
+import { buildingCondition, siteModel } from './constructionStage';
+import { builtSurface } from './dressedBuilding';
+import { modelFor } from './modelSelection';
+
+export { buildingScale };
 
 export type WallAxis = 'x' | 'z' | 'junction' | 'xz' | 'zx' | 'plain-x' | 'plain-z';
 
@@ -75,80 +78,6 @@ export function wallModel(key: ArtworkId | undefined, axis?: WallAxis): ArtworkI
   return key;
 }
 
-const heights: Partial<Record<ArtworkId, number>> = {
-  town: 4.32,
-  keep: 4.17,
-  // These ridges include different flagpoles and floor counts. Match
-  // the occupied door heights rather than stretching them to one peak.
-  cottage: 1.95,
-  croft: 2.23,
-  gable: 2.5,
-  alpineHouse: 2.064,
-  alpineCourt: 2.064,
-  lagoonHouse: 2.55,
-  lagoonCourt: 2.55,
-  tower: 2.64,
-  watch: 2.99,
-  outpost: 2.08,
-  gate: 1.66,
-  gateDiagonal: 1.66,
-  timberGate: 1.41,
-  timberGateDiagonal: 1.41,
-  stockade: 0.98,
-  stoneWall: 1.08,
-  stonePlain: 1.08,
-  stonePier: 1.265,
-  stoneBend: 1.08,
-  timberPier: 1.144,
-  timberBend: 0.98,
-  fishTrap: 0.54,
-  farm: 0.72,
-  wonder: 4.86,
-  mill: 2.51,
-  university: 3.12,
-  chapel: 2.9,
-};
-
-/** One transform for placement, rendering, roof fires and picking. */
-export function buildingScale(
-  key: ArtworkId,
-  width: number,
-  depth: number,
-  style?: ArchitectureStyle,
-  axis?: WallAxis,
-) {
-  const [w, h, d] = artwork[key].size;
-  if (key === 'footings' || key === 'framing' || key === 'hoist') {
-    // Match the lot, but cap the open frame so the workers remain legible on
-    // the far side. A wall junction is still an ordinary plot during a build.
-    const scale = Math.min(1, 0.56 + Math.min(width, depth) * 0.2);
-    const height = h * scale;
-    return { cross: false, height, sx: (width * 0.94) / w, sz: (depth * 0.94) / d, sy: scale };
-  }
-  const corner = key === 'stonePier' || key === 'timberPier' || key === 'stoneBend' ||
-    key === 'timberBend' || key === 'gateDiagonal' || key === 'timberGateDiagonal';
-  const wall =
-    corner ||
-    key === 'stonePlain' ||
-    key === 'stoneWall' ||
-    key === 'stockade' ||
-    key === 'timberGate' ||
-    key === 'gate';
-  const cross = wall && (depth > width || axis === 'z' || axis === 'zx' || axis === 'plain-z');
-  const footprint = Math.max(width, depth);
-  const fit = (footprint / Math.max(w, d)) * (wall ? 1 : 0.96);
-  const height =
-    (heights[key] ?? heights[buildingFamily(key)] ?? Math.min(3.05, h * fit)) *
-    (1 + (architectureRoofGeometry(style).heightScale - 1) * (wall ? 0 : 0.32));
-  return {
-    cross,
-    height,
-    sx: wall ? footprint / w : fit,
-    sz: corner ? 1 / d : wall ? Math.min(1, Math.min(depth, width) / d) : fit,
-    sy: height / h,
-  };
-}
-
 // The exact surface pass also sees the ladders and working deck.
 // Keep the coarse selection and shade volumes below the current course.
 function onSite(slabs: readonly number[][], height: number): number[][] {
@@ -177,8 +106,10 @@ export function buildingHull(
   const x = e.x + w / 2,
     z = e.y + d / 2;
   const { sx, sy, sz, cross } = buildingScale(key, w, d, e.architecture, axis);
-  const stage = constructionStage(e);
-  const slabs = stage ? onSite(hull.slabs, artwork[key].size[1] * stage.course) : hull.slabs;
+  const stage = buildingCondition(e);
+  let slabs = hull.slabs;
+  if (shadow && stage?.damage && builtSurface(key)) slabs = brokenSlabs(key, stage);
+  else if (stage && stage.course < 1) slabs = onSite(slabs, artwork[key].size[1] * stage.course);
   const parts: VoxelPart[] = slabs.map(([cx, cy, cz, dx, dy, dz], i) =>
     makePart(
       e,
