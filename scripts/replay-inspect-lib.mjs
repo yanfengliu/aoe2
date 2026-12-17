@@ -50,7 +50,7 @@ export function runReplayInspect(args, output = console) {
   let status = 0;
   try {
     // Full-length recordings can exceed V8's single-string limit.
-    const bundle = readBundleFile(bundlePath, createReplayJsonReader);
+    const bundle = readBundleFile(bundlePath, label => createReplayJsonReader(label, trace ? 'trace' : 'writable'));
     const source = normalizeReplayEnd(bundle);
     const timer = recordedTimer(source);
     if (gameLength !== undefined && !timer) {

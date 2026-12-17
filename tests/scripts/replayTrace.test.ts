@@ -1,5 +1,5 @@
-import { SessionRecorder } from 'civ-engine';
-import { expect, it } from 'vitest';
+import { SessionRecorder, SessionReplayer } from 'civ-engine';
+import { expect, it, vi } from 'vitest';
 
 import type { ReplayBundle } from '../../src/game/replay/ReplayController';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
@@ -21,6 +21,28 @@ function movingVillager() {
   expect(bundle.snapshots.map(row => row.tick)).toEqual([20]);
   return { bundle, unitId };
 }
+
+it('lets each checked tick go after a file trace without exposing the shared recording', () => {
+  const { bundle } = movingVillager();
+  const observed = vi.spyOn(SessionReplayer, 'fromBundle');
+  try {
+    const exact = inspect(bundle, '--trace');
+    expect(exact.status, exact.text).toBe(0);
+    expect(observed).toHaveBeenCalledOnce();
+    const source = observed.mock.calls[0]![0];
+    expect(source.ticks.length).toBe(20);
+    for (const entry of source.ticks) {
+      const first = entry.diff;
+      const saved = JSON.stringify(first);
+      expect(first.tick).toBe(entry.tick);
+      first.state.set['inspection.probe'] = [entry.tick];
+      expect(JSON.stringify(entry.diff)).toBe(saved);
+      expect(entry.diff.components).not.toBe(first.components);
+    }
+  } finally {
+    observed.mockRestore();
+  }
+});
 
 it('compares submissions but only traces emitted diffs when requested', () => {
   const { bundle } = movingVillager();

@@ -108,6 +108,16 @@ function privateDiff(source: Diff): Diff {
   return copy;
 }
 
+// The file inspector compares a diff once, in a single tick. Return a
+// fresh view so the bundle never keeps all the expanded states alive.
+// Preserve the original header and the same isolation as a writable view.
+export function traceRecordedTick(entry: SessionTickEntry): SessionTickEntry {
+  return {
+    ...entry,
+    get diff() { return privateDiff(entry.diff); },
+  };
+}
+
 /**
  * MemorySink returns a shallow slice. Give each reader a private, writable
  * diff on first inspection. Timeline and playback read tick numbers and
