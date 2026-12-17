@@ -2,13 +2,20 @@
 // patch of mineral deposits, tied to the plot as a building rises.
 export const wearInputs = `
 varying vec2 panelUv;
+varying float fireGlow;
 flat varying vec4 cutFace;
 `;
 
 export const wearVertex = `
 #include <batching_vertex>
 vec2 lot=batchingMatrix[3].xz;
-cutFace=vec4(fract(vec2(dot(lot,vec2(.231,.607)),dot(lot,vec2(.763,.317)))),weather.z/255.,weather.w);
+float heat=floor(weather.w*.25);
+cutFace=vec4(fract(vec2(dot(lot,vec2(.231,.607)),dot(lot,vec2(.763,.317)))),weather.z/255.,weather.w-4.*heat);
+fireGlow=0.;
+if (heat>0.) {
+  float phase=dot(lot+position.xz,vec2(6.61,4.2));
+  fireGlow=(heat/63.)*(.75+.16*sin(11.*fireClock+phase)+.09*sin(24.*fireClock-2.*phase));
+}
 panelUv=weather.xy;
 `;
 

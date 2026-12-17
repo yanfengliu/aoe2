@@ -72,3 +72,23 @@ export function markWeather(geometry: BufferGeometry, building: boolean): void {
     i += 3;
   }
 }
+
+// Keep the low two bits for the surface treatment. The remaining six
+// hold the light received from the closest burning seat. Bake the
+// distance once on the broken model so it follows every rotation.
+export function markFirelight(geometry: BufferGeometry, span: number, seats: number[][], count: number): void {
+  const { position, weather } = geometry.attributes;
+  const radius2 = (0.205 * span) ** 2;
+  for (let i = 0; i < position.count; i++) {
+    let nearest = radius2;
+    for (let j = 0; j < count && j < seats.length; j++) {
+      const [x, y, z] = seats[j];
+      const dx = position.getX(i) - x,
+        dy = (position.getY(i) - y - 0.025 * span) * 1.38,
+        dz = position.getZ(i) - z;
+      nearest = Math.min(nearest, dx * dx + dy * dy + dz * dz);
+    }
+    const light = Math.round(63 * (1 - nearest / radius2) ** 2);
+    if (light) weather.setW(i, weather.getW(i) + 4 * light);
+  }
+}

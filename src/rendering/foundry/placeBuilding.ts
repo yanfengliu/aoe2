@@ -53,7 +53,7 @@ export function placeBuilding(
     .scale(scale.set(sx, sy, sz))
     .setPosition(x, ground, z);
   const fixed = appearance?.camera === 'isometric' && fixedBuildingView(cross, sx, sy, sz);
-  batch.put(key, m, tint, light, appearance?.detail, fixed ? 'isometric' : undefined);
+  batch.put(key, m, tint, light, appearance?.detail, fixed ? 'isometric' : undefined, appearance?.fires);
   const stage = typeof appearance?.detail === 'object' && 'course' in appearance.detail ? appearance.detail : undefined;
   appearance?.reflections?.put(key, m, tint, light, stage);
   const sources = appearance?.fires ? batch.fireSources() : undefined;

@@ -4,9 +4,10 @@ import { decodeArtwork, type AnimationFrames, type ArtworkDetail } from './decod
 import { builtSurface, dressBuilding } from './dressedBuilding';
 import { breakBuilding } from './breakBuilding';
 import { raiseSite } from './raiseSite';
-import { markWeather } from './buildingWear';
+import { markFirelight, markWeather } from './buildingWear';
 import { trimBuildingFaces } from './buildingFaces';
 import { actorDepth, memoryMaterial, modelMaterial, reflectionMaterial, smokeMaterial } from './material';
+import { flameMaterial, mapFlames } from './flameMaterial';
 import { shoalMaterial } from './submerged';
 import type { TreeFields } from './treeShade';
 import type { PoseAtlas } from './poseAtlas';
@@ -15,7 +16,7 @@ interface BatchOptions {
   atlas?: PoseAtlas;
   opacity?: number;
   cue?: boolean;
-  surface?: 'smoke' | 'memory' | 'reflection' | 'shoal';
+  surface?: 'flame' | 'smoke' | 'memory' | 'reflection' | 'shoal';
   cover?: boolean;
   castShadow?: boolean;
   texture?: DataTexture;
@@ -65,6 +66,7 @@ export class ModelBatch {
   private readonly textured: boolean;
   private readonly weathered: boolean;
   private readonly litPoses: boolean;
+  private readonly fireClock = { value: 0 };
   coverStencil = true;
   count = 0;
   triangles = 0;
@@ -75,9 +77,10 @@ export class ModelBatch {
     this.swimming = options.surface === 'shoal';
     this.material = options.surface === 'memory' ? memoryMaterial()
       : this.swimming ? shoalMaterial()
+      : options.surface === 'flame' ? flameMaterial()
       : options.surface === 'smoke' ? smokeMaterial()
       : options.surface === 'reflection' ? reflectionMaterial()
-      : modelMaterial(atlas, opacity, cue, options.cover ?? false, false, options.texture, options.treeFields);
+      : modelMaterial(atlas, opacity, cue, options.cover ?? false, false, options.texture, options.treeFields, this.fireClock);
     this.textured = !!options.texture;
     this.weathered = this.textured && !!options.treeFields;
     this.litPoses = this.textured && atlas !== null;
@@ -114,7 +117,7 @@ export class ModelBatch {
     return this.coverStencil ? order : -order;
   };
 
-  private load(key: ArtworkId, detail?: ArtworkDetail, camera?: 'isometric'): MeshEntry {
+  private load(key: ArtworkId, detail?: ArtworkDetail, camera?: 'isometric', fires = 0): MeshEntry {
     const building = builtSurface(key);
     const { geometry, rig } = decodeArtwork(artwork[key], detail, this.textured || building ? key : undefined);
     let fire: number[][] | undefined;
@@ -126,7 +129,13 @@ export class ModelBatch {
       }
       if (!this.textured) geometry.deleteAttribute('finish');
     }
-    if (this.weathered) markWeather(geometry, building);
+    if (this.weathered) {
+      markWeather(geometry, building);
+      if (fires && fire?.length) {
+        const [width, , depth] = artwork[key].size;
+        markFirelight(geometry, Math.max(width, depth), fire, fires);
+      }
+    }
     if (camera === 'isometric') trimBuildingFaces(geometry);
     if (this.litPoses || this.swimming) {
       geometry.computeVertexNormals();
@@ -137,6 +146,7 @@ export class ModelBatch {
     // The decoder grounds static props. Volume effects rotate and fade
     // about their centre, so restore that pivot once per batch.
     if (key === 'smoke') geometry.center();
+    if (key === 'flame') mapFlames(geometry);
     const vertices = geometry.getAttribute('position').count;
     const indices = geometry.index!.count;
     // The common silhouette batch binds every rigid point to joint zero.
@@ -167,7 +177,8 @@ export class ModelBatch {
     return undefined;
   }
 
-  begin(): void {
+  begin(sampleTimeMs = 0): void {
+    this.fireClock.value = sampleTimeMs * 0.001;
     this.count = 0;
     this.triangles = 0;
     this.matrixWrites = 0;
@@ -180,13 +191,15 @@ export class ModelBatch {
     light = 1,
     detail?: ArtworkDetail,
     camera?: 'isometric',
+    fires = 0,
   ): AnimationFrames | undefined {
     const variant = typeof detail === 'object' ? detail.key : detail;
     const shape = variant !== undefined ? key + ':' + variant : key;
-    const model = camera ? shape + ':iso' : shape;
+    const view = camera ? shape + ':iso' : shape;
+    const model = fires && this.weathered ? view + ':fire' + fires : view;
     let entry = this.entries.get(model);
     if (!entry) {
-      entry = this.load(key, detail, camera);
+      entry = this.load(key, detail, camera, fires);
       this.entries.set(model, entry);
     }
     this.last = entry;

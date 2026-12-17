@@ -95,13 +95,24 @@ const finish = `
     outgoingLight = mix(outgoingLight,coat,tuft*(.497+.209*cap));
   }
 #endif
-#include <opaque_fragment>
 `;
 
-export function applyFinish(shader: WebGLProgramParametersWithUniforms, texture: DataTexture, weathered = false): void {
+export function applyFinish(
+  shader: WebGLProgramParametersWithUniforms,
+  texture: DataTexture,
+  weathered = false,
+  fireClock = { value: 0 },
+): void {
+  // Char and deep joints return much less light than plaster and
+  // dressed stone, even at the same distance from the flame.
+  const reflected = weathered
+    ? 'outgoingLight+=vec3(.37,.091,.013)*fireGlow*(.064+min(vec3(.98),diffuseColor.rgb*4.1));\n'
+    : '';
   const fields = weathered ? inputs + wearInputs : inputs;
   if (weathered) {
-    shader.vertexShader = 'attribute vec4 weather;\n' + shader.vertexShader.replace('#include <batching_vertex>', wearVertex);
+    shader.uniforms.fireClock = fireClock;
+    shader.vertexShader = 'uniform float fireClock;\nattribute vec4 weather;\n' +
+      shader.vertexShader.replace('#include <batching_vertex>', wearVertex);
   }
   shader.uniforms.grainMap = { value: texture };
   shader.vertexShader =
@@ -114,7 +125,10 @@ export function applyFinish(shader: WebGLProgramParametersWithUniforms, texture:
     shader.fragmentShader
       .replace('#include <color_fragment>', weathered ? pattern + wearPattern : pattern)
       .replace('#include <normal_fragment_maps>', bump)
-      .replace('#include <opaque_fragment>', finish);
+      .replace(
+        '#include <opaque_fragment>',
+        finish + reflected + '#include <opaque_fragment>',
+      );
 }
 
 // Surface normals share the pose rows. Directions use a zero

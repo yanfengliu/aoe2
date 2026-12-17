@@ -118,7 +118,7 @@ export class WorldModels {
     // out of the cover mask even when a second unit is behind it.
     this.rigid = new ModelBatch(scene, 'rigid units', { castShadow: true, texture: this.texture });
     this.effects = {
-      flames: new ModelBatch(scene, 'flames'),
+      flames: new ModelBatch(scene, 'flames', { surface: 'flame' }),
       smoke: new ModelBatch(scene, 'smoke', { surface: 'smoke' }),
     };
     this.appearance = { effects: this.effects, fires: 0, camera };
@@ -373,7 +373,7 @@ export class WorldModels {
     this.atlas.begin();
     this.surfaces.begin();
     this.plots.begin();
-    for (const batch of this.batches) batch.begin();
+    for (const batch of this.batches) batch.begin(frame?.sampleTimeMs);
     if (frame) {
       const time = frame.sampleTimeMs;
       this.waves.set(time);

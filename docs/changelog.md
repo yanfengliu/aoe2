@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.30
+
+Fires on damaged buildings flicker in separate tongues. They cast a moving glow on the surviving beams, tile and masonry around each flame. Repairs put out the fire and its light together.
+
 ## 0.4.29
 
 As buildings take damage, roof tiles and timbers give way, rooms open up and rubble gathers at the foot of the walls. Fires cling to what remains. Damage to an unfinished building leaves the crew’s progress intact. Repairs restore the original structure.

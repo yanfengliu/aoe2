@@ -67,12 +67,12 @@ export function addFire(
     point.fromArray(sources[i]).applyMatrix4(base);
     const phase = i * 3.684 + point.x * 6.61 + point.z * 4.2;
     const wobble = Math.sin(time * 0.011 + phase);
-    const flame = (0.89 + 0.17 * wobble + 0.112 * Math.sin(time * 0.024 + 8 * phase)) * size;
+    const flame = (1.036 + 0.113 * wobble + 0.079 * Math.sin(time * 0.024 + 8 * phase)) * size;
     emit.makeRotationY(phase + 0.15 * Math.sin(time * 0.006))
       .multiply(sway.makeRotationZ(0.13 * wobble - 0.113))
       .scale(scale.set(size, flame, size));
-    emit.setPosition(point.x, point.y - size * 0.136, point.z);
-    effects.flames.put('flame', emit, 0xffffff, 2.27 + 0.26 * wobble);
+    emit.setPosition(point.x, point.y - size * 0.132, point.z);
+    effects.flames.put('flame', emit, 0xffffff, (time * 0.0016 + phase) % (2 * Math.PI));
     plume(effects.smoke, time, size, phase);
   }
   return n;

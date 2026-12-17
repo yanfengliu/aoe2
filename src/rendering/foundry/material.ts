@@ -140,6 +140,7 @@ export function modelMaterial(
   memory = false,
   texture?: DataTexture,
   treeFields?: TreeFields,
+  fireClock?: { value: number },
 ): MeshLambertMaterial {
   const material = new MeshLambertMaterial({
     flatShading: true,
@@ -185,7 +186,7 @@ export function modelMaterial(
         .replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.z += projectionMatrix[2][2] * .31;');
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', behindCover);
     } else shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', memory ? remembered : bounce);
-    if (texture) applyFinish(shader, texture, !!treeFields);
+    if (texture) applyFinish(shader, texture, !!treeFields, fireClock);
     if (texture && atlas) shadePose(shader);
     if (texture && treeFields) shadeTreeRoots(shader, treeFields);
   };
