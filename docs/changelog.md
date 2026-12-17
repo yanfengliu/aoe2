@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.39
+
+The computer accounts for wood already promised to builders before it sells timber for its first ram.
+
 ## 0.4.38
 
 Computer Scouts shorten a move when the quickest route to a safe lookout or home would put them in reach of a visible enemy.

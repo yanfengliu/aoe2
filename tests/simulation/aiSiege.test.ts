@@ -26,6 +26,10 @@ import {
   type RamGoalInputs,
 } from '../../src/game/simulation/aiSiege';
 import { flaggedPurchases, settleEscrow, type EscrowInputs, type EscrowPurchase } from '../../src/game/simulation/aiEscrow';
+import { createWorld } from '../../src/game/simulation/bridge/createWorld';
+import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
+import { createAiSiegeRamFixture } from '../../src/game/simulation/fixtures/aiEscrow';
+import { ownedSpawn } from '../../src/game/simulation/fixtures/common';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import type { PlayerResources, ResearchableTechnologyType } from '../../src/game/simulation/types';
 
@@ -248,6 +252,33 @@ describe('funding the first ram of an Imperial assault', () => {
     expect(sell({ rams: 1, ramsStanding: 1 })).toBe(false);
     expect(sell({ trebuchets: 1 })).toBe(false);
     expect(sell({ bombardCannons: 1 })).toBe(false);
+  });
+
+  it.each([360, 459, 460])('only trades the surplus after paying for this decision’s Mill (%i wood)', wood => {
+    const seed = 'ai-siege-ram-sale-fixture';
+    const scenario = createAiSiegeRamFixture(seed, 9, 65, { researched: [] });
+    scenario.starts[1]!.startingResources!.wood = wood;
+    scenario.spawns.push(ownedSpawn('market', 2, 48, 22, { vision: 5 }));
+    for (let i = 0; i < 5; i++) scenario.spawns.push(ownedSpawn('house', 2, 14 + i * 3, 4, { vision: 5 }));
+    const visibility = new LayeredVisibilityMap(scenario.width, scenario.height);
+    const start = createWorld(seed, visibility, undefined, 'live', { scenario });
+    const game = createSimulationBridge(seed, { savedGame: start.saveGame(), renderProjection: 'on-read' });
+    game.step(100);
+    const commands = game.pendingCommands;
+    expect(commands.filter(c => c.type === 'building.placeConfirm')).toMatchObject([{ data: { buildingType: 'mill' } }]);
+    const sales = commands.filter(c => c.type === 'market.action');
+    game.step(100);
+    const after = game.getEconomyState().playerResources[2]!;
+    if (wood < 460) {
+      expect(sales).toEqual([]);
+      expect(after.gold).toBeLessThanOrEqual(65);
+    } else {
+      expect(sales).toMatchObject([{ data: { actionType: 'sell-wood' } }]);
+      expect(after.wood).toBeGreaterThanOrEqual(160);
+      expect(after.gold).toBeGreaterThanOrEqual(75);
+      for (let i = 0; i < 30; i++) game.step(100);
+      expect(queueOf(game, 'siege-workshop')).toContain('battering-ram');
+    }
   });
 
   it('keeps the gold, sells one batch and spends it on a ram at the next decision', () => {

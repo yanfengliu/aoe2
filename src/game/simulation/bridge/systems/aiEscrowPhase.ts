@@ -130,10 +130,13 @@ export function runEscrowPhase(
   if (request && !deps.legacyReplay && !populationBlocked && AI_SURPLUS_TRADE.enabled
     && !settled.buy.length && !settled.held.gold) {
     const price = ownerTrainingCost(accessor, owner, request.unit);
-    if (canSellWoodForRam(request.census, stockpile, price, MARKET_TRANSACTION_AMOUNT)
+    // The handlers will pay for every earlier project before this sale.
+    // Use that same purse when deciding what can still be spent this tick.
+    const available = ctx.afterConstruction ?? stockpile;
+    if (canSellWoodForRam(request.census, available, price, MARKET_TRANSACTION_AMOUNT)
       && findIdleProducerLocal('siege-workshop') !== null
-      && chargedTradeCost(deps, owner, 'sell-wood', stockpile)) {
-      purchases.openBudget(new DecisionBudget(stockpile, price));
+      && chargedTradeCost(deps, owner, 'sell-wood', available)) {
+      purchases.openBudget(new DecisionBudget(available, price));
       const soldForRam = purchases.buy({ kind: 'trade', action: 'sell-wood' });
       return { unpaid: settled.unpaid, ramBought, soldForRam };
     }

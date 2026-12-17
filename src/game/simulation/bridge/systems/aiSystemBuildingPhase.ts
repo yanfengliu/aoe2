@@ -6,7 +6,7 @@ import type { Position } from 'civ-engine';
 import { ownerConstructionCost } from '../ownerCosts';
 import type { BuildableBuildingType, BuildingComponent } from '../../types';
 import { buildingFootprint } from '../pureHelpers';
-import { canAfford } from '../../prototypeEconomyRules';
+import { canAfford, spendResources } from '../../prototypeEconomyRules';
 import { blockedBuildTarget, pickNextBuildTarget, shouldPursueWonder } from '../../ai';
 import { MINIMUM_FARMS } from '../../aiEconomyPlan';
 import { ageUpResourceBuffer, canAffordWithReserve, QUALIFYING_FEUDAL_BUILDINGS } from '../../aiResourceReserve';
@@ -73,6 +73,12 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, housing
     const site = { ...anchor, ...buildingFootprint(building), toBePlaced: true };
     const builderId = findAvailableVillagerForBuild(owner, site) ?? first;
     if (!purchases.buy({ kind: 'place', builderId, building, anchor, price })) return;
+    // The ferry already includes its urgent House in the wood it sets
+    // aside. Ordinary builds can include both a tower and another site.
+    if (!housingOnly && !deps.legacyReplay) {
+      ctx.afterConstruction ??= { ...stockpile };
+      spendResources(ctx.afterConstruction, price);
+    }
     claimedVillagers.add(builderId);
     pendingBuildsByOwner.set(owner, (pendingBuildsByOwner.get(owner) ?? 0) + 1);
   };

@@ -222,6 +222,8 @@ export interface AiOwnerContext {
    * not run (the ferry owns it).
    */
   blockedBuildCost: Partial<PlayerResources> | null;
+  /** Price of ordinary placements already requested, deducted from a copy for surplus trades. */
+  afterConstruction?: PlayerResources;
   /**
    * The one way this decision buys anything (`aiPurchases.ts`, work 141
    * M2a-2a). Once DE's escrow opens the decision's budget, it checks each
