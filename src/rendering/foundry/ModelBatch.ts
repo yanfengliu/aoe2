@@ -5,7 +5,7 @@ import { builtSurface } from './dressedBuilding';
 import { prepareBuilding } from './buildingMesh';
 import { markFirelight, markWeather } from './buildingWear';
 import { trimBuildingFaces } from './buildingFaces';
-import { actorDepth, memoryMaterial, modelMaterial, reflectionMaterial, smokeMaterial } from './material';
+import { actorDepth, memoryMaterial, modelMaterial, reflectionMaterial } from './material';
 import { flameMaterial, mapFlames } from './flameMaterial';
 import { shoalMaterial } from './submerged';
 import type { TreeFields } from './treeShade';
@@ -15,7 +15,7 @@ interface BatchOptions {
   atlas?: PoseAtlas;
   opacity?: number;
   cue?: boolean;
-  surface?: 'flame' | 'smoke' | 'memory' | 'reflection' | 'shoal';
+  surface?: 'flame' | 'memory' | 'reflection' | 'shoal';
   cover?: boolean;
   castShadow?: boolean;
   texture?: DataTexture;
@@ -77,7 +77,6 @@ export class ModelBatch {
     this.material = options.surface === 'memory' ? memoryMaterial()
       : this.swimming ? shoalMaterial()
       : options.surface === 'flame' ? flameMaterial()
-      : options.surface === 'smoke' ? smokeMaterial()
       : options.surface === 'reflection' ? reflectionMaterial()
       : modelMaterial(atlas, opacity, cue, options.cover ?? false, false, options.texture, options.treeFields, this.fireClock);
     this.textured = !!options.texture;
@@ -136,9 +135,6 @@ export class ModelBatch {
       const packed = Int8Array.from(normals.array, value => Math.round(value * 127));
       geometry.setAttribute('normal', new BufferAttribute(packed, 3, true));
     }
-    // The decoder grounds static props. Volume effects rotate and fade
-    // about their centre, so restore that pivot once per batch.
-    if (key === 'smoke') geometry.center();
     if (key === 'flame') mapFlames(geometry);
     const vertices = geometry.getAttribute('position').count;
     const indices = geometry.index!.count;

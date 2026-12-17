@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { hash01 } from '../../game/content/visualHash';
 import { smoothstep } from '../voxel/voxelMath';
 import type { ArtworkId } from './artwork';
-import type { ModelBatch } from './ModelBatch';
+import type { Smoke } from './Smoke';
 
 // Centers of the open flues relative to the foot of each decoded mesh.
 // The forge has a broad square lip above the soot at the bottom of its throat.
@@ -22,7 +22,7 @@ const puff = new Matrix4();
 
 /** Pale cooking smoke follows the presented time and the lot, even after a
  * seek or a change of owner. The forge has a wider, hotter updraft. */
-export function addHearth(batch: ModelBatch, key: ArtworkId, base: Matrix4, time: number): void {
+export function addHearth(batch: Smoke, key: ArtworkId, base: Matrix4, time: number): void {
   const socket = flues[key];
   if (!socket) return;
   mouth.fromArray(socket).applyMatrix4(base);
@@ -43,6 +43,6 @@ export function addHearth(batch: ModelBatch, key: ArtworkId, base: Matrix4, time
     puff.makeScale(size, size * 1.18, size).setPosition(
       mouth.x - drift, mouth.y + 0.018 + lift, mouth.z + drift * 0.62,
     );
-    batch.put('smoke', puff, forge ? 0xe5e1d7 : 0xf8efdf, alpha);
+    batch.put(puff, forge ? 0xe5e1d7 : 0xf8efdf, alpha);
   }
 }

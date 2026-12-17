@@ -1,11 +1,12 @@
 import { Matrix4, Vector3 } from 'three';
+import type { Smoke } from './Smoke';
 import type { ModelBatch } from './ModelBatch';
 import { artwork, type ArtworkId } from './artwork';
 import { smoothstep } from '../voxel/voxelMath';
 
 export interface RoofEffects {
   flames: ModelBatch;
-  smoke: ModelBatch;
+  smoke: Smoke;
 }
 
 const emit = new Matrix4(), sway = new Matrix4();
@@ -13,7 +14,7 @@ const point = new Vector3(), scale = new Vector3();
 
 // Time comes from the presented snapshot, including at a seek. Emit at a
 // fixed phase per roof, then lift, disperse and fade before reusing a slot.
-function plume(batch: ModelBatch, time: number, size: number, phase: number): void {
+function plume(batch: Smoke, time: number, size: number, phase: number): void {
   const clock = time / 1620 + phase;
   const drift = Math.sin(time * 0.0021 + phase);
   for (let j = 0; j < 5; j++) {
@@ -29,13 +30,13 @@ function plume(batch: ModelBatch, time: number, size: number, phase: number): vo
       point.y + (0.315 + age * 1.884) * size,
       point.z + (swirl - wind * 0.517 + drift * age * 0.186) * size,
     );
-    batch.put('smoke', emit, age < 0.25 ? 0x584039 : 0x514e52, alpha);
+    batch.put(emit, age < 0.25 ? 0x584039 : 0x514e52, alpha);
   }
   // A low glow and two small sparks share the volume material and draw.
   const pulse = Math.sin(time * 0.011 + phase);
   emit.identity().scale(scale.setScalar(size * (1.32 + 0.163 * pulse)));
   emit.setPosition(point.x, point.y + size * .209, point.z);
-  batch.put('smoke', emit, 0xff7e13, 0.29 + 0.067 * pulse);
+  batch.put(emit, 0xff7e13, 0.29 + 0.067 * pulse);
   for (let j = 0; j < 2; j++) {
     const t = time / 826 + phase + j * .5;
     const age = t - Math.floor(t);
@@ -46,7 +47,7 @@ function plume(batch: ModelBatch, time: number, size: number, phase: number): vo
       point.y + (0.367 + age * 1.17) * size,
       point.z + (0.15 * offset - 0.238 * age) * size,
     );
-    batch.put('smoke', emit, 0xffc03d, 0.78 * Math.sin(age * Math.PI));
+    batch.put(emit, 0xffc03d, 0.78 * Math.sin(age * Math.PI));
   }
 }
 

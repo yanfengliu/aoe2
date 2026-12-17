@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  AlwaysStencilFunc, BatchedMesh, Box3, Camera, EqualDepth, EqualStencilFunc,
+  AlwaysStencilFunc, BatchedMesh, InstancedMesh, Camera, EqualDepth, EqualStencilFunc,
   GreaterDepth, Group, LessEqualDepth, Matrix4, type WebGLRenderer,
   type Mesh, type InstancedBufferGeometry, MeshLambertMaterial, ReplaceStencilOp, Scene, Vector4, ZeroStencilOp,
 } from 'three';
@@ -167,19 +167,22 @@ describe('game scene models', () => {
     const sample = (t: number) => {
       adapter.createSnapshot([house], t);
       models.update(adapter.modelFrame());
-      const vapor = scene.getObjectByName('Foundry smoke') as BatchedMesh;
+      const vapor = scene.getObjectByName('Foundry smoke') as InstancedMesh;
       expect(vapor?.visible).toBe(true);
       expect(vapor.material).toMatchObject({ transparent: true, depthWrite: false, depthTest: true });
       // The volume shader measures projected distance from the local
       // origin. A grounded puff would cut off at its lower silhouette.
-      const box = vapor.getBoundingBoxAt(vapor.getGeometryIdAt(0), new Box3())!;
+      vapor.geometry.computeBoundingBox();
+      const box = vapor.geometry.boundingBox!;
       expect(box.min.clone().add(box.max).length()).toBeLessThan(1e-5);
       expect(vapor.castShadow).toBe(false);
       expect(vapor.renderOrder).toBeLessThan(scene.getObjectByName('Foundry markers')!.renderOrder);
-      return Array.from({ length: vapor.instanceCount }, (_, i) => {
-        const dye = vapor.getColorAt(i, new Vector4());
+      return Array.from({ length: vapor.count }, (_, i) => {
+        const dye = new Vector4().fromArray(vapor.geometry.getAttribute('color').array, i * 4);
         const alpha = dye.w;
-        const y = vapor.getMatrixAt(i, new Matrix4()).elements[13];
+        const matrix = new Matrix4();
+        vapor.getMatrixAt(i, matrix);
+        const y = matrix.elements[13];
         return { alpha, y, ember: dye.x > .83 && dye.y > .22 };
       });
     };

@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
-import { type BatchedMesh, Box3, Color, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster,
+import { ISO_TILE_HEIGHT } from '../../src/rendering/isometricProjection';
+import { VOXEL_VERTICAL_PIXELS_PER_WORLD_UNIT as rise } from '../../src/rendering/voxel/aoeVoxelGeometry';
+import { type InstancedMesh, Box3, Color, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster,
   Scene, Vector3, Vector4 } from 'three';
 import type { ProjectedEntityView } from '../../src/game/simulation/types';
 import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
@@ -65,6 +67,45 @@ const hall: ProjectedEntityView = {
   size: 1, currentHp: 120, maxHp: 120, visualVariant: 'complete', isMemory: false, selected: false,
 };
 
+it('draws a district of overlapping chimney plumes in depth order without allocating batch textures', () => {
+  const { scene, models, adapter } = settlement();
+  function present(n: number) {
+    adapter.createSnapshot(Array.from({ length: n }, (_, i) => ({
+      ...hall, id: 100 + i, x: hall.x + i * 3, y: hall.y + i * 3,
+    })), 210);
+    models.update(adapter.modelFrame());
+    const mesh = scene.getObjectByName('Foundry smoke') as InstancedMesh;
+    expect(mesh.isInstancedMesh).toBe(true);
+    expect(mesh.count).toBe(n * 4);
+    expect(scene.children.filter(obj => obj.name === mesh.name)).toEqual([mesh]);
+    expect(mesh.visible).toBe(n > 0);
+    return mesh;
+  }
+  try {
+    const first = present(1);
+    let retired = false;
+    first.addEventListener('dispose', () => { retired = true; });
+    const busy = present(40);
+    expect(retired).toBe(true);
+    const matrix = new Matrix4();
+    let depth = -Infinity;
+    const color = busy.geometry.getAttribute('color');
+    expect(color.itemSize).toBe(4);
+    for (let i = 0; i < busy.count; i++) {
+      busy.getMatrixAt(i, matrix);
+      const [x, y, z] = matrix.elements.slice(12);
+      const next = x + z + y * ISO_TILE_HEIGHT / rise;
+      expect(next).toBeGreaterThanOrEqual(depth - 1e-5);
+      expect(color.getW(i)).toBeLessThan(0.3);
+      depth = next;
+    }
+    expect(present(0)).toBe(busy);
+    expect(present(1)).toBe(busy);
+  } finally {
+    models.dispose();
+  }
+});
+
 function settlement() {
   const scene = new Scene();
   const models = new WorldModels(scene);
@@ -72,15 +113,15 @@ function settlement() {
   function sample(t: number, changes: Partial<ProjectedEntityView> = {}) {
     adapter.createSnapshot([{ ...hall, ...changes }], t);
     models.update(adapter.modelFrame());
-    const smoke = scene.getObjectByName('Foundry smoke') as BatchedMesh;
+    const smoke = scene.getObjectByName('Foundry smoke') as InstancedMesh;
     const puffs = [];
-    for (let i = 0; i < smoke.instanceCount; i++) {
-      if (!smoke.visible || !smoke.getVisibleAt(i)) continue;
-      const matrix = smoke.getMatrixAt(i, new Matrix4());
+    for (let i = 0; i < smoke.count; i++) {
+      const matrix = new Matrix4();
+      smoke.getMatrixAt(i, matrix);
       puffs.push({
         position: new Vector3().setFromMatrixPosition(matrix),
         size: new Vector3().setFromMatrixScale(matrix).x,
-        color: smoke.getColorAt(i, new Vector4()),
+        color: new Vector4().fromArray(smoke.geometry.getAttribute('color').array, i * 4),
       });
     }
     return puffs;

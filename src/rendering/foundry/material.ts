@@ -93,9 +93,8 @@ export function smokeMaterial(): MeshLambertMaterial {
   material.onBeforeCompile = (shader) => {
     const offset = 'varying vec2 puffOffset;\n';
     shader.vertexShader = offset + shader.vertexShader
-      .replace('#include <color_vertex>', 'vColor = getBatchingColor(getIndirectIndex(gl_DrawID));')
-      .replace('#include <batching_vertex>', `#include <batching_vertex>
-        mat3 basis = mat3(modelViewMatrix * batchingMatrix);
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        mat3 basis = mat3(modelViewMatrix * instanceMatrix);
         puffOffset = (basis * position).xy / max(length(basis[0]), 0.0001);`);
     shader.fragmentShader = offset + shader.fragmentShader.replace(
       '#include <opaque_fragment>',

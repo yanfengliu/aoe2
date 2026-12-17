@@ -33,6 +33,7 @@ import { createTreeFields } from './treeShade';
 import { TreeDetail } from './treeDetail';
 import { finishTexture } from './finishTexture';
 import { ModelBatch } from './ModelBatch';
+import { Smoke } from './Smoke';
 import { buildingModel, modelFor } from './modelSelection';
 import { addOutfit } from './outfit';
 import { PoseAtlas } from './poseAtlas';
@@ -107,7 +108,7 @@ export class WorldModels {
   private fires = 0;
   private readonly memory: ModelBatch;
   private readonly preview: ModelBatch;
-  private readonly batches: readonly ModelBatch[];
+  private readonly batches: readonly (ModelBatch | Smoke)[];
   private revision = 0;
   private previous: ModelFrame | null = null;
 
@@ -119,7 +120,7 @@ export class WorldModels {
     this.rigid = new ModelBatch(scene, 'rigid units', { castShadow: true, texture: this.texture });
     this.effects = {
       flames: new ModelBatch(scene, 'flames', { surface: 'flame' }),
-      smoke: new ModelBatch(scene, 'smoke', { surface: 'smoke' }),
+      smoke: new Smoke(scene),
     };
     this.appearance = { effects: this.effects, fires: 0, camera };
     this.contacts = new GroundContacts(scene);
