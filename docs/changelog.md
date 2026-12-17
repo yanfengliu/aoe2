@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.33
+
+An Imperial army attacking buildings can sell spare wood for its first ram. It keeps enough timber for the ram and another 100 wood for the settlement, and leaves the usual spending priorities in place when a sale is unavailable.
+
 ## 0.4.32
 
 Computer archers and other ranged troops can fire across a wall or gate at an enemy already in reach. Siege crews keep working on the breach, and a reachable group assault still has priority.

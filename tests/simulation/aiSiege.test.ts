@@ -20,6 +20,7 @@ import {
   maxCivilianPopulation,
   militarySuperiority,
   ramWanted,
+  canSellWoodForRam,
   siegeNeeded,
   siegePopulation,
   type RamGoalInputs,
@@ -226,6 +227,47 @@ function play(seed: string, ticks: number): Bridge {
   for (let tick = 0; tick < ticks; tick += 1) bridge.step(100);
   return bridge;
 }
+
+describe('funding the first ram of an Imperial assault', () => {
+  const attack: RamGoalInputs = { ...QUIET, age: 'imperial-age', attacking: true, militaryPopulation: 9 };
+  const sell = (changes: Partial<RamGoalInputs>, wood = 360, gold = 74) =>
+    canSellWoodForRam({ ...attack, ...changes }, purse(0, wood, gold), PRICE(RAM), 100);
+
+  it('leaves the full ram cost and one more batch of wood after the sale', () => {
+    expect(sell({})).toBe(true);
+    expect(sell({}, 359)).toBe(false);
+    expect(sell({}, 360, 75)).toBe(false);
+    expect(canSellWoodForRam(attack, purse(0, 333, 65), { wood: 133, gold: 66 }, 100)).toBe(true);
+  });
+
+  it('requires an Imperial push against a standing building with no ram standing or queued', () => {
+    expect(sell({ age: 'castle-age' })).toBe(false);
+    expect(sell({ attacking: false })).toBe(false);
+    expect(sell({ targetHasBuilding: false })).toBe(false);
+    expect(sell({ rams: 1 })).toBe(false);
+    expect(sell({ rams: 1, ramsStanding: 1 })).toBe(false);
+    expect(sell({ trebuchets: 1 })).toBe(false);
+    expect(sell({ bombardCannons: 1 })).toBe(false);
+  });
+
+  it('keeps the gold, sells one batch and spends it on a ram at the next decision', () => {
+    const bridge = play('ai-siege-ram-sale-fixture', 2);
+    const state = bridge.getEconomyState();
+    expect(state.playerResources[2]!.gold).toBe(135);
+    expect(queueOf(bridge, 'siege-workshop')).toEqual([]);
+    expect(queueOf(bridge, 'archery-range')).toEqual([]);
+    expect(queueOf(bridge, 'barracks')).toContain('spearman');
+    expect(queueOf(bridge, 'town-center')).toContain('villager');
+    for (let i = 0; i < 30; i += 1) bridge.step(100);
+    expect(queueOf(bridge, 'siege-workshop')).toContain('battering-ram');
+  });
+
+  it('leaves gold available for upgrades without a working Market', () => {
+    const bridge = play('ai-siege-ram-no-sale-fixture', FIRST_DECISION_TICKS);
+    expect(queueOf(bridge, 'barracks')).toContain('man-at-arms-upgrade');
+    expect(bridge.getEconomyState().playerResources[2]!.gold).toBe(25);
+  });
+});
 
 describe('the computer trains a ram ahead of its army while DE would want one (work 141 M2a-2b)', () => {
   it('trains the ram before an Archer takes the gold, while its attack group is out', () => {

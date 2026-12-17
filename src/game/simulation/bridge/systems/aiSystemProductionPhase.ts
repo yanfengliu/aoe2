@@ -185,7 +185,8 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   const ramCensus = (): RamGoalInputs => (census ??= ramGoalInputs(deps, ctx));
   const flushBufferHolds = flushBufferGate(deps, ctx, ramCensus);
   const ram = armyPaused ? null : ramToTrain(deps, ctx, ramCensus);
-  const escrow = runEscrowPhase(deps, ctx, ageUpReserve, savingForAgeUp, ram, soldierReserve);
+  const request = ram ? { unit: ram, census: ramCensus() } : null;
+  const escrow = runEscrowPhase(deps, ctx, ageUpReserve, savingForAgeUp, request, soldierReserve);
   // The Castle's list drops only what is researched (`castleTechOptions`), so a
   // technology already queued there is asked for again, refused by the handler
   // and counted as a slot taken (work 141 review round 5). Skipping it moves the
@@ -275,7 +276,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   const unaffordableWants: Array<Partial<PlayerResources>> = [];
   // At most ONE market trade per decision tick, whichever gate asks for it: the
   // age-up shortfall keeps priority, because an age is worth more than a unit.
-  let marketActionPushed = false;
+  let marketActionPushed = escrow?.soldForRam ?? false;
   // Handlers charge in the order asked and none of these pushes is charged yet,
   // so while a villager is due each soldier is priced on top of those asked
   // before it (work 141 review round 0, F0: a Spearman and a Scout each passed

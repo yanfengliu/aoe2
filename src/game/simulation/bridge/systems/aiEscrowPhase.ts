@@ -13,9 +13,12 @@ import {
   settleEscrow,
   type EscrowPurchase,
 } from '../../aiEscrow';
-import type { RamLineUnit } from '../../aiSiege';
+import { canSellWoodForRam, type RamGoalInputs, type RamLineUnit } from '../../aiSiege';
+import { AI_SURPLUS_TRADE } from '../../aiMarketPlanning';
+import { MARKET_TRANSACTION_AMOUNT } from '../bridgeConstants';
+import { chargedTradeCost } from './aiPurchases';
 import { isEnemyOwner } from '../../alliances';
-import { ownerResearchCost } from '../ownerCosts';
+import { ownerResearchCost, ownerTrainingCost } from '../ownerCosts';
 import {
   constructionStatesCodec,
   inFlightTechByOwnerCodec,
@@ -29,6 +32,7 @@ export interface EscrowResult {
   unpaid: Array<Partial<PlayerResources>>;
   /** A ram was asked for: DE trains one a pass (units.per 12905-12925), so the army loop asks for none. */
   ramBought: boolean;
+  soldForRam: boolean;
 }
 
 export function runEscrowPhase(
@@ -38,8 +42,8 @@ export function runEscrowPhase(
   ageUpReserve: Partial<PlayerResources>,
   /** The age-up latch holds soldiers and research, so it holds these too. */
   savingForAgeUp: boolean,
-  /** The ram DE's ram goal wants now (`aiSiegePhase.ts`), bought ahead of the army and holding nothing. */
-  ram: RamLineUnit | null = null,
+  /** The requested ram and the army census used to choose it. */
+  request: { unit: RamLineUnit; census: RamGoalInputs } | null,
   /** What a soldier leaves behind: the age-up's reserve, the age's prerequisite wood and the next villager. */
   soldierReserve: Partial<PlayerResources> = ageUpReserve,
 ): EscrowResult | null {
@@ -93,7 +97,7 @@ export function runEscrowPhase(
       inFlight: accessor.get(inFlightTechByOwnerCodec).get(owner)?.has('conscription') ?? false,
       asked: pendingResearchKeys.has(`${owner}:conscription`),
     }),
-    ram,
+    ram: request?.unit,
   });
 
   const priceOf = (purchase: EscrowPurchase): Partial<PlayerResources> => (
@@ -120,6 +124,20 @@ export function runEscrowPhase(
       pendingResearchKeys.add(`${owner}:${purchase.technology}`);
     }
   }
+  // In the stalled attacks, an upgrade repeatedly took the last gold before
+  // the Workshop could spend it. Only reserve a ram alongside an actual sale.
+  // Earlier claims on the purse keep priority, including an unpaid Monk.
+  if (request && !deps.legacyReplay && !populationBlocked && AI_SURPLUS_TRADE.enabled
+    && !settled.buy.length && !settled.held.gold) {
+    const price = ownerTrainingCost(accessor, owner, request.unit);
+    if (canSellWoodForRam(request.census, stockpile, price, MARKET_TRANSACTION_AMOUNT)
+      && findIdleProducerLocal('siege-workshop') !== null
+      && chargedTradeCost(deps, owner, 'sell-wood', stockpile)) {
+      purchases.openBudget(new DecisionBudget(stockpile, price));
+      const soldForRam = purchases.buy({ kind: 'trade', action: 'sell-wood' });
+      return { unpaid: settled.unpaid, ramBought, soldForRam };
+    }
+  }
   purchases.openBudget(new DecisionBudget(stockpile, settled.held, settled.bought));
-  return { unpaid: settled.unpaid, ramBought };
+  return { unpaid: settled.unpaid, ramBought, soldForRam: false };
 }

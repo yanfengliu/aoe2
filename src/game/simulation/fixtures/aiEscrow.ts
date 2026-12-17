@@ -198,6 +198,13 @@ export function createAiSiegeRamFixture(
 
 /** Work 141's escrow cases, by seed (`tests/simulation/aiEscrow.test.ts`, and the ram's in `aiSiege.test.ts`). */
 export const AI_ESCROW_SCENARIOS: ReadonlyArray<readonly [string, (seed: string) => PrototypeScenario]> = [
+  ['ai-siege-ram-sale-fixture', (seed) => {
+    const scenario = createAiSiegeRamFixture(seed, 9, 65, { researched: [] });
+    scenario.starts[1]!.startingResources!.wood = 450;
+    scenario.spawns.push(ownedSpawn('market', 2, 48, 22, { vision: 5 }));
+    return scenario;
+  }],
+  ['ai-siege-ram-no-sale-fixture', (seed) => createAiSiegeRamFixture(seed, 9, 65, { researched: [] })],
   ['ai-siege-ram-fixture', (seed) => createAiSiegeRamFixture(seed, 7)],
   ['ai-siege-ram-short-fixture', (seed) => createAiSiegeRamFixture(seed, 6)],
   ['ai-siege-ram-rich-fixture', (seed) => createAiSiegeRamFixture(seed, 7, 300)],

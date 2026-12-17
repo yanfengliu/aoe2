@@ -11,7 +11,7 @@
 // (12904), and before the Monk's (13210) and the army lines' (mangonel 13248,
 // knight 13305, militia 13368, archer 13430, spearman 13621) in the pass: a ram
 // it can pay for is bought before the army spends, one a pass, and nothing is
-// held for one it cannot (`aiEscrow.ts`'s first-claim list). The goal's caps
+// held for one it cannot. Our Imperial Market exception is below. The goal's caps
 // count rams owned or queued (unit-type-count-total); the siege requirement
 // and superiority below count those standing (unit-type-count).
 //
@@ -34,7 +34,7 @@
 // does not track; and DE's own count of what an up-find-remote sees, which may
 // be fewer than the target owns.
 
-import type { AgeType, ResearchableTechnologyType } from './types';
+import type { AgeType, PlayerResources, ResearchableTechnologyType } from './types';
 
 /**
  * DE's `armytech` at `imperial` (init.per 3843-3872): any of these researched,
@@ -152,6 +152,20 @@ export function ramWanted(inputs: RamGoalInputs): boolean {
   const needed = siegeNeeded(inputs);
   const reason = inputs.militaryPopulation >= 33 || needed || militarySuperiority(inputs) >= 1 || inputs.attacking;
   return reason && ((needed && inputs.siegeRamPending) || inputs.rams < 6) && inputs.rams < 8;
+}
+
+/** An active assault can turn spare wood into the gold for its first ram.
+ * Keep another full batch above the ram for farms, houses and reinforcements.
+ * Once siege arrives or queues, ordinary market priorities resume. */
+export function canSellWoodForRam(
+  inputs: RamGoalInputs,
+  stockpile: PlayerResources,
+  cost: Partial<PlayerResources>,
+  batch: number,
+): boolean {
+  return inputs.age === 'imperial-age' && inputs.attacking && inputs.targetHasBuilding
+    && inputs.rams === 0 && inputs.trebuchets === 0 && inputs.bombardCannons === 0
+    && stockpile.gold < (cost.gold ?? 0) && stockpile.wood >= (cost.wood ?? 0) + 2 * batch;
 }
 
 /** The ram line, trained at the tier the owner has (DE's battering-ram-line). */
