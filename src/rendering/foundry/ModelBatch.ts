@@ -2,6 +2,7 @@ import { BatchedMesh, BufferAttribute, Color, FrontSide, Matrix4, Vector4, type 
 import { artwork, type ArtworkId } from './artwork';
 import { decodeArtwork, type AnimationFrames, type ArtworkDetail } from './decodeArtwork';
 import { builtSurface, dressBuilding } from './dressedBuilding';
+import { markWeather } from './buildingWear';
 import { trimBuildingFaces } from './buildingFaces';
 import { actorDepth, memoryMaterial, modelMaterial, reflectionMaterial, smokeMaterial } from './material';
 import { shoalMaterial } from './submerged';
@@ -58,6 +59,7 @@ export class ModelBatch {
   private readonly mixedPoses: boolean;
   private readonly swimming: boolean;
   private readonly textured: boolean;
+  private readonly weathered: boolean;
   private readonly litPoses: boolean;
   coverStencil = true;
   count = 0;
@@ -73,6 +75,7 @@ export class ModelBatch {
       : options.surface === 'reflection' ? reflectionMaterial()
       : modelMaterial(atlas, opacity, cue, options.cover ?? false, false, options.texture, options.treeFields);
     this.textured = !!options.texture;
+    this.weathered = this.textured && !!options.treeFields;
     this.litPoses = this.textured && atlas !== null;
     this.mesh = new BatchedMesh(this.capacity, this.vertexBudget, this.indexBudget, this.material);
     this.mesh.name = 'Foundry ' + name;
@@ -114,6 +117,7 @@ export class ModelBatch {
       dressBuilding(key, geometry);
       if (!this.textured) geometry.deleteAttribute('finish');
     }
+    if (this.weathered) markWeather(geometry, building);
     if (camera === 'isometric') trimBuildingFaces(geometry);
     if (this.litPoses || this.swimming) {
       geometry.computeVertexNormals();

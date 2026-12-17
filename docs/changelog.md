@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.25
+
+- Slate, clay, stone and timber now weather at their edges. Moss gathers near the ground and each building plot has its own wear pattern.
+
 ## 0.4.24
 
 - Roof courses, stonework and timber now follow uneven edges. The same contours appear in placement, daylight, fog memory and replays.

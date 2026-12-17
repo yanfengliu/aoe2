@@ -1,5 +1,6 @@
 import type { DataTexture, WebGLProgramParametersWithUniforms } from 'three';
 import { Finish } from './surfaceTypes';
+import { wearInputs, wearPattern, wearVertex } from './weatherShader';
 
 // Positions are in the bind pose. The grain then stays on its plank or
 // sleeve as a batch rotates, the bones move and the camera zooms.
@@ -97,17 +98,21 @@ const finish = `
 #include <opaque_fragment>
 `;
 
-export function applyFinish(shader: WebGLProgramParametersWithUniforms, texture: DataTexture): void {
+export function applyFinish(shader: WebGLProgramParametersWithUniforms, texture: DataTexture, weathered = false): void {
+  const fields = weathered ? inputs + wearInputs : inputs;
+  if (weathered) {
+    shader.vertexShader = 'attribute vec4 weather;\n' + shader.vertexShader.replace('#include <batching_vertex>', wearVertex);
+  }
   shader.uniforms.grainMap = { value: texture };
   shader.vertexShader =
-    inputs +
+    fields +
     'attribute float finish;\n' +
     shader.vertexShader.replace('void main() {', 'void main() {\nrestSite=position; swatch=finish;');
   shader.fragmentShader =
-    inputs +
+    fields +
     'uniform sampler2D grainMap;\n' +
     shader.fragmentShader
-      .replace('#include <color_fragment>', pattern)
+      .replace('#include <color_fragment>', weathered ? pattern + wearPattern : pattern)
       .replace('#include <normal_fragment_maps>', bump)
       .replace('#include <opaque_fragment>', finish);
 }
