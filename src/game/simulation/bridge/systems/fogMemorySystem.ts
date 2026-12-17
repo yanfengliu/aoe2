@@ -29,10 +29,12 @@ import { conversionStateCodec, playerTeamsCodec } from '../bridgeStateSerialize'
 import { isCellSeen, isFootprintSeen, readSightOwners } from '../humanSight';
 import { isStaticMemorableResourceType } from '../../prototypeUnitRules';
 import { isUnstartedFoundation } from '../unstartedFoundations';
+import { rememberDefences } from '../rememberDefences';
 import type { MemoryEntry } from '../memoryTypes';
 import { architectureStyleFor } from '../../architectureStyles';
 
 export interface FogMemorySystemDeps {
+  legacyReplay?: boolean;
   world: GameWorld;
   humanPlayerId: number;
   visibility: VisibilityMap;
@@ -255,6 +257,7 @@ export function registerFogMemorySystem(deps: FogMemorySystemDeps): void {
         }
       }
 
+      if (!deps.legacyReplay && rememberDefences(activeWorld, deps, sameAppearance)) changed = true;
       if (changed) noteMemoryChanged();
     },
   });

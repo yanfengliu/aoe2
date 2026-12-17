@@ -429,7 +429,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   });
 
   registerFogMemorySystem({
-    world, humanPlayerId, accessor,
+    world, humanPlayerId, accessor, legacyReplay: deps.legacyReplay,
     visibility,
     getCivilizationOf: (owner) => accessor.get(playerCivilizationsCodec).get(owner),
     getOrCreateMemoryMap,

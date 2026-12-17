@@ -5,7 +5,7 @@
 // For every Vietnamese owner, the ground around each OTHER player's Town Center
 // is stamped EXPLORED by parking temporary vision sources over it and updating
 // the map — explored is monotonic in the engine, so the knowledge survives the
-// sources' removal. For the HUMAN player (fog memory is human-only today) the
+// sources' removal. For the HUMAN player (the only seat that draws fog memory) the
 // Town Centers are also written into fog memory, so the reveal renders as the
 // familiar last-seen ghost, not just bare ground.
 //

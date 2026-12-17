@@ -162,6 +162,41 @@ describe('collectors under enemy fire', () => {
     expect({ fetching, escaped }).toEqual({ fetching: true, escaped: true });
   });
 
+  it('remembers a firing position after retreat and only learns of its loss on seeing the ground', () => {
+    const { game, monk, relic } = journey({ vision: 9, view: 'hidden' });
+    const castle = game.getEconomyState().buildings.find(b => b.buildingType === 'castle')!.id;
+    game.step(100);
+    expect(assignments(game)).toEqual([relic]);
+    for (let t = 0; t < 120; t++) {
+      game.step(100);
+      if (game.world.getComponent<Position>(monk, 'position')?.x === 11) break;
+    }
+    expect(game.world.getComponent<Position>(monk, 'position')?.x).toBe(11);
+    const restored = createSimulationBridge(undefined, { savedGame: game.saveGame(), renderProjection: 'on-read' });
+    for (const branch of [game, restored]) {
+      for (let tick = 0; tick < 120; tick++) {
+        branch.step(100);
+        expect(assignments(branch)).toEqual([]);
+      }
+      expect(branch.selectEntityById(castle)).toBe(true);
+      expect(branch.deleteSelectedEntity()).toBe(true);
+      for (let tick = 0; tick < 120; tick++) {
+        branch.step(100);
+        expect(assignments(branch)).toEqual([]);
+      }
+      expect(branch.world.getComponent(castle, 'building')).toBeUndefined();
+      // Cross the old sight line. The tower really is gone and a fresh
+      // pickup can now use the ground seen empty by the returning scout.
+      expect(branch.world.submitWithResult('unit.move', { unitId: monk, target: { x: 17, y: 17 } }).accepted).toBe(true);
+      let resumed = false;
+      for (let t = 0; t < 180; t++) {
+        branch.step(100);
+        if (assignments(branch).includes(relic)) { resumed = true; break; }
+      }
+      expect(resumed).toBe(true);
+    }
+  });
+
   it('gives simultaneous escapes the same order after recycled IDs and a reload', () => {
     const factory = vi.spyOn(stateFactory, 'createBridgeState');
     try {
