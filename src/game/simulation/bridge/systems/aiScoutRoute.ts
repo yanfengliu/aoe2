@@ -15,17 +15,15 @@ const longestDetour = 32;
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 interface Stop extends Position {
   steps: number;
-  first: Position;
+  previous?: Stop;
 }
 
-// Keep the first leg of the shortest known walk to each candidate. It
-// ends within the scout's current line of sight. Occupancy can change on
-// later legs, so the next decision will plan them from the new position.
+// Keep the path back to the scout until we have chosen a safe leg.
 function visit(
-  { width, height }: Grid, at: Position, leg: number, passable: CellQuery,
+  { width, height }: Grid, at: Position, passable: CellQuery,
   consider: (stop: Stop) => boolean,
 ): void {
-  const queue: Stop[] = [{ ...at, steps: 0, first: at }];
+  const queue: Stop[] = [{ ...at, steps: 0 }];
   const seen = new Uint8Array(width * height);
   seen[at.y * width + at.x] = 1;
   for (let i = 0; i < queue.length; i++) {
@@ -38,7 +36,7 @@ function visit(
       if (seen[k]) continue;
       seen[k] = 1;
       if (!passable(x, y)) continue;
-      const stop = { x, y, steps, first: steps <= leg ? { x, y } : current.first };
+      const stop = { x, y, steps, previous: current };
       if (consider(stop)) return;
       queue.push(stop);
     }
@@ -71,6 +69,35 @@ function freshGround({ width, height }: Grid, radius: number, knowledge: Knowled
   };
 }
 
+// The move order carries an endpoint. The ordinary mover can choose a
+// different path, including a shorter one through a known threat. Every
+// cell on a walk no longer than the safe one must be within this combined
+// distance of the two endpoints, even on maps with walls or equal routes.
+export function exposedScoutWalk(
+  grid: Grid, at: Position, end: Position, dangerous: CellQuery, steps = manhattanDistance(at, end),
+): boolean {
+  const extra = Math.floor((steps - manhattanDistance(at, end)) / 2);
+  const right = Math.min(grid.width - 1, Math.max(at.x, end.x) + extra);
+  const bottom = Math.min(grid.height - 1, Math.max(at.y, end.y) + extra);
+  for (let y = Math.max(0, Math.min(at.y, end.y) - extra); y <= bottom; y++) {
+    const dy = Math.abs(y - at.y) + Math.abs(y - end.y);
+    for (let x = Math.max(0, Math.min(at.x, end.x) - extra); x <= right; x++) {
+      if (dy + Math.abs(x - at.x) + Math.abs(x - end.x) <= steps && dangerous(x, y)) return true;
+    }
+  }
+  return false;
+}
+
+function safeLeg(grid: Grid, at: Position, leg: number, stop: Stop | undefined, dangerous: CellQuery) {
+  while (stop?.steps) {
+    if (stop.steps <= leg && !exposedScoutWalk(grid, at, stop, dangerous, stop.steps)) {
+      return { x: stop.x, y: stop.y };
+    }
+    stop = stop.previous;
+  }
+  return null;
+}
+
 /** Prefer a broad frontier to a tiny gap. Beyond a local walk keep
  * searching only if no closer point would reveal any fresh ground.
  * A wounded scout heads for its town instead, even after losing sight
@@ -81,20 +108,20 @@ export function scoutWaypoint(
   const leg = Math.floor(radius);
   if (leg < 1) return null;
   const fresh = freshGround(grid, radius, knowledge);
-  let best: Position | null = null;
+  let best: Stop | undefined;
   let bestScore = post ? -manhattanDistance(at, post) : 0;
-  visit(grid, at, leg, (x, y) => knowledge.explored(x, y)
+  visit(grid, at, (x, y) => knowledge.explored(x, y)
     && knowledge.passable(x, y) && !knowledge.dangerous(x, y), stop => {
     if (stop.steps > longestDetour || (best && stop.steps > localWalk)) return true;
     // Short walks also have to pay for the wait until the next decision.
     const score = post ? -manhattanDistance(stop, post) : fresh(stop.x, stop.y) / (stop.steps + 4);
     if (score > bestScore) {
       bestScore = score;
-      best = stop.first;
+      best = stop;
     }
     return !!post && score >= -1;
   });
-  return best;
+  return safeLeg(grid, at, leg, best, knowledge.dangerous);
 }
 
 // A surrounded scout has to cross more dangerous ground. Look one
@@ -104,7 +131,7 @@ export function scoutWithdrawal(
 ): Position | null {
   let best: Position | null = null;
   let bestGap = clearance(at.x, at.y);
-  visit(grid, at, radius, passable, ({ x, y, steps }) => {
+  visit(grid, at, passable, ({ x, y, steps }) => {
     if (steps > radius) return true;
     const gap = clearance(x, y);
     if (gap > bestGap) {

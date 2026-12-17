@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.38
+
+Computer Scouts shorten a move when the quickest route to a safe lookout or home would put them in reach of a visible enemy.
+
 ## 0.4.37
 
 With simplified shadows, a fallen roof or a broken timber now changes the shadow cast by a building or construction site.

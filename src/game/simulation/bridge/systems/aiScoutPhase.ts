@@ -3,7 +3,8 @@ import type { UnitComponent, VisionSourceComponent } from '../../types';
 import { combatStatesCodec, patrolRoutesCodec } from '../bridgeStateSerialize';
 import { isCellSeen, readSightOwners } from '../humanSight';
 import { scoutClearance } from './aiScoutDanger';
-import { scoutWaypoint, scoutWithdrawal } from './aiScoutRoute';
+import { manhattanDistance } from '../pureHelpers';
+import { exposedScoutWalk, scoutWaypoint, scoutWithdrawal } from './aiScoutRoute';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
 interface Lookout { at: Position; radius: number }
@@ -38,9 +39,14 @@ export function runScoutPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
 
   const sight = readSightOwners(accessor, owner);
   const clearance = scoutClearance(deps, ctx, sight);
+  const dangerous = (x: number, y: number) => clearance(x, y) <= 0;
   for (const { id, at, radius, target } of scouts.sort((a, b) => a.id - b.id)) {
     const danger = clearance(at.x, at.y) <= 0;
-    if (target && clearance(target.x, target.y) > 0) continue;
+    if (target && !dangerous(target.x, target.y)) {
+      // Leave an escape or a longer pre-existing order alone. A new
+      // threat between us and a nearby lookout can invalidate that leg.
+      if (danger || manhattanDistance(at, target) > radius || !exposedScoutWalk(world.grid, at, target, dangerous)) continue;
+    }
     const hp = accessor.get(combatStatesCodec).get(id);
     const home = ctx.ownerTownCenterPosition;
     const post = home && hp && hp.currentHp < hp.maxHp ? homePost(home, ctx.currentTick, id) : undefined;
@@ -53,7 +59,7 @@ export function runScoutPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
       ? scoutWithdrawal(world.grid, at, radius, (x, y) => explored(x, y) && passable(x, y), clearance)
       : scoutWaypoint(world.grid, at, radius, {
         explored, passable,
-        dangerous: (x, y) => clearance(x, y) <= 0,
+        dangerous,
         reserved: (x, y) => reserved.some(r => (r.at.x - x) ** 2 + (r.at.y - y) ** 2 <= r.radius ** 2),
       }, post);
     if (next && (next.x !== target?.x || next.y !== target.y)
