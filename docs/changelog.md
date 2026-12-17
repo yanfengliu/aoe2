@@ -4,7 +4,7 @@ This changelog lists user-visible changes. See the first-parent commit history f
 
 ## 0.4.45
 
-When a building falls in combat, its surviving walls, roof or scaffolding give way in sections. Dust spreads over the plot as it settles. You can reuse the ground immediately.
+When a building falls in combat, its surviving walls, roof or scaffolding give way in sections. Dust spreads over the plot as it settles. You can reuse the ground immediately. The last building finishes falling even when its loss ends the match.
 
 ## 0.4.44
 

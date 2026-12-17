@@ -1,3 +1,4 @@
+import { COLLAPSE_TICKS } from '../../game/simulation/renderViewTypes';
 import { HUMAN_PLAYER_ID, TPS } from '../../game/simulation/prototypeScenario';
 import type {
   ProjectedEntityView,
@@ -38,7 +39,7 @@ export interface AoeVoxelPresentationCoordinatorDeps {
 }
 
 export interface AoeVoxelPresentationCoordinator {
-  syncFromBridge(force?: boolean): void;
+  syncFromBridge(force?: boolean, finishedMs?: number): void;
   resetForBridgeSwap(): () => void;
   displayedEntities(): ProjectedEntityView[];
   getPlacementPreviewVisualState(): PlacementPreviewVisualState | null;
@@ -176,22 +177,29 @@ export function createAoeVoxelPresentationCoordinator(
     });
   }
 
-  function syncFromBridge(force = false): void {
+  let settlingTicks = 0;
+
+  function syncFromBridge(force = false, finishedMs = 0): void {
     if (!deps.isActive()) return;
     const bridge = deps.getBridge();
     const state = bridge.getRenderState();
     const alpha = bridge.getRenderInterpolationAlpha();
+    const losses = state.frame?.recentBuildingLosses;
+    const nextSettling = losses?.length
+      ? Math.min(COLLAPSE_TICKS, settlingTicks + finishedMs * TPS / 1000) : 0;
     const nextInteractionKey = interactionKey();
     const nextSelectionKey = selectionKeyOf(state.entities);
     if (
       !force
       && !deps.needsSnapshot?.()
+      && settlingTicks === nextSettling
       && state.tick === lastRenderedTick
       && Math.abs(alpha - lastInterpolationAlpha) < 0.001
       && nextInteractionKey === lastInteractionKey
       && nextSelectionKey === lastSelectionKey
     ) return;
 
+    settlingTicks = nextSettling;
     lastRenderedTick = state.tick;
     lastInterpolationAlpha = alpha;
     lastInteractionKey = nextInteractionKey;
@@ -201,7 +209,14 @@ export function createAoeVoxelPresentationCoordinator(
     const placement = bridgeSwapPending ? null : deps.getPlacementPreviewState();
     const selectionBox = bridgeSwapPending ? null : deps.getSelectionBoxState();
     deps.present(displayedEntities, (state.tick + alpha) * 1_000 / TPS, {
-      frame: state.frame,
+      // Keep the original impact timestamp, positions, arrows and simulation clock.
+      // Expire the display records too, so vegetation can return after conquest.
+      frame: settlingTicks && state.frame && losses ? {
+        ...state.frame,
+        recentBuildingLosses: losses
+          .filter(loss => state.tick + alpha - loss.tick + settlingTicks < COLLAPSE_TICKS)
+          .map(loss => ({ ...loss, settlingTicks })),
+      } : state.frame,
       placementPreview: placement,
       selectionPreviewEntityIds: selectionBox?.previewEntityIds ?? [],
       selectionBox,
@@ -221,7 +236,8 @@ export function createAoeVoxelPresentationCoordinator(
   function resetForBridgeSwap(): () => void {
     const previous = { lastRenderedTick, lastInterpolationAlpha, lastInteractionKey,
       lastSelectionKey, smoother, displayedEntities, lastPlacementVisual,
-      hasCenteredOnBase, bridgeSwapPending };
+      hasCenteredOnBase, bridgeSwapPending, settlingTicks };
+    settlingTicks = 0;
     lastRenderedTick = -1;
     lastInterpolationAlpha = Number.NaN;
     lastInteractionKey = '';
@@ -233,7 +249,7 @@ export function createAoeVoxelPresentationCoordinator(
     return () => {
       ({ lastRenderedTick, lastInterpolationAlpha, lastInteractionKey,
         lastSelectionKey, smoother, displayedEntities, lastPlacementVisual,
-        hasCenteredOnBase, bridgeSwapPending } = previous);
+        hasCenteredOnBase, bridgeSwapPending, settlingTicks } = previous);
     };
   }
 

@@ -128,10 +128,14 @@ describe('Natural ground data', () => {
     const pixel = (2 + 2 * SIZE) * 4;
     expect(fading.cells[pixel + 1]).toBeGreaterThan(0);
     expect(fading.cells[pixel + 1]).toBeLessThan(DE_GROUND_DIRT_FOOTPRINT);
+    const atRest = fading.cells[pixel + 1];
     expect(fading.fields[pixel + 2]).toEqual(fading.cells[pixel + 1]);
     expect(packed.pack([...ground, home], frame, 0.6)).toEqual(whenBuilt);
     expect(at(COLLAPSE_TICKS)).toEqual(clear);
     expect(at(0)).toEqual(whenBuilt);
+    // Conquest stops the simulation clock with earth still in the packing cache.
+    frame.recentBuildingLosses = [{ tick: strike, building: home, settlingTicks: COLLAPSE_TICKS - 3 }];
+    expect(at(0).cells[pixel + 1]).toBe(atRest);
     frame.recentBuildingLosses = [{ tick: strike, building: building(6, 3, 1, 1) }];
     expect(at(0)).toEqual(clear);
     frame.recentBuildingLosses = [];

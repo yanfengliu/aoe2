@@ -101,6 +101,8 @@ export const COLLAPSE_TICKS = 18;
 export interface ProjectedBuildingLossView {
   tick: number;
   building: ProjectedEntityView;
+  /** Fractional ticks after the final live frame, added only to the display copy. */
+  settlingTicks?: number;
   push?: { x: number; y: number };
 }
 

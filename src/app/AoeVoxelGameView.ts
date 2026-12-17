@@ -195,9 +195,9 @@ export class AoeVoxelGameView {
     this.selection.clearRecentSelectionClicks();
   }
 
-  syncFromBridge(force = false): void {
+  syncFromBridge(force = false, finishedMs = 0): void {
     if (!this.isBooted()) return;
-    this.presentation.syncFromBridge(force);
+    this.presentation.syncFromBridge(force, finishedMs);
   }
 
   getCameraState(): CameraState | null {
@@ -210,10 +210,10 @@ export class AoeVoxelGameView {
   getFrameTiming() { return this.timings.read(); }
 
   /** One explicit test draw. Leave the real frame clock and input listeners alone. */
-  drawTestFrame(ms: number): void {
+  drawTestFrame(ms: number, finished = false): void {
     this.assertActive();
     this.camera.update(performance.now(), ms);
-    this.syncFromBridge();
+    this.syncFromBridge(false, finished ? ms : 0);
     this.renderer.frame(this.camera.getState(), ms);
   }
 
@@ -385,9 +385,11 @@ export class AoeVoxelGameView {
       // After a halt the world may be mid-tick, so it never steps again — but
       // camera and renderer keep going, so the stopped match stays lookable.
       const halted = this.frameHalt.current() !== null;
-      if (!halted) this.bridge.step(simulationDeltaMs);
+      const report = halted ? undefined : this.bridge.step(simulationDeltaMs);
       this.camera.update(timeMs, cameraDeltaMs);
-      if (!halted) this.syncFromBridge();
+      // Only the live, unpaused end state gets a little real time to finish a collapse.
+      const finished = report?.refusedBecause === 'match-over' && report.ticks === 0;
+      if (!halted) this.syncFromBridge(false, finished ? cameraDeltaMs : 0);
       this.renderer.frame(this.camera.getState(), simulationDeltaMs);
       this.timings.record(elapsedMs);
     } catch (error) {

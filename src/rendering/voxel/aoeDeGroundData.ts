@@ -113,8 +113,8 @@ export function markBuildingDirt(
   // existing dirt mask dissolve from the ragged ring towards the centre.
   // Use the same exploration and water checks as for occupied ground.
   if (frame?.recentBuildingLosses) {
-    for (const { tick, building } of frame.recentBuildingLosses) {
-      const age = frame.tick - tick;
+    for (const { tick, building, settlingTicks = 0 } of frame.recentBuildingLosses) {
+      const age = frame.tick - tick + Math.floor(settlingTicks);
       if (age < 0 || age >= COLLAPSE_TICKS) continue;
       const strength = Math.min(1, 2 * (1 - age / COLLAPSE_TICKS));
       markBuildingDirt([building], width, height, known, (x, y, amount) => dirt(x, y, Math.round(amount * strength)));

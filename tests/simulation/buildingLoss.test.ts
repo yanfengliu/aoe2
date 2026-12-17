@@ -9,7 +9,7 @@ import { createReplayWorldOnly } from '../../src/game/simulation/replay/createRe
 import { makeReplayBridge } from '../../src/game/simulation/replay/makeReplayBridge';
 import { codecSlotValue, worldStateOf } from './saveBlobTestUtils';
 
-function breach({ owner = 1, ally = false, ranged = false, site = false, vision = 1, armed = true, health = 1 } = {}) {
+function breach({ owner = 1, ally = false, ranged = false, site = false, vision = 1, armed = true, health = 1, last = false } = {}) {
   const seed = 'the-last-blow';
   const scenario: PrototypeScenario = {
     seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(),
@@ -19,7 +19,7 @@ function breach({ owner = 1, ally = false, ranged = false, site = false, vision 
       { owner: 3, townCenter: { x: 42, y: 27 }, team: 3, disableAi: true },
     ],
     spawns: [
-      ownedSpawn('town-center', 1, 4, 4),
+      ...(last ? [] : [ownedSpawn('town-center', 1, 4, 4)]),
       ownedSpawn('town-center', 2, 40, 4),
       ownedSpawn('town-center', 3, 42, 27),
       ownedSpawn('barracks', owner, 20, 16, { startHp: health, unstartedFoundation: site, vision }),
@@ -77,6 +77,19 @@ describe('a witnessed building loss', () => {
     expect(losses()).toEqual([record]);
     bridge.step(100);
     expect(losses()).toEqual([]);
+  });
+
+  it('reports the terminal refusal separately from pausing after the fatal blow', () => {
+    const { bridge, losses } = breach({ last: true });
+    expect(bridge.step(100).ticks).toBe(1);
+    expect(bridge.getMatchState().outcome).toBe('defeat');
+    expect(losses()).toHaveLength(1);
+    const frozen = bridge.getRenderState();
+    bridge.setPaused(true);
+    expect(bridge.step(250).refusedBecause).toBe('paused');
+    bridge.setPaused(false);
+    expect(bridge.step(250)).toEqual({ refusedBecause: 'match-over', ticks: 0 });
+    expect(bridge.getRenderState()).toEqual(frozen);
   });
 
   it('waits for impact, then reproduces the loss when replay crosses it', () => {

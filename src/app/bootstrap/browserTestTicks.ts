@@ -95,7 +95,7 @@ export function makeBrowserTestTicks(
         return { stepsRequested: 1, stepsRun: 0, ticksAdvanced: 0, refusedBecause: 'halted' };
       }
       const tally = step('advanceTime', getBridge(), 1, ms);
-      view.drawTestFrame(ms);
+      view.drawTestFrame(ms, tally.refusedBecause === 'match-over' && tally.ticksAdvanced === 0);
       return tally;
     },
     advanceTicks: (count: number, deltaMs = 100) => {

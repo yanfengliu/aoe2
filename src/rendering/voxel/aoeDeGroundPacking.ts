@@ -57,8 +57,8 @@ function footprints(buildings: readonly ProjectedEntityView[], frame: ProjectedF
   for (const b of buildings) plots.push(b.x, b.y, b.footprintWidth, b.footprintHeight);
   if (frame.recentBuildingLosses?.length) {
     plots.push(frame.tick, frame.recentBuildingLosses.length);
-    for (const { building: b, tick } of frame.recentBuildingLosses) {
-      plots.push(tick, b.x, b.y, b.footprintWidth, b.footprintHeight);
+    for (const { building: b, tick, settlingTicks = 0 } of frame.recentBuildingLosses) {
+      plots.push(tick - Math.floor(settlingTicks), b.x, b.y, b.footprintWidth, b.footprintHeight);
     }
   }
   return plots;

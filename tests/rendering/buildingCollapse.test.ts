@@ -4,6 +4,7 @@ import { TPS } from '../../src/game/simulation/prototypeScenario';
 import { COLLAPSE_TICKS, type ProjectedBuildingLossView } from '../../src/game/simulation/renderViewTypes';
 import type { ProjectedEntityView } from '../../src/game/simulation/types';
 import { WorldModels } from '../../src/rendering/foundry/WorldModels';
+import { createAoeVoxelPresentationCoordinator } from '../../src/rendering/voxel/AoeVoxelPresentationCoordinator';
 import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
 import { EMPTY_VOXEL_OVERLAYS } from '../../src/rendering/voxel/aoeVoxelOverlayParts';
 
@@ -72,6 +73,51 @@ describe('terminal building damage', () => {
       }
       expect(adapter.latestHitState()?.entities).toHaveLength(0);
       expect(models.stats().fires > 0).toBe(!construction);
+    } finally {
+      models.dispose();
+    }
+  });
+
+  it('finishes a witnessed collapse after conquest while the rest of the scene stays on its last tick', () => {
+    const { draw, models } = district();
+    const frame = {
+      seed: 'collapse', tick, playerId: 1, mapWidth: 60, mapHeight: 36,
+      visibleCells: [], exploredCells: [], projectiles: [], recentUnitDeaths: [],
+      recentBuildingLosses: [structuredClone(hit)],
+    };
+    const pictures: Array<ReturnType<typeof draw>> = [];
+    const presentation = createAoeVoxelPresentationCoordinator({
+      getBridge: () => ({ getRenderState: () => ({ entities: [], tick, frame }), getRenderInterpolationAlpha: () => 0 }),
+      isActive: () => true, centerCameraOnWorldPosition: () => undefined,
+      getPlacementPreviewState: () => null, getSelectionBoxState: () => null,
+      present: (_, time, overlays) => {
+        expect(time).toBe(impact);
+        expect(overlays.frame?.tick).toBe(tick);
+        pictures.push(draw(time - impact, overlays.frame?.recentBuildingLosses ?? []));
+      },
+    });
+    try {
+      presentation.syncFromBridge();
+      const [start] = pictures;
+      presentation.syncFromBridge(false, 414);
+      expect(pictures).toHaveLength(2);
+      expect(pictures[1]).toEqual(draw(414));
+      presentation.syncFromBridge(); // manual pause
+      expect(pictures).toHaveLength(2);
+      const rollback = presentation.resetForBridgeSwap();
+      presentation.syncFromBridge(true);
+      expect(pictures.at(-1)).toEqual(start);
+      rollback();
+      presentation.syncFromBridge(true);
+      expect(pictures.at(-1)).toEqual(pictures[1]);
+      presentation.syncFromBridge(false, 1500);
+      expect(pictures.at(-1)).toEqual([]);
+      const finished = pictures.length;
+      presentation.syncFromBridge(false, 28);
+      expect(pictures).toHaveLength(finished);
+      presentation.syncFromBridge(true); // zoom and selection must not revive the ruin
+      expect(pictures.at(-1)).toEqual([]);
+      expect(frame.recentBuildingLosses).toEqual([hit]);
     } finally {
       models.dispose();
     }

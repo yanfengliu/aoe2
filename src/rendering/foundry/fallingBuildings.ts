@@ -94,6 +94,7 @@ function drawLoss(
   const { footprintWidth: w, footprintHeight: d, architecture } = view;
   seatBuilding(place, key, view.x + w / 2, view.y + d / 2, w, d, 0, architecture, axis);
   const tint = roofDye(architecture, dye);
+  time += (loss.settlingTicks ?? 0) * 1000 / TPS;
   const seconds = time / 1000 - loss.tick / TPS;
   for (const piece of ruin.sections) {
     piece.put(fallTransform(piece.matrix, place, piece, loss, seconds), tint);
@@ -132,7 +133,7 @@ export function fallingLots(
   const result: FallingLot[] = [];
   const ticks = time * TPS / 1000;
   for (const loss of losses) {
-    const age = ticks - loss.tick;
+    const age = ticks - loss.tick + (loss.settlingTicks ?? 0);
     if (age < 0 || age >= COLLAPSE_TICKS) continue;
     const b = loss.building;
     // The footprint is already free. Never cover a new building or
