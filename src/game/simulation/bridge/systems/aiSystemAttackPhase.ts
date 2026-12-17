@@ -18,7 +18,7 @@
 
 import { type Position } from 'civ-engine';
 import { getBuildingFootprint } from '../../../content/buildingFootprints';
-import type { BuildingComponent, ResourceComponent, UnitComponent } from '../../types';
+import type { BuildingComponent, ResourceComponent, UnitComponent, VisionSourceComponent } from '../../types';
 import { attackGroupSize } from '../../ai';
 import { RAM_LINE } from '../../aiSiege';
 import { searchAfterLastBuilding } from './aiEndgameSearch';
@@ -57,7 +57,7 @@ function isOutsideMinimumRange(
 // if no eligible building is reachable, including a last trade partner.
 function alternateBuilding(
   deps: AiPhaseDeps, ctx: AiOwnerContext, id: number, position: Position,
-  minimum: number, eligible: (target: number) => boolean, deploymentDistance?: number,
+  minimum: number, eligible: (target: number) => boolean, limit: number, deploymentDistance?: number,
 ): number | null {
   const range = deps.accessor.get(combatStatesCodec).get(id)?.attackRange;
   if (range === undefined) return null;
@@ -66,7 +66,7 @@ function alternateBuilding(
   const stationary = deps.isTrebuchetStationary(id)
     || (deploymentDistance !== undefined && deploymentDistance >= minimum && deploymentDistance <= range);
   return deps.findPreferredVisibleEnemyBuilding(ctx.owner, position, minimum, (target, distance) =>
-    eligible(target)
+    distance <= limit && eligible(target)
       && (distance <= range || (!stationary && deps.findBuildingApproachPlan(id, target, range, ctx.activeWorld) !== null)));
 }
 
@@ -140,6 +140,14 @@ export function runAttackPhase(
     const canFireAt = (targetId: number, targetKind: TargetKind): boolean =>
       isOutsideMinimumRange(activeWorld, minimumRange, position, targetId, targetKind);
 
+    // Shared sight from a scout can be a whole map away. A group still
+    // forming can answer a local fight, including an enemy in the far
+    // edge of this unit's own reach. Filter before ranking so a distant
+    // high-priority target cannot conceal a nearby one.
+    const limit = shouldPush || deps.legacyReplay ? Infinity : Math.max(
+      8, activeWorld.getComponent<VisionSourceComponent>(id, 'visionSource')?.radius ?? 0,
+      deps.accessor.get(combatStatesCodec).get(id)?.attackRange ?? 0,
+    );
     const currentCommand = unitCommands.get(id);
     if (shouldPush && !deps.legacyReplay && (RAM_LINE as readonly string[]).includes(unit.unitType)) {
       const current = currentCommand?.type === 'attack' && currentCommand.targetEntityKind === 'building'
@@ -172,7 +180,7 @@ export function runAttackPhase(
           const deploymentDistance = unit.unitType === 'trebuchet'
             ? distanceFromBuildingFootprint(hasBuildingTarget, getBuildingFootprint(building.buildingType), position)
             : undefined;
-          const alternate = alternateBuilding(deps, ctx, id, position, minimumRange, eligible, deploymentDistance);
+          const alternate = alternateBuilding(deps, ctx, id, position, minimumRange, eligible, limit, deploymentDistance);
           if (alternate !== null) {
             submitUnitAttackIntention(id, alternate, 'building');
             continue;
@@ -202,16 +210,17 @@ export function runAttackPhase(
       continue;
     }
 
-    const visibleTargetId = findPreferredVisibleEnemyUnit(owner, position, minimumRange);
+    const visibleTargetId = findPreferredVisibleEnemyUnit(owner, position, minimumRange, limit);
     if (visibleTargetId !== null) {
       submitUnitAttackIntention(id, visibleTargetId, 'unit');
       continue;
     }
 
-    const visibleBuildingId = findPreferredVisibleEnemyBuilding(owner, position, minimumRange);
+    const visibleBuildingId = findPreferredVisibleEnemyBuilding(owner, position, minimumRange,
+      Number.isFinite(limit) ? (_, distance) => distance <= limit : undefined);
     if (visibleBuildingId !== null) {
       const alternate = tradePartners.has(visibleBuildingId)
-        ? alternateBuilding(deps, ctx, id, position, minimumRange, notPartner) : null;
+        ? alternateBuilding(deps, ctx, id, position, minimumRange, notPartner, limit) : null;
       submitUnitAttackIntention(id, alternate ?? visibleBuildingId, 'building');
       continue;
     }

@@ -60,7 +60,7 @@ export interface TargetFindingOps {
   buildingTargetPriority(buildingType: BuildingType): number;
   // Scan every enemy unit visible to `viewerOwner`, pick the one with
   // the best priority/distance, none nearer than `minimumRange`.
-  findPreferredVisibleEnemyUnit(viewerOwner: number, origin: Position, minimumRange?: number): number | null;
+  findPreferredVisibleEnemyUnit(viewerOwner: number, origin: Position, minimumRange?: number, maximumRange?: number): number | null;
   // Footprint-aware variant. Measures distance from the nearest
   // footprint cell so a 4x4 Castle's stated range lands evenly all
   // the way around the footprint (not just from the anchor corner).
@@ -194,7 +194,7 @@ export function createTargetFindingOps(deps: TargetFindingDeps): TargetFindingOp
     }
   }
 
-  function findPreferredVisibleEnemyUnit(viewerOwner: number, origin: Position, minimumRange = 0): number | null {
+  function findPreferredVisibleEnemyUnit(viewerOwner: number, origin: Position, minimumRange = 0, maximumRange = Infinity): number | null {
     const candidates = [...world.query('position', 'unit')]
       .map((id) => ({
         id,
@@ -209,7 +209,8 @@ export function createTargetFindingOps(deps: TargetFindingDeps): TargetFindingOp
           && entry.unit !== undefined
           && isEnemyOwner(teams(), viewerOwner, entry.unit.owner)
           && visibility.isVisible(viewerOwner, entry.position.x, entry.position.y)
-          && manhattanDistance(origin, entry.position) >= minimumRange,
+          && manhattanDistance(origin, entry.position) >= minimumRange
+          && manhattanDistance(origin, entry.position) <= maximumRange,
       )
       .sort((left, right) => {
         const priorityDelta = targetPriority(left.unit.unitType) - targetPriority(right.unit.unitType);

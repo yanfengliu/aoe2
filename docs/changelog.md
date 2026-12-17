@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.22
+
+- Small computer armies respond to nearby targets while gathering strength. A distant sighting by a scout no longer sends them across the map one at a time.
+
 ## 0.4.21
 
 - Rams spread out at a building when there is room to go around. They still queue at a narrow entrance. The extra walking can delay their first hit.
