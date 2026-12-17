@@ -194,7 +194,7 @@ export class WorldModels {
     const work = verb && verb !== 'building' ? 1 - moving : (a?.workWeight ?? 0);
     const action = attacking ? a.attackPhase : a && (a.workWeight || finishing) ? a.workPhase : time / 928 + shift;
     const acting = attacking ? strike : work;
-    const lunge = strike * Math.sin(action * Math.PI) * 0.098;
+    const lunge = profile.weapon === 'ram' ? 0 : strike * Math.sin(action * Math.PI) * 0.098;
     const px = x + Math.sin(yaw) * lunge,
       pz = z + Math.cos(yaw) * lunge;
     const light = loss?.shade ?? (profile.elite ? 1.12 : 1);

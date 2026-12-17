@@ -337,9 +337,11 @@ export function createDisplayedPositionSmoother(
       // the cells are handed on as the array they came in (work 150 M2b: one entity per cell is 14,400 on a
       // 120x120 map, walked here on every drawn frame until then).
       const lists = knownProjectedEntityLists(entities);
-      const frame = (lists?.others ?? entities).map(displayed);
+      const sources = lists?.others ?? entities;
+      const frame = sources.map(displayed);
       const footing = shoreline(lists?.terrain ?? entities, sight);
-      spaceDisplayedUnits(frame, tick + alpha, view => tracks.get(trackKey(view))!, footing);
+      spaceDisplayedUnits(frame, tick + alpha, view => tracks.get(trackKey(view))!,
+        footing, sources, sight?.recentBuildingLosses);
       return lists ? joinProjectedEntityLists(lists.terrain, frame) : frame;
     },
     reset,

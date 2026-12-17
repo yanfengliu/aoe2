@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.48
+
+Rams stop at the wall they hit. The wheels stay planted through a strike and the fall of the building, including when the ram approaches from the west or north.
+
 ## 0.4.47
 
 Computer Monks and Missionaries plan both legs of a relic trip around enemy Castles, Towers and Town Centers they or an ally have seen. They remember those positions through fog and check again when the ground is visible. They can still collect from a safe position at the edge of a guarded area. A collector caught under fire looks for a way out before resuming its trip.

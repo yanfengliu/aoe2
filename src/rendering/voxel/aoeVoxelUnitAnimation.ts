@@ -1,4 +1,5 @@
 import { footStride } from '../foundry/stride';
+import { displayedRam } from '../displayedRam';
 import { unitTravelSample } from '../displayedUnitSpacing';
 import { finishingStroke, unitWorkDirection, type WorkDirection } from '../displayedWork';
 import type { ProjectedEntityView, UnitType } from '../../game/simulation/types';
@@ -210,6 +211,29 @@ function smoothDirection(
 }
 
 export function resolveUnitAnimationState(
+  shown: ProjectedEntityView,
+  identity: string,
+  previous: AoeUnitMotionHistory | undefined,
+  sampleTimeMs: number,
+): ResolvedUnitAnimationState {
+  const motion = resolveMotion(shown, identity, previous, sampleTimeMs);
+  const ram = displayedRam(shown);
+  if (!ram) return motion;
+  // The displayed carriage can reach the wall ahead of the delayed
+  // motion sample. Keep the pivot, wheel angle and impact in agreement.
+  const { directionX, directionZ } = ram;
+  const state: AoeUnitAnimationState = {
+    ...motion.state, directionX, directionZ,
+    mode: motion.state.attackWeight ? 'attacking' : 'idle',
+    targetDistance: motion.state.attackWeight ? ram.distance : 0,
+    gaitPhaseRadians: previous && previous.sampleTimeMs <= sampleTimeMs
+      ? previous.gaitPhaseRadians : motion.state.gaitPhaseRadians,
+    locomotionWeight: 0, speedWorldUnitsPerSecond: 0,
+  };
+  return { state, history: { ...motion.history, ...state } };
+}
+
+function resolveMotion(
   shown: ProjectedEntityView,
   identity: string,
   previous: AoeUnitMotionHistory | undefined,

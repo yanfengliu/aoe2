@@ -4,7 +4,8 @@
 // all get the same position without moving a unit in the simulation.
 import { faceSite, spaceWorkCrews, visibleWorkSites, workSite, type WorkSite } from './displayedWork';
 import type { ShoreFooting } from './shoreFooting';
-import type { ProjectedEntityView } from '../game/simulation/types';
+import { markRam, ramStance, type RamStance } from './displayedRam';
+import type { ProjectedEntityView, ProjectedFrameView } from '../game/simulation/types';
 
 // Only projections that have moved for readability need a second
 // position. Keep it for the lifetime of the view, including a paused
@@ -20,6 +21,7 @@ interface Shift {
   across: number;
   down: number;
   site?: WorkSite;
+  ram?: RamStance;
 }
 
 export interface UnitSpacingTrack {
@@ -129,6 +131,7 @@ function beginSample(track: UnitSpacingTrack, time: number) {
   }
   history.current.across = history.current.down = 0;
   history.current.site = undefined;
+  history.current.ram = undefined;
   return history;
 }
 
@@ -154,6 +157,8 @@ export function spaceDisplayedUnits(
   time: number,
   trackOf: (view: ProjectedEntityView) => UnitSpacingTrack,
   footing?: ShoreFooting,
+  sources: readonly ProjectedEntityView[] = frame,
+  losses?: ProjectedFrameView['recentBuildingLosses'],
 ): void {
   const units: Root[] = [];
   let settling = false;
@@ -163,7 +168,10 @@ export function spaceDisplayedUnits(
     if (view.kind !== 'unit' || view.layer !== 'unit' || view.isMemory) continue;
     const track = trackOf(view);
     const { before, current } = beginSample(track, time);
-    if (before?.across || before?.down) settling = true;
+    if (view.attackAnimation || view.contactFacing || before?.ram) {
+      current.ram = ramStance(sources[i]!, frame, losses, before?.ram);
+    }
+    if (before?.across || before?.down || current.ram) settling = true;
     const root: Root = { index: i, view, x: view.x, y: view.y, density: 0, track };
     const targetId = view.workTarget?.id ?? before?.site?.id;
     if (targetId !== undefined && view.entityType === 'villager'
@@ -227,15 +235,22 @@ export function spaceDisplayedUnits(
   for (const root of units) {
     const { view, index, track, site } = root;
     const current = track.spacing!.current;
+    // A wall fixes the axle line for the entire swing. Store this
+    // correction too so the usual release eases into the next walk.
+    if (current.ram) {
+      root.x = current.ram.x;
+      root.y = current.ram.y;
+    }
     current.across = (root.x - view.x) - (root.y - view.y);
     current.down = ((root.x - view.x) + (root.y - view.y)) * 0.5;
     // A bank moves the presented root only. It must not send a correction
     // back into the history of a crowd that is already dispersing.
     footing?.(root);
     const { x, y } = root;
-    if (site || x !== view.x || y !== view.y) {
+    if (site || current.ram || x !== view.x || y !== view.y) {
       const spaced = { ...view, x, y };
       if (site) faceSite(spaced, site);
+      if (current.ram) markRam(spaced, current.ram);
       travel.set(spaced, view);
       frame[index] = spaced;
     }
