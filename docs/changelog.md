@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.24
+
+- Roof courses, stonework and timber now follow uneven edges. The same contours appear in placement, daylight, fog memory and replays.
+
 ## 0.4.23
 
 - Loading a save or seeking a replay keeps your units facing the visible building they are attacking.
