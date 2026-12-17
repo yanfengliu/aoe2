@@ -16,7 +16,15 @@ function centre(key: Part) {
 }
 const log = centre('ramLog'), link = centre('ramSling');
 
-// The first observable pose is the hit. Carry the heavy head back
+// Start a rolling strike under the pins. The crew draws the head back
+// while closing, then drives it forward. Both turns have zero velocity.
+function drive(u: number): number {
+  const t = u < .3 ? u / .3 : (u - .3) / .7;
+  const ease = t * t * (3 - 2 * t);
+  return u < .3 ? -.3 * ease : -.3 + 1.3 * ease;
+}
+
+// A parked ram starts on the hit. Carry the heavy head back
 // through the plumb line, then let it settle without a second blow.
 // Both hangers rotate about their upper pins. The beam stays level.
 export function swingRam(
@@ -30,7 +38,7 @@ export function swingRam(
   // When the last few inches of the approach are still on screen, the
   // log swings through them. Keep the original end of recovery.
   const elapsed = Math.max(0, (t - contact) / (1 - contact));
-  const forward = t < contact ? Math.sin((t / contact - .5) * Math.PI) : 1;
+  const forward = t < contact ? drive(t / contact) : 1;
   const angle = .735 * weight * forward * Math.cos(2.72 * Math.PI * elapsed) * Math.exp(-3.4 * elapsed) * (1 - elapsed ** 2);
   const c = Math.cos(angle), s = Math.sin(angle);
   out.makeTranslation(log.x, pivot + log.y - length * c, log.z + length * s);

@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { Matrix4 } from 'three';
+import { swingRam } from '../../src/rendering/foundry/ramStroke';
 import type { ProjectedEntityView } from '../../src/game/simulation/types';
 import { createDisplayedPositionSmoother } from '../../src/rendering/displayedPositionSmoother';
 import { unitTravelSample } from '../../src/rendering/displayedUnitSpacing';
@@ -115,6 +117,10 @@ it('rolls to the first blow without skipping a stretch of ground or spinning aft
   const travel = footStride(ram, 0);
   let history: AoeUnitMotionHistory | undefined;
   let previous: ProjectedEntityView | undefined;
+  // Read the log relative to the carriage so a smooth ride can't
+  // conceal a jump of the suspended beam on the first attack frame.
+  const carriage = new Matrix4().makeScale(1.315 / 2.08, 1, 1.315 / 2.08);
+  const log: number[] = [];
   let farthest = 0, rolls = 0;
   for (let sample = 6; sample <= 108; sample++) {
     const tick = Math.floor(sample / 6), alpha = sample / 6 - tick;
@@ -124,6 +130,10 @@ it('rolls to the first blow without skipping a stretch of ground or spinning aft
     expect(read()).toEqual(shown);
     const when = (tick + alpha) * 100;
     const resolved = resolveUnitAnimationState(shown, 'roller', history, when);
+    const { attackPhase, attackWeight } = resolved.state;
+    swingRam(new Matrix4(), carriage, shown, attackPhase, attackWeight, (part, transform) => {
+      if (part === 'ramLog') log.push(transform.elements[14]);
+    });
     if (previous && history && tick >= 11) {
       const step = Math.hypot(shown.x - previous.x, shown.y - previous.y);
       farthest = Math.max(farthest, step);
@@ -141,6 +151,12 @@ it('rolls to the first blow without skipping a stretch of ground or spinning aft
     history = resolved.history;
     previous = shown;
   }
+  const rest = log[0];
+  expect(log[60]).toBeCloseTo(rest, 6);
+  expect(Math.min(...log.slice(60, 70))).toBeLessThan(rest - .04);
+  expect(Math.max(...log)).toBeGreaterThan(rest + .2);
+  expect(log[log.length - 1]).toBeCloseTo(rest, 6);
+  expect(Math.max(...log.slice(1).map((z, i) => Math.abs(z - log[i])))).toBeLessThan(.06);
   expect(farthest).toBeLessThan(.08);
   expect(rolls).toBeGreaterThan(7);
 });

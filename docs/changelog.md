@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.53
+
+A ram arriving at a wall now draws its beam back from rest before striking. The beam no longer jumps backward when the attack starts.
+
 ## 0.4.52
 
 Rams roll through the last stretch of an approach and swing their log forward as they come to rest. Joining a crowded attack no longer makes a carriage jump sideways in a single frame.
