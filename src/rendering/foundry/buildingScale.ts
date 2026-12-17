@@ -38,6 +38,16 @@ const heights: Partial<Record<ArtworkId, number>> = {
   chapel: 2.9,
 };
 
+function cornerModel(key: ArtworkId) {
+  return key === 'stonePier' || key === 'timberPier' || key === 'stoneBend' ||
+    key === 'timberBend' || key === 'gateDiagonal' || key === 'timberGateDiagonal';
+}
+
+export function wallPiece(key: ArtworkId) {
+  return cornerModel(key) || key === 'stonePlain' || key === 'stoneWall' || key === 'stockade' ||
+    key === 'timberGate' || key === 'gate';
+}
+
 /** One transform for placement, rendering, roof fires and picking. */
 export function buildingScale(
   key: ArtworkId,
@@ -54,15 +64,8 @@ export function buildingScale(
     const height = h * scale;
     return { cross: false, height, sx: (width * 0.94) / w, sz: (depth * 0.94) / d, sy: scale };
   }
-  const corner = key === 'stonePier' || key === 'timberPier' || key === 'stoneBend' ||
-    key === 'timberBend' || key === 'gateDiagonal' || key === 'timberGateDiagonal';
-  const wall =
-    corner ||
-    key === 'stonePlain' ||
-    key === 'stoneWall' ||
-    key === 'stockade' ||
-    key === 'timberGate' ||
-    key === 'gate';
+  const corner = cornerModel(key);
+  const wall = wallPiece(key);
   const cross = wall && (depth > width || axis === 'z' || axis === 'zx' || axis === 'plain-z');
   const footprint = Math.max(width, depth);
   const fit = (footprint / Math.max(w, d)) * (wall ? 1 : 0.96);

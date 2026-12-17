@@ -154,4 +154,13 @@ export function dressBuilding(key: ArtworkId, geometry: BufferGeometry): void {
     dressed.set(key, points);
   }
   geometry.getAttribute('position').array.set(points);
+  if (key === 'stoneBend') {
+    // End-on, both shields are behind the corner post. Colour the
+    // binding under its cap so the diagonal still identifies its owner.
+    const dye = geometry.getAttribute('heraldry');
+    for (let i = 0; i < dye.count; i++) {
+      const x = points[3 * i], y = points[3 * i + 1], z = points[3 * i + 2];
+      if (x * z > 0.08 && y > 0.836 && y < 0.887) dye.setX(i, 0.9);
+    }
+  }
 }
