@@ -8,6 +8,7 @@ import type { BuildingType, PlayerResources, ResearchableTechnologyType, Trainab
 import { canAfford, trainingCost } from '../../prototypeEconomyRules';
 import { ownerConstructionCost, ownerResearchCost } from '../ownerCosts';
 import { trainableInSameLine } from '../unitLines';
+import { researchForArmy } from './aiResearchDemand';
 import { effectiveResearchCost } from '../../civBonusEffects';
 import {
   AI_MONK_COUNT_CAP,
@@ -71,7 +72,6 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
     ownedMilitaryUnitIds,
     countQueuedUnits,
     getTrainOptions,
-    getResearchOptions,
     pushAiMonkTaskIntentions,
     pushMonkContextAtEntityIntention,
     canUnitReachRange,
@@ -132,8 +132,9 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   const militaryCount = ownedMilitaryUnitIds(owner).size;
   // Recover the same small guard the Feudal wood reserve protects. Count
   // troops still training so two deep queues cannot double that guard.
-  let replacements = !deps.legacyReplay && !ctx.populationBlocked && !savingForAgeUp && currentAge === 'castle-age'
-    && qualifiesForNextAge && stockpile && !canAfford(stockpile, ageUpReserve)
+  const shortOfImperial = currentAge === 'castle-age' && qualifiesForNextAge
+    && !!stockpile && !canAfford(stockpile, ageUpReserve);
+  let replacements = !deps.legacyReplay && !ctx.populationBlocked && !savingForAgeUp && shortOfImperial
     ? AGE_PREREQUISITE_MILITARY_FLOOR - militaryCount : 0;
   const ownedQualifying = new Set<string>();
   for (const id of activeWorld.query('building')) {
@@ -174,6 +175,8 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   // 200 wood for a Siege Workshop, 220 food and 120 gold for an `iron-casting` —
   // and a queue that buys in 25-wood, 45-gold bites every decision tick is why
   // they never form. See `marketActionForUnaffordableWant` for the measurement.
+  const mix = pickUnitMix(currentAge);
+  const researchOptions = researchForArmy(deps, ctx, mix, shortOfImperial);
   const researchOptionsByBuilding = new Map<BuildingType, ResearchableTechnologyType[]>();
   // DE's escrow first (`aiEscrowPhase.ts`, work 141 M2a). It buys what it flags
   // and holds the price of what it cannot pay for yet, after the age-up as DE
@@ -213,7 +216,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   if (ctx.blockedBuildCost) planCosts.push(ctx.blockedBuildCost);
   for (const buildingType of RESEARCH_PRODUCERS) {
     if (!ownedQualifying.has(buildingType)) continue;
-    const options = getResearchOptions(owner, buildingType);
+    const options = researchOptions(buildingType);
     researchOptionsByBuilding.set(buildingType, options);
     if (!stockpile) continue;
     for (const tech of options) {
@@ -241,7 +244,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
       // twice. Falls back for a producer under construction when the plan scan
       // ran (it reads COMPLETE buildings, `findIdleProducerLocal` need not).
       const options = researchOptionsByBuilding.get(buildingType)
-        ?? getResearchOptions(owner, buildingType);
+        ?? researchOptions(buildingType);
       if (options.length === 0) continue;
       if (!stockpile) continue;
       for (const tech of options) {
@@ -270,8 +273,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   // Phase 1C: pickUnitMix BEFORE villager training (the +1-tick handler
   // delay otherwise mis-aligns the full-tcQueue corner case). Priority:
   // military, then age-up research, then villager.
-  const mix = pickUnitMix(currentAge);
-  // One `getTrainOptions` call per PRODUCER, not per mix entry. It runs a civ
+  // The queue calls `getTrainOptions` once per producer, not per mix entry. It runs a civ
   // denial filter and allocates, and the mix names the same producer more than
   // once (Feudal asks the Archery Range for both an Archer and a Skirmisher).
   // It also now runs before the affordability check rather than after, so

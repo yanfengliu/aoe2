@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.55
+
+Opponents saving for Imperial or at the Imperial population limit save resources for upgrades their armies can use, including troops in production and planned replacements.
+
 ## 0.4.54
 
 Castle Age opponents can replace a small guard with the resources left over from saving for Imperial. A shortage of food alone no longer keeps the Archery Range idle after the army falls.

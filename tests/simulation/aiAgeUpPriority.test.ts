@@ -74,7 +74,7 @@ describe('AI age-up priority — end-to-end (campaign-11 finding c)', () => {
 // At tick 30,000 the seat had 40 workers, three Monks, 978 gold and an idle Range.
 function castleDecision({
   food = 78, gold = 845, wood = 801, villagers = 40, soldiers = 0, monks = 3,
-  houses = 5, enemyMonastery = false,
+  houses = 5, enemyMonastery = false, eliteSkirmisher = true, skirmisher = false,
 } = {}) {
   const seed = 'ai-escrow-monk-fixture';
   const scenario = createAiEscrowMonkFixture(seed, { food, gold, siegeWorkshop: true, relics: 0, enemyMonastery });
@@ -82,7 +82,9 @@ function castleDecision({
   start.startingResources!.wood = wood;
   // Isolate the training reserve. Otherwise the later research phase
   // can spend another 130 gold on Elite Skirmisher at the same Range.
-  start.startingResearchedTechnologies = ['crossbowman-upgrade', 'elite-skirmisher-upgrade'];
+  start.startingResearchedTechnologies = ['crossbowman-upgrade'];
+  if (eliteSkirmisher) start.startingResearchedTechnologies.push('elite-skirmisher-upgrade');
+  if (skirmisher) scenario.spawns.push(ownedSpawn('skirmisher', 2, 22, 30, { vision: 5 }));
   for (let i = 3; i < villagers; i++) {
     scenario.spawns.push(ownedSpawn('villager', 2, 35 + (i % 10), 8 + Math.floor(i / 10), { vision: 4 }));
   }
@@ -94,7 +96,7 @@ function castleDecision({
   const game = createSimulationBridge(seed, { savedGame: world.saveGame(), renderProjection: 'on-read' });
   const opening = game.getEconomyState();
   expect(opening.ages[2]).toBe('castle-age');
-  expect(opening.population[2]?.current).toBe(villagers + monks + soldiers);
+  expect(opening.population[2]?.current).toBe(villagers + monks + soldiers + Number(skirmisher));
   expect(opening.playerResources[2]).toMatchObject({ food, wood, gold });
   const queued = () => game.getEconomyState().buildings.filter(b => b.owner === 2)
     .flatMap(b => b.queue.filter(q => q.kind === 'unit').map(q => q.unitType));
@@ -110,6 +112,18 @@ describe('rebuilding a Castle Age guard while saving for Imperial', () => {
     expect(game.getEconomyState().playerResources[2]).toMatchObject({ food: 78, gold: 800 });
     expect(castleDecision({ gold: 844 }).queued()).toEqual([]);
     expect(castleDecision({ food: 0 }).queued()).toEqual(['crossbowman']);
+  });
+
+  it('keeps Imperial gold instead of buying a 130-gold upgrade for an empty line', () => {
+    const range = (skirmisher: boolean) => {
+      const { game } = castleDecision({ eliteSkirmisher: false, skirmisher });
+      const { buildings, playerResources } = game.getEconomyState();
+      const research = buildings.find(b => b.owner === 2 && b.buildingType === 'archery-range')!.queue
+        .filter(q => q.kind === 'technology').map(q => q.technologyType);
+      return { research, gold: playerResources[2]!.gold };
+    };
+    expect(range(false)).toEqual({ research: [], gold: 800 });
+    expect(range(true)).toEqual({ research: ['elite-skirmisher-upgrade'], gold: 670 });
   });
 
   it('can use food and wood to replace infantry when only gold is short', () => {
