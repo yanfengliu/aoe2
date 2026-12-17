@@ -1,5 +1,6 @@
 import { FLANK_RISE, HORSE_SCALE, METRE } from './worldScale';
-import { axleModel, cartOffsets, horseDrawn, rollAxle, standardScale, wagonPennant } from './rolling';
+import { axleModel, cartOffsets, horseDrawn, rollAxle, setStandard } from './rolling';
+import { swingRam } from './ramStroke';
 import { fitSaddle } from './saddle';
 import { Matrix4, Scene, Vector3 } from 'three';
 
@@ -238,6 +239,12 @@ export class WorldModels {
           this.cue(pair, occlusionSilhouetteTint(e.owner), e.selected, wheels);
         }
       }
+      if (profile.weapon === 'ram') {
+        swingRam(extra, model, action, attacking ? a.attackWeight : 0, (piece, transform) => {
+          this.rigid.put(piece, transform, dye, light);
+          this.cue(piece, occlusionSilhouetteTint(e.owner), e.selected, transform);
+        });
+      }
       if (key === 'longship') {
         for (let side = -1; side <= 1; side += 2) {
           const bank = setOarMatrix(extra, model, side, a?.gaitPhaseRadians ?? 0, loss ? 0 : moving);
@@ -249,12 +256,7 @@ export class WorldModels {
       }
       const standard = vehicleStandard(key, profile);
       if (standard && !loss) {
-        extra.makeScale(standardScale / sx, standardScale / sy, standardScale / sz);
-        if (key === 'warWagon') {
-          const mast = wagonPennant(sx);
-          extra.setPosition(mast.x, mast.y, mast.z);
-        } else extra.setPosition(0, artwork[key].size[1] * .435, 0);
-        extra.premultiply(model);
+        setStandard(extra, model, key, sx, sy, sz);
         if (reflect) this.reflections.put(standard, extra, dye);
         this.rigid.put(standard, extra, dye);
       }

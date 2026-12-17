@@ -1,7 +1,6 @@
 import { warWagon } from './coveredWagon.mjs';
 import { loadCart } from './tradeCart.mjs';
 import { wheelbase, rollingStock } from './axles.mjs';
-import { saddleCloth } from './drape.mjs';
 import { shoalFish } from './shoal.mjs';
 import { brambles } from './brambles.mjs';
 import { freeModel, recipe } from './studio.mjs';
@@ -19,9 +18,7 @@ import {
   flag,
   fit,
   group,
-  light,
   oak,
-  roof,
   round,
   shadow,
   team,
@@ -44,20 +41,6 @@ async function transport() {
   return g;
 }
 
-function ram() {
-  const g = wheelbase();
-  for (const x of [-0.387, 0.387]) for (const z of [-0.731, 0.731]) box(g, beam, x, 0.801, z, 0.119, 0.782, 0.104);
-  roof(g, 0, 1.178, 0, 1.125, 1.793, 0.365);
-  saddleCloth(g, 1.178, 1.125 / 2, 0.365, 1.273);
-  for (const [z, l, r, c] of [
-    [0.166, 1.883, 0.154, wood],
-    [1.057, 0.222, 0.178, dark],
-    [1.175, 0.023, 0.122, light],
-  ]) {
-    round(g, c, 0, 0.856, z, r, l).rotation.x = Math.PI / 2;
-  }
-  return g;
-}
 function engine(kind) {
   const g = wheelbase();
   if (kind === 'bombard') {
@@ -107,7 +90,6 @@ export async function landscape() {
     galleon,
     ...vesselVariants(),
     ...rollingStock(),
-    ram: ram(),
     trebuchet: engine('trebuchet'),
     bombard: engine('bombard'),
     scorpion: engine('scorpion'),

@@ -77,7 +77,7 @@ export function resourceFit(key: ArtworkId, view: ProjectedEntityView) {
 
 export function vehicleStandard(key: ArtworkId, profile: UnitVisualProfile): ArtworkId | undefined {
   if (profile.elite) return 'pennant';
-  if (key !== 'catapult' && key !== 'scorpion' && key !== 'ram') return;
+  if (key !== 'catapult' && key !== 'scorpion' && profile.weapon !== 'ram') return;
   return profile.tier === 3 ? 'pennant' : profile.tier === 2 ? 'streamer' : undefined;
 }
 
@@ -85,7 +85,7 @@ export function unitFit(key: ArtworkId, profile: UnitVisualProfile) {
   const vehicle = profile.role === 'ship' || profile.role === 'siege' || key === 'warWagon';
   if (vehicle) {
     const k = vehicleScale(key, profile);
-    const sy = horseDrawn(key) ? k : k * (1 + profile.tier * 0.035);
+    const sy = horseDrawn(key) || profile.weapon === 'ram' ? k : k * (1 + profile.tier * 0.035);
     const draft = profile.role === 'ship' ? sy * shipSection(key).draft : 0;
     return { vehicle, sx: k, sy, sz: k, mount: undefined, saddle: 0, seat: 0, along: 0, draft };
   }

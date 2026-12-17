@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.49
+
+Battering Rams carry a swinging iron-shod beam under a hide roof. The Capped Ram adds an iron-bound roof and the Siege Ram gains overlapping plates and side guards. Watch the two hangers pull the beam back after a strike.
+
 ## 0.4.48
 
 Rams stop at the wall they hit. The wheels stay planted through a strike and the fall of the building, including when the ram approaches from the west or north.

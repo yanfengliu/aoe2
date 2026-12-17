@@ -26,28 +26,3 @@ export function drape(root, x, y, z, w, h) {
   }
   f.addTo(banner);
 }
-
-// Badges sit on the removable saddle cloth, clear of the ridge tiles.
-// Each half has a pale diamond on both visible slopes and a weighted hem.
-export function saddleCloth(root, y, run, rise, width) {
-  const fabric = new Faces();
-  for (const side of [-1, 1]) {
-    const point = (i, j) => {
-      const u = i / 12 - 0.5;
-      const half = Math.max(0.006, 0.224 - Math.abs(u) * 0.897);
-      const t = [0, 0.09, 0.197, 0.526 - half, 0.526 + half, 0.835, 1.064, 1.086, 1.14, 1.21][j];
-      const fold = Math.cos(24 * u + t * 1.77);
-      const extra = 0.085 * Math.exp(-((3.9 * t) ** 2));
-      const height = y + rise * (1 - t) + extra + 0.057 + fold * 0.007;
-      const drop = Math.max(0, t - 1.064);
-      return [side * run * (Math.min(1.064, t) + drop * (0.113 + fold * 0.084)), height - drop * 0.82, width * u];
-    };
-    for (let i = 0; i < 12; i++) {
-      for (let j = 0; j < 9; j++) {
-        const color = j === 7 || i === 0 || i === 11 ? brass : j === 3 && i >= 3 && i < 9 ? cream : team;
-        fabric.quad(color, point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1), side < 0);
-      }
-    }
-  }
-  fabric.addTo(root);
-}

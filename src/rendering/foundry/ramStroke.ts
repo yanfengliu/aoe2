@@ -1,0 +1,33 @@
+import type { Matrix4 } from 'three';
+import { artwork } from './artwork';
+
+type Part = 'ramLog' | 'ramSling';
+const pivot = 1.29, length = .51;
+
+// Decoding centres a rigid part in XZ and puts its lowest vertex at
+// zero. Recover the authored pin before rotating about the crossbar.
+function centre(key: Part) {
+  const { origin, size } = artwork[key];
+  return { x: origin[0] + size[0] / 2, y: origin[1], z: origin[2] + size[2] / 2 };
+}
+const log = centre('ramLog'), link = centre('ramSling');
+
+// The first observable pose is the hit. Carry the heavy head back
+// through the plumb line, then let it settle without a second blow.
+// Both hangers rotate about their upper pins. The beam stays level.
+export function swingRam(
+  out: Matrix4, body: Matrix4, phase: number, weight: number,
+  put: (piece: Part, transform: Matrix4) => void,
+): void {
+  const elapsed = Math.min(1, Math.max(0, (phase - .55) / .45));
+  const angle = .735 * weight * Math.cos(2.72 * Math.PI * elapsed) * Math.exp(-3.4 * elapsed) * (1 - elapsed ** 2);
+  const c = Math.cos(angle), s = Math.sin(angle);
+  out.makeTranslation(log.x, pivot + log.y - length * c, log.z + length * s);
+  put('ramLog', out.premultiply(body));
+  for (const pin of [-.52, .52]) {
+    out.makeRotationX(-angle).setPosition(link.x,
+      pivot + c * link.y + s * link.z,
+      pin + c * link.z - s * link.y);
+    put('ramSling', out.premultiply(body));
+  }
+}

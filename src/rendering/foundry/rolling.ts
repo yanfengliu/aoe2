@@ -33,6 +33,15 @@ export function wagonPennant(scale: number) {
   return { x: -across, y: 1.664, z: -along - behind / scale, behind };
 }
 
+export function setStandard(out: Matrix4, body: Matrix4, key: ArtworkId, sx: number, sy: number, sz: number) {
+  out.makeScale(standardScale / sx, standardScale / sy, standardScale / sz);
+  if (key === 'warWagon') {
+    const mast = wagonPennant(sx);
+    out.setPosition(mast.x, mast.y, mast.z);
+  } else out.setPosition(0, artwork[key].size[1] * .435, 0);
+  out.premultiply(body);
+}
+
 export function cartOffsets(key: DrawnVehicle, yaw: number, scale: number) {
   const { across, along, lead } = cartLayout(key);
   const c = Math.cos(yaw) * scale,

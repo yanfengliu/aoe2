@@ -25,6 +25,7 @@ import { meadow } from './meadow.mjs';
 import { haulLoads } from './haulLoads.mjs';
 import { woodlots } from './woodlots.mjs';
 import { cattails } from './cattails.mjs';
+import { rams } from './rams.mjs';
 
 const dir = 'src/rendering/foundry/baked';
 await mkdir(dir, { recursive: true });
@@ -145,6 +146,7 @@ split('actors', await actors());
 split('hauling', haulLoads());
 split('woodlots', woodlots());
 split('shore', cattails());
+split('rams', rams());
 
 const pins = Object.fromEntries(Array.from(selected, ([id, src]) => [id, src.sha256]).sort());
 const lock = 'scripts/foundry/sources.json';

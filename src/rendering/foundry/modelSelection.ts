@@ -106,7 +106,7 @@ export function unitModel(type: UnitType, profile: UnitVisualProfile): ArtworkId
     if (weapon === 'stone-thrower') return 'catapult';
     if (weapon === 'bolt-thrower') return 'scorpion';
     if (weapon === 'cannon') return 'bombard';
-    if (weapon === 'ram') return 'ram';
+    if (weapon === 'ram') return tier === 3 ? 'siegeRam' : tier === 2 ? 'cappedRam' : 'ram';
     return weapon === 'trebuchet' ? 'trebuchet' : 'cart';
   }
   if (signature === 'wagon-plating') return 'warWagon';

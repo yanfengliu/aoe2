@@ -4,16 +4,16 @@ import { silhouette } from './silhouette.mjs';
 
 // Author low-poly props as coloured faces in metres. A shared frame holds
 // the pivot still when a later version of the same object loses pieces.
-export function carve(draw, { hull = false, frame } = {}) {
+export function carve(draw, { hull = false, frame, paint = tint => [tint, 0] } = {}) {
   const positions = [], colors = [], materials = [], ranges = {};
   function face(material, tint, ...corners) {
     const run = (ranges[material] ??= []);
     const start = materials.length;
-    const paint = new Color(tint);
+    const pigment = new Color(tint);
     for (let i = 2; i < corners.length; i++) {
       for (const point of [corners[0], corners[i - 1], corners[i]]) {
         positions.push(...point);
-        colors.push(paint.r, paint.g, paint.b);
+        colors.push(pigment.r, pigment.g, pigment.b);
         materials.push(material);
       }
     }
@@ -40,7 +40,7 @@ export function carve(draw, { hull = false, frame } = {}) {
   // skylight into the gaps between sticks, fruit and pieces of ore.
   geometry.userData.surfaces = { materials, ranges };
   try {
-    const model = packGeometry(geometry, tint => [tint, 0], undefined, frame);
+    const model = packGeometry(geometry, paint, undefined, frame);
     if (hull) model.hull = silhouette(geometry, false, false, frame);
     return model;
   } finally {
