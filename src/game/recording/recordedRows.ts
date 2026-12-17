@@ -74,6 +74,40 @@ export function createRecordedRows(): (entry: SessionTickEntry) => void {
   };
 }
 
+type Diff = SessionTickEntry['diff'];
+
+// Opening a session checks every diff.tick against the containing row.
+// Keep that check cheap even for hour-long matches. Copy each section once
+// on demand, in the original key order, including unknown fields in imports.
+function privateDiff(source: Diff): Diff {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return structuredClone(source);
+  const copy = {} as Diff;
+  for (const key of Object.keys(source)) {
+    if (key === 'tick' && typeof source.tick === 'number') {
+      copy.tick = source.tick;
+      continue;
+    }
+    let initialized = false;
+    let value: unknown;
+    Object.defineProperty(copy, key, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        if (!initialized) {
+          value = structuredClone(Reflect.get(source, key));
+          initialized = true;
+        }
+        return value;
+      },
+      set(replacement) {
+        value = replacement;
+        initialized = true;
+      },
+    });
+  }
+  return copy;
+}
+
 /**
  * MemorySink returns a shallow slice. Give each reader a private, writable
  * diff on first inspection. Timeline and playback read tick numbers and
@@ -87,7 +121,7 @@ export function inspectRecordedTick(entry: SessionTickEntry): SessionTickEntry {
     ...entry,
     get diff() {
       if (!initialized) {
-        copy = structuredClone(entry.diff);
+        copy = privateDiff(entry.diff);
         initialized = true;
       }
       return copy;

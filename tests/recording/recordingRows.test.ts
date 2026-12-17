@@ -1,13 +1,16 @@
 import 'fake-indexeddb/auto';
-import { MemorySink, World, type SessionTickEntry } from 'civ-engine';
+import { MemorySink, SessionReplayer, World, type SessionBundle, type SessionTickEntry } from 'civ-engine';
 import { describe, expect, it, vi } from 'vitest';
 import { createRecordingService } from '../../src/game/recording/RecordingService';
+import * as history from '../../src/game/recording/recordedRows';
+import { createReplayJsonReader } from '../../src/game/recording/replayJsonReader';
 
 const COMBAT = 'aoe2.combatStates';
 const VISIBILITY = 'aoe2.visibility';
 
 function fixture() {
   const world = new World({ gridWidth: 4, gridHeight: 4, tps: 10, positionKey: 'position' });
+  world.registerHandler('mark', () => undefined);
   world.registerSystem({
     name: 'evolving-game',
     phase: 'output',
@@ -62,6 +65,71 @@ describe('recording changing lists over a long match', () => {
       write.mockRestore();
       await service.stop();
     }
+  });
+
+  it.each(['live', 'file'])('checks the %s timeline and replays it without expanding stored history', async source => {
+    const world = fixture();
+    const service = createRecordingService({ world, inMemoryOnly: true });
+    const inspect = vi.spyOn(history, 'inspectRecordedTick');
+    try {
+      await service.start();
+      world.submit('mark', { n: 1 } as never);
+      for (let i = 0; i < 8; i++) world.step();
+      let bundle = service.bundle({ includeEndSnapshot: true })!;
+      if (source === 'file') {
+        const reader = createReplayJsonReader('lazy timeline');
+        const bytes = new TextEncoder().encode(JSON.stringify(bundle));
+        inspect.mockClear();
+        reader.push(bytes);
+        bundle = reader.finish() as unknown as SessionBundle;
+      }
+      const originals = inspect.mock.calls.map(([entry]) => entry);
+      expect(originals).toHaveLength(8);
+      const reads: number[] = [];
+      for (const { tick, diff } of originals) {
+        const state = diff.state;
+        Object.defineProperty(diff, 'state', { enumerable: true, get() { reads.push(tick); return state; } });
+      }
+      const open = () => SessionReplayer.fromBundle(bundle, {
+        worldFactory(snapshot) {
+          const fresh = fixture();
+          fresh.applySnapshot(snapshot);
+          return fresh;
+        },
+      });
+      const session = open();
+      expect(reads).toEqual([]);
+      expect(session.selfCheck()).toMatchObject({ ok: true, coverage: { complete: true, horizon: { fromTick: 0, toTick: 8 } } });
+      expect(reads).toEqual([]);
+      const first = bundle.ticks[0]!;
+      expect(rows(first)[0]![1].hp).toBe(10);
+      expect(rows(first)[0]![1].hp).toBe(10);
+      expect(reads).toEqual([1]);
+      expect(session.selfCheck({ checkTickDiffs: true }).ok).toBe(true);
+      expect(reads).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+
+      // The header must belong to this diff. Substituting the outer row number
+      // would silently accept corrupt input. Edits stay private to the reader.
+      Reflect.set(first.diff, 'tick', 17);
+      expect(open).toThrow(/disagrees with the diff/);
+      expect(originals[0]!.diff.tick).toBe(1);
+    } finally {
+      inspect.mockRestore();
+      await service.stop();
+    }
+  });
+
+  it('preserves a wrong header, field order and a replaced section even before the first read', () => {
+    const changed = JSON.parse('{"tick":3,"diff":{"custom":{"v":1},"tick":12,"state":{"set":{}}}}') as SessionTickEntry;
+    const view = history.inspectRecordedTick(changed);
+    expect(view.diff.tick).toBe(12);
+    expect(Object.keys(view.diff)).toEqual(Object.keys(changed.diff));
+    const replacement = { set: { a: 'private' }, removed: [] };
+    view.diff.state = replacement;
+    expect(view.diff.state).toBe(replacement);
+    expect(changed.diff.state.set).toEqual({});
+    const copy = structuredClone(view);
+    expect(JSON.stringify(copy.diff)).toBe('{"custom":{"v":1},"tick":12,"state":{"set":{"a":"private"},"removed":[]}}');
   });
 
   it('keeps edits to an inspected tick local, including across live and IndexedDB exports', async () => {
