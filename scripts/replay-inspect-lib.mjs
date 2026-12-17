@@ -101,7 +101,11 @@ export function runReplayInspect(args, output = console) {
       output.error(`[replay-inspect] selfCheck ERROR for ${bundlePath}`);
       output.error('Coverage unavailable');
     }
-    output.error(`First issue | ${error instanceof Error ? error.message : String(error)}`);
+    if (error?.code === 'invalid_submission_tick') {
+      output.error(`First issue at tick ${error.details?.tick ?? '(invalid)'} | submission outside the recorded interval`);
+    } else {
+      output.error(`First issue | ${error instanceof Error ? error.message : String(error)}`);
+    }
     return 1;
   }
 
