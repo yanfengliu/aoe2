@@ -1,0 +1,155 @@
+import type { Position } from 'civ-engine';
+import { describe, expect, it } from 'vitest';
+import { createWorld } from '../../src/game/simulation/bridge/createWorld';
+import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
+import { monkCarriedRelicCodec, relicsInMonasteryCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { createMovementPlanOps } from '../../src/game/simulation/bridge/movementPlanOps';
+import { createUnitRangeReach } from '../../src/game/simulation/bridge/unitRangeReach';
+import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { createGrassFixtureTerrain, gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
+import { MAP_HEIGHT, MAP_WIDTH, type PrototypeScenario } from '../../src/game/simulation/prototypeScenario';
+import { asSchema2Blob } from './saveBlobTestUtils';
+
+interface Trip {
+  x?: number;
+  alternate?: boolean;
+  human?: boolean;
+  view?: 'known' | 'hidden' | 'team' | 'allied' | 'foundation';
+  unit?: 'monk' | 'missionary';
+}
+
+// The house sees the relic at 28,17 but stops short of the Castle.
+// The distant lookout can add that missing information for either ally.
+function journey({ x = 28, alternate = false, human = false, view = 'known', unit = 'monk' }: Trip = {}) {
+  const seed = 'through-the-pass';
+  const owner = human ? 1 : 2, foe = human ? 2 : 1;
+  const map = () => new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
+  const scenario: PrototypeScenario = {
+    seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(),
+    starts: [
+      { owner: foe, townCenter: { x: 51, y: 3 }, team: 1, disableAi: true },
+      { owner, townCenter: { x: 3, y: 26 }, team: 2, startingAge: 'castle-age', disableAi: human,
+        startingResources: { food: 0, wood: 0, gold: 0, stone: 0 } },
+      { owner: 3, townCenter: { x: 48, y: 30 }, team: 2, disableAi: true },
+    ],
+    spawns: [
+      ownedSpawn('town-center', foe, 51, 3),
+      ownedSpawn('town-center', owner, 3, 26),
+      ownedSpawn('town-center', 3, 48, 30),
+      ownedSpawn('castle', view === 'allied' ? 3 : foe, 23, 16, { vision: 9, unstartedFoundation: view === 'foundation' }),
+      ownedSpawn('monastery', owner, 4, 14),
+      ownedSpawn(unit, owner, 13, 17, { vision: 4 }),
+      ownedSpawn('house', owner, 36, 17, { vision: 9 }),
+      ownedSpawn('house', view === 'team' ? 3 : owner, 7, 4, { vision: view === 'hidden' ? 3 : 35 }),
+      gaiaSpawn('relic', x, 17, { amount: 0 }),
+      ...(alternate ? [gaiaSpawn('relic', 13, 1, { amount: 0 })] : []),
+    ],
+  };
+  const initial = createWorld(seed, map(), undefined, 'live', { scenario }).saveGame();
+  const savedGame = { ...initial, worldSnapshot: { ...initial.worldSnapshot, tick: 1_000 } };
+  const game = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
+  const { units, resources, buildings } = game.getEconomyState();
+  const monk = units.find(u => u.unitType === unit)!.id;
+  const home = buildings.find(b => b.buildingType === 'monastery')!.id;
+  const relic = resources.find(r => r.x === x)!.id;
+  const other = resources.find(r => r.y === 1)?.id;
+  const legacy = () => createWorld(seed, map(), asSchema2Blob(savedGame), 'replay');
+  return { game, monk, relic, other, home, legacy };
+}
+
+type Bridge = ReturnType<typeof createSimulationBridge>;
+function assignments(game: Pick<Bridge, 'pendingCommands'>) {
+  return game.pendingCommands.flatMap(order => order.type === 'monk.contextAtEntity'
+    ? [(order.data as { targetEntityId: number }).targetEntityId] : []);
+}
+
+describe('collectors under enemy fire', () => {
+  it.each(['known', 'team'] as const)('passes a guarded relic for a reachable one with %s sight', view => {
+    const { game, other } = journey({ alternate: true, view });
+    expect(other).toBeDefined();
+    game.step(100);
+    expect(assignments(game)).toEqual([other]);
+  });
+
+  it.each(['hidden', 'allied', 'foundation'] as const)('does not infer enemy fire from a %s Castle', view => {
+    const { game, relic } = journey({ view });
+    game.step(100);
+    expect(assignments(game)).toEqual([relic]);
+  });
+
+  it('leaves earlier recordings and direct player orders in control', () => {
+    const { legacy, relic } = journey();
+    const history = legacy();
+    history.world.step();
+    expect(assignments(history)).toEqual([relic]);
+    const human = journey({ human: true });
+    human.game.selectUnitsByIds([human.monk]);
+    expect(human.game.issueContextCommandAtEntity(human.relic)).toBe(true);
+    let furthest = 13;
+    for (let t = 0; t < 60; t++) {
+      human.game.step(100);
+      const position = human.game.world.getComponent<Position>(human.monk, 'position');
+      if (position) furthest = Math.max(furthest, position.x);
+    }
+    expect(furthest).toBeGreaterThan(13);
+  });
+
+  it('checks where the collector can stand, even for a relic inside the firing line', () => {
+    // At x=32 the only safe cell in reach is 36,17, occupied by a
+    // House. One cell farther east, a northern approach also works.
+    const blocked = journey({ x: 32, unit: 'missionary' });
+    blocked.game.step(100);
+    expect(assignments(blocked.game)).toEqual([]);
+    const { game, relic } = journey({ x: 33, unit: 'missionary' });
+    game.step(100);
+    expect(assignments(game)).toEqual([relic]);
+  });
+
+  it('goes around the Castle on both legs and finishes after a load', () => {
+    const party = journey({ x: 34 });
+    let { game } = party;
+    const { monk, home } = party;
+    let reloaded = false, carried = false, returned = false;
+    let nearestOut = Infinity, nearestHome = Infinity;
+    for (let i = 0; i < 1_800; i++) {
+      game.step(100);
+      const p = game.world.getComponent<Position>(monk, 'position');
+      if (!p) break;
+      const gap = Math.max(0, 23 - p.x, p.x - 26) + Math.max(0, 16 - p.y, p.y - 19);
+      if (carried) nearestHome = Math.min(nearestHome, gap);
+      else nearestOut = Math.min(nearestOut, gap);
+      if (p.x >= 22 && !reloaded) {
+        game = createSimulationBridge(undefined, { savedGame: game.saveGame(), renderProjection: 'on-read' });
+        reloaded = true;
+      }
+      const key = carried ? relicsInMonasteryCodec.slot : monkCarriedRelicCodec.slot;
+      const values = new Map(game.world.getState(key) as [number, number][]);
+      if (carried && values.get(home) === 1) { returned = true; break; }
+      if (values.get(monk) === party.relic) carried = true;
+    }
+    expect(nearestOut).toBeGreaterThan(9);
+    expect(nearestHome).toBeGreaterThan(9);
+    expect({ reloaded, carried, returned }).toEqual({ reloaded: true, carried: true, returned: true });
+  });
+
+  it('changes both cached answers in place as the enemy is spotted and lost', () => {
+    const { game, monk } = journey();
+    const { world } = game;
+    let covered = false;
+    const cells = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
+    const danger = () => covered ? { revision: 7, cells } : undefined;
+    const structuralRevision = () => 1;
+    const plans = createMovementPlanOps({
+      world, mapWidth: MAP_WIDTH, mapHeight: MAP_HEIGHT,
+      relicDangerFor: danger, movePathCache: new Map(), structuralRevision,
+      isCellPassableForUnit: () => true, isCellPassableForWildlife: () => true,
+    });
+    const reach = createUnitRangeReach(plans.findUnitRangePlan, structuralRevision, danger);
+    const target = { x: 28, y: 17 };
+    for (covered of [false, true, false, true]) {
+      expect(reach(monk, target, 4, world)).toBe(!covered);
+      // Ordinary heals and conversions still use the unrestricted answer.
+      expect(plans.findUnitRangePlan(monk, target, 4, world)).not.toBeNull();
+    }
+  });
+});

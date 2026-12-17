@@ -52,6 +52,7 @@ export interface MonkBehaviorSystemDeps {
     targetPosition: Position,
     range: number,
     activeWorld: CivWorld,
+    pickup?: boolean,
   ) => UnitMovementPlan | null;
   moveUnitOneSubgridStep: (
     entityId: number,
@@ -195,7 +196,7 @@ export function registerMonkBehaviorSystem(deps: MonkBehaviorSystemDeps): void {
         if (distance > actionRange) {
           const plan = targetIsBuilding
             ? findBuildingApproachPlan(monkId, targetId, actionRange, activeWorld)
-            : findUnitRangePlan(monkId, targetPosition, actionRange, activeWorld);
+            : findUnitRangePlan(monkId, targetPosition, actionRange, activeWorld, task.kind === 'pickup');
           if (!plan) {
             deleteMonkTask(monkId);
             continue;

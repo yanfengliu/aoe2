@@ -13,12 +13,14 @@
 // cannot change an answer: the search reads the unit's start cell, the target
 // cells, durable topology and, through gates, the unit's owner, and topology
 // changes and conversions bump the revision. A unit that leaves its cell asks
-// afresh.
+// afresh. The Monk's view of enemy fire can change even without a step,
+// so both successful and failed answers also follow its threat mask.
 
 import type { Position } from 'civ-engine';
 
 import { createApproachPlanCache } from './approachPlanCache';
 import type { UnitMovementPlan } from './movementTypes';
+import type { GatherDangerLookup } from './gatherRouteSafety';
 import type { GameWorld } from './pureHelpers';
 
 export type UnitRangeReach = (
@@ -34,18 +36,21 @@ export function createUnitRangeReach(
     target: Position,
     range: number,
     activeWorld?: GameWorld,
+    pickup?: boolean,
   ) => UnitMovementPlan | null,
   structuralRevision: () => number,
+  dangerFor?: GatherDangerLookup,
 ): UnitRangeReach {
   const answers = createApproachPlanCache<boolean>();
   return (unitId, target, range, activeWorld) => {
     const start = activeWorld.getComponent<Position>(unitId, 'position');
     if (!start) return false;
-    const key = `${String(unitId)}>${String(target.x)},${String(target.y)}:${String(range)}`;
+    const danger = dangerFor?.(activeWorld, unitId);
+    const key = `${unitId}>${target.x},${target.y}:${range}:${danger?.revision ?? 0}`;
     const revision = structuralRevision();
     const known = answers.get(key, revision, start);
     if (known) return known.plan === true;
-    const reachable = findUnitRangePlan(unitId, target, range, activeWorld) !== null;
+    const reachable = findUnitRangePlan(unitId, target, range, activeWorld, true) !== null;
     answers.set(key, revision, start, reachable);
     return reachable;
   };

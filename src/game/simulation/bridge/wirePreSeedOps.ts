@@ -34,6 +34,7 @@ import { createCartGround } from './systems/aiTradePhase';
 import { createSiteBuilderWalk } from './siteBuilderWalk';
 import { createDropOffWalkFields, type DropOffWalkFieldStats } from './dropOffWalkField';
 import { collectDropOffBuildings, preferSafeDropOffs } from './dropOffBuildings';
+import { createRelicDangerLookup } from './relicRouteSafety';
 import { createGatherDangerLookup } from './gatherRouteSafety';
 import { createWorkExits } from './aiTownExit';
 import { createEnemyDefenceLookup } from './enemyDefenceRange';
@@ -270,6 +271,7 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   // drop-off lookup would return: complete, and the safe ones first.
   const enemyStaticDefences = createEnemyDefenceLookup(accessor);
   const gatherDangerFor = deps.legacyReplay ? undefined : createGatherDangerLookup(accessor, enemyStaticDefences);
+  const relicDangerFor = deps.legacyReplay ? undefined : createRelicDangerLookup(accessor, visibility);
   const dropOffWalkFields = createDropOffWalkFields({
     gatherDangerFor,
     mapWidth: world.grid.width,
@@ -284,7 +286,7 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   const { fieldFor: findDropOffWalkField } = dropOffWalkFields;
   walkFieldStats = dropOffWalkFields.stats;
   const planOps = createMovementPlanOps({
-      gatherDangerFor,
+      gatherDangerFor, relicDangerFor,
       world,
       legacyReplay: deps.legacyReplay,
       mapWidth: world.grid.width,
@@ -301,7 +303,7 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
     ...planOps,
     findDropOffWalkField,
     // The computer's Monks ask it of every relic they know of (work 128).
-    canUnitReachRange: createUnitRangeReach(planOps.findUnitRangePlan, () => worldOccupancy.structuralRevision()),
+    canUnitReachRange: createUnitRangeReach(planOps.findUnitRangePlan, () => worldOccupancy.structuralRevision(), relicDangerFor),
     cartGround: createCartGround(world.grid, placementOccupancy.isCellPassableForLandOwner, () => worldOccupancy.structuralRevision()),
   };
   const {

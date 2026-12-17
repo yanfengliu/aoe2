@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.47
+
+Computer Monks and Missionaries plan both legs of a relic trip around enemy Castles, Towers and Town Centers they or an ally can see. They can still collect from a safe position at the edge of a guarded area.
+
 ## 0.4.46
 
 Recordings now publish the same human order queue during play and playback. Moving a Monk also records the end of its previous task consistently. Old recordings keep their original checks.

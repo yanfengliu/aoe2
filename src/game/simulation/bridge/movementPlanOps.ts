@@ -5,7 +5,7 @@
 
 import { findGridPath, type Position } from 'civ-engine';
 
-import { avoidOnApproach, type GatherDangerLookup } from './gatherRouteSafety';
+import { avoidOnApproach, type GatherDanger, type GatherDangerLookup } from './gatherRouteSafety';
 import { orderApproachCandidates } from './approachOrdering';
 import { buildingFootprint, clonePosition, type GameWorld } from './pureHelpers';
 import type { BuildingComponent, UnitComponent } from '../types';
@@ -24,6 +24,7 @@ type IsPassable = MoveDestinationSearchDeps['isCellPassableForUnit'];
 
 export interface MovementPlanOpsDeps extends MoveDestinationSearchDeps {
   gatherDangerFor?: GatherDangerLookup;
+  relicDangerFor?: GatherDangerLookup;
   world: GameWorld;
   isCellPassableForWildlife: IsPassable;
 }
@@ -81,6 +82,7 @@ export interface MovementPlanOps {
     targetPosition: Position,
     range: number,
     activeWorld?: CivWorld,
+    pickup?: boolean,
   ): UnitMovementPlan | null;
   findWildlifeRangePlan(
     resourceId: number,
@@ -345,6 +347,10 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     return { destination, nextStep };
   }
 
+  function outsideFire(danger?: GatherDanger): IsPassable | undefined {
+    return danger && ((id, x, y, w) => !danger.cells[y * mapWidth + x] && isCellPassableForUnit(id, x, y, w));
+  }
+
   function findResourceApproachPlan(
     unitId: number,
     resourceId: number,
@@ -365,7 +371,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
       position,
       getApproachCellsForFootprint(resourcePosition, 1, 1, 1), // never sorted
       true, activeWorld,
-      danger && ((id, x, y, w) => !danger.cells[y * mapWidth + x] && isCellPassableForUnit(id, x, y, w)),
+      outsideFire(danger),
     );
     if (revision === undefined) return plan;
     approachPlans.set(cacheKey, revision, position, plan);
@@ -387,7 +393,10 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     }
 
     const { actor, revision } = routeIdentity(unitId, activeWorld, deps.legacyReplay);
-    const cacheKey = `b${actor}:${buildingId}:${range}:${nearestFirst ? 'n' : 'e'}`;
+    const danger = building.buildingType === 'monastery'
+      && activeWorld.getComponent<UnitComponent>(unitId, 'unit')?.owner === building.owner
+      ? deps.relicDangerFor?.(activeWorld, unitId) : undefined;
+    const cacheKey = `b${actor}:${buildingId}:${range}:${nearestFirst ? 'n' : 'e'}:${danger?.revision ?? 0}`;
     const reused = approachPlans.get(cacheKey, revision, position);
     if (reused) return copyPlan(reused.plan);
     // Build cells after the cache check. Hoisting this cost 1,470,428
@@ -398,8 +407,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
       unitId,
       position,
       nearestFirst ? orderApproachCandidates(position, cells) : cells,
-      true,
-      activeWorld,
+      true, activeWorld, outsideFire(danger),
     );
     if (revision === undefined) return plan;
     approachPlans.set(cacheKey, revision, position, plan);
@@ -411,6 +419,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     targetPosition: Position,
     range: number,
     activeWorld: CivWorld = world,
+    pickup = false,
   ): UnitMovementPlan | null {
     const position = activeWorld.getComponent<Position>(unitId, 'position');
     if (!position) {
@@ -418,13 +427,16 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     }
 
     const { actor, revision } = routeIdentity(unitId, activeWorld);
-    const key = `${actor}:${targetPosition.x},${targetPosition.y}:${range}`;
+    // Monks can lift a relic from outside the tower's reach. Keep the
+    // target cell distinct from where the collector will stand.
+    const danger = pickup ? deps.relicDangerFor?.(activeWorld, unitId) : undefined;
+    const key = `${actor}:${targetPosition.x},${targetPosition.y}:${range}:${danger?.revision ?? 0}`;
     const cached = rangePlans.get(key, revision, position);
     if (cached) return copyPlan(cached.plan);
 
     const candidates = getCellsWithinRange(targetPosition, range)
       .filter((candidate) => !(candidate.x === targetPosition.x && candidate.y === targetPosition.y));
-    const plan = findMovementPlan(unitId, position, candidates, true, activeWorld);
+    const plan = findMovementPlan(unitId, position, candidates, true, activeWorld, outsideFire(danger));
     if (revision === undefined) return plan;
     rangePlans.set(key, revision, position, plan);
     return copyPlan(plan);

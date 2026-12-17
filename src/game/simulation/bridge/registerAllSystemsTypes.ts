@@ -220,12 +220,7 @@ export interface RegisterAllSystemsDeps {
   isTrebuchetSilent: (id: number) => boolean;
   beginTrebuchetUnpack: (id: number) => void;
   beginTrebuchetPack: (id: number) => void;
-  findUnitRangePlan: (
-    unitId: number,
-    target: Position,
-    range: number,
-    activeWorld?: CivWorld,
-  ) => UnitMovementPlan | null;
+  findUnitRangePlan: import('./movementPlanOps').MovementPlanOps['findUnitRangePlan'];
   findBuildingApproachPlan: (
     unitId: number,
     buildingId: number,
