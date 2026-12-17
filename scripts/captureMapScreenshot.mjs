@@ -121,7 +121,7 @@ async function capture() {
   // The replay title includes the recording date. Make paired picks
   // reproducible without pausing the browser's ordinary animation timers.
   if (process.env.REPLAY_PICK) await page.clock.setFixedTime(new Date('2026-12-12T20:00:00Z'));
-  if (process.env.SETUP) return captureSetupMap(page, previewPort, process.env.SETUP, outputPath);
+  if (process.env.SETUP) return captureSetupMap(page, previewPort, process.env.SETUP, outputPath, client);
   // PLAYERS=n captures a multi-player skirmish (?players=), which is the only
   // way to SEE that three players look like three players.
   const players = process.env.PLAYERS;
