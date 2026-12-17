@@ -53,6 +53,7 @@ export interface MonkAiSearchHelpers {
     owner: number,
     origin: Position,
     canFetch?: (position: Position) => boolean,
+    claimed?: ReadonlySet<number>,
   ): number | null;
   findNearestWoundedFriendlyMilitary(owner: number, origin: Position): number | null;
 }
@@ -99,6 +100,7 @@ export function createMonkAiSearchHelpers(deps: MonkAiSearchDeps): MonkAiSearchH
     owner: number,
     origin: Position,
     canFetch: (position: Position) => boolean = () => true,
+    claimed?: ReadonlySet<number>,
   ): number | null {
     const carriedRelicIds = new Set<number>(accessor.get(monkCarriedRelicCodec).values());
     const sight = readSightOwners(accessor, owner);
@@ -114,7 +116,7 @@ export function createMonkAiSearchHelpers(deps: MonkAiSearchDeps): MonkAiSearchH
       ) {
         continue;
       }
-      if (carriedRelicIds.has(id)) {
+      if (carriedRelicIds.has(id) || claimed?.has(id)) {
         continue;
       }
       if (!sight.some((viewer) => isExploredByOwner(viewer, position.x, position.y))) {

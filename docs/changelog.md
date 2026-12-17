@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.44
+
+Computer Monks and Missionaries divide known relics among themselves. Spare collectors heal injured soldiers and can help if a collector gets stuck.
+
 ## 0.4.43
 
 Soldiers on a raid now engage visible enemies they can already hit before chasing a distant villager or aiming at one hidden in the fog. Siege engines keep their orders.

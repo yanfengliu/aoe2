@@ -24,6 +24,7 @@ import type {
   BuildingComponent,
   ResourceComponent,
   UnitComponent,
+  UnitTransformComponent,
   UnitType,
 } from '../types';
 import type { MonkTask } from './sharedTypes';
@@ -39,8 +40,10 @@ import {
 import { isEnemyOwner } from '../alliances';
 import { readSightOwners } from './humanSight';
 import { relicHolder } from './relicGround';
+import { TRAFFIC_STARVATION_TICKS, trafficProgressClock } from './movementTrafficElection';
 
 export interface MonkTaskDeps {
+  legacyReplay: boolean;
   world: GameWorld;
   state: import('./bridgeState').BridgeState;
   // Phase 2D — accessor for migrated slots, including monkTasks.
@@ -169,12 +172,32 @@ export function createMonkTaskOps(deps: MonkTaskDeps): MonkTaskOps {
     targetEntityId: number;
   };
 
+  // Derive claims from live orders on each decision. If a collector dies
+  // or its route fails, its target is immediately available again. A Monk
+  // stuck behind traffic for a full starvation interval can use help.
+  function relicsBeingFetched(owner: number): Set<number> {
+    const claimed = new Set<number>();
+    for (const [id, task] of accessor.get(monkTasksCodec)) {
+      if (task.kind !== 'pickup') continue;
+      const unit = world.getComponent<UnitComponent>(id, 'unit');
+      if (unit?.owner !== owner || !canCarryRelics(unit.unitType)) continue;
+      const position = world.getComponent<Position>(id, 'position');
+      const relic = currentEntityId(world, task.targetEntityRef);
+      if (!position || relic === null) continue;
+      const transform = world.getComponent<UnitTransformComponent>(id, 'unitTransform');
+      const since = transform && trafficProgressClock(transform, position, world.tick);
+      if (since === undefined || world.tick - since <= TRAFFIC_STARVATION_TICKS) claimed.add(relic);
+    }
+    return claimed;
+  }
+
   function visitAiMonkTaskCandidates(
     owner: number,
     accept: (candidate: AiMonkTaskCandidate) => void,
     canReachWithinMonkRange: (unitId: number, target: Position) => boolean,
     canReachMonastery: (unitId: number, buildingId: number) => boolean,
   ): void {
+    const claimed = deps.legacyReplay ? undefined : relicsBeingFetched(owner);
     for (const monkId of world.query('unit')) {
       const unit = world.getComponent<UnitComponent>(monkId, 'unit');
       if (!unit || unit.owner !== owner || !isMonasticUnit(unit.unitType)) {
@@ -213,8 +236,9 @@ export function createMonkTaskOps(deps: MonkTaskDeps): MonkTaskOps {
         // eslint-disable-next-line @typescript-eslint/no-use-before-define -- pre-existing; see defect register 2026-08-31
         const relicId = findNearestKnownNeutralRelic(owner, monkPosition, (relicPosition) => (
           canReachWithinMonkRange(monkId, relicPosition)
-        ));
+        ), claimed);
         if (relicId !== null) {
+          claimed?.add(relicId);
           accept({ monkId, kind: 'pickup', targetEntityId: relicId });
           continue;
         }

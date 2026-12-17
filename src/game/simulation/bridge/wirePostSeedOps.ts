@@ -354,6 +354,7 @@ export function wirePostSeedOps(deps: WirePostSeedDeps): WirePostSeedResult {
   const { isAiMilitaryUnit } = aiDecisionOps;
 
   const monkOps = createMonkTaskOps({
+    legacyReplay: deps.legacyReplay,
     world,
     state,
     accessor,
