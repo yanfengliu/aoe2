@@ -30,6 +30,7 @@ import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 export interface EscrowResult {
   /** Held purchases not bought yet, each as the budget its check used; the Market aims at these. */
   unpaid: Array<Partial<PlayerResources>>;
+  bought: Partial<PlayerResources>;
   /** A ram was asked for: DE trains one a pass (units.per 12905-12925), so the army loop asks for none. */
   ramBought: boolean;
   soldForRam: boolean;
@@ -138,9 +139,9 @@ export function runEscrowPhase(
       && chargedTradeCost(deps, owner, 'sell-wood', available)) {
       purchases.openBudget(new DecisionBudget(available, price));
       const soldForRam = purchases.buy({ kind: 'trade', action: 'sell-wood' });
-      return { unpaid: settled.unpaid, ramBought, soldForRam };
+      return { unpaid: settled.unpaid, bought: settled.bought, ramBought, soldForRam };
     }
   }
   purchases.openBudget(new DecisionBudget(stockpile, settled.held, settled.bought));
-  return { unpaid: settled.unpaid, ramBought, soldForRam: false };
+  return { unpaid: settled.unpaid, bought: settled.bought, ramBought, soldForRam: false };
 }

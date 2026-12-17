@@ -5,7 +5,7 @@
 // monks. Runs after the building phase and before the attack phase.
 
 import type { BuildingType, PlayerResources, ResearchableTechnologyType, TrainableUnitType } from '../../types';
-import { canAfford, trainingCost } from '../../prototypeEconomyRules';
+import { canAfford, spendResources, trainingCost } from '../../prototypeEconomyRules';
 import { ownerConstructionCost, ownerResearchCost } from '../ownerCosts';
 import { trainableInSameLine } from '../unitLines';
 import { researchForArmy } from './aiResearchDemand';
@@ -301,6 +301,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   // with 130 food and left the villager 15). Also count orders against the
   // three-soldier guard, even when no villager is due.
   let soldiersAsked: Partial<PlayerResources> = {};
+  let afterGuard: PlayerResources | undefined;
   // v0.1.92: pause military growth when stuck short of the next age → frees pop/wood for the 2nd Feudal-prereq building (see helper).
   if (!armyPaused) {
     for (const { unitType, producer } of mix) {
@@ -357,7 +358,14 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
         continue;
       }
       if (replace || nextVillager.food !== undefined) soldiersAsked = addCosts(soldiersAsked, cost);
-      if (replace) replacements--;
+      if (replace) {
+        replacements--;
+        // The Market trades before these orders have been charged. Give
+        // it only the unclaimed surplus, including the earlier ram or Monk.
+        afterGuard = { ...purse };
+        spendResources(afterGuard, addCosts(soldiersAsked, nextVillager));
+        if (escrow) spendResources(afterGuard, escrow.bought);
+      }
       // Phase 1C — increment so subsequent same-producer pushes (feudal+
       // pickUnitMix returns multiple unit types per producer) see this
       // push in their findIdleProducerLocal queue-length gate. Without
@@ -399,7 +407,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   }
 
   // The Town Center: the next age, the Market toward it, villagers (`aiTownCenterPhase.ts`).
-  if (runTownCenterPhase(deps, ctx, nextAgeTech, qualifiesForNextAge)) marketActionPushed = true;
+  if (runTownCenterPhase(deps, ctx, nextAgeTech, qualifiesForNextAge, afterGuard)) marketActionPushed = true;
 
   // v0.3.222: the Market's second job — the surplus trade. The age-up path
   // above fires only while an age-up is pending, so it is dead for the whole

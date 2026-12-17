@@ -3,7 +3,7 @@
 // villager queue. Split out of `aiSystemProductionPhase.ts` (work 141 M2a), which
 // had reached its 500-line budget; the comments are those it carried there.
 
-import type { ResearchableTechnologyType } from '../../types';
+import type { PlayerResources, ResearchableTechnologyType } from '../../types';
 import { canAfford, trainingCost } from '../../prototypeEconomyRules';
 import { effectiveResearchCost } from '../../civBonusEffects';
 import { ageUpResourceBuffer, pickNextAgeResearch } from '../../ai';
@@ -17,7 +17,7 @@ import {
   productionQueuesCodec,
 } from '../bridgeStateSerialize';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
-import { ownerTrainingCost } from '../ownerCosts';
+import { ownerMarketBuyCost, ownerTrainingCost } from '../ownerCosts';
 import { villagerWanted } from './aiVillagerDemand';
 
 /** Returns whether it asked the Market for a trade (one a decision at most). */
@@ -26,6 +26,7 @@ export function runTownCenterPhase(
   ctx: AiOwnerContext,
   nextAgeTech: ResearchableTechnologyType | null,
   qualifiesForNextAge: boolean,
+  afterGuard?: PlayerResources,
 ): boolean {
   const {
     accessor,
@@ -120,9 +121,12 @@ export function runTownCenterPhase(
     && stockpile
     && !canAfford(stockpile, effectiveResearchCost(civ, age, nextAgeTech))
   ) {
-    const trade = marketActionForAgeUpShortfall(
-      stockpile, effectiveResearchCost(civ, age, nextAgeTech), MARKET_TRANSACTION_AMOUNT);
-    if (trade !== null) {
+    const price = effectiveResearchCost(civ, age, nextAgeTech);
+    const trade = marketActionForAgeUpShortfall(afterGuard ?? stockpile, price, MARKET_TRANSACTION_AMOUNT);
+    // A two-batch margin is only a guide. Food can cost more than that.
+    const overBudget = afterGuard && trade === 'buy-food'
+      && afterGuard.gold - (price.gold ?? 0) < ownerMarketBuyCost(accessor, owner, 'food');
+    if (trade !== null && !overBudget) {
       purchases.buy({ kind: 'trade', action: trade }, { countOnly: true });
       marketActionPushed = true;
     }

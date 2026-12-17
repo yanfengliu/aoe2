@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
 import { createAiEscrowMonkFixture } from '../../src/game/simulation/fixtures/aiEscrow';
+import { worldStateOf } from './saveBlobTestUtils';
+import { marketExchangeRatesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { ownedSpawn } from '../../src/game/simulation/fixtures/common';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
@@ -75,6 +77,7 @@ describe('AI age-up priority — end-to-end (campaign-11 finding c)', () => {
 function castleDecision({
   food = 78, gold = 845, wood = 801, villagers = 40, soldiers = 0, monks = 3,
   houses = 5, enemyMonastery = false, eliteSkirmisher = true, skirmisher = false,
+  market = false, foodRate = 0,
 } = {}) {
   const seed = 'ai-escrow-monk-fixture';
   const scenario = createAiEscrowMonkFixture(seed, { food, gold, siegeWorkshop: true, relics: 0, enemyMonastery });
@@ -84,6 +87,10 @@ function castleDecision({
   // can spend another 130 gold on Elite Skirmisher at the same Range.
   start.startingResearchedTechnologies = ['crossbowman-upgrade'];
   if (eliteSkirmisher) start.startingResearchedTechnologies.push('elite-skirmisher-upgrade');
+  if (market) {
+    scenario.spawns.push(ownedSpawn('market', 2, 47, 14, { vision: 5 }));
+    start.startingResearchedTechnologies.push('squires');
+  }
   if (skirmisher) scenario.spawns.push(ownedSpawn('skirmisher', 2, 22, 30, { vision: 5 }));
   for (let i = 3; i < villagers; i++) {
     scenario.spawns.push(ownedSpawn('villager', 2, 35 + (i % 10), 8 + Math.floor(i / 10), { vision: 4 }));
@@ -93,7 +100,9 @@ function castleDecision({
   for (let i = 0; i < soldiers; i++) scenario.spawns.push(ownedSpawn('spearman', 2, 22 + i, 29, { vision: 4 }));
   const visibility = new LayeredVisibilityMap(scenario.width, scenario.height);
   const world = createWorld(seed, visibility, undefined, 'live', { scenario });
-  const game = createSimulationBridge(seed, { savedGame: world.saveGame(), renderProjection: 'on-read' });
+  const savedGame = world.saveGame();
+  if (foodRate) worldStateOf(savedGame)[marketExchangeRatesCodec.slot] = { food: foodRate, wood: 100, stone: 100 };
+  const game = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
   const opening = game.getEconomyState();
   expect(opening.ages[2]).toBe('castle-age');
   expect(opening.population[2]?.current).toBe(villagers + monks + soldiers + Number(skirmisher));
@@ -129,6 +138,31 @@ describe('rebuilding a Castle Age guard while saving for Imperial', () => {
   it('can use food and wood to replace infantry when only gold is short', () => {
     expect(castleDecision({ food: 1035, gold: 0 }).queued()).toEqual(['spearman']);
     expect(castleDecision({ food: 1034, gold: 0 }).queued()).toEqual([]);
+  });
+
+  it('does not offer a Spearman’s food to the age-up trade', () => {
+    const trade = (food: number, villagers = 40) => {
+      const { game, queued } = castleDecision({ market: true, food, villagers, gold: 0, wood: 85 });
+      expect(queued().sort()).toEqual(villagers === 40 ? ['spearman'] : ['spearman', 'villager']);
+      return game.getEconomyState().playerResources[2]!;
+    };
+    expect(trade(1100)).toMatchObject({ food: 1065, gold: 0 });
+    expect(trade(1134)).toMatchObject({ food: 1099, gold: 0 });
+    expect(trade(1135)).toMatchObject({ food: 1000, gold: 70 });
+    expect(trade(1135, 39)).toMatchObject({ food: 1050, gold: 0 });
+  });
+
+  it('prices a food purchase after both an escrowed ram and the guard', () => {
+    const trade = (gold: number, foodRate = 0) => {
+      const { game, queued } = castleDecision({ market: true, soldiers: 1, gold, foodRate });
+      expect(queued().sort()).toEqual(['battering-ram', 'crossbowman']);
+      return game.getEconomyState().playerResources[2]!;
+    };
+    // A 200-gold margin is too thin when food is expensive.
+    expect(trade(1120, 200)).toMatchObject({ food: 78, gold: 1000 });
+    expect(trade(1025)).toMatchObject({ food: 78, gold: 905 });
+    expect(trade(1119)).toMatchObject({ food: 78, gold: 999 });
+    expect(trade(1120)).toMatchObject({ food: 178, gold: 870 });
   });
 
   it('keeps the next villager, the saving pause, the farm buffer and housing', () => {

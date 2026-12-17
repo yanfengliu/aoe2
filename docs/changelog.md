@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.56
+
+An opponent restoring a small guard checks what it can still trade toward Imperial Age after paying for the troops. It also checks the current price of food.
+
 ## 0.4.55
 
 Opponents saving for Imperial or at the Imperial population limit save resources for upgrades their armies can use, including troops in production and planned replacements.
