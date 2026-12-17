@@ -3,6 +3,7 @@ import { captureClient, verifyCapturePreview } from './captureClient.mjs';
 import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { captureRasteriserLaunch, refuseFrameFromOtherRasteriser } from './captureRasteriser.mjs';
+import { captureSequence, frameSequence } from './captureSequence.mjs';
 import { captureSetupMap } from './captureSetupMap.mjs';
 import { placeGhost } from './capturePlacement.mjs';
 import { loadSaveThroughHud, stageSaveForLoad } from './captureLoadSave.mjs';
@@ -31,6 +32,7 @@ const size = process.env.SIZE ?? '800x600';
 const ticks = Number(process.env.TICKS ?? 0);
 // Captures are task-run EVIDENCE, so they default under the gitignored `tmp/`
 // tree rather than into tracked docs; set OUT_DIR to promote one deliberately.
+const sequence = frameSequence(process.env);
 const outputDir = process.env.OUT_DIR ?? 'tmp/captures';
 const outputPath = `${outputDir}/${label}.png`;
 // PREVIEW_PORT selects which `vite preview` to capture from (default 4173).
@@ -423,6 +425,9 @@ async function capture() {
   // has neither.
   const hotkeys = (process.env.HOTKEY ?? '').split(',').map((key) => key.trim()).filter(Boolean);
   for (const key of hotkeys) {
+    if (sequence.finished && key === 'Enter') {
+      await page.locator('[data-hud="match-result-dismiss"]:focus').waitFor({ timeout: 5000 });
+    }
     await page.keyboard.press(key);
     await page.waitForTimeout(120);
   }
@@ -473,8 +478,7 @@ async function capture() {
     }
   }
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: outputPath, fullPage: false });
-  console.log(`saved ${outputPath}`);
+  await captureSequence(page, outputPath, sequence);
 }
 
 try {
