@@ -71,10 +71,26 @@ it('records the last work, cargo, node yield and scout turn between checkpoints'
   const bridge = createSimulationBridge('aoe2-prototype', {
     victory: 'conquest-only', forceAiForOwners: new Set([1]),
   });
+  // The scouts follow orders before returning to their roaming bounds.
+  // Keep the original work sample and also catch a real change of heading,
+  // independent of the length of their first trip.
+  const headings = [...bridge.world.query('velocity')].map(id => ({
+    id, heading: { ...bridge.world.getComponent(id, 'velocity')! },
+  }));
+  let work!: WorldSnapshot;
   const { live, folded, bundle } = recordChanges(bridge, () => {
     for (let i = 0; i < 45; i++) bridge.step(100);
+    work = bridge.world.serialize();
+    expect(stepBridgeUntil(bridge, () => headings.some(({ id, heading }) => {
+      const velocity = bridge.world.getComponent(id, 'velocity');
+      return velocity && (velocity.dx !== heading.dx || velocity.dy !== heading.dy);
+    }), { maxSteps: 120 })).toBe(true);
   });
 
+  for (const key of ['gatherer', 'resource']) {
+    expect(changedIds(bundle.initialSnapshot, work, key).length, key).toBeGreaterThan(0);
+  }
+  expect(deepEqualWithPath(snapshotAtTick(bundle, work.tick), work)).toEqual({ equal: true });
   for (const key of ['gatherer', 'velocity', 'resource']) {
     expect(changedIds(bundle.initialSnapshot, live, key).length, key).toBeGreaterThan(0);
     expect.soft(changedIds(folded, live, key), key).toEqual([]);
