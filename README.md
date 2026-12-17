@@ -113,10 +113,15 @@ Recordings depend on the engine and game rules used to make them. Older matches 
 
 ```sh
 npm run replay:inspect -- recording.json --verify
+npm run replay:inspect -- recording.json --trace
 npm run replay:inspect -- recording.json --ticks 0,500,900 --detail 900 1
 ```
 
-The first command checks replay consistency over the available interval, including missing rows and rejected submissions. It exits with an error on divergence or incomplete evidence. A successful check covers the evidence in that file. The second shows economy snapshots and details for player 1 at tick 900. The inspector can see all players regardless of fog.
+Use `--verify` to check checkpoints, events, submissions (including rejections) and executions. It returns a nonzero status on a mismatch, malformed evidence or incomplete coverage. A successful check covers the evidence in that file.
+
+Use `--trace` to perform those checks and compare the changes published at every tick. It costs more and reports even an extra write of an unchanged value. The first five differing ticks show a field path and the recorded and replayed entity IDs when present. A trace can differ while every checkpoint agrees.
+
+The last command shows economy snapshots and details for player 1 at tick 900. The inspector can see all players regardless of fog.
 
 For a timed playtest, pass the original score limit from the run configuration, for example `npm run replay:inspect -- recording.json --verify --game-length 20000`. The value is the absolute tick in the match. A recording can stop early or begin after a save. Its duration does not tell you the limit. The inspector checks for timer registration and requires this value for custom timers. For the three fixed scenarios, change the suggested limit if the original playtest overrode it. Recordings without an active timer stay untimed, even on those maps. A pass only establishes consistency through the recorded interval. In **Watch a Replay… → From file**, enter the same limit when asked. Only the selected recording uses this value. The browser cannot recover a custom timer from a save.
 

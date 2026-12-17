@@ -22,14 +22,15 @@ const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const interval = ({ fromTick, toTick }) => `(${fromTick},${toTick}]`;
 
 export function runReplayInspect(args, output = console) {
-  const verify = args.includes('--verify');
+  const trace = args.includes('--trace');
+  const verify = trace || args.includes('--verify');
   const lengthIndex = args.indexOf('--game-length');
   const gameLength = lengthIndex < 0 ? undefined : parseScoreLimit(args[lengthIndex + 1] ?? '');
   if (lengthIndex !== args.lastIndexOf('--game-length') || (lengthIndex >= 0 && gameLength === undefined)) {
     output.error('Use --game-length once with the original positive integer tick limit.');
     return 2;
   }
-  const argv = args.filter((arg, i) => arg !== '--verify'
+  const argv = args.filter((arg, i) => arg !== '--verify' && arg !== '--trace'
     && (lengthIndex < 0 || (i !== lengthIndex && i !== lengthIndex + 1)));
   const bundlePath = argv.find((a) => !a.startsWith('--'));
   const ti = argv.indexOf('--ticks');
@@ -40,7 +41,7 @@ export function runReplayInspect(args, output = console) {
   if (!bundlePath || (ti >= 0 && !argv[ti + 1])
       || (di >= 0 && (!Number.isSafeInteger(detailTick) || detailTick < 0
         || !Number.isSafeInteger(detailOwner) || detailOwner < 1))) {
-    output.error('usage: replay-inspect <bundle.json> [--ticks a,b,c] [--detail tick [owner]] [--game-length ticks] [--verify]');
+    output.error('usage: replay-inspect <bundle.json> [--ticks a,b,c] [--detail tick [owner]] [--game-length ticks] [--verify] [--trace]');
     return 2;
   }
 
@@ -65,13 +66,8 @@ export function runReplayInspect(args, output = console) {
     }
     const byTick = verify ? indexCommands(source.commands) : undefined;
     const makeWorld = replayClockFactory(source, createReplayWorldOnly, gameLength);
-    let audit;
     replayer = SessionReplayer.fromBundle(source, {
-      worldFactory(snapshot) {
-        const world = makeWorld(snapshot);
-        if (audit) world.onCommandResult(audit.observe);
-        return world;
-      },
+      worldFactory: makeWorld,
       advance: createReplayAdvance(source, byTick),
       // Replay substitutes the command drain and AI systems, as in ReplayController.
       skipRegistrationCheck: true,
@@ -85,16 +81,11 @@ export function runReplayInspect(args, output = console) {
       }
     }
     if (verify) {
-      // Only selfCheck worlds contribute results. Detail and sample seeks
-      // can independently resubmit the same commands.
-      audit = recordingAudit(source, byTick);
-      const result = replayer.selfCheck();
-      const issue = audit.finish(result.coverage);
-      audit = undefined;
-      status = verifyReplay(result, source.metadata, bundlePath, output, issue);
-      // Ambiguous rows can make a seek return a different checkpoint from
-      // the one the engine compared. Never display them as verified data.
-      if (issue) return status;
+      const issue = recordingAudit(source);
+      const result = replayer.selfCheck({ checkSubmissions: true, checkTickDiffs: trace });
+      status = verifyReplay(result, source, bundlePath, output, issue, trace);
+      // A disputed command stream cannot support an authoritative seek.
+      if (issue || result.submissionDivergences?.length) return status;
     }
   } catch (error) {
     if (verify) {
@@ -119,10 +110,9 @@ export function runReplayInspect(args, output = console) {
   return status;
 }
 
-// Engine selfCheck compares indexed events, executions and segment endpoints.
-// Check the rows those indices can hide, and the identities selfCheck strips
-// when replay restarts its submission counter at a checkpoint.
-function recordingAudit(source, byTick) {
+// The engine compares submission results within each replay segment.
+// Keep the game's cross-segment sequence and execution link checks.
+function recordingAudit(source) {
   const { startTick: start, endTick, persistedEndTick, incomplete } = source.metadata;
   const end = incomplete ? persistedEndTick : endTick;
   const inRange = (tick) => Number.isSafeInteger(tick) && start < tick && tick <= end;
@@ -153,38 +143,7 @@ function recordingAudit(source, byTick) {
   }
   checkCommandLinks(source, start, end, note);
 
-  // selfCheck discards submission results. A rejected command has no
-  // execution, so matching executions alone can hide swapped outcomes.
-  // A checkpoint restarts the world counter. Match by tick and ordinal
-  // in the same sequence-sorted command index used by the game.
-  const counts = new Map();
-  return {
-    observe({ tick, commandType, accepted, code }) {
-      const index = counts.get(tick) ?? 0;
-      const expected = byTick.get(tick)?.[index];
-      counts.set(tick, index + 1);
-      if (!expected) {
-        note(tick, `unexpected replay submission ${commandType}/${code}`);
-      } else if (expected.type !== commandType || expected.result?.accepted !== accepted || expected.result?.code !== code) {
-        // The engine isolates listener exceptions. Never coerce a malformed
-        // result object to a string inside the callback.
-        const recorded = typeof expected.result?.code === 'string' ? expected.result.code : '(invalid)';
-        note(tick, `submission ${expected.sequence} result differs `
-          + `(recorded ${expected.type}/${recorded}, replayed ${commandType}/${code})`);
-      }
-    },
-    finish(coverage) {
-      // A checked transition (t,t+1] consumes submissions at t. Never
-      // require observations from an unchecked tail or a skipped segment.
-      for (const { fromTick, toTick } of coverage?.checkedRanges ?? []) {
-        for (let tick = fromTick; tick < toTick; tick++) {
-          const missing = byTick.get(tick)?.[counts.get(tick) ?? 0];
-          if (missing) note(tick, `no replay result for submission ${missing.sequence}`);
-        }
-      }
-      return first;
-    },
-  };
+  return first;
 }
 
 function checkCommandLinks(source, start, end, note) {
@@ -249,22 +208,39 @@ function checkCommandLinks(source, start, end, note) {
   }
 }
 
-function verifyReplay(result, metadata, path, output, issue) {
+function verifyReplay(result, source, path, output, issue, trace) {
+  const { metadata } = source;
+  const submissions = result.submissionDivergences ?? [];
+  const changes = result.tickDiffDivergences ?? [];
   const evidence = replaySelfCheckEvidenceFromResult(result);
   const { coverage } = result;
   const { checkedSegments, skippedSegments, stateDivergences, eventDivergences, executionDivergences } = evidence;
   // Engine agreement and the scope of comparison are independent. Even a
   // checked prefix with zero skips may leave a tail beyond the last snapshot.
   const complete = !issue && coverage?.complete === true && !metadata.incomplete
-    && coverage.enabledChecks.state && coverage.enabledChecks.events && coverage.enabledChecks.executions;
+    && coverage.enabledChecks.state && coverage.enabledChecks.events && coverage.enabledChecks.executions
+    && coverage.enabledChecks.submissions && Array.isArray(result.submissionDivergences)
+    && (!trace || (coverage.enabledChecks.tickDiffs && Array.isArray(result.tickDiffDivergences)));
   const pass = evidence.ok && complete;
   const verdict = issue ? 'ERROR' : pass ? 'PASS' : result.ok ? 'UNVERIFIED' : 'DIVERGED';
   output.log(`[replay-inspect] selfCheck ${verdict} for ${path}`);
   output.log(`Segments checked=${checkedSegments} skipped=${skippedSegments}`);
-  output.log(`Divergences state=${stateDivergences} events=${eventDivergences} executions=${executionDivergences}`);
+  output.log(`Divergences state=${stateDivergences} events=${eventDivergences} executions=${executionDivergences} `
+    + `submissions=${submissions.length} tickDiffs=${trace ? changes.length : 'off'}`);
   if (coverage) {
     const compared = coverage.checkedRanges.reduce((sum, range) => sum + range.toTick - range.fromTick, 0);
     const total = coverage.horizon.toTick - coverage.horizon.fromTick;
+    if (coverage.enabledChecks.submissions) {
+      // Commands at t are consumed by (t,t+1]. Exclude unstepped,
+      // skipped and truncated portions even if payloads are present.
+      let accepted = 0, rejected = 0;
+      for (const { submissionTick: tick, result: decision } of source.commands) {
+        if (!coverage.checkedRanges.some(r => tick >= r.fromTick && tick < r.toTick)) continue;
+        if (decision?.accepted === true) accepted++;
+        if (decision?.accepted === false) rejected++;
+      }
+      output.log(`Submissions checked=${accepted + rejected} accepted=${accepted} rejected=${rejected}`);
+    }
     output.log(`Coverage complete=${complete ? 'yes' : 'no'} horizon=${interval(coverage.horizon)} `
       + `transitions=${compared}/${total} checkpoints=${coverage.stateComparisonTicks.length} `
       + `gaps=${coverage.uncoveredRanges.length}${metadata.incomplete ? ' source=incomplete' : ''}`);
@@ -272,7 +248,27 @@ function verifyReplay(result, metadata, path, output, issue) {
     output.log('Coverage unavailable');
   }
   if (!pass) output.log(`First issue ${firstIssue(result, metadata, issue)}`);
+  if (trace && changes.length) {
+    for (const item of changes.slice(0, 5)) output.log(`Trace at tick ${item.tick} | ${describeChange(item)}`);
+    if (changes.length > 5) output.log(`${changes.length - 5} more differing ticks`);
+  }
   return pass ? 0 : 1;
+}
+
+function describeChange({ firstDifferingPath, only, expectedEntityId, actualEntityId }) {
+  const entities = [];
+  if (expectedEntityId !== undefined) entities.push('recorded entity #' + expectedEntityId);
+  if (actualEntityId !== undefined) entities.push('replayed entity #' + actualEntityId);
+  const context = only ? only + ' only' : entities.join(', ');
+  return 'tick diff ' + firstDifferingPath + (context ? ' (' + context + ')' : '');
+}
+
+function describeSubmission({ sequence, expected, actual }) {
+  // No payloads, free-form messages or runtime-local sequence numbers.
+  const label = side => [side.commandType, side.code].map(v => typeof v === 'string' ? v : '(invalid)').join('/');
+  const field = ['commandType', 'accepted', 'code', 'message', 'validatorIndex', 'schemaVersion']
+    .find(name => expected[name] !== actual[name]) ?? 'details';
+  return `submission ${sequence} result differs (recorded ${label(expected)}, replayed ${label(actual)}, ${field})`;
 }
 
 function firstIssue(result, metadata, issue) {
@@ -280,6 +276,8 @@ function firstIssue(result, metadata, issue) {
   const consider = (tick, detail) => {
     if (!first || tick < first.tick) first = { tick, detail };
   };
+  for (const item of result.submissionDivergences ?? []) consider(item.tick, describeSubmission(item));
+  for (const item of result.tickDiffDivergences ?? []) consider(item.tick, describeChange(item));
   // State is compared only at checkpoint endpoints. Event and execution
   // differences can precede a bad checkpoint in the same segment.
   for (const item of result.stateDivergences) {

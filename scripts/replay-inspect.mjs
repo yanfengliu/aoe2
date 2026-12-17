@@ -7,10 +7,11 @@
 // repro. Resources, villager tasks, units, and buildings come straight
 // from getEconomyState() (not fog-filtered).
 //
-//   tsx scripts/replay-inspect.mjs <bundle.json> [--verify] [--game-length ticks] [--ticks 0,500,900,...] [--detail tick [owner]]
+//   tsx scripts/replay-inspect.mjs <bundle.json> [--verify] [--trace] [--game-length ticks] [--ticks 0,500,900,...] [--detail tick [owner]]
 //
 // --verify runs the engine selfCheck, returning 1 for divergence or incomplete
-// evidence. Supply --ticks or --detail as well to inspect individual ticks.
+// evidence. --trace includes verification and compares every published diff,
+// including redundant writes. Use --ticks or --detail to inspect individual ticks.
 //
 // For a timed playtest, pass the original --game-length from the harness.
 // A recording can stop early, so its duration cannot supply this value.

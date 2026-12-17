@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.31
+
+Use `npm run replay:inspect -- recording.json --trace` to find the first changed tick between checkpoints. Verification now reports the number of accepted and rejected submissions checked. The trace also shows a field path and the affected entity IDs when available. Existing replays need no changes.
+
 ## 0.4.30
 
 Fires on damaged buildings flicker in separate tongues. They cast a moving glow on the surviving beams, tile and masonry around each flame. Repairs put out the fire and its light together.
