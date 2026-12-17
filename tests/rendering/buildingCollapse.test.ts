@@ -1,0 +1,150 @@
+import { BatchedMesh, Color, Matrix4, Scene, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { TPS } from '../../src/game/simulation/prototypeScenario';
+import { COLLAPSE_TICKS, type ProjectedBuildingLossView } from '../../src/game/simulation/renderViewTypes';
+import type { ProjectedEntityView } from '../../src/game/simulation/types';
+import { WorldModels } from '../../src/rendering/foundry/WorldModels';
+import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
+import { EMPTY_VOXEL_OVERLAYS } from '../../src/rendering/voxel/aoeVoxelOverlayParts';
+
+const tick = 81;
+const impact = tick * 1000 / TPS;
+const building: ProjectedEntityView = {
+  id: 8, generation: 2, owner: 1, x: 14, y: 16, kind: 'building', layer: 'building', entityType: 'castle',
+  footprintWidth: 4, footprintHeight: 4, tint: 0x1a4de2, size: 1, selected: false, isMemory: false,
+  visualVariant: 'damaged', currentHp: 63, maxHp: 4800, architecture: 'central-european',
+};
+const hit: ProjectedBuildingLossView = { tick, building, push: { x: 1, y: 0 } };
+
+function district() {
+  const scene = new Scene();
+  const models = new WorldModels(scene);
+  const adapter = new AoeVoxelAdapter({ models: true });
+  const batch = scene.getObjectByName('Foundry scenery') as BatchedMesh;
+  function draw(elapsed: number, losses: ProjectedBuildingLossView[] = [hit], views: ProjectedEntityView[] = []) {
+    adapter.createSnapshot(views, impact + elapsed, {
+      ...EMPTY_VOXEL_OVERLAYS,
+      frame: {
+        seed: 'collapse', tick: tick + Math.floor(elapsed * TPS / 1000), playerId: 1,
+        mapWidth: 60, mapHeight: 36, visibleCells: [], exploredCells: [], projectiles: [],
+        recentUnitDeaths: [], recentBuildingLosses: losses,
+      },
+    });
+    models.update(adapter.modelFrame());
+    const sections = [];
+    const point = new Vector3();
+    const attr = batch.geometry.getAttribute('position');
+    const indices = batch.geometry.index!;
+    for (let i = 0; i < batch.instanceCount && batch.visible; i++) {
+      if (!batch.getVisibleAt(i)) continue;
+      const id = batch.getGeometryIdAt(i);
+      const { indexStart, indexCount } = batch.getGeometryRangeAt(id)!;
+      const matrix = batch.getMatrixAt(i, new Matrix4());
+      let top = -Infinity;
+      for (let j = indexStart; j < indexStart + indexCount; j++) {
+        point.fromBufferAttribute(attr, indices.getX(j)).applyMatrix4(matrix);
+        top = Math.max(top, point.y);
+      }
+      sections.push({ id, matrix, indexCount, top, tint: batch.getColorAt(i, new Color()) });
+    }
+    return sections;
+  }
+  return { models, adapter, draw, batch };
+}
+
+describe('terminal building damage', () => {
+  it.each([false, true])('starts on the exact visible surface, even under scaffolding (%s)', construction => {
+    const { draw, models, adapter } = district();
+    const view = construction ? {
+      ...building, entityType: 'barracks' as const, visualVariant: 'construction' as const,
+      buildProgress: 0.61, footprintWidth: 3, footprintHeight: 3,
+    } : building;
+    const loss = { ...hit, building: view };
+    try {
+      const [live] = draw(-1, [], [view]);
+      const parts = draw(0, [loss]);
+      expect(parts.length).toBeGreaterThan(3);
+      expect(parts.reduce((n, p) => n + p.indexCount, 0)).toBe(live.indexCount);
+      expect(Math.max(...parts.map(p => p.top))).toBeCloseTo(live.top, 5);
+      for (const part of parts) {
+        expect(part.tint).toEqual(live.tint);
+        expect(part.matrix).toEqual(live.matrix);
+      }
+      expect(adapter.latestHitState()?.entities).toHaveLength(0);
+      expect(models.stats().fires > 0).toBe(!construction);
+    } finally {
+      models.dispose();
+    }
+  });
+
+  it('rotates rigid sections into the lot between ticks and reconstructs them after a seek', () => {
+    const { draw, batch, models } = district();
+    try {
+      const start = draw(0);
+      const at = draw(414);
+      const next = draw(433);
+      const top = (pieces: typeof at) => Math.max(...pieces.map(p => p.top));
+      expect(top(next)).toBeLessThan(top(at));
+      expect(top(at)).toBeLessThan(top(start));
+      expect(new Set(at.map(p => p.matrix.elements.join(','))).size).toBeGreaterThan(4);
+      for (const [i, p] of at.entries()) {
+        expect(p.matrix.determinant()).toBeCloseTo(start[i].matrix.determinant(), 5);
+        expect(p.id).toBe(start[i].id);
+        const center = new Vector3(0, 0.5, 0);
+        const prior = center.clone().applyMatrix4(p.matrix);
+        expect(center.applyMatrix4(next[i].matrix).distanceTo(prior)).toBeLessThan(0.28);
+      }
+      const available = batch.unusedVertexCount;
+      expect(top(draw(1150))).toBeLessThan(0.5);
+      expect(models.stats().fires).toBe(0);
+      expect(top(draw(1799))).toBeLessThan(0);
+      expect(draw(COLLAPSE_TICKS * 1000 / TPS)).toEqual([]);
+      expect(models.stats().scenery).toBe(0);
+      expect(draw(-1)).toEqual([]);
+      expect(draw(414)).toEqual(at);
+      expect(draw(414)).toEqual(at);
+      expect(models.stats().matrixWrites).toBe(0);
+      expect(draw(414, [{ ...hit, push: { x: -1, y: 0 } }])).not.toEqual(at);
+      expect(draw(0)).toEqual(start);
+      expect(batch.unusedVertexCount).toBe(available);
+    } finally {
+      models.dispose();
+    }
+  });
+
+  it('shares resting geometry, respects new foundations, and releases the whole draw on reset', () => {
+    const { models, draw, batch, adapter } = district();
+    const other = { ...hit, building: { ...building, x: 21, id: 89 } };
+    try {
+      const a = draw(370);
+      const available = batch.unusedVertexCount;
+      const both = draw(370, [hit, other]);
+      expect(both.length).toBe(a.length * 2);
+      expect(both.slice(0, a.length)).toEqual(a);
+      expect(batch.unusedVertexCount).toBe(available);
+      const replacement = { ...building, x: 13, entityType: 'house' as const,
+        footprintWidth: 2, footprintHeight: 2, generation: 3, visualVariant: 'construction' as const, buildProgress: 0.12 };
+      expect(draw(370, [hit, other], [replacement])).toEqual(draw(370, [other], [replacement]));
+      expect(adapter.latestHitState()?.entities).toHaveLength(1);
+      models.update(null);
+      expect(batch.visible).toBe(false);
+      expect(models.stats().scenery).toBe(0);
+    } finally {
+      models.dispose();
+    }
+  });
+
+  it('holds a diagonal wall on its original axis when its neighbor is also hit', () => {
+    const { draw, models } = district();
+    const one = { ...building, entityType: 'stone-wall' as const, footprintWidth: 1, footprintHeight: 1 };
+    const two = { ...one, id: 76, x: one.x + 1, y: one.y + 1 };
+    try {
+      const total = (parts: ReturnType<typeof draw>) => parts.reduce((n, p) => n + p.indexCount, 0);
+      const original = total(draw(-1, [], [one, two]));
+      expect(original).toBeGreaterThan(0);
+      expect(total(draw(0, [{ building: one, tick }, { building: two, tick }]))).toBe(original);
+    } finally {
+      models.dispose();
+    }
+  });
+});

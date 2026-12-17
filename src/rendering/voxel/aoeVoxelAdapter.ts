@@ -2,6 +2,7 @@ import type { RenderSnapshotV1 } from 'voxel/core';
 
 import { knownProjectedEntityLists } from '../../game/simulation/projectedEntityLists';
 import type { ProjectedEntityView } from '../../game/simulation/types';
+import { fallingLots } from '../foundry/fallingBuildings';
 import { lossPoses } from '../foundry/lossPose';
 import { modelFor, visibleModelEffect } from '../foundry/modelSelection';
 import type { ModelFrame } from '../foundry/WorldModels';
@@ -165,13 +166,14 @@ export class AoeVoxelAdapter {
     };
     this.entityPreparer.commitFallbacks(prepared.fallbacks);
     if (this.models) {
+      const covered = new Set(occlusion.occluded.map(unit => unit.id));
       this.currentModels = {
         epoch: this.epoch, entities: prepared.entities, sampleTimeMs,
         sunlight: this.entityPreparer.usesSunMap,
         visibleTerrain: this.terrainFrame.visibleTiles, unknownTile: this.terrainFrame.unknownTile,
         losses: lossPoses(overlays.frame), preview: overlays.placementPreview,
         previewUnits: overlays.selectionPreviewEntityIds, selectionBox: overlays.selectionBox ?? null,
-        covered: new Set(occlusion.occluded.map(unit => unit.id)),
+        covered, falling: fallingLots(overlays.frame?.recentBuildingLosses, prepared.entities, sampleTimeMs, covered),
       };
     }
 

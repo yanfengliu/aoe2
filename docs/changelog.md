@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.45
+
+When a building falls in combat, its surviving walls, roof or scaffolding give way in sections. Dust spreads over the plot as it settles. You can reuse the ground immediately.
+
 ## 0.4.44
 
 Computer Monks and Missionaries divide known relics among themselves. Spare collectors heal injured soldiers and can help if a collector gets stuck.

@@ -52,9 +52,15 @@ function sameCells(a: number[], b: number[]): boolean {
   return true;
 }
 
-function footprints(buildings: readonly ProjectedEntityView[]): number[] {
-  const plots: number[] = [];
+function footprints(buildings: readonly ProjectedEntityView[], frame: ProjectedFrameView): number[] {
+  const plots: number[] = [buildings.length];
   for (const b of buildings) plots.push(b.x, b.y, b.footprintWidth, b.footprintHeight);
+  if (frame.recentBuildingLosses?.length) {
+    plots.push(frame.tick, frame.recentBuildingLosses.length);
+    for (const { building: b, tick } of frame.recentBuildingLosses) {
+      plots.push(tick, b.x, b.y, b.footprintWidth, b.footprintHeight);
+    }
+  }
   return plots;
 }
 
@@ -103,7 +109,7 @@ export class KeptDeGroundPacking {
       const i = y * width + x;
       if (kinds[i] && kinds[i] !== DE_GROUND_KIND_CODE.water && amount > dirt[i]!) dirt[i] = amount;
     };
-    markBuildingDirt(sources.split ? sources.tail : sources.head, width, height, known, mark);
+    markBuildingDirt(sources.split ? sources.tail : sources.head, width, height, known, mark, frame);
 
     // Copy a texture only at its first changed cell. The ground mesh holds its own copy and may still be
     // displaying any earlier result if a bridge replacement was rolled back.
@@ -152,7 +158,7 @@ export class KeptDeGroundPacking {
       && sameGroundSources(kept.sources, sources);
     if (repeated && kept.sources.head === sources.head
       && sameCells(kept.visible, frame.visibleCells) && sameCells(kept.explored, frame.exploredCells)
-      && sameCells(kept.plots, footprints(sources.tail))) return kept.data;
+      && sameCells(kept.plots, footprints(sources.tail, frame))) return kept.data;
 
     const data = this.patch(sources, frame, exploredGround, kept.data);
     const result = repeated && !this.writes ? kept.data : data;
@@ -165,7 +171,7 @@ export class KeptDeGroundPacking {
   ): void {
     this.kept = {
       frame, data, sources, exploredGround, visible: frame.visibleCells.slice(), explored: frame.exploredCells.slice(),
-      plots: footprints(sources.tail),
+      plots: footprints(sources.tail, frame),
     };
   }
 }

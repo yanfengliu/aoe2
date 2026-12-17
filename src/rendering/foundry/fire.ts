@@ -61,12 +61,14 @@ export function addFire(
   count: number,
   size: number,
   damaged?: readonly number[][],
+  mounts?: readonly Matrix4[],
 ): number {
   const sources = damaged ?? artwork[key].hull?.fire ?? [];
   const n = Math.min(count, sources.length);
   for (let i = 0; i < n; i++) {
     point.fromArray(sources[i]).applyMatrix4(base);
     const phase = i * 3.684 + point.x * 6.61 + point.z * 4.2;
+    if (mounts) point.fromArray(sources[i]).applyMatrix4(mounts[i]);
     const wobble = Math.sin(time * 0.011 + phase);
     const flame = (1.036 + 0.113 * wobble + 0.079 * Math.sin(time * 0.024 + 8 * phase)) * size;
     emit.makeRotationY(phase + 0.15 * Math.sin(time * 0.006))

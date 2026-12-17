@@ -35,6 +35,8 @@ Computer Scouts explore different parts of the map and return to patrol the vill
 
 The game draws a 3d-maker model library inside the existing Three.js voxel renderer. Regional town centers, castles and monuments identify different building traditions. Workers change tools by task and carry bundles of logs or laden baskets back to the settlement. Trees give way to stumps and stacks of cut logs. Rock faces recede as villagers mine them. Riders move with their mounts and ships have distinct silhouettes. The selection panel uses portraits rendered from the same models. Player colors, moving poses, roof fires and occlusion cues derive from the current player's view.
 
+A lethal hit brings down the walls and roof that are still standing. Incomplete buildings fall with their scaffolds. You can move or rebuild on the plot while the dust clears.
+
 The isometric camera frames the opening village for the desktop window. Zooming in near an edge returns to the requested point. Elevation still renders on a level plane. Clicks use the posed triangles of the last presented models and the matching shapes for procedural objects. Input waits during WebGL recovery or a pending revision. Supported graphics cards cast sunlight shadows from the moving models. Software rendering uses projected shadows. The renderer ignores old `?renderer=` options.
 
 The game ships the baked meshes and illustrations. Normal installation, testing and play need no 3d-maker checkout or model download. [Art credits](public/world-art.txt) list free Polyfork works under CC BY 4.0, source pages, modifications, motion credits and the Form Foundry license. The same file opens from **Art credits** on the setup screen. Keep it with builds and redistributed art.

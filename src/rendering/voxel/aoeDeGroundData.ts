@@ -10,7 +10,7 @@
 // bytes.
 
 import { buildingPlot } from './projectedPlots';
-import type { ProjectedFrameView } from '../../game/simulation/renderViewTypes';
+import { COLLAPSE_TICKS, type ProjectedFrameView } from '../../game/simulation/renderViewTypes';
 import type { ProjectedEntityView, TerrainKind } from '../../game/simulation/types';
 
 /** The red channel of the cell texture. The shader reads the same numbers (aoeDeGroundShader.ts). */
@@ -90,6 +90,7 @@ export function markBuildingDirt(
   height: number,
   known: (index: number) => boolean,
   dirt: (x: number, y: number, amount: number) => void,
+  frame?: ProjectedFrameView | null,
 ): void {
   for (const entity of entities) {
     if (entity.layer !== 'building') continue;
@@ -106,6 +107,17 @@ export function markBuildingDirt(
         const inside = x >= x0 && x < x0 + w && y >= y0 && y < y0 + h;
         dirt(x, y, inside ? DE_GROUND_DIRT_FOOTPRINT : DE_GROUND_DIRT_RING);
       }
+    }
+  }
+  // Nearby grass stays trampled until the structure lands. Let the
+  // existing dirt mask dissolve from the ragged ring towards the centre.
+  // Use the same exploration and water checks as for occupied ground.
+  if (frame?.recentBuildingLosses) {
+    for (const { tick, building } of frame.recentBuildingLosses) {
+      const age = frame.tick - tick;
+      if (age < 0 || age >= COLLAPSE_TICKS) continue;
+      const strength = Math.min(1, 2 * (1 - age / COLLAPSE_TICKS));
+      markBuildingDirt([building], width, height, known, (x, y, amount) => dirt(x, y, Math.round(amount * strength)));
     }
   }
 }
@@ -172,7 +184,7 @@ export function packDeGround(
     if (code === DE_GROUND_UNEXPLORED || code === DE_GROUND_KIND_CODE.water) return;
     cells[offset + 1] = Math.max(cells[offset + 1]!, amount);
   };
-  markBuildingDirt(entities, width, height, known, dirt);
+  markBuildingDirt(entities, width, height, known, dirt, frame);
   for (let index = 0; index < count; index += 1) fields[index * 4 + 2] = cells[index * 4 + 1]!;
   return { width, height, cells, fields };
 }

@@ -4,7 +4,7 @@
 
 **2026-12-15 · [Work 157](../../../work/157_living-settlements/plan.md).** Large desktop windows frame the opening resource ring. Zoom and resize recover the intended focus near map edges. Compared flowers, carried goods, cut wood, exposed ore and chimney smoke at the new framing. Tested the hardware and software paths and played to conquest. Three machines on one cell were hard to count during the final attack. Crowded formations and shoreline detail remain open.
 
-**2026-12-17 · [Work 158](../../../work/158_scouting-and-craft/plan.md).** Approaching siege engines now occupy different open positions. Compared reeds at the waterline, masonry, roof wear, lifting gear and damaged buildings through repairs. Inspected both orientations of marked walls behind their posts. Worker contact in crowded scenes and the full integrated checks remain open.
+**2026-12-17 · [Work 158](../../../work/158_scouting-and-craft/plan.md).** Approaching siege engines now occupy different open positions. Compared reeds at the waterline, masonry, roof wear, lifting gear and damaged buildings through repairs. Inspected both orientations of marked walls behind their posts. Combat losses now preserve the last visible model for a brief collapse. Worker contact in crowded scenes and the full integrated checks remain open.
 
 ## What ships together
 

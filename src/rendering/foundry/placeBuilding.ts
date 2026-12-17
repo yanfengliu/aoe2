@@ -29,6 +29,22 @@ export interface BuildingAppearance {
   detail?: ArtworkDetail;
 }
 
+export function roofDye(style: ArchitectureStyle | undefined, dye: number): number {
+  return style && style !== 'western-european'
+    ? mixTint(architectureRoofTint(style, VOXEL_COLORS.roofTile), dye, 0.77)
+    : dye;
+}
+
+export function seatBuilding(
+  target: Matrix4, key: ArtworkId, x: number, z: number, width: number, depth: number, ground: number,
+  style?: ArchitectureStyle, axis?: WallAxis,
+) {
+  const fit = buildingScale(key, width, depth, style, axis);
+  target.makeRotationY(fit.cross ? Math.PI / 2 : 0)
+    .scale(scale.set(fit.sx, fit.sy, fit.sz)).setPosition(x, ground, z);
+  return fit;
+}
+
 export function placeBuilding(
   batch: ModelBatch,
   key: ArtworkId,
@@ -43,15 +59,9 @@ export function placeBuilding(
   light = 1,
   appearance?: BuildingAppearance,
 ): number {
-  const { sx, sy, sz, cross } = buildingScale(key, width, depth, style, appearance?.axis);
-  const tint =
-    style && style !== 'western-european'
-      ? mixTint(architectureRoofTint(style, VOXEL_COLORS.roofTile), dye, 0.77)
-      : dye;
-  const m = matrix
-    .makeRotationY(cross ? Math.PI / 2 : 0)
-    .scale(scale.set(sx, sy, sz))
-    .setPosition(x, ground, z);
+  const m = matrix;
+  const { sx, sy, sz, cross } = seatBuilding(m, key, x, z, width, depth, ground, style, appearance?.axis);
+  const tint = roofDye(style, dye);
   const fixed = appearance?.camera === 'isometric' && fixedBuildingView(cross, sx, sy, sz);
   batch.put(key, m, tint, light, appearance?.detail, fixed ? 'isometric' : undefined, appearance?.fires);
   const stage = typeof appearance?.detail === 'object' && 'course' in appearance.detail ? appearance.detail : undefined;

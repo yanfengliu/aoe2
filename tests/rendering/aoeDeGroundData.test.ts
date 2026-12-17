@@ -12,7 +12,8 @@
 // ground toward it, is the browser suite's (tests/browser/de-ground.spec.ts).
 import { describe, expect, it } from 'vitest';
 
-import type { ProjectedFrameView } from '../../src/game/simulation/renderViewTypes';
+import { KeptDeGroundPacking } from '../../src/rendering/voxel/aoeDeGroundPacking';
+import { COLLAPSE_TICKS, type ProjectedFrameView } from '../../src/game/simulation/renderViewTypes';
 import { TERRAIN_TINTS } from '../../src/game/simulation/terrainTints';
 import type { ProjectedEntityView, TerrainKind } from '../../src/game/simulation/types';
 import {
@@ -106,6 +107,37 @@ function fogFrame(): ProjectedFrameView {
 }
 
 describe('Natural ground data', () => {
+  it('keeps trampled earth under falling masonry, then releases the plot in both ground paths', () => {
+    const ground = map(() => 'grass');
+    const home = building(2, 2, 2, 2);
+    const packed = new KeptDeGroundPacking();
+    const frame = fogFrame();
+    const whenBuilt = packed.pack([...ground, home], frame, 0.6);
+    const clear = packDeGround(ground, frame, 0.6);
+    const strike = frame.tick;
+    frame.recentBuildingLosses = [{ tick: strike, building: home }];
+    const at = (age: number) => {
+      frame.tick = strike + age;
+      const result = packed.pack(ground, frame, 0.6);
+      expect(result).toEqual(packDeGround(ground, frame, 0.6));
+      return result;
+    };
+    expect(at(-1)).toEqual(clear);
+    for (const step of [0, 4, 8]) expect(at(step)).toEqual(whenBuilt);
+    const fading = at(COLLAPSE_TICKS - 3);
+    const pixel = (2 + 2 * SIZE) * 4;
+    expect(fading.cells[pixel + 1]).toBeGreaterThan(0);
+    expect(fading.cells[pixel + 1]).toBeLessThan(DE_GROUND_DIRT_FOOTPRINT);
+    expect(fading.fields[pixel + 2]).toEqual(fading.cells[pixel + 1]);
+    expect(packed.pack([...ground, home], frame, 0.6)).toEqual(whenBuilt);
+    expect(at(COLLAPSE_TICKS)).toEqual(clear);
+    expect(at(0)).toEqual(whenBuilt);
+    frame.recentBuildingLosses = [{ tick: strike, building: building(6, 3, 1, 1) }];
+    expect(at(0)).toEqual(clear);
+    frame.recentBuildingLosses = [];
+    expect(at(0)).toEqual(clear);
+  });
+
   it('packs each known cell\'s kind, the fog level visible, explored and unexplored, the known mask and known water', () => {
     const frame = fogFrame();
     const data = packDeGround(map(), frame, 0.6);

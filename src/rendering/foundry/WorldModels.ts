@@ -33,6 +33,7 @@ import { createTreeFields } from './treeShade';
 import { TreeDetail } from './treeDetail';
 import { finishTexture } from './finishTexture';
 import { ModelBatch } from './ModelBatch';
+import { drawFallingBuildings, type FallingLot } from './fallingBuildings';
 import { Smoke } from './Smoke';
 import { buildingModel, modelFor } from './modelSelection';
 import { addOutfit } from './outfit';
@@ -50,6 +51,7 @@ export interface ModelFrame {
   readonly selectionBox?: Readonly<SelectionBoxState> | null;
   readonly previewUnits?: readonly number[];
   readonly losses?: readonly LossPose[];
+  readonly falling?: FallingLot[];
 }
 
 const coverOpacity = 0.72;
@@ -382,8 +384,7 @@ export class WorldModels {
         const { entity: view } = item;
         const key = wallModel(siteModel(view) ?? modelFor(view), item.axis);
         const props = view.layer === 'unit' ? this.rigid : key === 'fish' ? this.shoal : this.scenery;
-        const actor = this.actors.count,
-          prop = props.count;
+        const actor = this.actors.count, prop = props.count;
         if (!key) {
           this.markers.put(item);
           this.surfaces.record(actor, props, prop, prop);
@@ -393,8 +394,7 @@ export class WorldModels {
         this.covered = frame.covered.has(view.id);
         if (view.layer === 'unit') this.unit(item, key, time);
         else if (view.layer === 'building' || key === 'farm') {
-          const w = view.footprintWidth,
-            d = view.footprintHeight;
+          const w = view.footprintWidth, d = view.footprintHeight;
           const fading = view.isMemory;
           const pier = key === 'dock' || key === 'fishTrap';
           const reflect = this.sunlight && !fading && pier
@@ -410,11 +410,7 @@ export class WorldModels {
           this.fires += placeBuilding(
             fading ? this.memory : this.scenery,
             key,
-            view.x + w / 2,
-            view.y + d / 2,
-            w,
-            d,
-            item.ground,
+            view.x + w / 2, view.y + d / 2, w, d, item.ground,
             teamColor(view),
             fading ? 0 : time,
             view.architecture,
@@ -427,6 +423,7 @@ export class WorldModels {
         this.surfaces.record(actor, props, prop, propEnd ?? props.count, key === 'stable' || horseDrawn(key));
       }
       this.covered = false;
+      this.fires += drawFallingBuildings(this.scenery, this.effects, frame.falling, time, teamColor);
       if (frame.losses)
         for (const loss of frame.losses) {
           this.unit({ entity: loss.entity, ground: 0 }, loss.key, 0, loss);
