@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.50
+
+Carts, War Wagons and siege engines cast soft shadows where the wheels touch the ground. The shadows follow the carriage as it turns.
+
 ## 0.4.49
 
 Battering Rams carry a swinging iron-shod beam under a hide roof. The Capped Ram adds an iron-bound roof and the Siege Ram gains overlapping plates and side guards. Watch the two hangers pull the beam back after a strike.

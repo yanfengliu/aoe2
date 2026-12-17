@@ -39,28 +39,53 @@ export class GroundContacts {
     return this.mesh?.count ?? 0;
   }
 
+  // The first pass reserves one spot per entity. An army of carts also
+  // needs two per axle. Grow only when used and keep the earlier stamps.
+  private reserve(count: number): InstancedMesh {
+    const capacity = this.mesh?.instanceMatrix.count ?? 0;
+    if (this.mesh && count <= capacity) return this.mesh;
+    const next = new InstancedMesh(this.shape, this.material, Math.max(count, 2 * capacity, 64));
+    next.count = this.count;
+    if (this.mesh && next.count) next.instanceMatrix.array.set(this.mesh.instanceMatrix.array);
+    this.release();
+    this.mesh = next;
+    next.name = 'Foundry contacts';
+    next.frustumCulled = false;
+    next.renderOrder = -1;
+    next.visible = false;
+    this.scene.add(next);
+    return next;
+  }
+
   begin(active: boolean, limit: number): void {
     this.active = active;
-    if (active && limit > (this.mesh?.instanceMatrix.count ?? 0)) {
-      const capacity = Math.max(limit, 2 * (this.mesh?.instanceMatrix.count ?? 32));
-      this.release();
-      this.mesh = new InstancedMesh(this.shape, this.material, capacity);
-      this.mesh.name = 'Foundry contacts';
-      this.mesh.frustumCulled = false;
-      this.mesh.renderOrder = -1;
-      this.scene.add(this.mesh);
-    }
     if (this.mesh) {
       this.mesh.count = 0;
       this.mesh.visible = false;
       this.mesh.instanceMatrix.clearUpdateRanges();
     }
+    if (active && limit > 0) this.reserve(limit);
+  }
+
+  // Measure from the stationary axle seat, independent of the spoke
+  // angle. Half tracks in metres match the tyres in foundry/axles.mjs.
+  axle(
+    body: Matrix4, pair: 'highAxle' | 'lowAxle' | 'cartAxle', seat: { x: number; z: number },
+    yaw: number, scale: number,
+  ): void {
+    if (!this.active) return;
+    const track = pair === 'highAxle' ? .72 : pair === 'lowAxle' ? .6136 : .539;
+    for (let sign = -1; sign <= 1; sign += 2) {
+      const foot = this.scale.set(seat.x + sign * track, 0, seat.z).applyMatrix4(body);
+      this.put(foot.x, foot.y, foot.z, yaw, .45 * scale, .68 * scale);
+    }
   }
 
   put(x: number, ground: number, z: number, yaw: number, width: number, length: number): void {
-    if (!this.active || !this.mesh) return;
+    if (!this.active) return;
+    const mesh = this.reserve(this.count + 1);
     this.transform.makeRotationY(yaw).scale(this.scale.set(width, 1, length)).setPosition(x, ground + 0.006, z);
-    this.mesh.setMatrixAt(this.mesh.count++, this.transform);
+    mesh.setMatrixAt(mesh.count++, this.transform);
   }
 
   end(): void {

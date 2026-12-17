@@ -234,6 +234,7 @@ export class WorldModels {
       if (axles) {
         for (let i = 0; i < axles.length; i++) {
           const pair = axleModel(key, i);
+          if (!loss && !e.isMemory) this.contacts.axle(model, pair, axles[i], yaw, sx);
           const wheels = rollAxle(extra, model, pair, axles[i], a?.gaitPhaseRadians ?? 0, sx / sy);
           this.rigid.put(pair, wheels, dye, light);
           this.cue(pair, occlusionSilhouetteTint(e.owner), e.selected, wheels);
