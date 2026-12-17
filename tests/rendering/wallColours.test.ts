@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { artwork, type ArtworkId } from '../../src/rendering/foundry/artwork';
 import { prepareBuilding } from '../../src/rendering/foundry/buildingMesh';
 import { buildingScale } from '../../src/rendering/foundry/buildingScale';
+import { decodeArtwork } from '../../src/rendering/foundry/decodeArtwork';
 import { builtSurface } from '../../src/rendering/foundry/dressedBuilding';
 import { ISO_TILE_WIDTH, ISO_TILE_HEIGHT } from '../../src/rendering/isometricProjection';
 import { VOXEL_VERTICAL_PIXELS_PER_WORLD_UNIT as rise } from '../../src/rendering/voxel/aoeVoxelGeometry';
@@ -69,6 +70,29 @@ function visibleInk(g: BufferGeometry, scale: ReturnType<typeof buildingScale>) 
   for (const dye of dyed) if (dye >= 0.4) total++;
   return total;
 }
+
+it('keeps the new corner binding on whole faces without tinting adjacent masonry', () => {
+  const original = decodeArtwork(artwork.stoneBend, undefined, 'stoneBend').geometry;
+  const { geometry } = prepareBuilding('stoneBend');
+  try {
+    const faces = geometry.index!.array;
+    const before = original.attributes.heraldry;
+    const after = geometry.attributes.heraldry;
+    let marked = 0;
+    let gradients = 0;
+    for (let i = 0; i < faces.length; i += 3) {
+      const changed = [faces[i], faces[i + 1], faces[i + 2]].map(v => after.getX(v) - before.getX(v));
+      if (Math.max(...changed) === 0) continue;
+      marked++;
+      if (Math.min(...changed) !== Math.max(...changed)) gradients++;
+    }
+    expect(marked).toBeGreaterThan(0);
+    expect(gradients).toBe(0);
+  } finally {
+    original.dispose();
+    geometry.dispose();
+  }
+});
 
 // Exercise every wall piece that can turn, including piers and both
 // diagonal gates. Some badges face the camera but sit behind a post.

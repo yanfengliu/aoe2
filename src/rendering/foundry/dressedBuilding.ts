@@ -158,9 +158,21 @@ export function dressBuilding(key: ArtworkId, geometry: BufferGeometry): void {
     // End-on, both shields are behind the corner post. Colour the
     // binding under its cap so the diagonal still identifies its owner.
     const dye = geometry.getAttribute('heraldry');
-    for (let i = 0; i < dye.count; i++) {
-      const x = points[3 * i], y = points[3 * i + 1], z = points[3 * i + 2];
-      if (x * z > 0.08 && y > 0.836 && y < 0.887) dye.setX(i, 0.9);
+    const faces = geometry.index!.array;
+    // Pick the sides of the narrow binding as a piece. A test on
+    // individual corners also stained the stone courses on either side.
+    const edge = (v: number) => Math.min(Math.abs(points[3 * v]), Math.abs(points[3 * v + 2]));
+    const height = (v: number) => points[3 * v + 1];
+    for (let i = 0; i < faces.length; i += 3) {
+      const a = faces[i], b = faces[i + 1], c = faces[i + 2];
+      if (Math.min(edge(a), edge(b), edge(c)) < 0.26) continue;
+      const low = Math.min(height(a), height(b), height(c));
+      const high = Math.max(height(a), height(b), height(c));
+      if (low > 0.83 && low < 0.86 && high > 0.86 && high < 0.89) {
+        dye.setX(a, 0.74);
+        dye.setX(b, 0.74);
+        dye.setX(c, 0.74);
+      }
     }
   }
 }

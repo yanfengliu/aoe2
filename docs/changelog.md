@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.41
+
+The team band on a diagonal wall now wraps just the corner post. Adjacent stones keep their own color.
+
 ## 0.4.40
 
 Team colors stay visible when a diagonal corner hides the shield or a wall or gate loses its crest. Torn cloth catches on the surviving stone or timber.
