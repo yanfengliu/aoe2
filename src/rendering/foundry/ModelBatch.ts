@@ -1,4 +1,4 @@
-import { BatchedMesh, BufferAttribute, Color, FrontSide, Matrix4, Vector4, type Scene, type DataTexture } from 'three';
+import { BatchedMesh, BufferAttribute, Color, FrontSide, Matrix4, Vector4, type Scene, type DataTexture, type BufferGeometry } from 'three';
 import { artwork, type ArtworkId } from './artwork';
 import { decodeArtwork, type AnimationFrames, type ArtworkDetail } from './decodeArtwork';
 import { builtSurface } from './dressedBuilding';
@@ -136,6 +136,17 @@ export class ModelBatch {
       geometry.setAttribute('normal', new BufferAttribute(packed, 3, true));
     }
     if (key === 'flame') mapFlames(geometry);
+    return this.upload(geometry, rig, fire);
+  }
+
+  // Static, opaque sections use this batch's existing light, depth and
+  // stencil passes. Each distinct rest mesh uploads once per renderer.
+  section(geometry: BufferGeometry): (matrix: Matrix4, tint: number) => void {
+    const entry = this.upload(geometry);
+    return (matrix, tint) => this.placeEntry(entry, matrix, tint, 1);
+  }
+
+  private upload(geometry: BufferGeometry, rig?: AnimationFrames, fire?: number[][]): MeshEntry {
     const vertices = geometry.getAttribute('position').count;
     const indices = geometry.index!.count;
     // The common silhouette batch binds every rigid point to joint zero.
@@ -191,6 +202,11 @@ export class ModelBatch {
       entry = this.load(key, detail, camera, fires);
       this.entries.set(model, entry);
     }
+    this.placeEntry(entry, matrix, tint, light);
+    return entry.rig;
+  }
+
+  private placeEntry(entry: MeshEntry, matrix: Matrix4, tint: number, light: number): void {
     this.last = entry;
     const n = this.count++;
     this.triangles += entry.triangles;
@@ -218,7 +234,6 @@ export class ModelBatch {
       slot.tint = tint;
       slot.light = light;
     }
-    return entry.rig;
   }
 
   end(): void {
