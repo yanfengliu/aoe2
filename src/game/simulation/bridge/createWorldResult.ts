@@ -65,7 +65,7 @@ export interface CreateWorldResult {
     height: number,
     max: number,
   ) => Position[];
-  getEntityHealth: (id: number) => { currentHp: number; maxHp: number } | null;
+  getEntityHealth: (id: number) => import('./entityReadProbes').ProjectedHealth | null;
   getWildlifeAlive: (id: number) => boolean | undefined;
   getBuildingContact: (id: number) => import('./entityReadProbes').BuildingContact | undefined;
   getUnitWork: (id: number) => import('../types').ProjectedWork | undefined;

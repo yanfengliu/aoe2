@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.26
+
+- Construction now follows the crew’s work through attacks, saved games and replays. A health loss no longer turns a nearly finished site back into foundations.
+
 ## 0.4.25
 
 - Slate, clay, stone and timber now weather at their edges. Moss gathers near the ground and each building plot has its own wear pattern.

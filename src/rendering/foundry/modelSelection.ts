@@ -167,7 +167,9 @@ export function modelFor(view: ProjectedEntityView): ArtworkId | undefined {
         // Fog remembers a site but withholds its HP. Give the memory a
         // neutral open frame, independent of live progress and elapsed time.
         if (view.isMemory) return 'framing';
-        const progress = view.maxHp && view.maxHp > 0 ? (view.currentHp ?? 0) / view.maxHp : 0;
+        // Older projected views have HP alone. A live site starts at
+        // ten percent health and can take hits without losing work.
+        const progress = view.buildProgress ?? (view.maxHp && view.maxHp > 0 ? (view.currentHp ?? 0) / view.maxHp : 0);
         return progress < 1 / 3 ? 'footings' : progress < 2 / 3 ? 'framing' : 'hoist';
       }
       return buildingModel(view.entityType as BuildingType, view.architecture, view.x, view.y);

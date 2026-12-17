@@ -326,16 +326,13 @@ export function damageFlames(
   return parts;
 }
 
-// The scaffold GROWS with build progress (v0.3.99): construction HP ramps
-// from ~10% at placement to full at completion, so currentHp/maxHp IS the
-// build fraction — no new projection field needed. Early: foundation and
-// corner posts. Middle: the wall course climbs. Late: the rough body nears
-// roof height and the rails appear. AoE2's rising build, in three reads.
+// Retain the HP fallback for old projections. A hit reduces health but
+// leaves the crew's progress alone, so use actual progress when present.
 export function construction(context: BuildingContext): void {
   const { currentHp, maxHp } = context.entity;
-  const progress = currentHp !== null && maxHp !== null && maxHp > 0
+  const progress = context.entity.buildProgress ?? (currentHp !== null && maxHp !== null && maxHp > 0
     ? Math.max(0, Math.min(1, currentHp / maxHp))
-    : 1;
+    : 1);
   addBuildingPart(context, 'construction-foundation', 'matte', VOXEL_COLORS.stone, 0.5, 0, 0.5, 0.82, 0.14, 0.82);
   const posts = [
     ['front-left', 0.16, 0.18],

@@ -1,5 +1,5 @@
-// A construction site's hit points ARE its build progress. One quantity, two
-// readings — never two accumulators that can disagree.
+// Work sets the maximum health a site can have. Hits can leave it below
+// that ceiling without undoing any work.
 //
 // They used to be two. `builderWorkStep` credited every builder a full
 // `(maxHp - startHp) / totalBuildTicks` of health per tick while crediting
@@ -13,7 +13,7 @@
 // from a site that could not be. Found by the standing loop playing the game;
 // it cost a match ninety minutes in the Dark Age.
 //
-// So health is derived here, from the progress that is actually standing, and
+// So the health ceiling and step are derived here from the work, and
 // this module is the only place that knows the 10% foundation floor.
 
 /** The hit points a foundation stands up with: AoE2's 10% of full, and never

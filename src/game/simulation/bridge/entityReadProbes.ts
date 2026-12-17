@@ -17,10 +17,18 @@ import { unitMinAttackRange } from '../prototypeUnitRules';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
   buildingHealthStatesCodec,
+  constructionStatesCodec,
   combatStatesCodec,
   unitCommandsCodec,
   wildlifeStatesCodec,
 } from './bridgeStateSerialize';
+
+export interface ProjectedHealth {
+  currentHp: number;
+  maxHp: number;
+  /** Fraction of the work done on a visible site, independent of hits. */
+  buildProgress?: number;
+}
 
 export interface BuildingContact { x: number; y: number; width: number; height: number }
 
@@ -30,7 +38,7 @@ export function createEntityReadProbes(deps: {
 }) {
   const { world, accessor } = deps;
 
-  function getEntityHealth(id: number): { currentHp: number; maxHp: number } | null {
+  function getEntityHealth(id: number): ProjectedHealth | null {
     const unit = world.getComponent<UnitComponent>(id, 'unit');
     if (unit) {
       const combat = accessor.get(combatStatesCodec).get(id);
@@ -46,7 +54,12 @@ export function createEntityReadProbes(deps: {
       if (!health) {
         return null;
       }
-      return { currentHp: health.currentHp, maxHp: health.maxHp };
+      const site = accessor.get(constructionStatesCodec).get(id);
+      const result: ProjectedHealth = { currentHp: health.currentHp, maxHp: health.maxHp };
+      if (site && !site.isComplete && site.totalBuildTicks > 0) {
+        result.buildProgress = Math.max(0, Math.min(1, site.buildProgressTicks / site.totalBuildTicks));
+      }
+      return result;
     }
 
     const resource = world.getComponent<ResourceComponent>(id, 'resource');

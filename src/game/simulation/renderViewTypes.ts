@@ -43,6 +43,8 @@ export interface ProjectedEntityView extends Partial<ProjectedWork> {
   selected: boolean;
   currentHp: number | null;
   maxHp: number | null;
+  /** Work completed from 0 to 1 on a visible construction site. Omitted for fog memories. */
+  buildProgress?: number;
   /** Local heading between strikes against a visible structure, including on fresh loads. */
   contactFacing?: readonly [number, number];
   attackAnimation?: import('./attackAnimationTypes').ProjectedUnitAttackAnimationView;

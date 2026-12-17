@@ -121,7 +121,7 @@ export function createProjector(
   playerId: number,
   seed: string,
   isSelected: (id: number) => boolean,
-  getEntityHealth: (id: number) => { currentHp: number; maxHp: number } | null,
+  getEntityHealth: (id: number) => import('./entityReadProbes').ProjectedHealth | null,
   getRecentUnitDeaths: () => readonly ProjectedUnitDeathView[],
   getRecentUnitAttacks: () => readonly ProjectedUnitAttackView[],
   getWildlifeAlive: (id: number) => boolean | undefined,
@@ -261,6 +261,8 @@ export function createProjector(
         selected: isSelected(ref.id),
         currentHp: health?.currentHp ?? null,
         maxHp: health?.maxHp ?? null,
+        ...(building && renderable.visualVariant === 'construction' && health?.buildProgress !== undefined
+          ? { buildProgress: health.buildProgress } : {}),
         ...(attackAnimation ? { attackAnimation } : {}),
         ...(wildlifeAlive === undefined ? {} : { wildlifeAlive }),
         ...(rows >= 0 && rows < 7 ? { cropRows: rows } : {}),
