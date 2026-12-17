@@ -25,11 +25,11 @@ import type {
 import { isEnemyOwner } from '../../alliances';
 import type { GameWorld } from '../pureHelpers';
 import type { BridgeStateAccessor } from '../bridgeStateAccessor';
-import { conversionStateCodec, playerTeamsCodec } from '../bridgeStateSerialize';
+import { aiStatesCodec, conversionStateCodec, playerTeamsCodec } from '../bridgeStateSerialize';
 import { isCellSeen, isFootprintSeen, readSightOwners } from '../humanSight';
 import { isStaticMemorableResourceType } from '../../prototypeUnitRules';
 import { isUnstartedFoundation } from '../unstartedFoundations';
-import { rememberDefences } from '../rememberDefences';
+import { recordSighting, rememberDefences } from '../rememberDefences';
 import type { MemoryEntry } from '../memoryTypes';
 import { architectureStyleFor } from '../../architectureStyles';
 
@@ -87,9 +87,10 @@ export function registerFogMemorySystem(deps: FogMemorySystemDeps): void {
       // so a replay remembers exactly what the live match did.
       const sight = readSightOwners(accessor, humanPlayerId);
       let changed = false;
+      const simulated = !deps.legacyReplay && accessor.get(aiStatesCodec).has(humanPlayerId);
       const remember = (id: number, entry: MemoryEntry): void => {
         if (sameAppearance(humanMemory.get(id), entry)) return;
-        humanMemory.set(id, entry);
+        recordSighting(humanMemory, id, entry, visibility.width, simulated);
         changed = true;
       };
 

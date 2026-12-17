@@ -1,4 +1,5 @@
-import type { RenderableComponent } from '../types';
+import type { BuildingType, RenderableComponent } from '../types';
+import { createBuildingCombatState } from '../prototypeBuildingRules';
 import { architectureStyleFor } from '../architectureStyles';
 import { aiStatesCodec, lastSeenStaticCodec } from './bridgeStateSerialize';
 import { isFootprintSeen, readSightOwners } from './humanSight';
@@ -6,6 +7,21 @@ import type { MemoryEntry } from './memoryTypes';
 import type { GameWorld } from './pureHelpers';
 import type { FogMemorySystemDeps } from './systems/fogMemorySystem';
 import { visibleDefences } from './visibleDefences';
+
+// An unrelated sighting can take the same positive ID while the old
+// ground is still under fog. Keep that observation by its plot until
+// the usual footprint check retires it. Negative keys cannot alias
+// entities, and at most one old firing position fits on any plot.
+export function recordSighting(
+  memory: Map<number, MemoryEntry>, id: number, entry: MemoryEntry, width: number, computer: boolean,
+): void {
+  const old = memory.get(id);
+  if (computer && old?.kind === 'building' && old.generation !== entry.generation
+      && createBuildingCombatState(old.entityType as BuildingType)) {
+    memory.set(-1 - old.position.x - old.position.y * width, old);
+  }
+  memory.set(id, entry);
+}
 
 // Human fog memory already covers every static object. For other computer
 // seats retain only the firing positions they have actually observed, in
@@ -36,7 +52,7 @@ export function rememberDefences(
         tint: skin.tint, size: skin.size, visualVariant: skin.visualVariant,
       };
       if (same(memory.get(id), observed)) continue;
-      memory.set(id, observed);
+      recordSighting(memory, id, observed, visibility.width, true);
       changed = true;
     }
     for (const [id, entry] of memory) {

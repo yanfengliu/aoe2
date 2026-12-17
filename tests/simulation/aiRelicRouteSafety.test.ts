@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as stateFactory from '../../src/game/simulation/bridge/bridgeState';
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
-import { monkCarriedRelicCodec, relicsInMonasteryCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { lastSeenStaticCodec, monkCarriedRelicCodec, relicsInMonasteryCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createMovementPlanOps } from '../../src/game/simulation/bridge/movementPlanOps';
 import { createUnitRangeReach } from '../../src/game/simulation/bridge/unitRangeReach';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
@@ -18,21 +18,22 @@ interface Trip {
   vision?: number;
   alternate?: boolean;
   human?: boolean;
+  seatOne?: boolean;
   view?: 'known' | 'hidden' | 'team' | 'allied' | 'foundation';
   unit?: 'monk' | 'missionary';
 }
 
 // The house sees the relic at 28,17 but stops short of the Castle.
 // The distant lookout can add that missing information for either ally.
-function journey({ start = 13, pair = false, vision = 4, x = 28, alternate = false, human = false, view = 'known', unit = 'monk' }: Trip = {}) {
+function journey({ start = 13, pair = false, vision = 4, x = 28, alternate = false, human = false, seatOne = false, view = 'known', unit = 'monk' }: Trip = {}) {
   const seed = 'through-the-pass';
-  const owner = human ? 1 : 2, foe = human ? 2 : 1;
+  const owner = human || seatOne ? 1 : 2, foe = owner === 1 ? 2 : 1;
   const map = () => new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
   const scenario: PrototypeScenario = {
     seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(),
     starts: [
       { owner: foe, townCenter: { x: 51, y: 3 }, team: 1, disableAi: true },
-      { owner, townCenter: { x: 3, y: 26 }, team: 2, startingAge: 'castle-age', disableAi: human,
+      { owner, townCenter: { x: 3, y: 26 }, team: 2, startingAge: 'castle-age', disableAi: human, forceAi: seatOne,
         startingResources: { food: 0, wood: 0, gold: 0, stone: 0 } },
       { owner: 3, townCenter: { x: 48, y: 30 }, team: 2, disableAi: true },
     ],
@@ -207,6 +208,54 @@ describe('collectors under enemy fire', () => {
         if (assignments(branch).includes(relic)) { resumed = true; break; }
       }
       expect(resumed).toBe(true);
+    }
+  });
+
+  it.each([false, true])('does not open a hidden road when a distant Castle reuses an ID (seat one %s)', seatOne => {
+    const { game, monk } = journey({ vision: 9, view: 'hidden', seatOne });
+    const owner = seatOne ? 1 : 2;
+    const { world } = game;
+    const castle = game.getEconomyState().buildings.find(b => b.buildingType === 'castle')!.id;
+    const towers = (b: Bridge) => {
+      const rows = b.world.getState(lastSeenStaticCodec.slot) as ReturnType<typeof lastSeenStaticCodec.serialize>;
+      const memory = lastSeenStaticCodec.deserialize(rows);
+      return [...(memory.get(owner)?.values() ?? [])].filter(t => t.entityType === 'castle').map(t => t.position.x).sort((a, b) => a - b);
+    };
+    for (let t = 0; t < 120; t++) {
+      game.step(100);
+      if (world.getComponent<Position>(monk, 'position')?.x === 11) break;
+    }
+    expect(world.getComponent<Position>(monk, 'position')?.x).toBe(11);
+    expect(towers(game)).toEqual([23]);
+    // Recycle just the ECS identity, keeping the firing profile. The
+    // distant House sees the replacement, but nobody sees the old plot.
+    const generation = world.getEntityGeneration(castle);
+    world.runMaintenance(() => {
+      const building = structuredClone(world.getComponent(castle, 'building')!);
+      const skin = structuredClone(world.getComponent(castle, 'renderable')!);
+      world.destroyEntity(castle);
+      const id = world.createEntity();
+      expect(id).toBe(castle);
+      world.addComponent(id, 'position', { x: 40, y: 17 });
+      world.addComponent(id, 'building', building);
+      world.addComponent(id, 'renderable', skin);
+    });
+    expect(world.getEntityGeneration(castle)).not.toBe(generation);
+    game.step(100);
+    expect(towers(game)).toEqual([23, 40]);
+    const restored = createSimulationBridge(undefined, { savedGame: game.saveGame(), renderProjection: 'on-read' });
+    for (const branch of [game, restored]) {
+      for (let t = 0; t < 80; t++) {
+        branch.step(100);
+        expect(assignments(branch)).toEqual([]);
+      }
+      expect(towers(branch)).toEqual([23, 40]);
+      expect(branch.world.submitWithResult('unit.move', { unitId: monk, target: { x: 17, y: 17 } }).accepted).toBe(true);
+      for (let t = 0; t < 100; t++) {
+        branch.step(100);
+        if (towers(branch).length === 1) break;
+      }
+      expect(towers(branch)).toEqual([40]);
     }
   });
 

@@ -299,7 +299,8 @@ export const garrisonedByBuildingCodec = flatMapCodec<number, number[]>(
 export const combatStatesCodec = flatMapCodec<number, CombatState>('aoe2.combatStates');
 export const wildlifeStatesCodec = flatMapCodec<number, WildlifeState>('aoe2.wildlifeStates');
 
-// Nested map-of-map: lastSeenStatic[playerId][entityId] = MemoryEntry.
+// Nested map-of-map: lastSeenStatic[playerId][key] = MemoryEntry.
+// Entity IDs normally, or a displaced computer sighting keyed by -1 minus its cell index.
 export const lastSeenStaticCodec = mapOfMapCodec<number, number, MemoryEntry>(
   'aoe2.lastSeenStatic',
 );

@@ -1,5 +1,6 @@
 // Fog memory ops. Reads / writes the per-player last-seen snapshot side map
-// keyed by playerId -> entityId -> MemoryEntry. Phase 2D moved the side map
+// keyed by playerId, then entity or displaced sighting (rememberDefences.ts).
+// Phase 2D moved the side map
 // onto `world.state.aoe2.lastSeenStatic` via accessor + codec; the factory
 // now closes over a BridgeStateAccessor and the get-or-create helper goes
 // through `accessor.mutate` so the dirty bit fires on every tick that
