@@ -9,6 +9,7 @@ import { worldStateOf } from '../simulation/saveBlobTestUtils';
 import { findOwnedUnit } from './replayCommandHelpers';
 
 const slot = 'aoe2.pendingHumanCommands';
+const strict = { checkTickDiffs: true, checkSubmissions: true };
 
 function player(bundle: ReplayBundle) {
   return SessionReplayer.fromBundle(bundle, {
@@ -55,8 +56,8 @@ describe('counterfactual continuation from an admitted move', () => {
     expect(after.getState('aoe2.unitCommands') ?? []).toEqual(
       choice === 'drop' ? [] : [[unitId, { type: 'move', target }]],
     );
-    expect(replay.selfCheck()).toMatchObject({ ok: true, checkedSegments: 1 });
-    expect(player(bundle).selfCheck().ok).toBe(true);
+    expect(replay.selfCheck(strict)).toMatchObject({ ok: true, checkedSegments: 1 });
+    expect(player(bundle).selfCheck(strict).ok).toBe(true);
   });
 
   it('reopens a fork that dropped its sole payload without inventing a submission', () => {
@@ -85,8 +86,8 @@ describe('counterfactual continuation from an admitted move', () => {
     const replay = player(fork as unknown as ReplayBundle);
     const actor = replay.openAt(0).getEntityRef(unitId)!;
     expect(replay.openAt(1).isCurrent(actor)).toBe(false);
-    expect(replay.selfCheck()).toMatchObject({ ok: true, checkedSegments: 1 });
-    expect(player(bundle).selfCheck()).toMatchObject({ ok: true, checkedSegments: 2 });
+    expect(replay.selfCheck(strict)).toMatchObject({ ok: true, checkedSegments: 1 });
+    expect(player(bundle).selfCheck(strict)).toMatchObject({ ok: true, checkedSegments: 2 });
   });
 
   it('still verifies the recorded prefix in synthetic live-world recordings', () => {
