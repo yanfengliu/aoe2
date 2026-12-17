@@ -292,6 +292,7 @@ describe('unit attack semantic boundary', () => {
     const clearGathererOrder = vi.fn();
     const ops = createUnitCommandOps({
       world,
+      legacyReplay: false,
       humanPlayerId: 1,
       getBuildOptions: () => [],
       mapWidth: 16,

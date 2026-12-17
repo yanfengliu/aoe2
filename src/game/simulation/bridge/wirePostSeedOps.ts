@@ -385,6 +385,7 @@ export function wirePostSeedOps(deps: WirePostSeedDeps): WirePostSeedResult {
 
   const unitCommandOps = createUnitCommandOps({
     world,
+    legacyReplay: deps.legacyReplay,
     humanPlayerId: HUMAN_PLAYER_ID,
     mapWidth: world.grid.width,
     mapHeight: world.grid.height,

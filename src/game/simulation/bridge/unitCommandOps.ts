@@ -41,6 +41,7 @@ import {
 
 export interface UnitCommandOpsDeps {
   world: GameWorld;
+  legacyReplay: boolean;
   humanPlayerId: number;
   mapWidth: number;
   mapHeight: number;
@@ -418,6 +419,7 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
 
   const routeUnitContextAtEntityCommandDirect = createContextAtEntityRouter({
     world,
+    legacyReplay: deps.legacyReplay,
     accessor,
     setUnitAttackCommandDirect,
     setUnitBuildCommandDirect: buildRepairOps.setUnitBuildCommandDirect,

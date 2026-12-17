@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.42
+
+Villagers now take shelter in damaged buildings when ordered. This also prevents the computer from sending its whole workforce to repair a Town Center after it runs out of wood.
+
 ## 0.4.41
 
 The team band on a diagonal wall now wraps just the corner post. Adjacent stones keep their own color.

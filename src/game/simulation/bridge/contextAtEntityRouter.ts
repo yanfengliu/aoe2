@@ -18,6 +18,7 @@ import { isEnemyOwner } from '../alliances';
 
 export function createContextAtEntityRouter(deps: {
   world: GameWorld;
+  legacyReplay: boolean;
   accessor: BridgeStateAccessor;
   setUnitAttackCommandDirect: (
     unitId: number,
@@ -108,24 +109,20 @@ export function createContextAtEntityRouter(deps: {
         return true;
       }
 
-      // Repair a friendly, complete, damaged building (spec §8.1) — charges up
-      // front + queues the repair. Precedes garrison so right-clicking a damaged
-      // garrisonable building repairs it (AoE2-faithful).
-      if (tryRepairCharge(unitId, targetEntityId, targetBuilding)) {
-        return true;
-      }
-
-      // Spec §9.3: garrison only on explicit intent; a plain right-click falls
-      // through to the move below and walks up to the building.
-      if (
-        allowGarrison
+      // Alt and the computer's alarm both request shelter. Treating those
+      // orders as repairs tied up the entire workforce when wood ran out.
+      const shelter = allowGarrison
         && canGarrisonAt(
           targetBuilding.buildingType,
           unit.unitType,
           accessor.get(playerCivilizationsCodec).get(targetBuilding.owner),
         )
-        && (!construction || construction.isComplete)
-      ) {
+        && (!construction || construction.isComplete);
+      // A plain click still repairs. Old replays also repaired on Alt.
+      if ((!shelter || deps.legacyReplay) && tryRepairCharge(unitId, targetEntityId, targetBuilding)) {
+        return true;
+      }
+      if (shelter) {
         // AoE2 walks the unit to the building and puts it in on arrival. Going
         // in from any distance made garrison a free escape from anything
         // chasing the unit — so a unit already standing against the building

@@ -7,6 +7,8 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { buildingHealthStatesCodec, unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { codecSlotValue, worldStateOf } from './saveBlobTestUtils';
 import { stepBridgeUntil } from './createSimulationBridge.helpers';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import type { GathererComponent, UnitComponent } from '../../src/game/simulation/types';
@@ -43,6 +45,29 @@ function stillTheSameUnit(bridge: Bridge, ref: ReturnType<Bridge['world']['getEn
 }
 
 describe('right-click never garrisons (spec §9.3)', () => {
+  it.each([false, true])('distinguishes repairs from an explicit shelter order on a damaged Castle (Alt %s)', garrison => {
+    const initial = createSimulationBridge('castle-garrison-fixture');
+    const { castle, villager } = castleAndVillager(initial);
+    const savedGame = initial.saveGame();
+    const buildings = codecSlotValue(savedGame, buildingHealthStatesCodec);
+    const health = new Map(buildings).get(castle.id)!;
+    health.currentHp -= 500;
+    worldStateOf(savedGame)[buildingHealthStatesCodec.slot] = buildings;
+    const bridge = createSimulationBridge(savedGame.seed, { savedGame });
+    expect(bridge.getEntityHealth(castle.id)?.currentHp).toBe(health.currentHp);
+    expect(bridge.selectUnitsByIds([villager.id])).toBe(true);
+    expect(bridge.issueContextCommandAtEntity(castle.id, { garrison })).toBe(true);
+    bridge.step(100);
+    if (garrison) {
+      expect(stepBridgeUntil(bridge, () => garrisonedCount(bridge, castle.id) === 1, { maxSteps: 400 })).toBe(true);
+      expect(bridge.getEntityHealth(castle.id)?.currentHp).toBe(health.currentHp);
+    } else {
+      const orders = new Map(codecSlotValue(bridge.saveGame(), unitCommandsCodec));
+      expect(orders.get(villager.id)).toMatchObject({ type: 'repair', buildingRef: { id: castle.id } });
+      expect(garrisonedCount(bridge, castle.id)).toBe(0);
+    }
+  });
+
   it('moves the unit instead of garrisoning it into an owned castle', () => {
     const bridge = createSimulationBridge('castle-garrison-fixture');
     const { castle, villager } = castleAndVillager(bridge);

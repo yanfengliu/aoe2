@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  aiStatesCodec, garrisonedByBuildingCodec, playerResourcesCodec, unitCommandsCodec,
+  aiStatesCodec, buildingHealthStatesCodec, garrisonedByBuildingCodec, playerResourcesCodec, unitCommandsCodec,
 } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
@@ -10,7 +10,7 @@ import { createSimulationBridge } from '../../src/game/simulation/createSimulati
 import { createGrassFixtureTerrain, gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
 import { MAP_HEIGHT, MAP_WIDTH, type PrototypeScenario } from '../../src/game/simulation/prototypeScenario';
 import { observeBuilderOrders } from './builderWalkProbe';
-import { codecSlotValue } from './saveBlobTestUtils';
+import { asSchema2Blob, codecSlotValue, worldStateOf } from './saveBlobTestUtils';
 
 const home = { x: 20, y: 12 };
 const outer = { x: 28, y: 14 };
@@ -65,6 +65,37 @@ function village(visitors = [near], detour = false, civilization = 'Britons', bo
 }
 
 describe('computer shelter orders', () => {
+  it('keeps the workforce out of a repair deadlock when the shelter is damaged and wood runs out', () => {
+    const { bridge, town } = village();
+    const savedGame = bridge.saveGame();
+    const buildings = codecSlotValue(savedGame, buildingHealthStatesCodec);
+    const health = new Map(buildings).get(town.id)!;
+    health.currentHp -= 500;
+    worldStateOf(savedGame)[buildingHealthStatesCodec.slot] = buildings;
+    const live = createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' });
+    expect(live.getEntityHealth(town.id)?.currentHp).toBe(health.currentHp);
+    expect(live.getEconomyState().playerResources[2]?.wood).toBe(0);
+    for (let tick = 0; tick < 100; tick++) live.step(100);
+    const after = live.saveGame();
+    const orders = codecSlotValue(after, unitCommandsCodec);
+    expect(orders.filter(([, c]) => c.type === 'repair')).toHaveLength(0);
+    const inside = new Map(codecSlotValue(after, garrisonedByBuildingCodec)).get(town.id) ?? [];
+    const travelling = orders.filter(([, c]) => c.type === 'garrison' && c.buildingRef?.id === town.id);
+    expect(inside.length).toBeGreaterThan(0);
+    expect(inside.length + travelling.length).toBe(15);
+
+    // An older recording with this command must reproduce the old repair.
+    const map = new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
+    const old = createWorld(savedGame.seed, map, asSchema2Blob(savedGame), 'replay');
+    const worker = bridge.getEconomyState().units.find(u => u.owner === 2 && u.unitType === 'villager')!.id;
+    expect(old.world.submitWithResult('unit.contextAtEntity', {
+      unitId: worker, targetEntityId: town.id, garrison: true,
+    }).accepted).toBe(true);
+    old.world.step();
+    const historic = new Map(codecSlotValue(old.saveGame(), unitCommandsCodec));
+    expect(historic.get(worker)?.type).toBe('repair');
+  });
+
   it('sees the raid inside the alarm radius even with an earlier distant visitor', () => {
     const { bridge, advance } = village([outer, near]);
     const { state, total } = advance(2);
