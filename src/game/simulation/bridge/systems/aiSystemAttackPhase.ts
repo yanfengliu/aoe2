@@ -148,6 +148,15 @@ export function runAttackPhase(
       8, activeWorld.getComponent<VisionSourceComponent>(id, 'visionSource')?.radius ?? 0,
       deps.accessor.get(combatStatesCodec).get(id)?.attackRange ?? 0,
     );
+    // A raid once walked straight through the other army as both groups
+    // chased distant villagers. Keep a target already in reach, including
+    // between strikes. A siege engine stays on its own assignment.
+    const intercept = (destination: Position): number | null => {
+      if (deps.legacyReplay || isSiegeUnit(unit.unitType)) return null;
+      const reach = accessor.get(combatStatesCodec).get(id)?.attackRange;
+      if (reach === undefined || manhattanDistance(position, destination) <= reach) return null;
+      return findPreferredVisibleEnemyUnit(owner, position, minimumRange, reach);
+    };
     const currentCommand = unitCommands.get(id);
     if (shouldPush && !deps.legacyReplay && (RAM_LINE as readonly string[]).includes(unit.unitType)) {
       const current = currentCommand?.type === 'attack' && currentCommand.targetEntityKind === 'building'
@@ -165,6 +174,13 @@ export function runAttackPhase(
           currentCommand.targetEntityKind === 'unit'
           && activeWorld.getComponent<UnitComponent>(targetId, 'unit')
           && activeWorld.getComponent<Position>(targetId, 'position');
+        if (hasUnitTarget && activeWorld.getComponent<UnitComponent>(targetId, 'unit')?.unitType === 'villager') {
+          const closer = intercept(hasUnitTarget);
+          if (closer !== null) {
+            submitUnitAttackIntention(id, closer, 'unit');
+            continue;
+          }
+        }
         const building = currentCommand.targetEntityKind === 'building'
           ? activeWorld.getComponent<BuildingComponent>(targetId, 'building') : undefined;
         const hasBuildingTarget = building && activeWorld.getComponent<Position>(targetId, 'position');
@@ -217,7 +233,9 @@ export function runAttackPhase(
     const targetVillagerId =
       targetOwner === null ? null : findOwnedUnitOnMap(targetOwner, 'villager');
     if (shouldPush && targetVillagerId !== null && canFireAt(targetVillagerId, 'unit')) {
-      submitUnitAttackIntention(id, targetVillagerId, 'unit');
+      const destination = activeWorld.getComponent<Position>(targetVillagerId, 'position');
+      const closer = destination && intercept(destination);
+      submitUnitAttackIntention(id, closer ?? targetVillagerId, 'unit');
       continue;
     }
 

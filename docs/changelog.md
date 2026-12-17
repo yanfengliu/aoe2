@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.43
+
+Soldiers on a raid now engage visible enemies they can already hit before chasing a distant villager. Siege engines keep their orders.
+
 ## 0.4.42
 
 Villagers now take shelter in damaged buildings when ordered. This also prevents the computer from sending its whole workforce to repair a Town Center after it runs out of wood.
