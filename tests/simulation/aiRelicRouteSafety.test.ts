@@ -147,6 +147,19 @@ describe('collectors under enemy fire', () => {
     expect(game.world.getComponent(monk, 'position')).toEqual({ x: 11, y: 17 });
   });
 
+  it('keeps withdrawing when the first leg leaves sight before it clears the firing line', () => {
+    const { game, monk } = journey({ start: 19, vision: 4, view: 'hidden' });
+    game.step(100);
+    expect(game.pendingCommands.find(order => order.type === 'unit.move'))
+      .toMatchObject({ data: { unitId: monk, target: { x: 15, y: 17 } } });
+    for (let tick = 0; tick < 160; tick++) {
+      game.step(100);
+      const at = game.world.getComponent<Position>(monk, 'position');
+      if (at && at.x < 14) break;
+    }
+    expect(game.world.getComponent<Position>(monk, 'position')?.x).toBeLessThan(14);
+  });
+
   it('turns back on a live pickup when the Castle comes into view', () => {
     const { game, monk, relic } = journey({ vision: 9, view: 'hidden' });
     game.step(100);

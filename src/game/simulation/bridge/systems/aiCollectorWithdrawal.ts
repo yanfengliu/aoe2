@@ -3,7 +3,7 @@ import type { Position } from 'civ-engine';
 import type { VisionSourceComponent } from '../../types';
 import { monkTasksCodec } from '../bridgeStateSerialize';
 import { buildingFootprint, distanceFromBuildingFootprint } from '../pureHelpers';
-import { visibleDefences } from '../visibleDefences';
+import { knownDefences } from '../visibleDefences';
 import { scoutWithdrawal } from './aiScoutRoute';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
@@ -13,7 +13,8 @@ import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 export function withdrawCollectors(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
   const { activeWorld: world, owner, unitCommands } = ctx;
   const { accessor } = deps;
-  const threats = visibleDefences(world, owner, accessor, deps.visibility);
+  // A short first leg can leave sight while still inside firing range.
+  const threats = knownDefences(world, owner, accessor, deps.visibility);
   if (!threats.length) return;
   const clearance = (x: number, y: number) => {
     let gap = Infinity;
