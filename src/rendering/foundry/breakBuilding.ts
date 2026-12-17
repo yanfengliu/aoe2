@@ -1,6 +1,7 @@
 import type { BufferGeometry } from 'three';
 import { artwork, type ArtworkId } from './artwork';
 import type { ConstructionStage } from './constructionStage';
+import { fallenColours } from './fallenColours';
 import { BrokenEdges } from './brokenEdges';
 import { refineBuilding } from './refineBuilding';
 import { SiteMesh } from './SiteMesh';
@@ -143,6 +144,7 @@ export function breakBuilding(
   seam.close();
   const seats = severity >= 6 && stage.course === 1 ? findFireSeats(mesh, scale) : [];
   if (key !== 'fishTrap' && key !== 'dock') dropRubble(mesh, w, d, seed, severity, right);
+  if (stage.course === 1 && severity >= 6) fallenColours(mesh, w, d, seed);
   fittings?.(mesh);
   mesh.write();
   return seats;

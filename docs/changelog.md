@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.35
+
+When a heavy hit takes down a building’s colors, a ragged strip of its banner falls among the rubble. You can still tell who holds the ruins. Repairs put the original markings back.
+
 ## 0.4.34
 
 Fallen stone, broken tiles and timbers stay inside their building’s plot. Rubble beside a damaged wall no longer extends its clickable area into a neighboring tile.

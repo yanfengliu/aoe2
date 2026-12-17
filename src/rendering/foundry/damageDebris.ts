@@ -53,7 +53,7 @@ export function findFireSeats(mesh: SiteMesh, scale: number): Point[] {
 
 // Highest footing or step below a fallen stone. Ignore any overhanging
 // roof and the debris added later during this pass.
-function support(p: number[], f: number[], x: number, z: number, cap: number): number {
+export function support(p: number[], f: number[], x: number, z: number, cap: number): number {
   let floor = 0;
   for (let j = 0; j < f.length; j += 3) {
     const a = f[j] * 3,
