@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.20
+
+- Small stands of cattails sway along visible banks. Zoom in on blended terrain with hardware shadows to see the folded leaves and russet seed heads.
+
 ## 0.4.19
 
 - Computer Scouts split up to reveal new ground, back away from danger and patrol home when wounded. Your own Scout remains under your control.

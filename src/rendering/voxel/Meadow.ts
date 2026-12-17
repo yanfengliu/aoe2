@@ -15,9 +15,16 @@ import { DE_GROUND_KIND_CODE as kind } from './aoeDeGroundData';
 import { hash01 } from './aoeVoxelRecipeTypes';
 
 // Per-frame hard limits even on very large monitors. The field meshes
-// have 100 and 160 triangles respectively. Distant pasture is in the turf.
+// have 100, 160 and 150 triangles respectively. Distant pasture is in the turf.
 const GRASS = 2304;
 const SEEDS = 256;
+const REEDS = 144;
+const BANKS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+] as const;
 const WIND = /* glsl */ `
 #ifdef USE_INSTANCING
   vec2 root = instanceMatrix[3].xz;
@@ -30,7 +37,7 @@ const WIND = /* glsl */ `
   transformed.y *= pastureHeight;
 #endif`;
 
-function field(parent: Object3D, material: MeshLambertMaterial, id: 'timothy' | 'sward', limit: number) {
+function field(parent: Object3D, material: MeshLambertMaterial, id: 'timothy' | 'sward' | 'cattails', limit: number) {
   const { geometry } = decodeArtwork(artwork[id]);
   geometry.computeVertexNormals();
   const mesh = new InstancedMesh(geometry, material, limit);
@@ -45,8 +52,9 @@ function field(parent: Object3D, material: MeshLambertMaterial, id: 'timothy' | 
 }
 
 function dry(cells: Uint8Array, fields: Uint8Array, at: number, stride: number) {
+  if (fields[at] !== 255 || fields[at + 1] !== 255) return false;
   if (cells[at] !== kind.grass && cells[at] !== kind.hill) return false;
-  if (fields[at] !== 255 || cells[at + 1] !== 0 || fields[at + 2] !== 0) return false;
+  if (cells[at + 1] !== 0 || fields[at + 2] !== 0) return false;
   // At the boundary a raised tip can reach a neighbour in screen space.
   // Skip the damp bank and the full shroud rim, without querying hidden terrain.
   for (let row = at - stride; row <= at + stride; row += stride)
@@ -54,6 +62,10 @@ function dry(cells: Uint8Array, fields: Uint8Array, at: number, stride: number) 
       if (fields[j + 1] !== 255 || fields[j + 3] !== 0) return false;
     }
   return true;
+}
+
+function water(cells: Uint8Array, mask: Uint8Array, at: number) {
+  return mask[at] === 255 && mask[at + 3] === 255 && cells[at] === kind.water;
 }
 
 function submit(mesh: InstancedMesh) {
@@ -74,6 +86,7 @@ export class Meadow {
   private readonly scale = { value: 1 };
   private readonly grass: InstancedMesh;
   private readonly ears: InstancedMesh;
+  private readonly reeds: InstancedMesh;
   private readonly transform = new Matrix4();
   private readonly size = new Vector3();
   private readonly tint = new Color();
@@ -100,14 +113,46 @@ export class Meadow {
     this.material.customProgramCacheKey = () => 'aoe2-meadow-1';
     this.grass = field(parent, this.material, 'sward', GRASS);
     this.ears = field(parent, this.material, 'timothy', SEEDS);
+    this.reeds = field(parent, this.material, 'cattails', REEDS);
+  }
+
+  private bank(x: number, z: number, at: number, stride: number, cells: Uint8Array, mask: Uint8Array) {
+    if (this.reeds.count >= REEDS || mask[at] !== 255 || mask[at + 1] !== 255) return;
+    if (cells[at] !== kind.grass || mask[at + 2] || cells[at + 1] || hash01(x, z, 457) > 0.39) return;
+    for (let row = at - stride; row <= at + stride; row += stride)
+      for (let j = row - 4; j <= row + 4; j += 4) if (!mask[j + 1]) return;
+
+    // Face a visible, continuous stretch of water. Skip isolated puddles
+    // where a tall plant would hide most of the opening.
+    for (const [dx, dz] of BANKS) {
+      const wet = at + dx * 4 + dz * stride;
+      if (!water(cells, mask, wet)) continue;
+      const along = dx * stride - dz * 4;
+      const before = water(cells, mask, wet - along),
+        after = water(cells, mask, wet + along);
+      if (!before && !after) continue;
+      const pair = hash01(x, z, 458) < 0.57;
+      const side = before && (!after || hash01(x, z, 459) > 0.5) ? -1 : 1;
+      for (let i = 0; i <= Number(pair); ++i) {
+        const salt = 460 + i * 8;
+        const shore = 0.25 + hash01(x, z, salt) * 0.11;
+        const offset = side * (hash01(x, z, salt + 1) * 0.15 + (i ? -0.2 : 0.07));
+        this.place(x, z, salt, this.reeds, x + 0.5 + dx * shore - dz * offset, z + 0.5 + dz * shore + dx * offset);
+      }
+      return;
+    }
   }
 
   private plant(x: number, z: number, salt: number, mesh: InstancedMesh) {
-    if (mesh.count === mesh.instanceMatrix.count) return;
     const px = x + 0.23 + 0.54 * hash01(x, z, salt),
       pz = z + 0.23 + 0.54 * hash01(x, z, salt + 1);
+    this.place(x, z, salt, mesh, px, pz);
+  }
+
+  private place(x: number, z: number, salt: number, mesh: InstancedMesh, px: number, pz: number) {
+    if (mesh.count === mesh.instanceMatrix.count) return;
     const yaw = hash01(x, z, salt + 2) * Math.PI * 2;
-    const h = 0.68 + 0.65 * hash01(x, z, salt + 3);
+    const h = (mesh === this.reeds ? 1.19 : 0.68) + 0.65 * hash01(x, z, salt + 3);
     const width = 0.95 + 0.37 * hash01(x, z, salt + 4);
     this.transform
       .makeRotationY(yaw)
@@ -159,7 +204,7 @@ export class Meadow {
     this.fields = fields;
     this.cellVersion = cells.version;
     this.fieldVersion = fields.version;
-    this.grass.count = this.ears.count = 0;
+    this.grass.count = this.ears.count = this.reeds.count = 0;
     const mask = fields.image.data as Uint8Array;
     const density = Math.min(1, GRASS / (5.4 * (du + 1) * (dv + 1)));
     for (let a = u - du; a <= u + du; a++) {
@@ -168,7 +213,11 @@ export class Meadow {
         const x = (b + a - 1) / 2,
           z = (b - a - 1) / 2;
         if (x < 1 || z < 1 || x >= cols - 1 || z >= rows - 1) continue;
-        if (!dry(data as Uint8Array, mask, (z * cols + x) * 4, cols * 4)) continue;
+        const at = (z * cols + x) * 4;
+        if (!dry(data as Uint8Array, mask, at, cols * 4)) {
+          this.bank(x, z, at, cols * 4, data as Uint8Array, mask);
+          continue;
+        }
         const growth = hash01(x, z, 301);
         for (let j = 0; j < 4; ++j) {
           const salt = 311 + j * 9;
@@ -179,17 +228,18 @@ export class Meadow {
     }
     submit(this.grass);
     submit(this.ears);
+    submit(this.reeds);
   }
 
   hide(): void {
     this.window = '';
     this.cells = this.fields = undefined;
-    this.grass.visible = this.ears.visible = false;
+    this.grass.visible = this.ears.visible = this.reeds.visible = false;
   }
 
   dispose(): void {
     this.hide();
-    for (const mesh of [this.grass, this.ears]) {
+    for (const mesh of [this.grass, this.ears, this.reeds]) {
       mesh.removeFromParent();
       mesh.geometry.dispose();
       mesh.dispose();
