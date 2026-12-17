@@ -1,9 +1,9 @@
 # Keep settlements in view, show work in 3D and improve opponent decisions
 
-Status: active
+Status: complete
 Owner: Codex
 Created: 2026-12-15
-Updated: 2026-12-15
+Updated: 2026-12-17
 
 ## Problem and outcome
 
@@ -22,7 +22,7 @@ Use the existing camera and rendering paths, local play and repeatable before an
 - [x] The starting settlement and nearby resources stay framed across desktop sizes. Zoom and pan keep the intended point reachable.
 - [x] New details are visible through the game camera. Fog, selection, animation, level of detail and the software path remain correct.
 - [x] The computer responds to actual options, routes and targets. Regressions exercise legal alternatives and fallback cases.
-- [ ] Compare matched games, play the human seat, check screenshots and performance, review the changes independently and run the repository and hosted gates.
+- [x] Compare matched games, play the human seat, check screenshots and performance, review the changes independently and run the repository and hosted gates.
 
 ## Implementation steps
 
@@ -30,7 +30,7 @@ Use the existing camera and rendering paths, local play and repeatable before an
 - [x] Improve opening and zoom framing.
 - [x] Model terrain and gathering details.
 - [x] Test and improve opponent decisions.
-- [ ] Verify the integrated release.
+- [x] Verify the integrated release.
 
 ## Outcome
 
@@ -40,4 +40,4 @@ A local player-one match at `3f30eccb1343853bf0f02b5921f86e6eb7607e3a` reached C
 
 In 30 paired Standard games with six seeds per map, 24 ended by 90 minutes versus 16 at baseline. The 15 initial games went from nine to eleven and the 15 held-out games from seven to thirteen. Of the 24, eighteen ended by conquest and six by relics. No seed that previously finished hit the limit. Results vary by map and time to victory increased for some seeds. Both seats use the same logic, so these figures measure match completion. They do not measure a win rate against the previous version.
 
-[Implementation review](reviews/0_implementation.md) and [integration review](reviews/1_integration.md) led to checks for multiple Market queues, a cut return route, a unit starting deployment during an order change, material ranges and click-radius examples. The final timing correction is `51ccb0cbb83457a5b2976bfe785ca436b312f459`. At `6cc98adb5504165e7dd33a4c7b36d5e723d5308f` a fresh set of 30 full runs matched the preceding 30 records on every outcome, tick and owner metric. The 7,524 passing unit tests included the corrected same-tick deposit check and a production census traced to the first age payment. Two tests were skipped. Six Chromium traces show connection failures during page load. Full verification and hosted checks remain. [Work 158](../158_scouting-and-craft/plan.md) continues the scouting and close-view work.
+[Implementation review](reviews/0_implementation.md) and [integration review](reviews/1_integration.md) led to checks for multiple Market queues, a cut return route, a unit starting deployment during an order change, material ranges and click-radius examples. The final timing correction is `51ccb0cbb83457a5b2976bfe785ca436b312f459`. At `6cc98adb5504165e7dd33a4c7b36d5e723d5308f` a fresh set of 30 full runs matched the preceding 30 records on every outcome, tick and owner metric. The 7,524 passing unit tests included the corrected same-tick deposit check and a production census traced to the first age payment. Two tests were skipped. Six Chromium traces showed connection failures during page load. The integrated release at `edec9697c58653528e11da82bbaaae719c0edd17` passed full local verification with 7,759 passing unit tests and 483 passing browser tests. Each suite skipped two tests. The [corpus](https://github.com/yanfengliu/aoe2/actions/runs/49994306805) passed and [CI](https://github.com/yanfengliu/aoe2/actions/runs/49994306746) passed on retry. The [follow-up review](../158_scouting-and-craft/reviews/4_implementation.md) covers the two separate failures on the first CI attempt. [Work 158](../158_scouting-and-craft/plan.md) continues the scouting and close-view work.
