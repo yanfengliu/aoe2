@@ -54,7 +54,12 @@ export function mountSelectionPanel(bridge: Bridge): MountedPanel {
     host,
     refresh: () => panel.update(bridge.getSelectionState(), bridge.getHudState().playerResources),
     show: (state, resources) => panel.update(state, resources),
-    destroy: () => host.remove(),
+    destroy() {
+      // Removing the DOM alone leaves the global pointer and blur listeners
+      // holding the previous panel and its simulation for the entire census.
+      panel.destroy();
+      host.remove();
+    },
   };
 }
 

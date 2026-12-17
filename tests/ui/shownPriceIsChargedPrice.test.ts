@@ -12,7 +12,7 @@
 // the selection stands still, and the refusal a player reads instead of a
 // price.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { CIVILIZATION_NAMES } from '../../src/game/simulation/civilizationNames';
@@ -40,6 +40,31 @@ function spiesTooltip(panel: ReturnType<typeof mountSelectionPanel>): string {
 }
 
 describe('a shown price is the charged price', () => {
+  it('releases each seat’s document and window listeners before mounting the next', () => {
+    const bridge = createSimulationBridge('naval-fixture');
+    for (const target of [document, window] as EventTarget[]) {
+      const added = vi.spyOn(target, 'addEventListener');
+      const removed = vi.spyOn(target, 'removeEventListener');
+      try {
+        for (let i = 0; i < 3; i++) {
+          const panel = mountSelectionPanel(bridge);
+          panel.destroy();
+          expect(panel.host.isConnected).toBe(false);
+        }
+        expect(added.mock.calls.length).toBeGreaterThan(0);
+        for (const [event, listener, options] of added.mock.calls) {
+          const capture = typeof options === 'boolean' ? options : !!options?.capture;
+          const released = removed.mock.calls.some(([name, fn, opts]) =>
+            name === event && fn === listener && (typeof opts === 'boolean' ? opts : !!opts?.capture) === capture);
+          expect(released, `still listening for ${event} after closing a price panel`).toBe(true);
+        }
+      } finally {
+        removed.mockRestore();
+        added.mockRestore();
+      }
+    }
+  });
+
   it('quotes an Italian Fishing Ship at the 64 wood the Dock charges, not the 75 in the table', () => {
     const bridge = createSimulationBridge('naval-fixture', {
       civilizationsByOwner: new Map([[1, 'Italians'], [2, 'Britons']]),
