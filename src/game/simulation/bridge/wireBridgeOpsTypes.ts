@@ -81,6 +81,7 @@ export type WireBridgeOpsResult = Omit<
   | 'consumeCommandRejection'
   // v0.1.129: implemented by assembleBridgeApi directly off BridgeState.
   | 'getRecentUnitDeaths'
+  | 'getBuildingLosses'
   | 'getRecentUnitAttacks'
   | 'getRecentPlayerHits'
   | 'getInFlightProjectiles'

@@ -24,6 +24,7 @@ import {
   getUnitAttackFeedEntries,
   pruneUnitAttackFeed,
 } from './unitAttackAnimationFeed';
+import { witnessedLosses } from './buildingLoss';
 import { prunePlayerHits } from './playerHitFeed';
 
 export interface AssembleBridgeApiDeps
@@ -44,6 +45,7 @@ export interface AssembleBridgeApiDeps
     | 'getSelectedEntityRefs'
     | 'selectByRefs'
     | 'getRecentUnitDeaths'
+    | 'getBuildingLosses'
     | 'getRecentUnitAttacks'
     | 'getRecentPlayerHits'
     | 'getInFlightProjectiles'
@@ -128,6 +130,9 @@ export function assembleBridgeApi(deps: AssembleBridgeApiDeps): CreateWorldResul
     // v0.1.129 death feedback: raw death feed for the projector's fog filter.
     getRecentUnitDeaths() {
       return state.recentUnitDeaths;
+    },
+    getBuildingLosses(player, tick) {
+      return witnessedLosses(state.recentBuildingLosses, player, tick);
     },
     getRecentUnitAttacks() {
       pruneUnitAttackFeed(state.unitAttackFeed, rest.world.tick);

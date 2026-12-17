@@ -105,7 +105,7 @@ export function createSimulationBridge(
     ungroupSelection,
     recallControlGroup,
     getPlayerAge,
-    getPlayerResources,
+    getPlayerResources, getBuildingLosses,
     getSharedVisionOwners,
     isFoundationHiddenFrom,
     getPlayerCivilization,
@@ -181,7 +181,7 @@ export function createSimulationBridge(
       () => getSharedVisionOwners(HUMAN_PLAYER_ID),
       // v0.3.105: buildings carry their owner's building set.
       (owner) => getPlayerCivilization(owner),
-      getBuildingContact,
+      getBuildingContact, getBuildingLosses,
     ),
     debug: createRenderMetricsCapture(world),
     send(message) {

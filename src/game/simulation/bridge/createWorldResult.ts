@@ -71,6 +71,7 @@ export interface CreateWorldResult {
   getUnitWork: (id: number) => import('../types').ProjectedWork | undefined;
   // v0.1.129 death feedback: raw (un-fog-filtered) death feed for the render
   // projector, which applies the per-player fog filter in projectFrame.
+  getBuildingLosses: (player: number, tick: number) => import('../renderViewTypes').ProjectedBuildingLossView[] | undefined;
   getRecentUnitDeaths: () => readonly import('../types').ProjectedUnitDeathView[];
   getRecentUnitAttacks: () => readonly import('../types').ProjectedUnitAttackView[];
   getRecentPlayerHits: () => readonly import('./playerHitFeed').PlayerHitView[];

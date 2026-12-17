@@ -135,6 +135,7 @@ export function createProjector(
    *  western-european default. */
   getCivilizationOf: (owner: number) => string | undefined = () => undefined,
   getBuildingContact?: (id: number) => import('./entityReadProbes').BuildingContact | undefined,
+  getBuildingLosses?: import('./createWorldResult').CreateWorldResult['getBuildingLosses'],
 ): RenderProjector<
   GameEvents,
   GameCommands,
@@ -280,7 +281,9 @@ export function createProjector(
       // answer to the same sight (humanSight.ts).
       const shared = getSharedVisionOwners();
       const sight = [playerId, ...shared];
+      const losses = getBuildingLosses?.(playerId, world.tick);
       return {
+        ...(losses && { recentBuildingLosses: losses }),
         tick: world.tick,
         playerId,
         seed,

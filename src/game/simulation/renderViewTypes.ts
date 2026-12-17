@@ -94,6 +94,16 @@ export interface ProjectedProjectileView {
   visual: 'arrow' | 'bolt' | 'stone' | 'boulder' | 'cannonball';
 }
 
+export const COLLAPSE_TICKS = 18;
+
+/** The last structure seen by this viewer, just before a lethal blow.
+ * A visible impact can impart a direction. Never expose a hidden source. */
+export interface ProjectedBuildingLossView {
+  tick: number;
+  building: ProjectedEntityView;
+  push?: { x: number; y: number };
+}
+
 export interface ProjectedFrameView {
   tick: number;
   playerId: number;
@@ -106,6 +116,8 @@ export interface ProjectedFrameView {
   // see. TRANSIENT render info: never persisted (a load drops in-flight
   // animations), re-emitted naturally during replays.
   recentUnitDeaths: ProjectedUnitDeathView[];
+  /** Witnessed impacts only. Omitted between collapses. */
+  recentBuildingLosses?: ProjectedBuildingLossView[];
   // Shots currently in the air over cells this player can see (spec §10.4).
   projectiles: ProjectedProjectileView[];
 }

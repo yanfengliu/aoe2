@@ -92,7 +92,7 @@ export interface PlayerCommandsSystemDeps {
   ensurePlayerScoreCounters: (owner: number) => PlayerScoreCountersLike;
   destroyUnitEntity: (id: number) => void;
   killWildlifeEntity: (id: number) => void;
-  destroyBuildingEntity: (id: number) => void;
+  destroyBuildingEntity: import('../entityDestroyOps').EntityDestroyOps['destroyBuildingEntity'];
   /** A hunter gathers the animal it killed (work 131; attackCommandStep). */
   gatherKilledAnimal: (unitId: number, resourceId: number) => boolean;
   // Update 46295 and work 126: checked before a builder's first work on a

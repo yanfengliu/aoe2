@@ -8,7 +8,6 @@
 
 import type { ResearchableTechnologyType } from '../../types';
 import type { BridgeStateAccessor } from '../bridgeStateAccessor';
-import type { BuildingHitAttacker } from '../buildingHitDamage';
 import {
   combatStatesCodec,
   playerTeamsCodec,
@@ -30,7 +29,7 @@ export interface ProjectileSystemDeps {
   world: GameWorld;
   accessor: BridgeStateAccessor;
   /** Lands a shot on a building through the one building seam. */
-  damageBuilding: (buildingId: number, attacker: BuildingHitAttacker) => boolean;
+  damageBuilding: import('../projectileOps').ResolveProjectilesDeps['damageBuilding'];
   destroyUnitEntity: (id: number) => void;
   /** An animal a shot or its blast kills becomes its carcass. */
   killWildlifeEntity: (id: number) => void;

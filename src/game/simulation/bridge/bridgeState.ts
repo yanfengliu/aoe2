@@ -4,6 +4,7 @@
 
 import type { Position } from 'civ-engine';
 import type { ProjectedUnitAttackView, ProjectedUnitDeathView } from '../types';
+import type { BuildingLoss } from './buildingLoss';
 import type { PlayerHitView } from './playerHitFeed';
 import {
   createPendingCommandsQueue,
@@ -100,6 +101,7 @@ export interface BridgeState {
   // replays re-emit deaths because destroyUnitEntity re-runs during
   // re-simulation. Bounded by DEATH_FEED_TICKS pruning at the push site.
   recentUnitDeaths: ProjectedUnitDeathView[];
+  recentBuildingLosses: BuildingLoss[];
   // Successful unit hits, one latest event per attacker ref. Like deaths this
   // is a bounded transient render feed and deliberately has no save codec.
   unitAttackFeed: UnitAttackFeedRuntime;
@@ -115,6 +117,7 @@ export function createBridgeState(): BridgeState {
     monkConvertProcessedThisTick: new Map(),
     pendingCommands: createPendingCommandsQueue(),
     recentUnitDeaths: [],
+    recentBuildingLosses: [],
     unitAttackFeed: {
       byAttacker: new Map(),
       materialized: [],

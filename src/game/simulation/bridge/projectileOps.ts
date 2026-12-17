@@ -189,7 +189,7 @@ export interface ResolveProjectilesDeps {
   /** Lands a hit on a building, its damage from the one building seam
    *  (`buildingHitDamage`) against the building as it is now, and destroys it
    *  at zero HP. Returns true if it died. */
-  damageBuilding: (buildingId: number, attacker: BuildingHitAttacker) => boolean;
+  damageBuilding: (buildingId: number, attacker: BuildingHitAttacker, origin: Position) => boolean;
   destroyUnit: (id: number) => void;
   addKill: (owner: number) => void;
   markCombatDirty: () => void;
@@ -333,7 +333,7 @@ function landOnTarget(deps: ResolveProjectilesDeps, shot: ProjectileState, targe
       attackDamage: shot.baseDamage,
       owner: shot.attackerOwner,
       family: shot.attackType,
-    });
+    }, { x: shot.originX, y: shot.originY });
   }
   if (shot.targetKind === 'wildlife') {
     // A shot at an animal connects as one at a unit does: on an animal still

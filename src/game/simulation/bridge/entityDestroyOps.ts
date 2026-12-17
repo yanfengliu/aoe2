@@ -19,6 +19,7 @@ import {
   projectUnitTransformCoordinate,
   type GameWorld,
 } from './pureHelpers';
+import { recordBuildingLoss, type FinalHit } from './buildingLoss';
 import { DEATH_FEED_TICKS } from './visibility';
 import { deriveCap } from './bridgeConstants';
 import { ownerHardPopCap } from './ownerPopCap';
@@ -60,7 +61,7 @@ export interface EntityDestroyOpsDeps {
   // v0.1.129 death feedback: read-only visibility probe to snapshot which
   // players could see a dying unit's cell at death time (the death cue's
   // fog gate). Queried pre-recompute so it reflects the moment of death.
-  visibility: { isVisible: (playerId: number, x: number, y: number) => boolean };
+  visibility: Pick<import('civ-engine').VisibilityMap, 'isVisible' | 'isExplored'>;
   removeSelectedEntity: (id: number) => void;
   clearUnitCommand: (id: number) => void;
   getApproachCellsForFootprint: (
@@ -91,7 +92,7 @@ export interface EntityDestroyOpsDeps {
 
 export interface EntityDestroyOps {
   destroyUnitEntity(id: number): void;
-  destroyBuildingEntity(id: number): void;
+  destroyBuildingEntity(id: number, hit?: FinalHit): void;
   killWildlifeEntity(id: number): void;
   destroyResourceEntity(id: number): void;
 }
@@ -247,8 +248,9 @@ export function createEntityDestroyOps(deps: EntityDestroyOpsDeps): EntityDestro
     markOutOfBandRenderChange();
   }
 
-  function destroyBuildingEntity(id: number): void {
+  function destroyBuildingEntity(id: number, hit?: FinalHit): void {
     const building = world.getComponent<BuildingComponent>(id, 'building');
+    if (building && hit) recordBuildingLoss(state.recentBuildingLosses, world, accessor, visibility, id, building, hit);
     const construction = accessor.get(constructionStatesCodec).get(id);
     for (const garrisonedUnitId of accessor.get(garrisonedByBuildingCodec).get(id) ?? []) {
       destroyUnitEntity(garrisonedUnitId);

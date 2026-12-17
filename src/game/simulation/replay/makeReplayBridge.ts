@@ -79,6 +79,7 @@ export function makeReplayBridge(
       () => api.getSharedVisionOwners(fogOwner),
       (owner) => api.getPlayerCivilization?.(owner),
       api.getBuildingContact,
+      api.getBuildingLosses,
     ),
     debug: createRenderMetricsCapture(world),
     send(message) {

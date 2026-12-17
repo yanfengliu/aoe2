@@ -463,18 +463,17 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   registerProjectileSystem({
     world,
     accessor,
-    damageBuilding: (buildingId, attacker) => {
+    damageBuilding: (buildingId, attacker, origin) => {
       const health = accessor.get(buildingHealthStatesCodec).get(buildingId);
       const damage = buildingHitDamage(world, accessor, attacker, buildingId);
       if (!health || damage === null) return false;
+      const previousHp = health.currentHp;
       health.currentHp -= damage;
       accessor.markDirty(buildingHealthStatesCodec);
       if (health.currentHp > 0) return false;
       runBuildingDestructionVisibilityMutation(
-        playerCommandVisibilityRevision,
-        accessor,
-        buildingId,
-        () => destroyBuildingEntity(buildingId),
+        playerCommandVisibilityRevision, accessor, buildingId,
+        () => destroyBuildingEntity(buildingId, { previousHp, origin }),
       );
       return true;
     },

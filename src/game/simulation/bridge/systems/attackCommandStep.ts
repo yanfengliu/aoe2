@@ -72,7 +72,7 @@ export interface AttackStepDeps {
   ensurePlayerScoreCounters: (owner: number) => { unitsKilled: number };
   destroyUnitEntity: (id: number) => void;
   killWildlifeEntity: (id: number) => void;
-  destroyBuildingEntity: (id: number) => void;
+  destroyBuildingEntity: import('../entityDestroyOps').EntityDestroyOps['destroyBuildingEntity'];
   /** A hunter whose animal is dead gathers its carcass: the gather order a
    *  right-click gives (setUnitGatherCommandDirect), false for a unit that
    *  cannot gather or an animal that left nothing to gather (work 131). */
@@ -338,6 +338,7 @@ export function runAttackCommandStep(deps: AttackStepDeps): boolean {
           const attackerTechs =
             accessor.get(researchedTechnologiesCodec).get(unit.owner) ?? EMPTY_TECH_SET;
           recordUnitAttack(id, targetId);
+          const previousHp = targetHealth.currentHp;
           deliverUnitAttackOnBuilding({
             world: activeWorld,
             combatStates: accessor.get(combatStatesCodec),
@@ -360,7 +361,7 @@ export function runAttackCommandStep(deps: AttackStepDeps): boolean {
           });
 
           if (targetHealth.currentHp <= 0) {
-            destroyBuildingEntity(targetId);
+            destroyBuildingEntity(targetId, { previousHp, origin: position });
             clearUnitCommand(id);
           }
           return true;

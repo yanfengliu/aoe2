@@ -252,7 +252,7 @@ export interface RegisterAllSystemsDeps {
   ensurePlayerScoreCounters: (owner: number) => PlayerScoreCountersLike;
   destroyUnitEntity: (id: number) => void;
   killWildlifeEntity: (id: number) => void;
-  destroyBuildingEntity: (id: number) => void;
+  destroyBuildingEntity: import('./entityDestroyOps').EntityDestroyOps['destroyBuildingEntity'];
   // Update 46295: the check a builder makes before the first work on the
   // player's foundation (foundationStart.ts).
   foundationStart: import('./foundationStart').FoundationStart;
