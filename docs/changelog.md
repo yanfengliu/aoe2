@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.57
+
+Miners and woodcutters in a second row break down loose ore, stone and timber. You can see the edge of the pick or axe hit the piece and lift clear.
+
 ## 0.4.56
 
 An opponent restoring a small guard checks what it can still trade toward Imperial Age after paying for the troops. It also checks the current price of food.

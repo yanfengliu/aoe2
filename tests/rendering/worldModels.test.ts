@@ -57,7 +57,7 @@ describe('game scene models', () => {
       expect(shown[0]!.activeVerb).toBe(current.activeVerb);
       const hand = models.inspectMatrix(actor.identity, 'model-hand');
       expect(hand).toHaveLength(16);
-      return { tools: models.stats().scenery, hand, phase: actor.animationState!.workPhase };
+      return { tools: models.surfaces.outlines(0)!.length, scenery: models.stats().scenery, hand, phase: actor.animationState!.workPhase };
     };
     try {
       // The pick loops twice per 900 ms. Stop 10 ms before its next
@@ -73,8 +73,9 @@ describe('game scene models', () => {
       expect(resumed.tools).toBe(mining.tools);
       expect(resumed.hand).not.toEqual(mining.hand);
       expect(at(24, false, wrap + 210)).toEqual(resumed);
-      expect(at(25, false, wrap + 310).tools).toBe(mining.tools - 1);
-      expect(at(22, false, wrap + 5).tools).toBe(mining.tools - 1);
+      expect(mining).toMatchObject({ tools: 2, scenery: 3 });
+      expect(at(25, false, wrap + 310)).toMatchObject({ tools: 1, scenery: 1 });
+      expect(at(22, false, wrap + 5)).toMatchObject({ tools: 1, scenery: 1 });
     } finally {
       models.dispose();
     }

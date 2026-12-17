@@ -2,7 +2,7 @@
 // can have the same fine position on the way there. Work on the visible,
 // interpolated roots only. The meshes, picks, health bars and shadows then
 // all get the same position without moving a unit in the simulation.
-import { faceSite, spaceWorkCrews, visibleWorkSites, workSite, type WorkSite } from './displayedWork';
+import { faceWorkCrews, spaceWorkCrews, visibleWorkSites, workSite, type WorkSite } from './displayedWork';
 import type { ShoreFooting } from './shoreFooting';
 import { markRam, ramStance, rollToWall, spaceRamLine, type RamStance } from './displayedRam';
 import type { ProjectedEntityView, ProjectedFrameView } from '../game/simulation/types';
@@ -195,7 +195,7 @@ export function spaceDisplayedUnits(
   }
   if (units.length < 2 && !settling && !footing) return;
   if (rams && rams.length > 1) spaceRamLine(rams);
-  if (sites && units.length > 1) spaceWorkCrews(units, LIMIT);
+  const crews = sites && spaceWorkCrews(units, LIMIT);
   units.sort((a, b) => a.x - b.x || a.y - b.y || a.view.id - b.view.id);
   const pairs: Pair[] = [];
   let touched = false;
@@ -258,10 +258,10 @@ export function spaceDisplayedUnits(
     const { x, y } = root;
     if (site || current.ram || x !== view.x || y !== view.y) {
       const spaced = { ...view, x, y };
-      if (site) faceSite(spaced, site);
       if (current.ram) markRam(spaced, current.ram);
       travel.set(spaced, view);
       frame[index] = spaced;
     }
   }
+  if (crews && sites) faceWorkCrews(frame, crews, sites);
 }

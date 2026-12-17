@@ -1,6 +1,7 @@
 import { FLANK_RISE, HORSE_SCALE, METRE } from './worldScale';
 import { axleModel, cartOffsets, horseDrawn, rollAxle, setStandard } from './rolling';
 import { swingRam } from './ramStroke';
+import { drawWorkpiece } from './workpiece';
 import { fitSaddle } from './saddle';
 import { Matrix4, Scene, Vector3 } from 'three';
 
@@ -178,8 +179,7 @@ export class WorldModels {
   ): void {
     const { entity: e, animationState: a, ground } = item;
     const profile = unitVisualProfile(e.entityType as UnitType)!;
-    const x = e.x + 0.5,
-      z = e.y + 0.5;
+    const x = e.x + .5, z = e.y + .5;
     const dye = teamColor(e);
     const step = (a?.gaitPhaseRadians ?? 0) / turn;
     const moving = a?.locomotionWeight ?? 0;
@@ -196,8 +196,7 @@ export class WorldModels {
     const action = attacking ? a.attackPhase : a && (a.workWeight || finishing) ? a.workPhase : time / 928 + shift;
     const acting = attacking ? strike : work;
     const lunge = profile.weapon === 'ram' ? 0 : strike * Math.sin(action * Math.PI) * 0.098;
-    const px = x + Math.sin(yaw) * lunge,
-      pz = z + Math.cos(yaw) * lunge;
+    const px = x + Math.sin(yaw) * lunge, pz = z + Math.cos(yaw) * lunge;
     const light = loss?.shade ?? (profile.elite ? 1.12 : 1);
     const fit = unitFit(key, profile);
     const { vehicle, mount, saddle, sx, sy, sz, draft, along } = fit;
@@ -283,6 +282,7 @@ export class WorldModels {
     this.atlas.write(this.actors.count - 1, rig, ambient, step, moving, mine ? 2 * action : action, acting, riding, clip);
     this.cue(key, e.owner === null ? dye : occlusionSilhouetteTint(e.owner), e.selected);
     if (!loss) {
+      if (!moving && (mine || verb === 'chopping')) drawWorkpiece(this.scenery, this.contacts, e, ground);
       const haul = !e.isMemory && !attacking && !verb ? e.haul : undefined;
       addOutfit(this.rigid, this.atlas, this.actors.count - 1, m, rig, profile, key, dye, verb, this.field, haul);
     }

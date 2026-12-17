@@ -1,3 +1,4 @@
+import { aimWorkpiece } from './workpieceAim';
 import type { ProjectedEntityView, UnitActiveVerb } from '../game/simulation/types';
 
 export interface WorkSite {
@@ -73,6 +74,7 @@ export function workSite(
 }
 
 interface Worker {
+  index: number;
   x: number;
   y: number;
   view: ProjectedEntityView;
@@ -111,7 +113,7 @@ function placeWorker(worker: Worker, crew: Worker[], limit: number): void {
   }
 }
 
-export function spaceWorkCrews(units: Worker[], limit: number): void {
+export function spaceWorkCrews(units: Worker[], limit: number): Map<number, Worker[]> {
   const groups = new Map<number, Worker[]>();
   for (const worker of units) {
     if (!worker.site) continue;
@@ -122,12 +124,15 @@ export function spaceWorkCrews(units: Worker[], limit: number): void {
   }
   for (const crew of groups.values()) {
     // Larger gatherings already use the general crowd layout.
-    if (crew.length < 2 || crew.length > 8) continue;
+    if (crew.length < 2) continue;
+    // Loose pieces need the same tie break for every crew size.
     crew.sort((a, b) => a.view.id - b.view.id);
+    if (crew.length > 8) continue;
     for (let pass = 0; pass < 2; pass++) {
       for (const worker of crew) placeWorker(worker, crew, limit);
     }
   }
+  return groups;
 }
 
 // Derive heading after spacing so workers side by side converge on the
@@ -141,11 +146,22 @@ export function finishingStroke(view: ProjectedEntityView): UnitActiveVerb | und
   return finishing.get(view);
 }
 
-export function faceSite(shown: ProjectedEntityView, site: WorkSite): void {
-  if (!shown.activeVerb) finishing.set(shown, site.verb);
-  const dx = site.x - shown.x, dy = site.y - shown.y;
-  const length = Math.hypot(dx, dy);
-  if (length > 0.001) headings.set(shown, [dx / length, dy / length]);
+export function faceWorkCrews(
+  frame: ProjectedEntityView[], groups: Map<number, Worker[]>, sites: Map<number, ProjectedEntityView>,
+): void {
+  for (const [id, crew] of groups) {
+    const target = sites.get(id)!;
+    const cut: { x: number; y: number }[] = [];
+    for (const worker of crew) {
+      const shown = frame[worker.index]!, site = worker.site!;
+      if (!shown.activeVerb) finishing.set(shown, site.verb);
+      const dx = site.x - shown.x, dy = site.y - shown.y;
+      const length = Math.hypot(dx, dy);
+      if (length <= .001) continue;
+      const piece = aimWorkpiece(shown, site.verb, target, dx / length, dy / length, length, crew, cut);
+      headings.set(shown, piece ? [piece.dx, piece.dy] : [dx / length, dy / length]);
+    }
+  }
 }
 
 export function unitWorkDirection(view: ProjectedEntityView): WorkDirection | undefined {
