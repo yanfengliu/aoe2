@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.21
+
+- Rams spread out at a building when there is room to go around. They still queue at a narrow entrance. The extra walking can delay their first hit.
+
 ## 0.4.20
 
 - Small stands of cattails sway along visible banks. Zoom in on blended terrain with hardware shadows to see the folded leaves and russet seed heads.

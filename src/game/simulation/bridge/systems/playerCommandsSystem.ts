@@ -44,6 +44,7 @@ export interface PlayerCommandsSystemDeps {
   garrisonUnit: (unitId: number, buildingId: number) => boolean;
   currentEntityId: (activeWorld: CivWorld, ref: EntityRef | null | undefined) => number | null;
   distanceToBuilding: (id: number, position: Position) => number;
+  isCellPassableForUnit: (id: number, x: number, y: number, world: CivWorld) => boolean;
   advanceTrebuchetTransition: (id: number) => boolean;
   isTrebuchetStationary: (id: number) => boolean;
   isTrebuchetSilent: (id: number) => boolean;
@@ -164,6 +165,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
             activeWorld, accessor, id, unit, position, command,
             currentEntityId, clearUnitCommand,
             findUnitRangePlan, findBuildingApproachPlan, distanceToBuilding,
+            isCellPassableForUnit: deps.legacyReplay ? undefined : deps.isCellPassableForUnit,
             moveUnitOneSubgridStep,
             advanceTrebuchetTransition, isTrebuchetStationary, isTrebuchetSilent,
             beginTrebuchetUnpack,

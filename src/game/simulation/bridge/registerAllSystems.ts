@@ -265,7 +265,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     clearUnitCommand,
     setUnitCommand,
     garrisonUnit,
-    currentEntityId,
+    currentEntityId, isCellPassableForUnit,
     distanceToBuilding,
     advanceTrebuchetTransition,
     isTrebuchetStationary,

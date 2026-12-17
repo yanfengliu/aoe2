@@ -41,6 +41,7 @@ import { unitMinAttackRange } from '../../prototypeUnitRules';
 import type { UnitMovementPlan } from '../movementTypes';
 import type { RecordPlayerHit } from '../playerHitFeed';
 import { isHiddenUnstartedFoundation } from '../unstartedFoundations';
+import { ramApproachStep } from './ramApproach';
 import { isPlayerTaskedVillager } from '../gatherCarryOn';
 
 export interface AttackStepDeps {
@@ -59,6 +60,7 @@ export interface AttackStepDeps {
     id: number, buildingId: number, range: number, world: CivWorld,
   ) => UnitMovementPlan | null;
   distanceToBuilding: (buildingId: number, from: Position) => number;
+  isCellPassableForUnit?: (id: number, x: number, y: number, world: CivWorld) => boolean;
   moveUnitOneSubgridStep: (id: number, step: Position, world: CivWorld) => void;
   advanceTrebuchetTransition: (id: number) => void;
   isTrebuchetStationary: (id: number) => boolean;
@@ -310,7 +312,8 @@ export function runAttackCommandStep(deps: AttackStepDeps): boolean {
               clearUnitCommand(id);
               return true;
             }
-            moveUnitOneSubgridStep(id, buildingApproachPlan.nextStep, activeWorld);
+            const step = ramApproachStep(deps, targetId, attackerCombat.attackRange, buildingApproachPlan.nextStep);
+            moveUnitOneSubgridStep(id, step, activeWorld);
             return true;
           }
 
