@@ -53,8 +53,9 @@ export function placeBuilding(
     .setPosition(x, ground, z);
   const fixed = appearance?.camera === 'isometric' && fixedBuildingView(cross, sx, sy, sz);
   batch.put(key, m, tint, light, appearance?.detail, fixed ? 'isometric' : undefined);
-  appearance?.reflections?.put(key, m, tint, light);
-  if (key === 'mill') {
+  const stage = typeof appearance?.detail === 'object' && 'course' in appearance.detail ? appearance.detail : undefined;
+  appearance?.reflections?.put(key, m, tint, light, stage);
+  if (key === 'mill' && !stage) {
     setWindmillRotor(rotor, m, -time * 0.000432, artwork.mill, artwork.sails);
     batch.put('sails', rotor, tint, light);
   }

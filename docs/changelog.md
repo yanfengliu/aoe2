@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.27
+
+- Buildings now rise on their own foundations. Look through the open rooms and rafters as the crew adds stone courses and roof tiles. Ladders, hoists and stacked lumber leave the lot at completion.
+
 ## 0.4.26
 
 - Construction now follows the crew’s work through attacks, saved games and replays. A health loss no longer turns a nearly finished site back into foundations.

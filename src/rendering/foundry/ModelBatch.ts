@@ -2,6 +2,7 @@ import { BatchedMesh, BufferAttribute, Color, FrontSide, Matrix4, Vector4, type 
 import { artwork, type ArtworkId } from './artwork';
 import { decodeArtwork, type AnimationFrames, type ArtworkDetail } from './decodeArtwork';
 import { builtSurface, dressBuilding } from './dressedBuilding';
+import { raiseSite } from './raiseSite';
 import { markWeather } from './buildingWear';
 import { trimBuildingFaces } from './buildingFaces';
 import { actorDepth, memoryMaterial, modelMaterial, reflectionMaterial, smokeMaterial } from './material';
@@ -115,6 +116,7 @@ export class ModelBatch {
     const { geometry, rig } = decodeArtwork(artwork[key], detail, this.textured || building ? key : undefined);
     if (building) {
       dressBuilding(key, geometry);
+      if (typeof detail === 'object' && 'course' in detail) raiseSite(geometry, key, detail.course);
       if (!this.textured) geometry.deleteAttribute('finish');
     }
     if (this.weathered) markWeather(geometry, building);

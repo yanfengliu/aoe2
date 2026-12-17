@@ -186,7 +186,7 @@ export class WorldMarkers {
     }
     if (meter) {
       const span = lot ? Math.min(1.2, Math.max(0.72, e.footprintWidth * 0.36)) : Math.max(0.42, e.size * 0.58);
-      const peak = lot && scenery && key ? this.buildings.top(scenery, slot, key) : visualTop;
+      const peak = lot && scenery && key ? this.buildings.top(scenery, slot, key, e.visualVariant !== 'construction') : visualTop;
       this.push(x, lot ? peak : peak + 0.42 * METRE, z, span, lot ? 1 : 0, 2, Math.min(1, Math.max(0, hp / max)));
     }
   }

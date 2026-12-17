@@ -5,6 +5,7 @@ import type { BuildingType, ProjectedEntityView } from '../../game/simulation/ty
 import { castShadowParts } from '../voxel/aoeVoxelCastShadows';
 import { makePart, type VoxelPart } from '../voxel/aoeVoxelRecipeTypes';
 import { artwork, type ArtworkId } from './artwork';
+import { constructionStage, siteModel } from './constructionStage';
 import { buildingFamily, modelFor } from './modelSelection';
 
 export type WallAxis = 'x' | 'z' | 'junction' | 'xz' | 'zx' | 'plain-x' | 'plain-z';
@@ -148,6 +149,18 @@ export function buildingScale(
   };
 }
 
+// The exact surface pass also sees the ladders and working deck.
+// Keep the coarse selection and shade volumes below the current course.
+function onSite(slabs: readonly number[][], height: number): number[][] {
+  const parts: number[][] = [];
+  for (const [x, y, z, w, h, d] of slabs) {
+    const bottom = y - h / 2;
+    const top = Math.min(height, y + h / 2);
+    if (top > bottom) parts.push([x, (bottom + top) / 2, z, w, top - bottom, d]);
+  }
+  return parts;
+}
+
 export function buildingHull(
   e: ProjectedEntityView,
   identity: string,
@@ -156,7 +169,7 @@ export function buildingHull(
   shadow = true,
 ): VoxelPart[] | undefined {
   if (e.layer !== 'building' && e.entityType !== 'farm') return undefined;
-  const key = wallModel(modelFor(e), axis);
+  const key = wallModel(siteModel(e) ?? modelFor(e), axis);
   const hull = key && artwork[key].hull;
   if (!key || !hull) return undefined;
   const w = e.footprintWidth,
@@ -164,7 +177,9 @@ export function buildingHull(
   const x = e.x + w / 2,
     z = e.y + d / 2;
   const { sx, sy, sz, cross } = buildingScale(key, w, d, e.architecture, axis);
-  const parts: VoxelPart[] = hull.slabs.map(([cx, cy, cz, dx, dy, dz], i) =>
+  const stage = constructionStage(e);
+  const slabs = stage ? onSite(hull.slabs, artwork[key].size[1] * stage.course) : hull.slabs;
+  const parts: VoxelPart[] = slabs.map(([cx, cy, cz, dx, dy, dz], i) =>
     makePart(
       e,
       identity,

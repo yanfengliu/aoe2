@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three';
 import { solePoints, type Sole } from './soleContact';
 import { excavate, type QuarryDetail } from './quarry';
+import type { ConstructionStage } from './constructionStage';
 import type { CropDetail } from './cropPlots';
 import type { ArtworkId } from './artwork';
 import { Finish, surfaceType } from './surfaceTypes';
@@ -32,7 +33,7 @@ interface PackedFrames {
   readonly ride?: string;
 }
 
-export type ArtworkDetail = number | 'close' | 'field' | 'oneBerry' | 'twoBerries' | CropDetail | QuarryDetail;
+export type ArtworkDetail = number | 'close' | 'field' | 'oneBerry' | 'twoBerries' | CropDetail | QuarryDetail | ConstructionStage;
 
 interface PackedSurface {
   readonly points: string;

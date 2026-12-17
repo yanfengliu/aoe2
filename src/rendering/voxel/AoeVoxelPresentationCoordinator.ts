@@ -3,6 +3,7 @@ import type {
   ProjectedEntityView,
   RenderState,
 } from '../../game/simulation/types';
+import { constructionStage } from '../foundry/constructionStage';
 import { createDisplayedPositionSmoother } from '../displayedPositionSmoother';
 import { renderIdentityKey } from '../renderIdentityKey';
 import { worldToIso } from '../isometricProjection';
@@ -78,7 +79,7 @@ function buildingStates(entities: readonly ProjectedEntityView[]): BuildingVisua
         visualVariant: entity.visualVariant,
         hasFoundationSlab: isConstruction,
         hasScaffoldPosts: isConstruction,
-        hasStructureBody: !isConstruction,
+        hasStructureBody: !isConstruction || !!constructionStage(entity),
         hasRoofAccent: !isConstruction,
         hasConstructionIndicator: isConstruction,
         hasCompletionAccent: !isConstruction,

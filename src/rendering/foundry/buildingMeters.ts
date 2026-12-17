@@ -26,7 +26,7 @@ export class BuildingMeters {
   private readonly body = new Matrix4();
   private readonly rotor = new Matrix4();
 
-  top(mesh: BatchedMesh, slot: number, model: ArtworkId): number {
+  top(mesh: BatchedMesh, slot: number, model: ArtworkId, sails = true): number {
     const id = mesh.getGeometryIdAt(slot);
     mesh.getMatrixAt(slot, this.body);
     const ground = this.body.elements[13];
@@ -40,7 +40,7 @@ export class BuildingMeters {
     let height = 0;
     for (let i = vertexStart; i < vertexStart + vertexCount; i++)
       height = Math.max(height, x * p.getX(i) + y * p.getY(i) + z * p.getZ(i));
-    if (model === 'mill') height = Math.max(height, this.sweep(mesh, slot + 1));
+    if (model === 'mill' && sails) height = Math.max(height, this.sweep(mesh, slot + 1));
     this.peaks.set(id, { x, y, z, height });
     return ground + height;
   }
