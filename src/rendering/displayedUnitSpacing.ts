@@ -4,7 +4,7 @@
 // all get the same position without moving a unit in the simulation.
 import { faceSite, spaceWorkCrews, visibleWorkSites, workSite, type WorkSite } from './displayedWork';
 import type { ShoreFooting } from './shoreFooting';
-import { markRam, ramStance, spaceRamLine, type RamStance } from './displayedRam';
+import { markRam, ramStance, rollToWall, spaceRamLine, type RamStance } from './displayedRam';
 import type { ProjectedEntityView, ProjectedFrameView } from '../game/simulation/types';
 
 // Only projections that have moved for readability need a second
@@ -22,6 +22,7 @@ interface Shift {
   down: number;
   site?: WorkSite;
   ram?: RamStance;
+  axle?: { x: number; y: number; moving: boolean };
 }
 
 export interface UnitSpacingTrack {
@@ -132,6 +133,7 @@ function beginSample(track: UnitSpacingTrack, time: number) {
   history.current.across = history.current.down = 0;
   history.current.site = undefined;
   history.current.ram = undefined;
+  history.current.axle = undefined;
   return history;
 }
 
@@ -169,7 +171,10 @@ export function spaceDisplayedUnits(
     if (view.kind !== 'unit' || view.layer !== 'unit' || view.isMemory) continue;
     const track = trackOf(view);
     const { before, current } = beginSample(track, time);
-    if (view.attackAnimation || view.contactFacing || before?.ram) {
+    if (view.entityType === 'battering-ram' || view.entityType === 'capped-ram' || view.entityType === 'siege-ram') {
+      current.axle = { x: view.x, y: view.y, moving: !!(track.vx || track.vy) };
+    }
+    if (current.axle && (view.attackAnimation || view.contactFacing || before?.ram)) {
       current.ram = ramStance(sources[i]!, frame, losses, before?.ram);
       if (current.ram) (rams ??= []).push(current.ram);
     }
@@ -249,6 +254,7 @@ export function spaceDisplayedUnits(
     // A bank moves the presented root only. It must not send a correction
     // back into the history of a crowd that is already dispersing.
     footing?.(root, current.ram);
+    if (current.axle) rollToWall(root, current, track.spacing!.before);
     const { x, y } = root;
     if (site || current.ram || x !== view.x || y !== view.y) {
       const spaced = { ...view, x, y };

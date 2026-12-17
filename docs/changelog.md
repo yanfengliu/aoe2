@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.52
+
+Rams roll through the last stretch of an approach and swing their log forward as they come to rest. Joining a crowded attack no longer makes a carriage jump sideways in a single frame.
+
 ## 0.4.51
 
 Rams line up along a Castle wall or strike from different angles through a narrow opening. They stay planted beside water and while another attacker brings down the building.

@@ -1,4 +1,8 @@
 import type { Matrix4 } from 'three';
+import type { ProjectedEntityView } from '../../game/simulation/types';
+import { TPS } from '../../game/simulation/prototypeScenario';
+import { displayedRam } from '../displayedRam';
+import { UNIT_ATTACK_ANIMATION_DURATION_MS } from '../voxel/aoeVoxelUnitAttackAnimation';
 import { artwork } from './artwork';
 
 type Part = 'ramLog' | 'ramSling';
@@ -16,11 +20,18 @@ const log = centre('ramLog'), link = centre('ramSling');
 // through the plumb line, then let it settle without a second blow.
 // Both hangers rotate about their upper pins. The beam stays level.
 export function swingRam(
-  out: Matrix4, body: Matrix4, phase: number, weight: number,
+  out: Matrix4, body: Matrix4, view: ProjectedEntityView, phase: number, weight: number,
   put: (piece: Part, transform: Matrix4) => void,
 ): void {
-  const elapsed = Math.min(1, Math.max(0, (phase - .55) / .45));
-  const angle = .735 * weight * Math.cos(2.72 * Math.PI * elapsed) * Math.exp(-3.4 * elapsed) * (1 - elapsed ** 2);
+  const t = Math.min(1, Math.max(0, (phase - .55) / .45));
+  const roll = displayedRam(view)?.roll;
+  const contact = roll?.impact !== undefined && roll.impact === view.attackAnimation?.tick
+    ? Math.min(.6, (roll.end - roll.impact) * 1_000 / TPS / UNIT_ATTACK_ANIMATION_DURATION_MS) : 0;
+  // When the last few inches of the approach are still on screen, the
+  // log swings through them. Keep the original end of recovery.
+  const elapsed = Math.max(0, (t - contact) / (1 - contact));
+  const forward = t < contact ? Math.sin((t / contact - .5) * Math.PI) : 1;
+  const angle = .735 * weight * forward * Math.cos(2.72 * Math.PI * elapsed) * Math.exp(-3.4 * elapsed) * (1 - elapsed ** 2);
   const c = Math.cos(angle), s = Math.sin(angle);
   out.makeTranslation(log.x, pivot + log.y - length * c, log.z + length * s);
   put('ramLog', out.premultiply(body));

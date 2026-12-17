@@ -219,16 +219,28 @@ export function resolveUnitAnimationState(
   const motion = resolveMotion(shown, identity, previous, sampleTimeMs);
   const ram = displayedRam(shown);
   if (!ram) return motion;
-  // The displayed carriage can reach the wall ahead of the delayed
-  // motion sample. Keep the pivot, wheel angle and impact in agreement.
-  const { directionX, directionZ } = ram;
+  const advance = ram.travel ?? 0;
+  const last = previous && previous.sampleTimeMs <= sampleTimeMs ? previous : undefined;
+  const dt = last ? sampleTimeMs - last.sampleTimeMs : 0;
+  const turn = dt && advance ? advance * TAU / footStride(shown, STRIDE_LENGTH_WORLD_UNITS.siege) : 0;
+  const gait = last?.gaitPhaseRadians ?? motion.state.gaitPhaseRadians;
+  let { directionX, directionZ } = ram;
+  if (last && ram.roll && ram.roll.end * MS_PER_TICK > sampleTimeMs) {
+    // Interpolate the remaining yaw on the shortest arc. A paused
+    // redraw contributes neither a turn nor a wheel revolution.
+    const yaw = Math.atan2(last.directionX, last.directionZ);
+    const delta = Math.atan2(directionX, directionZ) - yaw;
+    const angle = yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * dt / (ram.roll.end * MS_PER_TICK - last.sampleTimeMs);
+    directionX = Math.sin(angle);
+    directionZ = Math.cos(angle);
+  }
   const state: AoeUnitAnimationState = {
     ...motion.state, directionX, directionZ,
     mode: motion.state.attackWeight ? 'attacking' : 'idle',
     targetDistance: motion.state.attackWeight ? ram.distance : 0,
-    gaitPhaseRadians: previous && previous.sampleTimeMs <= sampleTimeMs
-      ? previous.gaitPhaseRadians : motion.state.gaitPhaseRadians,
-    locomotionWeight: 0, speedWorldUnitsPerSecond: 0,
+    gaitPhaseRadians: turn ? wrapRadians(gait + turn) : gait,
+    locomotionWeight: dt ? (advance ? 1 : 0) : last?.locomotionWeight ?? 0,
+    speedWorldUnitsPerSecond: dt ? advance * 1_000 / dt : last?.speedWorldUnitsPerSecond ?? 0,
   };
   return { state, history: { ...motion.history, ...state } };
 }

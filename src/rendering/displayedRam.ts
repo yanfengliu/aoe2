@@ -12,6 +12,9 @@ export interface RamStance {
   sideY: number;
   reach: number;
   hitTick?: number;
+  held?: boolean;
+  roll?: Roll;
+  travel?: number;
   fromX: number;
   fromY: number;
   x: number;
@@ -19,6 +22,57 @@ export interface RamStance {
   directionX: number;
   directionZ: number;
   distance: number;
+}
+
+// A measured leg from the last frame of the approach to a fixed axle
+// pose. Keep it on the disposable display track, never on the order.
+interface Roll {
+  x: number;
+  y: number;
+  toX: number;
+  toY: number;
+  start: number;
+  end: number;
+  impact?: number;
+}
+
+interface Sample {
+  time: number;
+  ram?: RamStance;
+  axle?: { x: number; y: number; moving: boolean };
+}
+
+export function rollToWall(
+  root: { x: number; y: number }, now: Sample, before?: Sample,
+): void {
+  const { ram, time, axle } = now;
+  if (!axle) return;
+  const previous = before?.axle;
+  if (ram && before && previous) {
+    let roll = before.ram?.roll;
+    if (roll && (roll.toX !== root.x || roll.toY !== root.y)) roll = undefined;
+    const { x, y } = previous;
+    const gap = Math.hypot(root.x - x, root.y - y);
+    const walking = previous.moving || axle.moving || before.ram;
+    if (!roll && walking && gap > .005 && time > before.time && time - before.time <= 1) {
+      const duration = Math.min(3.6, Math.max(1.6, gap * 4));
+      const end = before.time + duration;
+      // Synchronise the head only on the newly observed blow. A later
+      // neighbour joining the line must never trigger a fresh strike.
+      const impact = ram.hitTick !== undefined && ram.hitTick > before.time ? ram.hitTick : undefined;
+      roll = { x, y, toX: root.x, toY: root.y, start: before.time, end, impact };
+    }
+    ram.roll = roll;
+    if (roll && time < roll.end) {
+      const t = (time - roll.start) / (roll.end - roll.start);
+      const blend = t * t * (3 - 2 * t);
+      root.x = roll.x + (roll.toX - roll.x) * blend;
+      root.y = roll.y + (roll.toY - roll.y) * blend;
+    }
+    ram.travel = roll ? Math.hypot(root.x - x, root.y - y) : 0;
+  }
+  axle.x = root.x;
+  axle.y = root.y;
 }
 
 // Only the displayed copy carries the new heading. In particular, a
@@ -71,7 +125,8 @@ export function spaceRamLine(contacts: RamStance[]): void {
     else faces.set(ram.face, [ram]);
   }
   for (const row of faces.values()) {
-    if (row.length < 2) continue;
+    // A broken wall no longer needs a new line as a neighbour leaves.
+    if (row.length < 2 || row.every(ram => ram.held)) continue;
     const { sideX, sideY, cx, cy, width, height } = row[0]!;
     const along = (ram: RamStance) => sideX ? ram.fromY : ram.fromX;
     row.sort((a, b) => along(a) - along(b) || a.id - b.id);
@@ -111,7 +166,7 @@ export function ramStance(
   if (!hit && !aim) {
     // No teleport back to the old berth when a house falls or the
     // witnessed swing expires. Movement releases the carriage.
-    return before?.fromX === x && before.fromY === y ? { ...before } : undefined;
+    return before?.fromX === x && before.fromY === y ? { ...before, held: true } : undefined;
   }
 
   const match = (b: View) => {
@@ -132,7 +187,7 @@ export function ramStance(
   // Another attacker may finish the building while this blow is
   // still playing. Hold only the pose already seen on this track.
   if (hit && before && before.hitTick === hit.tick && before.cx === hit.targetX && before.cy === hit.targetY
-    && before.fromX === x && before.fromY === y) return { ...before };
+    && before.fromX === x && before.fromY === y) return { ...before, held: true };
   if (hit && losses) {
     for (const loss of losses) {
       if (loss.tick !== hit.tick) continue;

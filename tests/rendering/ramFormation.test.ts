@@ -2,6 +2,8 @@ import { expect, it } from 'vitest';
 import type { ProjectedEntityView } from '../../src/game/simulation/types';
 import { createDisplayedPositionSmoother } from '../../src/rendering/displayedPositionSmoother';
 import { unitTravelSample } from '../../src/rendering/displayedUnitSpacing';
+import { footStride } from '../../src/rendering/foundry/stride';
+import { resolveUnitAnimationState, type AoeUnitMotionHistory } from '../../src/rendering/voxel/aoeVoxelUnitAnimation';
 import { displayedRam } from '../../src/rendering/displayedRam';
 
 const house: ProjectedEntityView = {
@@ -102,5 +104,59 @@ it.each([
     expect(Math.round(y)).toBe(5);
     expect(Math.round(x)).toBe(11);
     if (axle > 0) expect(x).toBeCloseTo(11.47, 4);
+  }
+});
+
+it('rolls to the first blow without skipping a stretch of ground or spinning after coming to rest', () => {
+  const scene = createDisplayedPositionSmoother();
+  const ram = inLine(22, 10.5, 6.75);
+  const hit = { ...ram, attackAnimation: { ...ram.attackAnimation!, tick: 11 } };
+  const arriving = createDisplayedPositionSmoother().apply([hit, tower], 11, 0)[0]!;
+  const travel = footStride(ram, 0);
+  let history: AoeUnitMotionHistory | undefined;
+  let previous: ProjectedEntityView | undefined;
+  let farthest = 0, rolls = 0;
+  for (let sample = 6; sample <= 108; sample++) {
+    const tick = Math.floor(sample / 6), alpha = sample / 6 - tick;
+    const view = tick >= 11 ? hit : { ...ram, attackAnimation: undefined, contactFacing: undefined, y: tick < 6 ? 7.25 : 7 };
+    const read = () => scene.apply([view, tower], tick, alpha)[0]!;
+    const shown = read();
+    expect(read()).toEqual(shown);
+    const when = (tick + alpha) * 100;
+    const resolved = resolveUnitAnimationState(shown, 'roller', history, when);
+    if (previous && history && tick >= 11) {
+      const step = Math.hypot(shown.x - previous.x, shown.y - previous.y);
+      farthest = Math.max(farthest, step);
+      const angle = resolved.state.gaitPhaseRadians - history.gaitPhaseRadians;
+      const turn = Math.PI * 2;
+      expect((angle + turn) % turn * travel / turn).toBeCloseTo(step, 5);
+      if (step > 0) rolls++;
+      if (tick >= 15) {
+        expect(shown.x).toBeCloseTo(arriving.x, 6);
+        expect(shown.y).toBeCloseTo(arriving.y, 6);
+        expect(resolved.state.locomotionWeight).toBe(0);
+        expect(step).toBe(0);
+      }
+    }
+    history = resolved.history;
+    previous = shown;
+  }
+  expect(farthest).toBeLessThan(.08);
+  expect(rolls).toBeGreaterThan(7);
+});
+
+it('leaves the flanks in place as the central ram rolls through a broken wall', () => {
+  const scene = createDisplayedPositionSmoother();
+  const line = scene.apply([...angles, tower], 1, 0);
+  for (let tick = 2; tick <= 15; tick++) {
+    const clear = angles.map((e, i) => ({
+      ...e, attackAnimation: undefined, contactFacing: undefined,
+      y: i === 0 && tick > 3 ? 6.5 : e.y,
+    }));
+    const released = scene.apply(clear, tick, 0, collapse);
+    for (const i of [1, 2]) {
+      expect(released[i].x).toBeCloseTo(line[i].x, 5);
+      expect(released[i].y).toBeCloseTo(line[i].y, 5);
+    }
   }
 });

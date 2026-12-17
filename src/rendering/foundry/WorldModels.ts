@@ -241,7 +241,7 @@ export class WorldModels {
         }
       }
       if (profile.weapon === 'ram') {
-        swingRam(extra, model, action, attacking ? a.attackWeight : 0, (piece, transform) => {
+        swingRam(extra, model, e, action, attacking ? a.attackWeight : 0, (piece, transform) => {
           this.rigid.put(piece, transform, dye, light);
           this.cue(piece, occlusionSilhouetteTint(e.owner), e.selected, transform);
         });
