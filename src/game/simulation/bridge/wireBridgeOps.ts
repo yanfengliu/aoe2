@@ -220,7 +220,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     startConstructionWithBuildersDirect,
     findBuildPlacementNear,
   } = trainingMarketOps;
-  const { getEntityHealth, getWildlifeAlive, getUnitWork, getSelectionState } = selectionStateOps;
+  const { getEntityHealth, getWildlifeAlive, getUnitWork, getBuildingContact, getSelectionState } = selectionStateOps;
   // Tribute (spec §6.8): needs the Market query from trainingMarketOps and the
   // match gate, so it wires here rather than in registerBridgeSystems.
   const tributeOps = createTributeOps({
@@ -473,7 +473,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
       () => visibleResourceSelection(getSelectionState(), isEntityVisibleToHuman),
     getEntityHealth,
     getWildlifeAlive,
-    getUnitWork,
+    getUnitWork, getBuildingContact,
     selectEntityAtCell: (x, y) => selectionMutation(() => selectEntityAtCell(x, y)),
     selectEntityById: (id) => selectionMutation(() => selectEntityById(id)),
     selectOwnedUnitsByTypeInRect: (unitType, minX, minY, maxX, maxY) => selectionMutation(

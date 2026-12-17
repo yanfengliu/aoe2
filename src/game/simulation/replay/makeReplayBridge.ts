@@ -78,6 +78,7 @@ export function makeReplayBridge(
       api.getInFlightProjectiles,
       () => api.getSharedVisionOwners(fogOwner),
       (owner) => api.getPlayerCivilization?.(owner),
+      api.getBuildingContact,
     ),
     debug: createRenderMetricsCapture(world),
     send(message) {

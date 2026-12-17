@@ -218,7 +218,7 @@ export function resolveUnitAnimationState(
   // Spacing can move a planted worker. Measure gait on its interpolated
   // path but aim from the feet the player actually sees.
   const entity = unitTravelSample(shown);
-  const workDirection = unitWorkDirection(shown);
+  const workDirection = unitWorkDirection(shown) ?? shown.contactFacing;
   if (!Number.isFinite(sampleTimeMs) || sampleTimeMs < 0) {
     throw new RangeError('Unit animation sample time must be a non-negative finite number.');
   }

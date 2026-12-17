@@ -2,6 +2,10 @@
 
 This changelog lists user-visible changes. See the first-parent commit history for internal work.
 
+## 0.4.23
+
+- Loading a save or seeking a replay keeps your units facing the visible building they are attacking.
+
 ## 0.4.22
 
 - Small computer armies respond to nearby targets while gathering strength. A distant sighting by a scout no longer sends them across the map one at a time.

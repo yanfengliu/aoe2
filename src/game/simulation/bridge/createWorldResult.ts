@@ -67,6 +67,7 @@ export interface CreateWorldResult {
   ) => Position[];
   getEntityHealth: (id: number) => { currentHp: number; maxHp: number } | null;
   getWildlifeAlive: (id: number) => boolean | undefined;
+  getBuildingContact: (id: number) => import('./entityReadProbes').BuildingContact | undefined;
   getUnitWork: (id: number) => import('../types').ProjectedWork | undefined;
   // v0.1.129 death feedback: raw (un-fog-filtered) death feed for the render
   // projector, which applies the per-player fog filter in projectFrame.

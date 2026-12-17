@@ -1,6 +1,6 @@
 // Per-entity read probes for the renderer and HUD: health, wildlife life
-// state, and the active work verb. Extracted from `selectionStateOps` (which
-// owns the selection-panel assembly) for the 500-LOC budget — these three are
+// state, active work and facing. Extracted from `selectionStateOps` (which
+// owns the selection-panel assembly) for the 500-LOC budget — these are
 // projection inputs, not selection state.
 
 import type {
@@ -10,7 +10,10 @@ import type {
   UnitComponent,
   ProjectedWork,
 } from '../types';
-import type { GameWorld } from './pureHelpers';
+import type { Position } from 'civ-engine';
+import { buildingFootprint, distanceFromBuildingFootprint, type GameWorld } from './pureHelpers';
+import { isHiddenUnstartedFoundation } from './unstartedFoundations';
+import { unitMinAttackRange } from '../prototypeUnitRules';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
   buildingHealthStatesCodec,
@@ -18,6 +21,8 @@ import {
   unitCommandsCodec,
   wildlifeStatesCodec,
 } from './bridgeStateSerialize';
+
+export interface BuildingContact { x: number; y: number; width: number; height: number }
 
 export function createEntityReadProbes(deps: {
   world: GameWorld;
@@ -87,5 +92,27 @@ export function createEntityReadProbes(deps: {
     return { activeVerb: 'foraging', workTarget };
   }
 
-  return { getEntityHealth, getWildlifeAlive, getUnitWork };
+  // A save contains the current order and cooldown, never an animation
+  // history. Resolve a live building in range, leaving sight and ownership
+  // to the projector for the selected perspective.
+  function getBuildingContact(id: number): BuildingContact | undefined {
+    const order = accessor.get(unitCommandsCodec).get(id);
+    if (order?.type !== 'attack' || order.targetEntityKind !== 'building') return;
+    const ref = order.targetEntityRef;
+    if (!ref || world.getEntityRef(ref.id)?.generation !== ref.generation) return;
+    const combat = accessor.get(combatStatesCodec).get(id);
+    if (!combat || combat.cooldownTicks <= 0) return;
+    const unit = world.getComponent<UnitComponent>(id, 'unit');
+    const from = world.getComponent<Position>(id, 'position');
+    const building = world.getComponent<BuildingComponent>(ref.id, 'building');
+    const at = world.getComponent<Position>(ref.id, 'position');
+    if (!unit || !from || !building || !at || unit.owner === building.owner) return;
+    if (isHiddenUnstartedFoundation(accessor, ref.id, building.owner, unit.owner)) return;
+    const size = buildingFootprint(building.buildingType);
+    const distance = distanceFromBuildingFootprint(at, size, from);
+    if (distance > combat.attackRange || distance < unitMinAttackRange(unit.unitType)) return;
+    return { x: at.x, y: at.y, width: size.width, height: size.height };
+  }
+
+  return { getEntityHealth, getWildlifeAlive, getUnitWork, getBuildingContact };
 }

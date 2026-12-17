@@ -43,6 +43,8 @@ export interface ProjectedEntityView extends Partial<ProjectedWork> {
   selected: boolean;
   currentHp: number | null;
   maxHp: number | null;
+  /** Local heading between strikes against a visible structure, including on fresh loads. */
+  contactFacing?: readonly [number, number];
   attackAnimation?: import('./attackAnimationTypes').ProjectedUnitAttackAnimationView;
   // Wildlife life state (spec §14.5 carcass): true live, false for a
   // persisted corpse, absent for non-wildlife. Explicit on purpose —

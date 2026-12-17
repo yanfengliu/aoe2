@@ -7,7 +7,7 @@ import {
 
 import { LayeredVisibilityMap } from './layeredVisibilityMap';
 import { resourceTint } from '../prototypeEconomyRules';
-import { isCellSeen, isWitnessedBySight } from './humanSight';
+import { isCellSeen, isFootprintSeen, isWitnessedBySight } from './humanSight';
 import {
   distanceSquared,
   projectUnitTransformCoordinate,
@@ -134,6 +134,7 @@ export function createProjector(
    *  Optional: replay/legacy callers omit it and every skyline reads the
    *  western-european default. */
   getCivilizationOf: (owner: number) => string | undefined = () => undefined,
+  getBuildingContact?: (id: number) => import('./entityReadProbes').BuildingContact | undefined,
 ): RenderProjector<
   GameEvents,
   GameCommands,
@@ -187,6 +188,19 @@ export function createProjector(
       // after upgrades so loads, replay seeks and live frames agree.
       const rows = building?.buildingType === 'farm' && resource?.resourceType === 'farm' && resource.maxAmount > 0
         ? Math.ceil(7 * resource.amount / resource.maxAmount) : 7;
+      const x = unitTransform ? projectUnitTransformCoordinate(unitTransform.fineX) : position.x;
+      const y = unitTransform ? projectUnitTransformCoordinate(unitTransform.fineY) : position.y;
+      // Project only a direction. Never forward a destination or order.
+      // A current strike drives its own pose and has priority on screen.
+      const contact = unit?.owner === playerId ? getBuildingContact?.(ref.id) : undefined;
+      let contactFacing: readonly [number, number] | undefined;
+      if (contact && isFootprintSeen(visibility, [playerId, ...getSharedVisionOwners()],
+        contact.x, contact.y, contact.width, contact.height)) {
+        const dx = contact.x + (contact.width - 1) / 2 - x;
+        const dy = contact.y + (contact.height - 1) / 2 - y;
+        const length = Math.hypot(dx, dy);
+        if (length > 0.001) contactFacing = [dx / length, dy / length];
+      }
       const work = unit ? getUnitWork(ref.id) : undefined;
       // Never advertise another player's order or a hidden destination.
       // Only a local worker can link to a site in the displayed frame.
@@ -228,12 +242,8 @@ export function createProjector(
         layer: renderable.layer,
         entityType,
         owner,
-        x: unitTransform
-          ? projectUnitTransformCoordinate(unitTransform.fineX)
-          : position.x,
-        y: unitTransform
-          ? projectUnitTransformCoordinate(unitTransform.fineY)
-          : position.y,
+        x, y,
+        ...(contactFacing ? { contactFacing } : {}),
         elevation: terrain?.elevation ?? 0,
         tint: renderable.tint,
         size: renderable.size,

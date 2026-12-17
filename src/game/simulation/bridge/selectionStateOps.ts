@@ -94,6 +94,7 @@ export interface SelectionStateOpsDeps {
 export interface SelectionStateOps {
   getEntityHealth(id: number): { currentHp: number; maxHp: number } | null;
   getWildlifeAlive(id: number): boolean | undefined;
+  getBuildingContact: (id: number) => import('./entityReadProbes').BuildingContact | undefined;
   getUnitWork(id: number): import('../types').ProjectedWork | undefined;
   getSelectionState(): SelectionState;
 }
@@ -118,7 +119,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     unavailableCommands,
     commandCosts,
   } = deps;
-  const { getEntityHealth, getWildlifeAlive, getUnitWork } =
+  const { getEntityHealth, getWildlifeAlive, getUnitWork, getBuildingContact } =
     createEntityReadProbes({ world, accessor });
 
   function getSelectionHealth(id: number): SelectionState['health'] {
@@ -331,5 +332,5 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     };
   }
 
-  return { getEntityHealth, getWildlifeAlive, getUnitWork, getSelectionState };
+  return { getEntityHealth, getWildlifeAlive, getUnitWork, getBuildingContact, getSelectionState };
 }

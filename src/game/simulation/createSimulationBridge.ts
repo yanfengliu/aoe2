@@ -122,7 +122,7 @@ export function createSimulationBridge(
     getPlacementPreview,
     getAgentBuildingOptions,
     findOpenPlacementAnchorsNear,
-    getEntityHealth, getWildlifeAlive, getUnitWork, getRecentUnitDeaths, getRecentUnitAttacks, getRecentPlayerHits,
+    getEntityHealth, getWildlifeAlive, getUnitWork, getBuildingContact, getRecentUnitDeaths, getRecentUnitAttacks, getRecentPlayerHits,
     selectEntityAtCell,
     selectEntityById,
     selectOwnedUnitsByTypeInRect,
@@ -181,6 +181,7 @@ export function createSimulationBridge(
       () => getSharedVisionOwners(HUMAN_PLAYER_ID),
       // v0.3.105: buildings carry their owner's building set.
       (owner) => getPlayerCivilization(owner),
+      getBuildingContact,
     ),
     debug: createRenderMetricsCapture(world),
     send(message) {
