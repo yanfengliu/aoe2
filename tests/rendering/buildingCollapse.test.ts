@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TPS } from '../../src/game/simulation/prototypeScenario';
 import { COLLAPSE_TICKS, type ProjectedBuildingLossView } from '../../src/game/simulation/renderViewTypes';
 import type { ProjectedEntityView } from '../../src/game/simulation/types';
+import { Finish } from '../../src/rendering/foundry/surfaceTypes';
 import { WorldModels } from '../../src/rendering/foundry/WorldModels';
 import { createAoeVoxelPresentationCoordinator } from '../../src/rendering/voxel/AoeVoxelPresentationCoordinator';
 import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
@@ -188,6 +189,40 @@ describe('terminal building damage', () => {
         expect(draw(990, impacts)).toEqual(pieces);
         expect(draw(990, impacts, [{ ...view, id: 99 }])).toHaveLength(1);
       }
+    } finally {
+      models.dispose();
+    }
+  });
+
+  it('a timber house breaks into more exposed wood than stone, and a castle leaves a broken edge', () => {
+    const { draw, batch, models } = district();
+    const ray = new Raycaster();
+    ray.ray.direction.set(0, -1, 0);
+    function sample(view: ProjectedEntityView) {
+      draw(1080, [{ ...hit, building: view }]);
+      const finish = batch.geometry.getAttribute('finish');
+      let wood = 0, stone = 0, centre = 0, edge = 0;
+      const size = 20;
+      for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+        const u = (i + 0.5) / size, v = (j + 0.5) / size;
+        ray.ray.origin.set(view.x + u * view.footprintWidth, 3, view.y + v * view.footprintHeight);
+        const surface = ray.intersectObject(batch, false)[0];
+        if (!surface?.face || surface.point.y < 0.025) continue;
+        const kind = finish.getX(surface.face.a);
+        if (kind === Finish.wood || kind === Finish.bark) wood++;
+        if (kind === Finish.stone) stone++;
+        const r = Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5));
+        if (r < 0.25) centre += surface.point.y / 100;
+        if (r > 0.4) edge += surface.point.y / 144;
+      }
+      return { wood, stone, centre, edge };
+    }
+    try {
+      const house = sample({ ...building, entityType: 'house', maxHp: 750, footprintWidth: 2, footprintHeight: 2 });
+      const castle = sample(building);
+      expect(house.wood, JSON.stringify(house)).toBeGreaterThan(house.stone);
+      expect(castle.stone).toBeGreaterThan(2 * castle.wood);
+      expect(castle.edge, JSON.stringify(castle)).toBeLessThan(castle.centre * 0.75);
     } finally {
       models.dispose();
     }

@@ -74,19 +74,34 @@ function joist(mesh: SiteMesh, rand: Random, height: number, width: number) {
 }
 
 const stone = [0x857565, 0x665447, 0x938772, 0x53483d, 0xa9957c];
-function fragment(batch: ModelBatch, kind: 'bed' | 'wood' | 'stone' | 'tile', seed: number) {
+function fragment(batch: ModelBatch, kind: 'bed' | 'splinters' | 'wood' | 'stone' | 'tile', seed: number) {
   const mesh = new SiteMesh(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(), 3)));
   let n = 0;
   const rand = () => hash01(seed, ++n, 921);
   const shade = () => stone[Math.floor(rand() * stone.length)];
   if (kind === 'bed') {
-    chip(mesh, rand, 0, 0, 1.02, 0.86, 0.089, 0x483728);
+    chip(mesh, rand, 0, 0, 0.84, 0.74, 0.054, 0x483728);
     for (let i = 0; i < 13; i++) {
       const a = i * 2.4;
-      const r = 0.44 * Math.sqrt(i / 13);
+      const r = (0.4 + rand() * 0.11) * Math.sqrt(i / 13);
       const w = 0.38 - 0.018 * i + rand() * 0.09;
       chip(mesh, rand, Math.cos(a) * r, Math.sin(a) * r, w, w * 0.82,
         w * (0.44 + rand() * 0.22), i % 4 ? shade() : 0x40332a);
+    }
+  } else if (kind === 'splinters') {
+    // Charred wall boards come down in courses. A crosspiece breaks the
+    // grain of the stack. Loose ends fall to either side, at ground level.
+    const timber = [0x4f3322, 0x765037, 0x35251e, 0x674129, 0x875637];
+    for (let j = -2; j <= 2; j++) {
+      const z = j * 0.151, lean = (rand() - 0.5) * 0.13;
+      mesh.beam([-0.52 + 0.32 * rand(), 0.05, z - lean], [0.24 + 0.29 * rand(), 0.10 + 0.07 * rand(), z + lean],
+        0.157 + rand() * 0.04, 0.113, timber[j + 2]);
+    }
+    mesh.beam([-0.27, 0.05, -0.43], [0.04 + rand() * 0.28, 0.23, 0.32], 0.157, 0.089, 0x4d2e19);
+    for (let j = 0; j < 7; j++) {
+      const x = 0.88 * (rand() - 0.5), z = (j % 2 ? 1 : -1) * (0.24 + 0.21 * rand());
+      mesh.beam([x, 0.02, z], [x * 0.49, 0.05 + rand() * 0.14, z * 0.54], 0.037 + 0.05 * rand(), 0.053,
+        j % 3 ? 0x3c2618 : 0x9f744f);
     }
   } else if (kind === 'wood') {
     joist(mesh, rand, 0.18, 0.132);
@@ -106,7 +121,7 @@ function fragment(batch: ModelBatch, kind: 'bed' | 'wood' | 'stone' | 'tile', se
 function fragments(batch: ModelBatch) {
   const cuts = (kind: Parameters<typeof fragment>[1]) =>
     Array.from({ length: 4 }, (_, n) => fragment(batch, kind, n + 93));
-  return { bed: cuts('bed'), wood: cuts('wood'), stone: cuts('stone'), tile: cuts('tile') };
+  return { bed: cuts('bed'), splinters: cuts('splinters'), wood: cuts('wood'), stone: cuts('stone'), tile: cuts('tile') };
 }
 
 const banks = new WeakMap<ModelBatch, ReturnType<typeof fragments>>();
@@ -128,11 +143,16 @@ export function drawRubble(
   const size = Math.min(w / nx, d / nz);
   const px = loss.push?.x ?? 0, pz = loss.push?.y ?? 0;
   const progress = Math.sqrt(buildProgress ?? 1);
-  for (let i = 0; i < nx * nz; i++) {
+  // Stratify the mix over the lot. Independent tosses can turn a mostly
+  // wooden house into stone when there are only four or nine piles.
+  // Seven is coprime to every grid dimension above, so each rank occurs once.
+  const count = nx * nz;
+  const offset = Math.floor(hash01(x, y, 561) * count);
+  for (let i = 0; i < count; i++) {
     const rand = (salt: number) => hash01(x, y, 621 + i * 17 + salt);
     if (rand(0) > 0.28 + progress) continue;
-    const u = (i % nx + 0.35 + 0.3 * rand(1)) / nx - 0.5;
-    const v = (Math.floor(i / nx) + 0.35 + 0.3 * rand(2)) / nz - 0.5;
+    const u = (i % nx + 0.24 + 0.52 * rand(1)) / nx - 0.5;
+    const v = (Math.floor(i / nx) + 0.24 + 0.52 * rand(2)) / nz - 0.5;
     const across = Math.max(0, 0.5 + px * u + pz * v);
     const age = seconds - (0.44 + 0.08 * across + 0.093 * rand(3));
     if (age <= 0) continue;
@@ -140,13 +160,16 @@ export function drawRubble(
     const angle = rand(4) * Math.PI * 2;
     const width = size * (0.9 + 0.33 * rand(5));
     const depth = size * (0.76 + 0.52 * rand(6));
-    const height = (0.7 + 0.45 * rand(7)) * (0.49 + progress * 0.51);
+    const edge = smoothstep((Math.hypot(u, v) - 0.21) / 0.33);
+    const height = (0.93 + 0.2 * rand(7) - 0.62 * edge) * (0.54 + progress * 0.46);
     const sink = 0.56 * smoothstep((seconds - 1.27 - rand(8) * 0.16) / 0.35);
     const bottom = -0.31 * (1 - smoothstep(age / 0.145)) - sink;
     pose.makeRotationY(angle).scale(scale.set(width, height, depth)).setPosition(cx, bottom, cz);
-    bank.bed[i % 4](pose, dye);
+    const rank = ((7 * i + offset) % count + 0.5) / count;
+    const bed = rank < mix.timber ? bank.splinters : bank.bed;
+    bed[Math.floor(rand(14) * 4)](pose, dye);
 
-    const material = rand(9);
+    const material = 1 - rank;
     const kind = material < mix.timber ? 'wood' : material < mix.timber + mix.tile ? 'tile' : 'stone';
     const flight = 0.19 + 0.13 * rand(10);
     const phase = Math.min(1, age / flight);
