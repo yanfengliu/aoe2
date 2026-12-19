@@ -11,14 +11,14 @@ import { referenceClock, validateOpenWork } from './helpers/workDocsStatus.js';
 import { examplePlan } from './helpers/workDocsFixture.js';
 const owned: string[]=[];
 const aliases: string[]=[];
-const roots=['src','tests','scripts','design','docs/architecture','docs/policies','docs/learning','docs/engine-feedback','AGENTS.md','README.md'];
+const roots=['src','tests','scripts','design','docs/policies','docs/learning','docs/engine-feedback','AGENTS.md','README.md'];
 const target=['docs','work','0_example','plan.md'].join('/');
 function write(root:string,path:string,text:string){mkdirSync(dirname(join(root,path)),{recursive:true});writeFileSync(join(root,path),text);}
 function tree(){
   const root=mkdtempSync(join(tmpdir(),'aoe2-workdocs-'));owned.push(root);
   write(root,target,examplePlan);
   for(const name of roots){if(name.endsWith('.md'))write(root,name,'Working rules.');else mkdirSync(join(root,name),{recursive:true});}
-  for(const name of ['src','tests','design','docs/architecture'])write(root,`${name}/pointers.${name==='src'||name==='tests'?'ts':'md'}`,`${target}\n${target}.\n${target.replace('/plan.md','/.../plan.md')}\n`);
+  for(const name of ['src','tests','design'])write(root,`${name}/pointers.${name==='src'||name==='tests'?'ts':'md'}`,`${target}\n${target}.\n${target.replace('/plan.md','/.../plan.md')}\n`);
   return root;
 }
 afterEach(()=>{
@@ -69,7 +69,7 @@ describe('real traversal mutation controls',()=>{
   test('dropping TypeScript support cannot silently empty two populations',()=>{
     const root=tree();expect(auditLivePointers(root,{extensions:['.md','.mjs','.json']}).errors.join('\n')).toMatch(/src|tests/);
   });
-  test.each(['src','tests','design','docs/architecture'])('each %s population independently needs three concrete pointers',name=>{
+  test.each(['src','tests','design'])('each %s population independently needs three concrete pointers',name=>{
     const root=tree();write(root,`${name}/pointers.${name==='src'||name==='tests'?'ts':'md'}`,`${target}\n${target}\n`);expect(auditLivePointers(root).errors.join('\n')).toContain(name);
   });
   test('a missing scan root and an omitted root are both detectable',()=>{

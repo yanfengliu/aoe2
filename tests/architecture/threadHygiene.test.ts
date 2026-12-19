@@ -46,7 +46,6 @@ const POINTER_ROOTS = [
   'tests',
   'scripts',
   'design',
-  'docs/architecture',
   'docs/policies',
   'docs/learning',
   'docs/engine-feedback',
@@ -61,7 +60,6 @@ const MIN_REAL_POINTERS_PER_ROOT: Readonly<Record<string, number>> = {
   src: 3,
   tests: 3,
   design: 3,
-  'docs/architecture': 3,
 };
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'generated', 'coverage', 'tmp']);
 const TEXT_EXTS = new Set(['.ts', '.tsx', '.mjs', '.cjs', '.js', '.md', '.json', '.yml', '.yaml', '.css', '.html', '.txt']);

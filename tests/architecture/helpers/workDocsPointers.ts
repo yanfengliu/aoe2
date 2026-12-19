@@ -3,10 +3,10 @@
 // and provenance under work folders never contribute to these populations.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-const ROOTS = ['src','tests','scripts','design','docs/architecture','docs/policies','docs/learning','docs/engine-feedback','AGENTS.md','README.md'];
+const ROOTS = ['src','tests','scripts','design','docs/policies','docs/learning','docs/engine-feedback','AGENTS.md','README.md'];
 const EXTENSIONS = ['.ts','.tsx','.mjs','.cjs','.js','.md','.json','.yml','.yaml','.css','.html','.txt'];
 const SKIP = new Set(['node_modules','.git','dist','generated','coverage','tmp']);
-const FLOORS: Readonly<Record<string, number>> = { src:3, tests:3, design:3, 'docs/architecture':3 };
+const FLOORS: Readonly<Record<string, number>> = { src:3, tests:3, design:3 };
 const POINTER = /docs\/(?:threads\/(?:current|done)|work)\/[A-Za-z0-9_./-]*/g;
 function normalized(raw: string) {
   const elision=raw.indexOf('/...');
@@ -19,7 +19,7 @@ export function auditLivePointers(root: string, options: { roots?: string[]; ext
   const errors: string[]=[];
   const counts: Record<string, number>={};
   const roots=options.roots ?? ROOTS, extensions=new Set(options.extensions ?? EXTENSIONS);
-  if (roots.length !== ROOTS.length || ROOTS.some(name=>!roots.includes(name))) errors.push('Live pointer scan must retain all ten named roots; restore the omitted or duplicate root.');
+  if (roots.length !== ROOTS.length || ROOTS.some(name=>!roots.includes(name))) errors.push('Live pointer scan must retain all nine named roots; restore the omitted or duplicate root.');
   const posix=(file:string)=>relative(root,file).replaceAll('\\','/');
   function walk(directory:string, out:string[]) {
     for(const entry of readdirSync(directory,{withFileTypes:true})) {

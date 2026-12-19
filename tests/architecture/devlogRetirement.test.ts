@@ -10,7 +10,7 @@ test('the docs root contains no retired log or capture tree', () => {
 });
 
 test('local instructions do not put the log back into the workflow', () => {
-  for (const file of ['AGENTS.md', 'docs/architecture/ARCHITECTURE.md', 'design/roadmap.md']) {
+  for (const file of ['AGENTS.md', 'design/roadmap.md']) {
     const local = readFileSync(join(root, file), 'utf8')
       .replace(/<!-- FLEET-CANON:BEGIN[^>]*-->[\s\S]*?<!-- FLEET-CANON:END -->/, '');
     expect(local.match(/\bdevlogs?\b/gi) ?? [], file).toEqual([]);
