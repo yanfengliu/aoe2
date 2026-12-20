@@ -77,7 +77,7 @@ describe('AI age-up priority — end-to-end (campaign-11 finding c)', () => {
 function castleDecision({
   food = 78, gold = 845, wood = 801, villagers = 40, soldiers = 0, monks = 3,
   houses = 5, enemyMonastery = false, eliteSkirmisher = true, skirmisher = false,
-  market = false, foodRate = 0,
+  market = false, foodRate = 0, woodRate = 100,
 } = {}) {
   const seed = 'ai-escrow-monk-fixture';
   const scenario = createAiEscrowMonkFixture(seed, { food, gold, siegeWorkshop: true, relics: 0, enemyMonastery });
@@ -101,7 +101,7 @@ function castleDecision({
   const visibility = new LayeredVisibilityMap(scenario.width, scenario.height);
   const world = createWorld(seed, visibility, undefined, 'live', { scenario });
   const savedGame = world.saveGame();
-  if (foodRate) worldStateOf(savedGame)[marketExchangeRatesCodec.slot] = { food: foodRate, wood: 100, stone: 100 };
+  if (foodRate) worldStateOf(savedGame)[marketExchangeRatesCodec.slot] = { food: foodRate, wood: woodRate, stone: 100 };
   const game = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
   const opening = game.getEconomyState();
   expect(opening.ages[2]).toBe('castle-age');
@@ -115,6 +115,34 @@ function castleDecision({
 }
 
 describe('rebuilding a Castle Age guard while saving for Imperial', () => {
+  // This town starts a House (25 wood) in the same decision as the trade.
+  it('trades surplus wood into the missing Imperial food without a second gold mine', () => {
+    const { game } = castleDecision({ market: true, soldiers: 3, food: 844, gold: 900, wood: 1735 });
+    const purse = () => game.getEconomyState().playerResources[2]!;
+    expect(purse()).toMatchObject({ food: 844, gold: 970, wood: 1610 });
+    const paid = () => game.getEconomyState().buildings
+      .some(b => b.owner === 2 && b.queue.some(q => q.technologyType === 'imperial-age'));
+    for (let tick = 0; tick < 240 && !paid(); tick++) {
+      expect(purse().gold).toBeGreaterThanOrEqual(800);
+      game.step(100);
+    }
+    expect(paid()).toBe(true);
+  });
+
+  it('keeps working wood and the full age price when buying food is expensive', () => {
+    const trade = (wood: number) => {
+      const { game } = castleDecision({ market: true, soldiers: 3, food: 800, gold: 1000, foodRate: 200, wood });
+      return game.getEconomyState().playerResources[2]!;
+    };
+    expect(trade(524)).toMatchObject({ food: 800, gold: 1000, wood: 499 });
+    expect(trade(525)).toMatchObject({ food: 800, gold: 1070, wood: 400 });
+  });
+
+  it('keeps the wood when a sale would earn only 35 gold', () => {
+    const { game } = castleDecision({ market: true, soldiers: 3, food: 800, gold: 1000, foodRate: 200, woodRate: 50, wood: 1200 });
+    expect(game.getEconomyState().playerResources[2]).toMatchObject({ food: 800, gold: 1000, wood: 1175 });
+  });
+
   it('can pay for a Crossbowman without food, using only gold above the Imperial price', () => {
     const { game, queued } = castleDecision();
     expect(queued()).toEqual(['crossbowman']);

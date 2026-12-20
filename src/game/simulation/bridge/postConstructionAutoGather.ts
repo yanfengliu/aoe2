@@ -11,6 +11,7 @@
 
 import type { Position } from 'civ-engine';
 
+import { depositLoad } from './depositLoad';
 import { isShoreFish } from '../shoreFishing';
 import { createEnemyDefenceLookup, isInsideDefenceReach } from './enemyDefenceRange';
 import type { BuildingComponent, GathererComponent, ResourceComponent, UnitComponent } from '../types';
@@ -46,7 +47,7 @@ function findNearestHarvestableMine(world: GameWorld, anchor: Position): number 
 }
 
 type Completion = Pick<RegisterAllSystemsDeps,
-  'pendingCommands' | 'isLandCell' | 'isHarvestableResource' | 'findResourceApproachPlan'
+  'isUnitAtTarget' | 'ensurePlayerScoreCounters' | 'pendingCommands' | 'isLandCell' | 'isHarvestableResource' | 'findResourceApproachPlan'
   | 'visibility' | 'hasQueuedEntityOrders' | 'legacyReplay' | 'findBuildingApproachPlan' | 'humanPlayerId'> & {
   world: GameWorld;
   accessor: BridgeStateAccessor;
@@ -146,7 +147,25 @@ function nearbySites(params: Completion, anchor: Position) {
   };
 }
 
+// Finishing an economic building accepts any load held by its builders.
+// An assigned worker still on the far side of the map cannot pay remotely.
+function depositAtCompletion(params: Completion): void {
+  const { buildingId, buildingType, owner, accessor, world } = params;
+  if (buildingType !== 'mill' && buildingType !== 'farm' && buildingType !== 'town-center'
+    && buildingType !== 'lumber-camp' && buildingType !== 'mining-camp') return;
+  for (const [id, order] of accessor.get(unitCommandsCodec)) {
+    if (order.type !== 'build' || order.buildingRef?.id !== buildingId || !world.isCurrent(order.buildingRef)) continue;
+    const worker = world.getComponent<GathererComponent>(id, 'gatherer');
+    if (!worker?.carriedAmount || world.getComponent<UnitComponent>(id, 'unit')?.owner !== owner) continue;
+    const plan = params.findBuildingApproachPlan(id, buildingId, 1, world);
+    if (plan && params.isUnitAtTarget(id, plan.destination, world)) {
+      depositLoad(accessor, owner, worker, accessor.get(aiStatesCodec).get(owner), params.ensurePlayerScoreCounters);
+    }
+  }
+}
+
 export function continueAfterConstruction(params: Completion): void {
+  if (!params.legacyReplay) depositAtCompletion(params);
   const { world, accessor, buildingType, buildingId, pendingCommands, owner } = params;
   // Computer builders already receive their next assignment in the same
   // tick. Preserve that assignment and the existing Mill and mine orders.

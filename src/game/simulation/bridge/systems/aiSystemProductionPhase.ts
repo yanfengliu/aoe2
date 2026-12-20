@@ -415,7 +415,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   }
 
   // The Town Center: the next age, the Market toward it, villagers (`aiTownCenterPhase.ts`).
-  if (runTownCenterPhase(deps, ctx, nextAgeTech, qualifiesForNextAge, afterGuard)) marketActionPushed = true;
+  if (runTownCenterPhase(deps, ctx, nextAgeTech, qualifiesForNextAge, afterGuard, savingForAgeUp)) marketActionPushed = true;
 
   // v0.3.222: the Market's second job — the surplus trade. The age-up path
   // above fires only while an age-up is pending, so it is dead for the whole

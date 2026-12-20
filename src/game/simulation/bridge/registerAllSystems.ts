@@ -321,6 +321,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
       onBuildingConstructionComplete(buildingId, owner, buildingType);
       continueAfterConstruction({
         world, accessor, pendingCommands, buildingId, buildingType, owner, humanPlayerId,
+        isUnitAtTarget, ensurePlayerScoreCounters,
         visibility, isLandCell, isHarvestableResource, findResourceApproachPlan, findBuildingApproachPlan,
         hasQueuedEntityOrders: deps.hasQueuedEntityOrders, legacyReplay: deps.legacyReplay,
       });

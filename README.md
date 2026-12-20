@@ -37,6 +37,8 @@ Select a Town Center and right-click the map to set its gather point. The flag a
 
 Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. Each sheltered Villager adds one arrow, up to ten. You can follow the arrow from the tower to the flash above the target when it hits.
 
+Villagers keep what they carry until they collect a different resource. Finishing a Town Center, Mill, Farm, Lumber Camp or Mining Camp deposits what its builders are holding at the site.
+
 Press B to ring the bell. Press B again or F to send Villagers back to their previous jobs, even while they are walking to shelter. G empties the selected building and sends those units to its current gather point.
 
 Computer Scouts explore different parts of the map and return to patrol the village when wounded. Computer players check both legs of a trade route, keep a working partner until other reachable buildings fall, bring troops through wall openings and search for survivors at the end of a match.

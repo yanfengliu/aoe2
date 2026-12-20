@@ -215,6 +215,12 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
     gatherer.targetResourceId = null;
     return 'skip';
   }
+  // An order can be changed during the walk. Only harvesting a different
+  // kind replaces an undelivered load. Sheep and berries both supply food.
+  if (!ctx.legacyReplay && gatherer.carriedResource !== null && gatherer.carriedResource !== carriedResource) {
+    gatherer.carriedResource = null;
+    gatherer.carriedAmount = 0;
+  }
   // Carry techs (Wheelbarrow / Hand Cart) multiply; civilization carry
   // bonuses (Aztecs +3, Goth hunters +15) add to the BASE first, AoE2's own
   // order.

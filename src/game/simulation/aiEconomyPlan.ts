@@ -8,6 +8,7 @@
 // easier to find together than scattered among unit mixes and attack groups.
 
 import type { AgeType, EconomyResourceKind } from './types';
+import { AI_SURPLUS_TRADE } from './aiMarketPlanning';
 import { DE_DARK_AGE_VILLAGERS, deDarkAgeSplit } from './aiDarkAgeBoom';
 
 // Baseline villager allocation target for a given age. FU4 rebalanced
@@ -205,4 +206,17 @@ export function villagerTargetsEqual(
     }
   }
   return true;
+}
+
+// With the building plan funded, give the rest of the Castle Age food
+// allocation a field. Keep working wood, count unfinished farms and let
+// the crew catch up before a fourth empty field (Promisory buildings.per).
+export function needsMoreCastleFarms(
+  work: { villagers: number; farmsPlaced: number; idleFarms: number; naturalFoodGatherers: number; hasWoodDropSite: boolean },
+  wood: number,
+  price: number,
+): boolean {
+  return work.hasWoodDropSite && work.idleFarms < 3
+    && work.farmsPlaced + work.naturalFoodGatherers < Math.floor(work.villagers / 3)
+    && wood >= AI_SURPLUS_TRADE.keep + price;
 }

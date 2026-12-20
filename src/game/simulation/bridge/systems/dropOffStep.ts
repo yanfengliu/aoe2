@@ -18,11 +18,10 @@
 
 import type { Position } from 'civ-engine';
 
-import { gatherMultiplier } from '../../ai';
+import { depositLoad } from '../depositLoad';
 import type { AiState } from '../../ai';
 import type { EconomyResourceKind, GathererComponent, UnitComponent } from '../../types';
 import type { BridgeStateAccessor } from '../bridgeStateAccessor';
-import { playerResourcesCodec } from '../bridgeStateSerialize';
 import type { GameWorld } from '../pureHelpers';
 import type { UnitMovementPlan } from '../movementTypes';
 import type { DropOffWalkField } from '../dropOffWalkField';
@@ -145,18 +144,8 @@ export interface DropOffStepContext {
     if (!dropOffPlan) {
       setStuck(id, activeWorld.tick);
     } else if (isUnitAtTarget(id, dropOffPlan.destination, activeWorld)) {
-      const stockpile = accessor.get(playerResourcesCodec).get(unit.owner);
-      const aiState = aiStates.get(unit.owner);
-      const multiplier = aiState ? gatherMultiplier(aiState.difficulty) : 1;
-      const deposited = Math.round(gatherer.carriedAmount * multiplier);
-      if (stockpile) {
-        stockpile[carriedResource] += deposited;
-        accessor.markDirty(playerResourcesCodec);
-      }
-      ensurePlayerScoreCounters(unit.owner).resourcesGathered += deposited;
+      depositLoad(accessor, unit.owner, gatherer, aiStates.get(unit.owner), ensurePlayerScoreCounters);
       gatherer.task = 'idle';
-      gatherer.carriedAmount = 0;
-      gatherer.carriedResource = null;
       // A gatherer under an order remembers its node across the delivery: the
       // human player's villager goes back to it (work 131, as DE's does), and
       // the computer re-tasks its own on this same tick whatever it holds.

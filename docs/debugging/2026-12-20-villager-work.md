@@ -76,6 +76,10 @@ A 1920 × 1080 capture of the Town Center bell showed the shortcut and effect bu
 
 After sending a worker to the first bush, ring the bell once it has two food. The worker used to leave with the food but no order, or enter after the alarm ended. The command discarded both the previous job and the record of who was still approaching. Preserve the job across entry and resume it only after a successful exit. Test a sealed tower above the work site too. A short distance to the tower says nothing about a route to its door.
 
+## Cargo and completion
+
+When a loaded worker started mining, the swing changed the resource label and added one to the old amount. The first new amount now comes entirely from the mine. The completion rule uses the same credit as an ordinary deposit. Check two Mills on open ground with the berry fixture. A site accepted under fog can be cancelled and refunded as the worker approaches, so check that both foundations stand before interpreting an incomplete chain.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

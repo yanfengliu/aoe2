@@ -8,15 +8,16 @@ import type { BuildableBuildingType, BuildingComponent } from '../../types';
 import { buildingFootprint } from '../pureHelpers';
 import { canAfford, spendResources } from '../../prototypeEconomyRules';
 import { blockedBuildTarget, pickNextBuildTarget, shouldPursueWonder } from '../../ai';
-import { MINIMUM_FARMS } from '../../aiEconomyPlan';
+import { MINIMUM_FARMS, needsMoreCastleFarms } from '../../aiEconomyPlan';
 import { ageUpResourceBuffer, canAffordWithReserve, QUALIFYING_FEUDAL_BUILDINGS } from '../../aiResourceReserve';
 import { houseWanted } from '../../aiHousing';
 import { deDarkAgeFarmsWanted } from '../../aiDarkAgeBoom';
 import { effectiveResearchCost } from '../../civBonusEffects';
 import { civDenies } from '../../civTechTree';
-import { darkAgeFoodSituation } from './aiDarkAgeFarms';
+import { darkAgeFoodSituation, seatFarmWork } from './aiDarkAgeFarms';
 import {
   constructionStatesCodec,
+  inFlightTechByOwnerCodec,
   matchSettingsCodec,
   playerCivilizationsCodec,
   playerResourcesCodec,
@@ -217,7 +218,7 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, housing
     const affordable = (buildingType: BuildableBuildingType): boolean =>
       stockpile !== undefined
       && canAfford(stockpile, ownerConstructionCost(accessor, owner, buildingType));
-    const nextBuild = pickNextBuildTarget(
+    let nextBuild = pickNextBuildTarget(
       currentAge, missing, housed, farmState, affordable, wantHouse,
     );
     // …and what it is STUCK on, which is a different building whenever a cheap
@@ -255,6 +256,16 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, housing
         ageUpResourceBuffer(currentAge),
       )
       && !deps.canAdvanceToCastleAge(owner)) return;
+
+    // Only use wood left over after the rest of the building plan. The
+    // ordinary farm cap still protects the Hall and Workshop on the way up.
+    if (!nextBuild && !deps.legacyReplay && currentAge === 'castle-age' && stockpile
+      && !accessor.get(inFlightTechByOwnerCodec).get(owner)?.has('imperial-age')
+      && stockpile.food < (effectiveResearchCost(civilization, currentAge, 'imperial-age').food ?? 0)
+      && deps.canAdvanceToImperialAge(owner) && needsMoreCastleFarms(
+        seatFarmWork(activeWorld, accessor, owner), (ctx.afterConstruction ?? stockpile).wood,
+        ownerConstructionCost(accessor, owner, 'farm').wood ?? 0,
+      )) nextBuild = 'farm';
 
     if (nextBuild && ongoingBuilds < maxConcurrentBuilds && !wonderPursuit) {
       // A drop-off belongs beside its resource when one is close enough.

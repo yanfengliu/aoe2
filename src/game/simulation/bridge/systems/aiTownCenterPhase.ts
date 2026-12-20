@@ -7,7 +7,7 @@ import type { PlayerResources, ResearchableTechnologyType } from '../../types';
 import { canAfford, trainingCost } from '../../prototypeEconomyRules';
 import { effectiveResearchCost } from '../../civBonusEffects';
 import { ageUpResourceBuffer, pickNextAgeResearch } from '../../ai';
-import { marketActionForAgeUpShortfall } from '../../aiMarketPlanning';
+import { AI_SURPLUS_TRADE, marketActionForAgeUpShortfall } from '../../aiMarketPlanning';
 import { MARKET_TRANSACTION_AMOUNT } from '../bridgeConstants';
 import {
   constructionStatesCodec,
@@ -17,7 +17,7 @@ import {
   productionQueuesCodec,
 } from '../bridgeStateSerialize';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
-import { ownerMarketBuyCost, ownerTrainingCost } from '../ownerCosts';
+import { ownerMarketBuyCost, ownerMarketSaleProceeds, ownerTrainingCost } from '../ownerCosts';
 import { villagerWanted } from './aiVillagerDemand';
 
 /** Returns whether it asked the Market for a trade (one a decision at most). */
@@ -27,6 +27,7 @@ export function runTownCenterPhase(
   nextAgeTech: ResearchableTechnologyType | null,
   qualifiesForNextAge: boolean,
   afterGuard?: PlayerResources,
+  savingForAgeUp = false,
 ): boolean {
   const {
     accessor,
@@ -122,11 +123,24 @@ export function runTownCenterPhase(
     && !canAfford(stockpile, effectiveResearchCost(civ, age, nextAgeTech))
   ) {
     const price = effectiveResearchCost(civ, age, nextAgeTech);
-    const trade = marketActionForAgeUpShortfall(afterGuard ?? stockpile, price, MARKET_TRANSACTION_AMOUNT);
-    // A two-batch margin is only a guide. Food can cost more than that.
-    const overBudget = afterGuard && trade === 'buy-food'
-      && afterGuard.gold - (price.gold ?? 0) < ownerMarketBuyCost(accessor, owner, 'food');
-    if (trade !== null && !overBudget) {
+    const resources = afterGuard ?? stockpile;
+    const surplusGold = resources.gold - (price.gold ?? 0);
+    let trade = marketActionForAgeUpShortfall(resources, price, MARKET_TRANSACTION_AMOUNT);
+    // While saving, the army and its upgrades have paused. With the gold
+    // already banked we can still be stuck for food and sitting on wood.
+    // Convert only spare wood, one transaction per decision. Pay today's
+    // actual food price and keep the entire Imperial reserve either way.
+    if (!deps.legacyReplay && savingForAgeUp && nextAgeTech === 'imperial-age'
+      && surplusGold >= 0 && resources.food < (price.food ?? 0)) {
+      const wood = (ctx.afterConstruction ?? resources).wood;
+      trade = surplusGold >= ownerMarketBuyCost(accessor, owner, 'food') ? 'buy-food'
+        : wood >= AI_SURPLUS_TRADE.keep + MARKET_TRANSACTION_AMOUNT
+          && ownerMarketSaleProceeds(accessor, owner, 'wood') > 35 ? 'sell-wood' : null;
+    }
+    // Two batches of gold can fall short after the food price rises.
+    if (!deps.legacyReplay && trade === 'buy-food'
+      && surplusGold < ownerMarketBuyCost(accessor, owner, 'food')) trade = null;
+    if (trade !== null) {
       purchases.buy({ kind: 'trade', action: trade }, { countOnly: true });
       marketActionPushed = true;
     }
