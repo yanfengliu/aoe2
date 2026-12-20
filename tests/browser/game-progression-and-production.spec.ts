@@ -148,9 +148,13 @@ test.describe('browser gameplay smoke tests - progression and production', () =>
 
     expect(await page.evaluate(() => window.__AOE2_TEST__!.selectEntityAtCell(8, 8))).toBe(true);
     await expect(page.locator('[data-selection-name]')).toHaveText('Town Center');
+    await game.expectSelectionDetail(page, 'inventory', '1 / 15 garrisoned');
+    await game.expectSelectionDetail(page, 'attack', '5');
     await page.locator('[data-command="action-ungarrison"]').click();
 
     snapshot = await page.evaluate(() => window.__AOE2_TEST__!.advanceTicks(1, 100));
+    await game.expectSelectionDetail(page, 'inventory', '0 / 15 garrisoned');
+    await game.expectSelectionDetailAbsent(page, 'attack');
     const villagersAfterUngarrison = snapshot.economyState.units.filter(
       (unit) => unit.owner === 1 && unit.unitType === 'villager',
     );
