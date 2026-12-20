@@ -313,15 +313,11 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
       if (visionSourceAdded) {
         playerCommandVisibilityRevision.markMutation();
       }
-      // Spec §6.2: queue auto-mine intentions for the camp's active builders
-      // BEFORE the completion callback so the event ordering matches live and
-      // replay identically (both derive from the same recorded build stream).
+      // Queue before the build command clears so replay sees the same crew.
       queuePostConstructionAutoGather({
-        world,
-        accessor,
-        pendingCommands,
-        buildingId,
-        buildingType,
+        world, accessor, pendingCommands, buildingId, buildingType, owner,
+        visibility, isLandCell, isHarvestableResource, findResourceApproachPlan,
+        hasQueuedEntityOrders: deps.hasQueuedEntityOrders, legacyReplay: deps.legacyReplay,
       });
       onBuildingConstructionComplete(buildingId, owner, buildingType);
     },

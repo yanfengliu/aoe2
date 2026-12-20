@@ -121,7 +121,7 @@ export function registerDeerFleeSystem(deps: DeerFleeSystemDeps): void {
 
       for (const id of activeWorld.query('position', 'resource')) {
         const resource = activeWorld.getComponent<ResourceComponent>(id, 'resource');
-        if (!resource || resource.resourceType !== 'deer' || resource.amount <= 0) continue;
+        if (!resource || resource.resourceType !== 'deer' || resource.carcass || resource.amount <= 0) continue;
         const position = activeWorld.getComponent<Position>(id, 'position');
         if (!position) continue;
 

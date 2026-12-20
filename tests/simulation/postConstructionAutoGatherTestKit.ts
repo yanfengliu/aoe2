@@ -48,7 +48,7 @@ export function placeCampWithVillagers(
   bridge: Bridge,
   builderIds: number[],
   anchor: { x: number; y: number },
-  buildingType: 'mining-camp' | 'house' = 'mining-camp',
+  buildingType: 'mining-camp' | 'mill' | 'house' = 'mining-camp',
 ): void {
   expect(bridge.selectUnitsByIds(builderIds)).toBe(true);
   expect(bridge.beginBuildingPlacement(buildingType)).toBe(true);

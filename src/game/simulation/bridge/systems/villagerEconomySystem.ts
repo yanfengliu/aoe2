@@ -287,7 +287,6 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
           runToResourceStep({
             activeWorld,
             legacyReplay: deps.legacyReplay,
-            accessor,
             id,
             unit,
             gatherer,

@@ -82,6 +82,7 @@ export function mountModel(profile: UnitVisualProfile): ArtworkId | undefined {
 export function workTool(verb: UnitActiveVerb | undefined): ArtworkId | undefined {
   if (verb === 'building') return 'mallet';
   if (verb === 'chopping') return 'hatchet';
+  if (verb === 'butchering') return 'sidearm';
   if (verb === 'mining') return 'pick';
   if (verb === 'foraging' || verb === 'gathering') return 'fruitBasket';
   return undefined;

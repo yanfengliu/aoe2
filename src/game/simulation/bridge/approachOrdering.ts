@@ -16,7 +16,7 @@
 //
 //  - A plain MOVE's candidate list is arrival SLOTS, where the caller's order
 //    IS the allocation. Sorting it broke 99 tests at once.
-//  - A RESOURCE approach (`findResourceApproachPlan`) keeps its enumeration
+//  - Except for player-directed meat gathering, a RESOURCE approach keeps its enumeration
 //    order because sorting it DEADLOCKED the gather economy: on the boot map
 //    all nine of owner 2's villagers ended stacked on one cell (51,28), every
 //    one latched in `to-resource` and motionless across a 60-tick trace, its
@@ -58,4 +58,17 @@ export function orderApproachCandidates(
     if (straight !== 0) return straight;
     return a.x !== b.x ? a.x - b.x : a.y - b.y;
   });
+}
+
+// Split a group across the two near edges when they cost the same number
+// of grid steps. A worker already beside the animal always keeps its cell.
+export function orderHuntingApproach(id: number, start: Position, cells: Position[]): Position[] {
+  const ordered = orderApproachCandidates(start, cells);
+  const [first, second] = ordered;
+  const steps = (p: Position) => Math.abs(start.x - p.x) + Math.abs(start.y - p.y);
+  if (first && second && (id & 1) && steps(first) === steps(second)) {
+    ordered[0] = second;
+    ordered[1] = first;
+  }
+  return ordered;
 }

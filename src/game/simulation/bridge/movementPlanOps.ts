@@ -6,9 +6,9 @@
 import { findGridPath, type Position } from 'civ-engine';
 
 import { avoidOnApproach, type GatherDanger, type GatherDangerLookup } from './gatherRouteSafety';
-import { orderApproachCandidates } from './approachOrdering';
+import { orderApproachCandidates, orderHuntingApproach } from './approachOrdering';
 import { buildingFootprint, clonePosition, type GameWorld } from './pureHelpers';
-import type { BuildingComponent, UnitComponent } from '../types';
+import type { BuildingComponent, ResourceComponent, UnitComponent } from '../types';
 import type { UnitMovementPlan } from './movementTypes';
 import { createApproachPlanCache } from './approachPlanCache';
 import { createMoveDestinationSearch, type MoveDestinationSearchDeps } from './moveDestinationSearch';
@@ -23,6 +23,7 @@ interface ResolvedMovementPath {
 type IsPassable = MoveDestinationSearchDeps['isCellPassableForUnit'];
 
 export interface MovementPlanOpsDeps extends MoveDestinationSearchDeps {
+  playerVillager?: (unit: UnitComponent) => boolean;
   gatherDangerFor?: GatherDangerLookup;
   relicDangerFor?: GatherDangerLookup;
   world: GameWorld;
@@ -366,10 +367,16 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     const cacheKey = deps.legacyReplay ? pair : `${pair}:${resourcePosition.x},${resourcePosition.y}:${danger?.revision ?? 0}`;
     const reused = approachPlans.get(cacheKey, revision, position);
     if (reused) return copyPlan(reused.plan);
+    const cells = getApproachCellsForFootprint(resourcePosition, 1, 1, 1);
+    // Use the near side for a player's hunters and shepherds. Keep other
+    // resource routes in enumeration order (see approachOrdering).
+    const kind = activeWorld.getComponent<ResourceComponent>(resourceId, 'resource')?.resourceType;
+    const hunter = !deps.legacyReplay && (kind === 'sheep' || kind === 'deer' || kind === 'boar')
+      && activeWorld.getComponent<UnitComponent>(unitId, 'unit');
     const plan = findMovementPlan(
       unitId,
       position,
-      getApproachCellsForFootprint(resourcePosition, 1, 1, 1), // never sorted
+      hunter && deps.playerVillager?.(hunter) ? orderHuntingApproach(unitId, position, cells) : cells,
       true, activeWorld,
       outsideFire(danger),
     );

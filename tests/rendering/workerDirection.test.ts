@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import type { ProjectedEntityView } from '../../src/game/simulation/types';
 import { createDisplayedPositionSmoother } from '../../src/rendering/displayedPositionSmoother';
+import { workTool } from '../../src/rendering/foundry/modelSelection';
 import { AoeVoxelEntityPreparer } from '../../src/rendering/voxel/aoeVoxelEntityPrep';
 
 const worker: ProjectedEntityView = {
@@ -28,6 +29,23 @@ function view() {
 }
 
 describe('facing the visible work site', () => {
+  it('reserves the basket for berries and holds a butcher in place while others arrive and leave', () => {
+    expect(workTool('butchering')).toBe('sidearm');
+    expect(workTool('foraging')).toBe('fruitBasket');
+    expect(workTool('fishing')).toBeUndefined();
+    expect(workTool('farming')).toBeUndefined();
+    const render = view();
+    const sheep = { ...gold, entityType: 'sheep' as const, wildlifeAlive: false };
+    const butcher = { ...worker, activeVerb: 'butchering' as const };
+    const neighbour = { ...butcher, id: 17, x: worker.x + 0.25 };
+    const start = render([butcher, sheep], butcher.id);
+    for (let i = 1; i < 70; i++) {
+      const items = i < 40 ? [neighbour, butcher, sheep] : [butcher, sheep];
+      const next = render(items, butcher.id, 10 + i / 6);
+      expect([next.x, next.y]).toEqual([start.x, start.y]);
+    }
+  });
+
   it('restores a worker aiming at the actual house on a fresh load, independent of prior movement', () => {
     const live = createSimulationBridge('repair-fixture');
     const id = live.getEconomyState().units.find(u => u.unitType === 'villager')!.id;

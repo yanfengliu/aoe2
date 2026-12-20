@@ -90,7 +90,7 @@ export function createFootprintClearing(deps: FootprintClearingDeps): FootprintC
   function isLivingAnimal(entityId: number): boolean {
     const resource = world.getComponent<ResourceComponent>(entityId, 'resource');
     if (!resource || !ANIMAL_RESOURCES.has(resource.resourceType)) return false;
-    return accessor.get(wildlifeStatesCodec).get(entityId)?.isAlive ?? true;
+    return !resource.carcass && (accessor.get(wildlifeStatesCodec).get(entityId)?.isAlive ?? true);
   }
 
   /** Exit cells in nearest-first order, reached across the footprint. */

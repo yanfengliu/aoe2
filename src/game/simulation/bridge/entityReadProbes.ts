@@ -78,7 +78,9 @@ export function createEntityReadProbes(deps: {
   // `getEntityHealth` deliberately returns null for a corpse (no HP bar), so
   // it cannot answer "is this a carcass or a rock?" — this can.
   function getWildlifeAlive(id: number): boolean | undefined {
-    if (!world.getComponent<ResourceComponent>(id, 'resource')) return undefined;
+    const node = world.getComponent<ResourceComponent>(id, 'resource');
+    if (!node) return undefined;
+    if (node.resourceType === 'sheep' || node.resourceType === 'deer') return !node.carcass;
     return accessor.get(wildlifeStatesCodec).get(id)?.isAlive;
   }
 
@@ -96,12 +98,17 @@ export function createEntityReadProbes(deps: {
     const gatherer = world.getComponent<GathererComponent>(id, 'gatherer');
     if (gatherer?.task !== 'gathering' || gatherer.targetResourceId === null) return undefined;
     const resource = world.getComponent<ResourceComponent>(gatherer.targetResourceId, 'resource');
-    if (!resource) return { activeVerb: 'foraging' };
+    if (!resource) return undefined;
     const workTarget = world.getEntityRef(gatherer.targetResourceId) ?? undefined;
     if (resource.resourceType === 'tree') return { activeVerb: 'chopping', workTarget };
     if (resource.resourceType === 'gold-mine' || resource.resourceType === 'stone-mine') {
       return { activeVerb: 'mining', workTarget };
     }
+    if (resource.resourceType === 'sheep' || resource.resourceType === 'boar' || resource.resourceType === 'deer') {
+      return { activeVerb: 'butchering', workTarget };
+    }
+    if (resource.resourceType === 'farm') return { activeVerb: 'farming', workTarget };
+    if (resource.resourceType === 'fish') return { activeVerb: 'fishing', workTarget };
     return { activeVerb: 'foraging', workTarget };
   }
 

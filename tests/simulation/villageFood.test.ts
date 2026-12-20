@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+
+import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { gathererOf, placeCampWithVillagers, stepUntil, villagerIdsOf, type Bridge } from './postConstructionAutoGatherTestKit';
+
+function completeMill(b: Bridge, x: number, y: number) {
+  const builders = villagerIdsOf(b, 1);
+  placeCampWithVillagers(b, builders, { x, y }, 'mill');
+  expect(stepUntil(b, () => b.getEconomyState().buildings.some(s =>
+    s.x === x && s.y === y && s.buildingType === 'mill' && s.isComplete), 900)).toBe(true);
+  return builders;
+}
+
+function reload(b: Bridge, seed: string) {
+  return createSimulationBridge(seed, { savedGame: JSON.parse(JSON.stringify(b.saveGame())) });
+}
+
+describe('harvesting animals', () => {
+  for (const [kind, seed] of [['sheep', 'shared-gathering-fixture'], ['deer', 'carry-on-deer-fixture']] as const) {
+    it('kills a ' + kind + ' at contact before collecting, and saves a stationary carcass', () => {
+      const b = createSimulationBridge(seed);
+      const animal = b.getEconomyState().resources.find(r => r.resourceType === kind)!;
+      const actor = villagerIdsOf(b, 1)[0]!;
+      b.selectUnitsByIds([actor]);
+      expect(b.issueContextCommandAtEntity(animal.id)).toBe(true);
+      expect(b.getRenderState().entities.find(e => e.id === animal.id)?.wildlifeAlive).not.toBe(false);
+      expect(stepUntil(b, () => gathererOf(b, actor).task === 'gathering', 400)).toBe(true);
+      const view = b.getRenderState().entities;
+      const body = view.find(e => e.id === animal.id)!;
+      expect(body.wildlifeAlive).toBe(false);
+      expect(body.owner).toBeNull();
+      expect(b.world.getComponent(body.id, 'visionSource')).toBeUndefined();
+      expect(view.find(e => e.id === actor)?.activeVerb).toBe('butchering');
+      expect(gathererOf(b, actor).carriedAmount).toBe(0);
+      expect(b.getEconomyState().resources.find(r => r.id === body.id)?.amount).toBe(animal.amount);
+      const saved = reload(b, seed);
+      expect(stepUntil(saved, () => gathererOf(saved, actor).carriedAmount > 0, 80)).toBe(true);
+      expect(saved.getRenderState().entities.find(e => e.id === body.id)).toMatchObject({
+        x: body.x, y: body.y, wildlifeAlive: false, owner: null,
+      });
+    });
+  }
+
+  it('uses multiple approaches for six shepherds and holds them through a load', () => {
+    const b = createSimulationBridge('shared-gathering-fixture');
+    const crew = villagerIdsOf(b, 1);
+    b.selectUnitsByIds(crew);
+    expect(b.issueContextCommand(7, 10)).toBe(true);
+    expect(stepUntil(b, () => crew.every(id => gathererOf(b, id).task === 'gathering'), 150)).toBe(true);
+    const positions = () => crew.map(id => JSON.stringify(b.world.getComponent(id, 'position')));
+    const starts = positions();
+    expect(new Set(starts).size).toBeGreaterThan(1);
+    for (let i = 0; i < 100; i++) {
+      b.step(100);
+      expect(positions()).toEqual(starts);
+    }
+  });
+});
+
+describe('a completed Mill', () => {
+  for (const [seed, x, y, food, verb] of [
+    ['shared-gathering-berry-bush-fixture', 11, 16, 'berry-bush', 'foraging'],
+    ['shore-fishing-fixture', 17, 14, 'fish', 'fishing'],
+  ] as const) {
+    it('sends the crew to reachable ' + food + ' even on reload', () => {
+      const b = createSimulationBridge(seed);
+      const builders = completeMill(b, x, y);
+      const restored = reload(b, seed);
+      const target = restored.getEconomyState().resources.find(r => r.resourceType === food)!;
+      restored.step(100);
+      for (const id of builders) expect(gathererOf(restored, id).targetResourceId).toBe(target.id);
+      expect(stepUntil(restored, () => restored.getRenderState().entities.some(e => e.activeVerb === verb), 180)).toBe(true);
+    });
+  }
+  it('reserves a different farm for each farmer and leaves excess builders free', () => {
+    const b = createSimulationBridge('shared-gathering-farm-fixture');
+    const builders = completeMill(b, 11, 16);
+    b.step(100);
+    const farms = b.getEconomyState().resources.filter(r => r.resourceType === 'farm');
+    expect(builders.map(id => gathererOf(b, id).targetResourceId).sort()).toEqual([...farms.map(r => r.id), null].sort());
+  });
+  for (const killed of [false, true]) {
+    it('chooses a carcass and spares living sheep, killed = ' + killed, () => {
+      const b = createSimulationBridge('shared-gathering-fixture');
+      const actor = villagerIdsOf(b, 1)[0]!;
+      if (killed) {
+        b.selectUnitsByIds([actor]);
+        expect(b.issueContextCommand(7, 10)).toBe(true);
+        expect(stepUntil(b, () => gathererOf(b, actor).task === 'gathering', 200)).toBe(true);
+      }
+      const animal = b.getEconomyState().resources.find(r => r.x === 7 && r.y === 10)!;
+      const builders = completeMill(b, 5, 14);
+      b.step(100);
+      for (const id of builders) expect(gathererOf(b, id).targetResourceId).toBe(killed ? animal.id : null);
+    });
+  }
+});

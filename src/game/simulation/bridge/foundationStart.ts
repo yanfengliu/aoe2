@@ -309,7 +309,7 @@ export function createFoundationStart(deps: FoundationStartDeps): FoundationStar
       const resource = world.getComponent<ResourceComponent>(claim.entity, 'resource');
       if (resource === undefined) continue;
       const carcass = ANIMAL_RESOURCES.has(resource.resourceType)
-        && accessor.get(wildlifeStatesCodec).get(claim.entity)?.isAlive === false;
+        && (resource.carcass || accessor.get(wildlifeStatesCodec).get(claim.entity)?.isAlive === false);
       if (resource.resourceType === 'relic' || carcass) found = 'dropped';
     }
     return found;

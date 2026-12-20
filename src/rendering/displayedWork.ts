@@ -13,6 +13,7 @@ export interface WorkSite {
   stepX: number;
   stepY: number;
   reach: number;
+  stance?: { x: number; y: number };
 }
 
 export type WorkDirection = readonly [number, number];
@@ -55,6 +56,13 @@ export function workSite(
     return previous;
   }
   if (worker.workTarget?.id !== target.id || worker.workTarget.generation !== target.generation) return;
+  // Once a butcher has a place, later arrivals fit around it. Changing
+  // target, generation or either position releases the place immediately.
+  if (worker.activeVerb === 'butchering' && previous?.stance && target.id === previous.id
+      && target.generation === previous.generation && x === previous.x && y === previous.y
+      && worker.x === previous.workerX && worker.y === previous.workerY) {
+    return { ...previous, deliveryTick: Math.floor(time) + 1 };
+  }
   const dx = x - worker.x, dy = y - worker.y;
   const distance = Math.hypot(dx, dy);
   // A distant job can be queued while still walking. A field can have
@@ -129,7 +137,7 @@ export function spaceWorkCrews(units: Worker[], limit: number): Map<number, Work
     crew.sort((a, b) => a.view.id - b.view.id);
     if (crew.length > 8) continue;
     for (let pass = 0; pass < 2; pass++) {
-      for (const worker of crew) placeWorker(worker, crew, limit);
+      for (const worker of crew) if (!worker.site?.stance) placeWorker(worker, crew, limit);
     }
   }
   return groups;

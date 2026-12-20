@@ -1,9 +1,4 @@
-// Automatic post-construction mining (spec §6.2, user directive 2026-07-14).
-// Fired from the construction-completion event: when a Mining Camp finishes,
-// every villager still holding the build command for that camp gets a queued
-// `unit.autoGather` intention on the nearest harvestable gold or stone mine
-// within AUTO_MINE_GATHER_RADIUS of the camp anchor — straight-line distance,
-// exact ties broken by the lowest mine entity id. The intention drains through
+// A Mill or Mining Camp gives its active builders a local job through
 // the normal recorded command channel at the next step, so it is validated,
 // recorded, and replayed exactly like a player order. An explicit order issued
 // in the same window wins through three layers: every human issue path — move,
@@ -16,7 +11,9 @@
 
 import type { Position } from 'civ-engine';
 
-import type { BuildingComponent, ResourceComponent } from '../types';
+import { isShoreFish } from '../shoreFishing';
+import { createEnemyDefenceLookup, isInsideDefenceReach } from './enemyDefenceRange';
+import type { BuildingComponent, GathererComponent, ResourceComponent } from '../types';
 import { unitCommandsCodec } from './bridgeStateSerialize';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import type { GameWorld } from './pureHelpers';
@@ -47,28 +44,83 @@ function findNearestHarvestableMine(world: GameWorld, anchor: Position): number 
   return bestId;
 }
 
-export function queuePostConstructionAutoGather(params: {
+type Completion = Pick<RegisterAllSystemsDeps,
+  'pendingCommands' | 'isLandCell' | 'isHarvestableResource' | 'findResourceApproachPlan'
+  | 'visibility' | 'hasQueuedEntityOrders' | 'legacyReplay'> & {
   world: GameWorld;
   accessor: BridgeStateAccessor;
-  pendingCommands: RegisterAllSystemsDeps['pendingCommands'];
   buildingId: number;
   buildingType: BuildingComponent['buildingType'];
-}): void {
-  if (params.buildingType !== 'mining-camp') return;
-  const anchor = params.world.getComponent<Position>(params.buildingId, 'position');
+  owner: number;
+};
+
+function millFood(params: Completion, anchor: Position) {
+  const { world, accessor, owner, visibility, isHarvestableResource, isLandCell } = params;
+  const defences = createEnemyDefenceLookup(accessor)(world, owner);
+  const candidates: Array<{ id: number; distance: number; farm: boolean }> = [];
+  for (const id of world.query('resource', 'position')) {
+    const node = world.getComponent<ResourceComponent>(id, 'resource');
+    const at = world.getComponent<Position>(id, 'position');
+    if (!node || !at) continue;
+    const distance = Math.hypot(at.x - anchor.x, at.y - anchor.y);
+    if (distance > AUTO_MINE_GATHER_RADIUS || !isHarvestableResource(id, node)) continue;
+    if (!visibility.isVisible(owner, at.x, at.y) || isInsideDefenceReach(at, defences)) continue;
+    switch (node.resourceType) {
+      case 'farm':
+        if (node.baseOwner !== owner) continue;
+        break;
+      case 'fish':
+        if (!isShoreFish(at, isLandCell)) continue;
+        break;
+      case 'deer':
+      case 'sheep':
+        if (!node.carcass) continue;
+        break;
+      case 'boar': // Only a dead boar passes isHarvestableResource.
+      case 'berry-bush':
+        break;
+      default:
+        continue;
+    }
+    candidates.push({ id, distance, farm: node.resourceType === 'farm' });
+  }
+  candidates.sort((a, b) => a.distance - b.distance || a.id - b.id);
+  const occupied = new Set<number>();
+  if (candidates.some(c => c.farm)) {
+    for (const worker of world.query('gatherer')) {
+      const target = world.getComponent<GathererComponent>(worker, 'gatherer')?.targetResourceId;
+      if (target != null) occupied.add(target);
+    }
+    for (const pending of params.pendingCommands) {
+      if (pending.type === 'unit.autoGather' && typeof pending.data.resourceId === 'number') occupied.add(pending.data.resourceId);
+    }
+  }
+  return (worker: number) => {
+    for (const target of candidates) {
+      if (target.farm && occupied.has(target.id)) continue;
+      if (!params.findResourceApproachPlan(worker, target.id, world)) continue;
+      if (target.farm) occupied.add(target.id);
+      return target.id;
+    }
+    return null;
+  };
+}
+
+export function queuePostConstructionAutoGather(params: Completion): void {
+  const { world, accessor, buildingType, buildingId, pendingCommands } = params;
+  if (buildingType !== 'mining-camp' && (buildingType !== 'mill' || params.legacyReplay)) return;
+  const anchor = world.getComponent<Position>(buildingId, 'position');
   if (!anchor) return;
-  const mineId = findNearestHarvestableMine(params.world, anchor);
-  if (mineId === null) return;
-  // "Actively building" = still holding the build command for THIS camp at the
-  // completion event. The current builder's command clears right after the
-  // finalize call; other builders' stale build commands clear on their next
-  // loop pass — both are still present here.
-  for (const [unitId, command] of params.accessor.get(unitCommandsCodec)) {
-    if (command.type !== 'build') continue;
-    if (command.buildingRef?.id !== params.buildingId) continue;
-    params.pendingCommands.push({
+  const mine = buildingType === 'mining-camp' ? findNearestHarvestableMine(world, anchor) : null;
+  const food = buildingType === 'mill' ? millFood(params, anchor) : null;
+  for (const [unitId, command] of accessor.get(unitCommandsCodec)) {
+    if (command.type !== 'build' || command.buildingRef?.id !== buildingId) continue;
+    if (command.queuedBuildRefs?.length || params.hasQueuedEntityOrders(unitId)) continue;
+    const resourceId = food ? food(unitId) : mine;
+    if (resourceId === null) continue;
+    pendingCommands.push({
       type: 'unit.autoGather',
-      data: { unitId, resourceId: mineId, campBuildingId: params.buildingId },
+      data: { unitId, resourceId, campBuildingId: buildingId },
     });
   }
 }

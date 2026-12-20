@@ -125,35 +125,23 @@ function minerals(mesh, gold) {
 
 function provisions(mesh) {
   creel(mesh);
-  const { band, cap, face } = mesh;
-  // Three ears of wheat fan out behind the apples. The stalks start
-  // below the mouth, and the split highlights meet at the awn.
-  for (const side of [-1, 0, 1]) {
-    const height = .553 - .038 * Math.abs(side);
-    const stalk = (y, radius) => ring(4, angle => [
-      side * (.052 + (y - .295) * .47) + radius * Math.cos(angle), y, -.062 + radius * Math.sin(angle),
-    ]);
-    const neck = stalk(height - .14, .015);
-    const ear = stalk(height - .077, .044);
-    band('leaf', [0xaca444, 0x897c2b], stalk(.293, .012), neck);
-    band('leaf', [0xd09b39, 0xffd568], neck, ear);
-    cap('leaf', [0xf0b63e, 0xffe59b], ear, stalk(height, 0)[0]);
-  }
-  for (const [x, y, z, r] of [[-.112, .345, .02, .078], [.108, .362, .015, .088], [-.009, .363, .067, .079]]) {
-    const apple = (rise, radius) => ring(6, angle => [
-      x + r * radius * Math.cos(angle), y + r * rise, z + r * radius * Math.sin(angle),
-    ]);
-    const belly = apple(.07, 1);
-    const crown = apple(.89, .55);
-    cap('leaf', [0xa52317, 0xd52d1c], belly.toReversed(), [x, y - r, z]);
-    band('leaf', [0xeb3621, 0xcd291c, 0xf14c25], belly, crown);
-    cap('leaf', [0xff603a, 0xec4121], crown, [x, y + .61 * r, z]);
-    const stem = [x, y + .61 * r, z];
-    const ridge = [x + .036, y + r * 1.31, z];
-    const tip = [x + .081, y + r * 1.43, z - .033];
-    face('leaf', 0x8eb632, stem, [x + .036, y + r * 1.15, z + .03], tip, ridge);
-    face('leaf', 0x418038, stem, ridge, tip, [x + .027, y + r * 1.13, z - .04]);
-  }
+  // A cloth cover keeps a basket of meat, fish or grain from turning
+  // into apples on the walk home, even if its source has run out.
+  const wrap = (y, r, fold) => ring(12, (angle, i) => [
+    .218 * r * Math.cos(angle), y + (i % 2) * fold, .144 * r * Math.sin(angle),
+  ]);
+  const hem = wrap(.296, .9, .008);
+  const rim = wrap(.347, 1, .002);
+  const crown = wrap(.395, .78, .023);
+  const neck = wrap(.453, .21, .003);
+  const knot = wrap(.474, .226, .003);
+  const tips = wrap(.523, .32, .028);
+  mesh.band('cloth', [0x902721, 0xba3324], hem, rim);
+  mesh.band('cloth', [0xdf4831, 0xc03823, 0xe35631], rim, crown);
+  mesh.band('cloth', [0xe1432a, 0xff7550, 0xb5281c], crown, neck);
+  mesh.band('cloth', [0xffd38c, 0xe7af59], neck, knot);
+  mesh.band('cloth', [0xba371c, 0xe96139], knot, tips);
+  mesh.cap('cloth', [0xff8757, 0xf35931], tips, [0, .503, 0]);
 }
 
 export function haulLoads() {

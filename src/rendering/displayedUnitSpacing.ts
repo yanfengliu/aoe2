@@ -54,6 +54,7 @@ const LIMIT = 0.44;
 const SWEEPS = 7;
 
 function offset(root: Root, dx: number, dy: number) {
+  if (root.site?.stance) return;
   const { x, y } = root.view;
   root.x = Math.max(x - LIMIT, Math.min(x + LIMIT, root.x + dx));
   root.y = Math.max(y - LIMIT, Math.min(y + LIMIT, root.y + dy));
@@ -187,7 +188,10 @@ export function spaceDisplayedUnits(
       const site = workSite(view, sites.get(targetId), time, before?.site);
       if (site) {
         current.site = root.site = site;
-        offset(root, site.stepX, site.stepY);
+        if (site.stance) {
+          root.x = site.stance.x;
+          root.y = site.stance.y;
+        } else offset(root, site.stepX, site.stepY);
         settling = true;
       }
     }
@@ -228,7 +232,11 @@ export function spaceDisplayedUnits(
       for (const pair of pairs) separate(pair);
     }
   }
-  for (const root of units) smoothShift(root, 0.32);
+  for (const root of units) {
+    // Remember the destination, so a new arrival can still ease into place.
+    if (root.site?.verb === 'butchering') root.site.stance ??= { x: root.x, y: root.y };
+    smoothShift(root, 0.32);
+  }
 
   // A turn or a stop can bring the two smoothed roots closer together
   // than either intended endpoint. Keep a smaller gap through that turn.

@@ -413,6 +413,7 @@ export function updateSheepOwnership(activeWorld: GameWorld): boolean {
       || !resource
       || !renderable
       || resource.resourceType !== 'sheep'
+      || resource.carcass
       || resource.amount <= 0
     ) {
       continue;

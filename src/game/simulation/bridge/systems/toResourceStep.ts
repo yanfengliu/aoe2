@@ -20,7 +20,6 @@ import { retargetOutOfEnemyDefence } from '../enemyDefenceRetarget';
 import { trafficProgressClock } from '../movementTrafficElection';
 import { GATHER_APPROACH_BUDGET_TICKS } from './gatherApproachBudget';
 import { endGatherOrder, farmWorkedByAnother } from '../gatherCarryOn';
-import { sheepMoveOrdersCodec } from '../bridgeStateSerialize';
 
 // Wood/gather gridlock fix (campaign-4): villagers piled onto ONE nearest tree
 // (14/18 stuck) and to-resource had no give-up path, jamming forever. Fix: a
@@ -62,7 +61,6 @@ export interface ToResourceStepDeps {
    *  landed the last swing while this villager was still walking). */
   endExplicitOrderIfChained: (id: number, gatherer: GathererComponent) => void;
   activeWorld: GameWorld;
-  accessor: import('../bridgeStateAccessor').BridgeStateAccessor;
   id: number;
   unit: UnitComponent;
   gatherer: GathererComponent;
@@ -114,7 +112,6 @@ function stalledStep(deps: ToResourceStepDeps, next: Position): Position | undef
 export function runToResourceStep(deps: ToResourceStepDeps): void {
   const {
     activeWorld,
-    accessor,
     id,
     unit,
     gatherer,
@@ -239,17 +236,6 @@ export function runToResourceStep(deps: ToResourceStepDeps): void {
           }
           gatherer.task = 'gathering';
           gatherer.gatherProgressTicks = 0;
-          // The output phase publishes this change even if the worker never moves.
-          // A villager that has reached a sheep to harvest pins the sheep in
-          // place. Any outstanding player move order on that sheep would
-          // otherwise keep walking the sheep away each tick.
-          if (
-            gatherer.targetResourceId !== null
-            && targetResource.resourceType === 'sheep'
-          ) {
-            const tid = gatherer.targetResourceId;
-            accessor.mutate(sheepMoveOrdersCodec, (m) => m.delete(tid));
-          }
         } else {
           // Approach timer (reuses gatherProgressTicks, which is otherwise
           // 0 during to-resource). Redistribute ONLY when this target is

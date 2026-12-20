@@ -67,7 +67,7 @@ export function workArcForVerb(verb: string | undefined, phase: number): number 
     // Two strikes per loop, shallower lift.
     return builderWorkArc((phase * 2) % 1) * 0.62;
   }
-  if (verb === 'foraging') {
+  if (verb === 'foraging' || verb === 'farming' || verb === 'fishing' || verb === 'butchering') {
     // A slow low reach: gentle sine dip, no overhead load.
     return Math.sin(phase * Math.PI * 2) * 0.38;
   }

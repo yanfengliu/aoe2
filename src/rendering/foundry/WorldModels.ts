@@ -277,7 +277,7 @@ export class WorldModels {
     if (!carrier && loss) m.premultiply(loss.pivot);
     const rig = this.actors.put(key, m, dye, light, this.actorDetail(key))!;
     const mine = verb === 'mining';
-    const harvest = verb === 'foraging' || verb === 'gathering';
+    const harvest = verb === 'foraging' || verb === 'gathering' || verb === 'butchering' || verb === 'farming' || verb === 'fishing';
     const clip = mine ? rig.mine : harvest ? rig.harvest : rig.action;
     this.atlas.write(this.actors.count - 1, rig, ambient, step, moving, mine ? 2 * action : action, acting, riding, clip);
     this.cue(key, e.owner === null ? dye : occlusionSilhouetteTint(e.owner), e.selected);

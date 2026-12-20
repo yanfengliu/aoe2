@@ -31,7 +31,8 @@ import { civCarryBonus, civFishingShipRateMultiplier,
   civGatherRateMultiplier, civResourceDurationMultiplier } from '../../civBonusEffects';
 import { tryReseedFarm } from '../farmReseed';
 import { payGatherSwing } from './gatherCredit';
-import { playerAgesCodec } from '../bridgeStateSerialize';
+import { syncSheepVisionSource } from '../visibility';
+import { playerAgesCodec, sheepMoveOrdersCodec } from '../bridgeStateSerialize';
 import { retargetOutOfEnemyDefence } from '../enemyDefenceRetarget';
 import type { EnemyStaticDefenceLookup } from '../enemyDefenceRange';
 import type {
@@ -128,6 +129,20 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
     gatherer.gatherProgressTicks = 0;
     endExplicitOrderIfChained(id, gatherer);
     return 'continue';
+  }
+
+  // Only the first worker in reach kills the animal. Keep the entity and
+  // its food intact for the whole crew, including orders still on the way.
+  if (!targetResource.carcass && (targetResource.resourceType === 'sheep' || targetResource.resourceType === 'deer')) {
+    const animal = gatherer.targetResourceId;
+    targetResource.carcass = true;
+    targetResource.owner = null;
+    activeWorld.setComponent(animal, 'resource', targetResource);
+    if (targetResource.resourceType === 'sheep') {
+      accessor.mutate(sheepMoveOrdersCodec, orders => orders.delete(animal));
+      syncSheepVisionSource(activeWorld, animal, null);
+    }
+    gatherer.gatherProgressTicks = 0;
   }
 
   // Rate accumulation: add the owner's gather-rate multiplier each tick and

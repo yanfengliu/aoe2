@@ -1,3 +1,4 @@
+import { isPlayerTaskedVillager } from './gatherCarryOn';
 import type { BuildingComponent } from '../types';
 // Pre-seed factory wireup. Runs before the scenario has been seeded /
 // hydrated; constructs the read/query/geometry ops (trebuchet state, fog
@@ -7,7 +8,7 @@ import type { BuildingComponent } from '../types';
 // wireBridgeOps thin by isolating the first-half wiring.
 
 import { bonusAttackRange } from '../teamCombatBonuses';
-import { matchSettingsCodec, playerCivilizationsCodec, playerTeamsCodec } from './bridgeStateSerialize';
+import { aiStatesCodec, matchSettingsCodec, playerCivilizationsCodec, playerTeamsCodec } from './bridgeStateSerialize';
 import { buildingFootprint } from './pureHelpers';
 import { createTrebuchetStateOps } from './trebuchetState';
 import { createFogMemoryOps } from './fogMemoryOps';
@@ -286,6 +287,7 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   const { fieldFor: findDropOffWalkField } = dropOffWalkFields;
   walkFieldStats = dropOffWalkFields.stats;
   const planOps = createMovementPlanOps({
+      playerVillager: unit => isPlayerTaskedVillager(unit.owner, unit.unitType, accessor.get(aiStatesCodec).has(unit.owner)),
       gatherDangerFor, relicDangerFor,
       world,
       legacyReplay: deps.legacyReplay,
