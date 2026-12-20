@@ -16,6 +16,7 @@ import {
 import { canSellWoodForRam, type RamGoalInputs, type RamLineUnit } from '../../aiSiege';
 import { AI_SURPLUS_TRADE } from '../../aiMarketPlanning';
 import { MARKET_TRANSACTION_AMOUNT } from '../bridgeConstants';
+import { inRaidRadius } from './aiSystemDefensePhase';
 import { chargedTradeCost } from './aiPurchases';
 import { isEnemyOwner } from '../../alliances';
 import { ownerResearchCost, ownerTrainingCost } from '../ownerCosts';
@@ -24,6 +25,7 @@ import {
   inFlightTechByOwnerCodec,
   monkCarriedRelicCodec,
   playerTeamsCodec,
+  researchedTechnologiesCodec,
 } from '../bridgeStateSerialize';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
@@ -34,6 +36,37 @@ export interface EscrowResult {
   /** A ram was asked for: DE trains one a pass (units.per 12905-12925), so the army loop asks for none. */
   ramBought: boolean;
   soldForRam: boolean;
+}
+
+// Promisory escrow.per 1102–1144, the ranged opening. Buy from the
+// surplus after earlier orders. Never hold wood while waiting for food.
+function investInWoodcutting(
+  deps: AiPhaseDeps, ctx: AiOwnerContext, reserve: Partial<PlayerResources>,
+  held: Partial<PlayerResources>, bought: Partial<PlayerResources>,
+): boolean {
+  const { owner, currentAge, state, currentTick, interval, ownerTownCenterPosition, stockpile } = ctx;
+  const technology = 'double-bit-axe';
+  const key = owner + ':' + technology;
+  if (!stockpile || deps.legacyReplay || ctx.pendingResearchKeys.has(key)
+    || deps.accessor.get(researchedTechnologiesCodec).get(owner)?.has(technology)
+    || deps.accessor.get(inFlightTechByOwnerCodec).get(owner)?.has(technology)) return false;
+  const camp = ctx.findIdleProducerLocal('lumber-camp');
+  if (camp === null || !deps.getResearchOptions(owner, 'lumber-camp').includes(technology)) return false;
+  const enemy = state.lastEnemySightingPosition;
+  if (enemy && ownerTownCenterPosition && currentTick - state.lastEnemySightingTick <= interval * 2
+    && inRaidRadius(enemy, ownerTownCenterPosition)) return false;
+  const villagers = deps.countOwnedUnits(owner, 'villager');
+  const available = ctx.afterConstruction ?? stockpile;
+  if (villagers < 10 || (currentAge === 'feudal-age' && villagers < 33 && available.wood < 200
+    && deps.findOwnedBuilding(owner, 'blacksmith') === null)) return false;
+  const price = ownerResearchCost(ctx.activeWorld, deps.accessor, owner, technology);
+  if (!new DecisionBudget(available, held, bought).affords(price, reserve)
+    || !ctx.purchases.buy({ kind: 'research', buildingId: camp, technology, price })) return false;
+  ctx.pendingResearchByBuilding.set(camp, (ctx.pendingResearchByBuilding.get(camp) ?? 0) + 1);
+  ctx.pendingResearchKeys.add(key);
+  bought.wood = (bought.wood ?? 0) + (price.wood ?? 0);
+  bought.food = (bought.food ?? 0) + (price.food ?? 0);
+  return true;
 }
 
 export function runEscrowPhase(
@@ -53,7 +86,13 @@ export function runEscrowPhase(
     activeWorld, owner, currentAge, stockpile, populationBlocked, purchases,
     findIdleProducerLocal, pendingTrainsByBuilding, pendingResearchByBuilding, pendingResearchKeys,
   } = ctx;
-  if (!stockpile || savingForAgeUp || (currentAge !== 'castle-age' && currentAge !== 'imperial-age')) return null;
+  if (!stockpile || savingForAgeUp || currentAge === 'dark-age') return null;
+  if (currentAge === 'feudal-age') {
+    const bought = {};
+    if (!investInWoodcutting(deps, ctx, soldierReserve, {}, bought)) return null;
+    purchases.openBudget(new DecisionBudget(ctx.afterConstruction ?? stockpile, {}, bought));
+    return { unpaid: [], bought, ramBought: false, soldForRam: false };
+  }
 
   const complete = (id: number): boolean => accessor.get(constructionStatesCodec).get(id)?.isComplete !== false;
   const teams = accessor.get(playerTeamsCodec);
@@ -142,6 +181,7 @@ export function runEscrowPhase(
       return { unpaid: settled.unpaid, bought: settled.bought, ramBought, soldForRam };
     }
   }
-  purchases.openBudget(new DecisionBudget(stockpile, settled.held, settled.bought));
+  const axe = investInWoodcutting(deps, ctx, soldierReserve, settled.held, settled.bought);
+  purchases.openBudget(new DecisionBudget(axe ? ctx.afterConstruction ?? stockpile : stockpile, settled.held, settled.bought));
   return { unpaid: settled.unpaid, bought: settled.bought, ramBought, soldForRam: false };
 }

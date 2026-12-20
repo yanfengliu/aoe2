@@ -10,6 +10,25 @@ import { describe, it, expect } from 'vitest';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 
 describe('a villager with no reachable food takes other work', () => {
+  it('uses the near edge of the woodline after an unreachable food order', () => {
+    const game = createSimulationBridge('gather-island-food-fixture');
+    const trees = game.getEconomyState().resources.filter(r => r.resourceType === 'tree');
+    const first = new Map<number, { x: number; y: number }>();
+    for (let n = 0; n < 130 && first.size < 2; n++) {
+      game.step(100);
+      for (const unit of game.getEconomyState().units) {
+        if (unit.owner === 2 && unit.task === 'gathering' && !first.has(unit.id)) {
+          first.set(unit.id, { x: unit.x, y: unit.y });
+        }
+      }
+    }
+    expect(first.size).toBe(2);
+    for (const p of first.values()) {
+      // Both workers and the Town Center are to the west of the trees.
+      expect(trees.some(t => t.x === p.x + 1 && t.y === p.y)).toBe(true);
+    }
+  });
+
   it('gives up on a marooned sheep and chops wood instead', () => {
     const bridge = createSimulationBridge('gather-island-food-fixture');
     const before = bridge.getEconomyState();

@@ -212,6 +212,12 @@ The second 2026-09-26 rollover, of "Three parts of the verification plumbing sai
 
 **2026-12-15.** The development log cleanup moved the closed building armor entry here unchanged.
 
+## 2026-12-15 — Buildings looked factory-made even up close (owner report, FIXED and gated)
+
+Shingles and stone courses shared clean straight edges. A grain texture covered whole planes, so corners and joints on adjacent blocks aged together. Existing checks could count triangles and identify a material without testing how the pieces met.
+
+`tests/rendering/handCutBuildings.test.ts` checks the actual exposed edges of regional models, including shared points, winding, paving, cloth and thin roof seams. `tests/rendering/buildingWear.test.ts` checks that the two triangles of each dressed face carry a single wear pattern and that both camera paths preserve seams. It also checks every building family and protects team cloth, timber on unrelated models and crops. Fixed and random in-game comparisons cover the shader, including an empty field and software rendering.
+
 ## 2026-12-15 — Retired development logs still controlled checks and captured screenshots (owner report, FIXED and gated)
 
 The generated fleet rules had changed, but local instructions still required a summary and detailed entries. Two freshness checks read the summary and four capture commands could recreate the folder. The checkout held 110 files under the retired directory.

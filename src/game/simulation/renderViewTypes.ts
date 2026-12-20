@@ -3,19 +3,20 @@
 // each frame; they are derived presentation shapes, never persisted state.
 
 import type {
-  BuildingComponent, EconomyResourceKind, RenderVisualVariant, ResourceKind, SimulationDebugSnapshot,
+  BuildingComponent, EconomyResourceKind, RenderVisualVariant, ResourceComponent, ResourceKind, SimulationDebugSnapshot,
   TerrainKind, UnitActiveVerb, UnitComponent,
 } from './types';
 
 /** Local presentation data only. Use a reference, never a hidden position. */
 export interface ProjectedWork {
   activeVerb: UnitActiveVerb;
-  /** Simulation time of the single blow, shared by the worker and falling animal. */
+  /** Tick of the next axe strike or of a shared impact on an animal. */
   strikeTick?: number;
   workTarget?: { id: number; generation: number };
 }
 
 export interface ProjectedEntityView extends Partial<ProjectedWork> {
+  treeFall?: ResourceComponent['treeFall'];
   woodPile?: 1 | 3; // Visible logs beside the stump of a partly harvested tree.
   oreCut?: 1 | 2 | 3; // Quarters taken from a visible mine. Omit for full or remembered deposits.
   haul?: EconomyResourceKind; // Only a local villager returning with a load.

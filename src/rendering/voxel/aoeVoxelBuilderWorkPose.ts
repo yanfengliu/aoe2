@@ -1,3 +1,5 @@
+import { AXE_PERIOD_TICKS, WOOD_WORK_MS } from '../../game/simulation/treeFelling';
+import { TPS } from '../../game/simulation/prototypeScenario';
 import type { ProjectedEntityView } from '../../game/simulation/types';
 import type { VoxelPart } from './aoeVoxelRecipeTypes';
 import { clamp01, smoothstep } from './voxelMath';
@@ -10,9 +12,20 @@ export const BUILDER_WORK_PERIOD_MS = 900;
  * the unit's stable identity phase so two builders on one site never swing in
  * lockstep.
  */
-export function builderWorkPhase(sampleTimeMs: number, phaseRadians: number): number {
+export function builderWorkPhase(sampleTimeMs: number, phaseRadians: number, worker?: ProjectedEntityView): number {
+  const axe = worker?.activeVerb === 'chopping';
   const offset = phaseRadians / (Math.PI * 2);
-  return (((sampleTimeMs / BUILDER_WORK_PERIOD_MS + offset) % 1) + 1) % 1;
+  const period = axe ? WOOD_WORK_MS : BUILDER_WORK_PERIOD_MS;
+  if (axe && worker.strikeTick !== undefined) {
+    // The axe is down at either end of the clip. Recover from that
+    // exact pose and ease into each worker's own rhythm over two cycles.
+    const hit = worker.strikeTick * 1000 / TPS;
+    if (sampleTimeMs < hit) return clamp01(1 + (sampleTimeMs - hit) * TPS / (1000 * AXE_PERIOD_TICKS));
+    const cycles = (sampleTimeMs - hit) / period;
+    const shift = (hit / period + offset) % 1;
+    return (cycles + Math.min(1, cycles / 2) * (shift - Math.round(shift))) % 1;
+  }
+  return (((sampleTimeMs / period + offset) % 1) + 1) % 1;
 }
 
 /**

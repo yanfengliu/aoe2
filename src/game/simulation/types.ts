@@ -128,6 +128,10 @@ export interface BuildingComponent {
 }
 
 export interface ResourceComponent {
+  /** A first axe hit survives an interruption and counts for the next worker. */
+  notched?: true;
+  /** Only a visible tree uses this cue. Older cuts are already on the ground. */
+  treeFall?: { tick: number; right: boolean };
   /** First frame after a villager strikes. Already fallen in older saves. */
   strikeTick?: number;
   /** Sheep and deer. Combat wildlife has its own life state. */

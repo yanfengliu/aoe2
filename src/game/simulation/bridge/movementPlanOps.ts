@@ -241,9 +241,9 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     preferCurrentCell: boolean,
     activeWorld: CivWorld = world,
     isPassable: IsPassable = isCellPassableForUnit,
+    shortest = false,
   ): ResolvedMovementPath | null {
-    // Candidate ORDER is the choice (first reachable wins) and belongs to the
-    // caller: approaches sort nearest-first, moves keep their slot allocation.
+    // Candidate order breaks ties on shortest walks and decides other walks.
     const uniqueCandidates = uniquePositions(candidates).filter((candidate) =>
       isPassable(unitId, candidate.x, candidate.y, activeWorld),
     );
@@ -280,7 +280,10 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
       (x === start.x && y === start.y) || isPassable(unitId, x, y, activeWorld)
     );
     let reachable: Uint8Array | null = null;
+    let best: ResolvedMovementPath | null = null;
     for (const destination of uniqueCandidates) {
+      // The walk includes the start. A four-way walk cannot beat this bound.
+      if (best && Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y) >= best.path.length - 1) continue;
       if (reachable && isGridCell(destination) && reachable[destination.y * mapWidth + destination.x] === 0) {
         continue;
       }
@@ -296,13 +299,11 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
         continue;
       }
 
-      return {
-        destination: clonePosition(destination),
-        path: pathResult.path.map((step) => clonePosition(step)),
-      };
+      if (best && pathResult.path.length >= best.path.length) continue;
+      best = { destination: clonePosition(destination), path: pathResult.path.map(clonePosition) };
+      if (!shortest) break;
     }
-
-    return null;
+    return best;
   }
 
   function findMovementPlan(
@@ -312,9 +313,10 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     preferCurrentCell: boolean,
     activeWorld: CivWorld = world,
     isPassable: IsPassable = isCellPassableForUnit,
+    shortest = false,
   ): UnitMovementPlan | null {
     const movementPath = findMovementPathToCandidates(
-      unitId, start, candidates, preferCurrentCell, activeWorld, isPassable,
+      unitId, start, candidates, preferCurrentCell, activeWorld, isPassable, shortest,
     );
     if (movementPath) {
       return {
@@ -368,17 +370,16 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     const reused = approachPlans.get(cacheKey, revision, position);
     if (reused) return copyPlan(reused.plan);
     const cells = getApproachCellsForFootprint(resourcePosition, 1, 1, 1);
-    // Use the near side for a player's hunters and shepherds. Keep other
-    // resource routes in enumeration order (see approachOrdering).
+    // Put woodcutters on the near edge. A walk around the trunk also
+    // adds distance to every trip home. Keep a worker already in range.
     const kind = activeWorld.getComponent<ResourceComponent>(resourceId, 'resource')?.resourceType;
     const hunter = !deps.legacyReplay && (kind === 'sheep' || kind === 'deer' || kind === 'boar')
       && activeWorld.getComponent<UnitComponent>(unitId, 'unit');
+    const tree = !deps.legacyReplay && kind === 'tree';
+    const candidates = tree ? orderApproachCandidates(position, cells)
+      : hunter && deps.playerVillager?.(hunter) ? orderHuntingApproach(unitId, position, cells) : cells;
     const plan = findMovementPlan(
-      unitId,
-      position,
-      hunter && deps.playerVillager?.(hunter) ? orderHuntingApproach(unitId, position, cells) : cells,
-      true, activeWorld,
-      outsideFire(danger),
+      unitId, position, candidates, true, activeWorld, outsideFire(danger), tree,
     );
     if (revision === undefined) return plan;
     approachPlans.set(cacheKey, revision, position, plan);

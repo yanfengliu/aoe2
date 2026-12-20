@@ -19,19 +19,24 @@ interface Piece {
   pitch?: number;
   roll?: number;
   scale?: number;
+  shaft?: number;
 }
 
 // The socket is the wrist in the idle frame. Place the shaft through the
 // curled fingers. Its axis runs up local Y, offset in Z on asymmetric tools.
-function carried(model: 'mallet' | 'hatchet' | 'pick', left: boolean): Piece {
+function carried(model: 'mallet' | 'hatchet' | 'pick', left: boolean, low = false): Piece {
   const { origin, size } = artwork[model];
   const offset = origin[2] + size[2] / 2;
-  const pitch = left ? 1.308 : 1.247;
+  // Both wrists must bring the pick down to the last shelf of stone.
+  const pitch = left ? 1.308 : low ? 1.565 : 1.247;
   const sin = Math.sin(pitch),
     cos = Math.cos(pitch);
-  const length = 0.171;
+  // Give a woodcutter an axe and a miner a long-handled pick, preserving
+  // the grip and head width for both hands.
+  const shaft = model === 'pick' ? 1.75 : model === 'hatchet' ? 1.26 : 1;
+  const length = 0.171 * shaft;
   return {
-    model,
+    model, shaft,
     joint: left ? 'left' : 'hand',
     x: left ? -0.012 : 0.007,
     y: (left ? -0.058 : -0.064) - cos * length - sin * offset,
@@ -65,6 +70,7 @@ function equipment(left: boolean): Partial<Record<ArtworkId, Piece>> {
 const cargo: Record<EconomyResourceKind, ArtworkId> = {
   wood: 'woodLoad', food: 'foodLoad', stone: 'stoneLoad', gold: 'goldLoad',
 };
+const lowStonePick = carried('pick', false, true);
 const tools = equipment(false);
 const leftTools = equipment(true);
 
@@ -156,12 +162,14 @@ export function addOutfit(
   verb?: UnitActiveVerb,
   field = false,
   haul?: EconomyResourceKind,
+  lowered = false,
 ): void {
   function attach(piece: Piece, joint = piece.joint): void {
     atlas.socket(slot, rig, joint, transform);
     transform.premultiply(body).multiply(extra.makeTranslation(piece.x ?? 0, piece.y, piece.z));
     if (piece.pitch) transform.multiply(extra.makeRotationX(piece.pitch));
     if (piece.roll) transform.multiply(extra.makeRotationZ(piece.roll));
+    if (piece.shaft) transform.multiply(extra.makeScale(1, piece.shaft, 1));
     if (piece.scale) transform.multiply(extra.makeScale(piece.scale, piece.scale, piece.scale));
     batch.put(piece.model, transform, tint, 1, field && artwork[piece.model].field ? 'field' : undefined);
   }
@@ -182,7 +190,8 @@ export function addOutfit(
 
   if (profile.role === 'villager') {
     const item = workTool(verb);
-    const tool = item && (key === 'matron' ? leftTools : tools)[item];
+    const tool = lowered && item === 'pick' && key !== 'matron' ? lowStonePick
+      : item && (key === 'matron' ? leftTools : tools)[item];
     if (tool) attach(tool);
     else if (haul) {
       const short = key === 'matron';

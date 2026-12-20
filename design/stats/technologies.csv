@@ -39,7 +39,7 @@ Plate Mail Armor, Age of Kings, Imperial, Blacksmith, {"Food": 300; "Gold": 150}
 Ring Archer Armor, Age of Kings, Imperial, Blacksmith, {"Food": 250; "Gold": 250}, 70, Archer;Cavalry Archer;Skirmisher;Hand Cannoneer;Conquistador, +1/+2 armor
 Conscription, Age of Kings, Imperial, Castle, {"Food": 150; "Gold": 150}, 60, Barracks;Archery Range;Stable;Castle, Work Rate * 1.33 (Units created 25% faster)
 Hoardings, Age of Kings, Imperial, Castle, {"Food": 400; "Wood": 400}, 75, Castle, +21% HP (HP*1.21 - 5808 HP)
-Sappers, Age of Kings, Imperial, Castle, {"Food": 400; "Wood": 200}, 10, Villagers, +15 attack vs buildings and stone defenses
+Sappers, Age of Kings, Imperial, Castle, {"Food": 400; "Wood": 200}, 10, Villagers, +15 attack vs buildings and stone defenses and fell trees in one blow
 Spies, Age of Kings, Imperial, Castle, {"Gold": 200; "Enemy Villager": 1}, 1, Random map games, Show enemy line of sight
 Treason, Age of Kings, Imperial, Castle, {"Gold": 400}, 1, Regicide games, Glare enemy king's location for a few seconds
 Careening, Age of Kings, Castle, Dock, {"Food": 100; "Gold": 200}, 50, Ships, +0/+1 armor also transport ships carry +5 units

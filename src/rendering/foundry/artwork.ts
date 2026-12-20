@@ -50,8 +50,7 @@ import hauling1 from './baked/hauling1.json';
 import woodlots1 from './baked/woodlots1.json';
 import shore1 from './baked/shore1.json';
 import rams1 from './baked/rams1.json';
-import workpieces1 from './baked/workpieces1.json';
 
-const models = { ...village1, ...village2, ...village3, ...village4, ...village5, ...village6, ...village7, ...regions1, ...regions2, ...regions3, ...regions4, ...regions5, ...regions6, ...regions7, ...landscape1, ...landscape2, ...landscape3, ...landscape4, ...landscape5, ...landscape6, ...landscape7, ...landscape8, ...landscape9, ...landscape10, ...landscape11, ...landscape12, ...landscape13, ...landscape14, ...landscape15, ...actors1, ...actors2, ...actors3, ...actors4, ...actors5, ...actors6, ...actors7, ...actors8, ...actors9, ...actors10, ...actors11, ...actors12, ...actors13, ...actors14, ...actors15, ...actors16, ...actors17, ...hauling1, ...woodlots1, ...shore1, ...rams1, ...workpieces1 };
+const models = { ...village1, ...village2, ...village3, ...village4, ...village5, ...village6, ...village7, ...regions1, ...regions2, ...regions3, ...regions4, ...regions5, ...regions6, ...regions7, ...landscape1, ...landscape2, ...landscape3, ...landscape4, ...landscape5, ...landscape6, ...landscape7, ...landscape8, ...landscape9, ...landscape10, ...landscape11, ...landscape12, ...landscape13, ...landscape14, ...landscape15, ...actors1, ...actors2, ...actors3, ...actors4, ...actors5, ...actors6, ...actors7, ...actors8, ...actors9, ...actors10, ...actors11, ...actors12, ...actors13, ...actors14, ...actors15, ...actors16, ...actors17, ...hauling1, ...woodlots1, ...shore1, ...rams1 };
 export type ArtworkId = keyof typeof models;
 export const artwork: Readonly<Record<ArtworkId, PackedArtwork>> = models;

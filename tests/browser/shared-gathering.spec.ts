@@ -113,3 +113,38 @@ test('a right click on a live sheep shows the stroke, then the carcass, then foo
   await step(page, 30);
   expect(await food()).toBeLessThan(sheep.amount);
 });
+
+test('right-click a standing tree and continue gathering at its own stump', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await game.waitForPausedBootWithSeed(page, 'shared-gathering-tree-fixture');
+  await page.evaluate(() => window.__AOE2_TEST__!.centerCameraOnWorldPosition(14, 16));
+  await game.waitForRenderedFrames(page, 2);
+  const start = await game.getEconomyState(page);
+  const villagers = start.units.filter(u => u.owner === 1 && u.unitType === 'villager');
+  const tree = start.resources.find(r => r.resourceType === 'tree' && r.x === 14 && r.y === 16)!;
+  const read = () => page.evaluate(id => {
+    const views = window.__AOE2_TEST__!.getRenderState().entities;
+    const target = views.find(e => e.id === id);
+    return {
+      logs: target?.woodPile ?? 0,
+      workers: views.filter(e => e.workTarget?.id === id && e.activeVerb === 'chopping').map(e => e.id),
+    };
+  }, tree.id);
+  await game.clickUnit(page, villagers[0]!.id);
+  await game.clickUnit(page, tree.id, 'right');
+  await step(page, 77);
+  await expect(page.locator('[data-selection-activity]')).toHaveText('Felling Tree');
+  expect(await read()).toEqual({ logs: 0, workers: [villagers[0]!.id] });
+  await step(page, 25); // Last falling frame. The tool has not gathered anything yet.
+  await expect(page.locator('[data-selection-activity]')).toHaveText('Felling Tree');
+  await step(page, 1);
+  await expect(page.locator('[data-selection-activity]')).toHaveText('Gathering wood');
+  await step(page, 34);
+  expect(await read()).toEqual({ logs: 3, workers: [villagers[0]!.id] });
+  await game.waitForRenderedFrames(page, 3);
+  await game.clickUnit(page, villagers[1]!.id);
+  await game.clickUnit(page, tree.id, 'right');
+  await step(page, 105);
+  expect((await read()).workers.sort()).toEqual(villagers.slice(0, 2).map(v => v.id).sort());
+  expect((await game.getEconomyState(page)).resources.find(r => r.id === tree.id)?.amount).toBeLessThan(97);
+});

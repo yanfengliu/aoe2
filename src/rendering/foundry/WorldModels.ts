@@ -2,13 +2,13 @@ import { FLANK_RISE, HORSE_SCALE, METRE } from './worldScale';
 import { axleModel, cartOffsets, horseDrawn, rollAxle, setStandard } from './rolling';
 import { fallProgress, knifePhase } from './animalStrike';
 import { swingRam } from './ramStroke';
-import { drawWorkpiece } from './workpiece';
+import { tipTrunk } from './treeFall';
 import { fitSaddle } from './saddle';
 import { Matrix4, Scene, Vector3 } from 'three';
 
 import type { ProjectedEntityView, UnitType } from '../../game/simulation/types';
 import type { PlacementPreviewViewState, SelectionBoxState } from '../viewTypes';
-import { finishingStroke } from '../displayedWork';
+import { finishingStroke, lowPick } from '../displayedWork';
 import { occlusionSilhouetteTint } from '../voxel/aoeVoxelOcclusionSilhouettes';
 import type { PreparedVoxelEntity } from '../voxel/aoeVoxelEntityPrep';
 import { unitVisualProfile } from '../voxel/aoeVoxelUnitVisualProfiles';
@@ -287,9 +287,8 @@ export class WorldModels {
     this.atlas.write(this.actors.count - 1, rig, ambient, step, moving, mine ? 2 * action : cut, acting, riding, clip);
     this.cue(key, e.owner === null ? dye : occlusionSilhouetteTint(e.owner), e.selected);
     if (!loss) {
-      if (!moving && (mine || verb === 'chopping')) drawWorkpiece(this.scenery, this.contacts, e, ground);
       const haul = !e.isMemory && !attacking && !verb ? e.haul : undefined;
-      addOutfit(this.rigid, this.atlas, this.actors.count - 1, m, rig, profile, key, dye, verb, this.field, haul);
+      addOutfit(this.rigid, this.atlas, this.actors.count - 1, m, rig, profile, key, dye, verb, this.field, haul, lowPick(e));
     }
   }
 
@@ -310,6 +309,7 @@ export class WorldModels {
       }
       const detail = this.detail.forResource(model, x, ground, z, seed, e.isMemory, e.berriesPerBunch, e.oreCut);
       const m = place(x, ground, z, yaw, sx, sy, sz);
+      if (e.treeFall) tipTrunk(m, e, time);
       batch.put(key, m, white, light, detail);
       if (this.sunlight && !e.isMemory && e.entityType === 'tree') {
         if (detail !== undefined) {

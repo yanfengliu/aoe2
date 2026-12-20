@@ -5,6 +5,7 @@ import type { ProjectedEntityView } from '../../game/simulation/types';
 // Keep using the live view for this frame's animation and work direction.
 export function snapshotView(view: ProjectedEntityView): ProjectedEntityView {
   const copy = { ...view };
+  if (copy.treeFall) copy.treeFall = { ...copy.treeFall };
   if (copy.attackAnimation) copy.attackAnimation = { ...copy.attackAnimation };
   if (copy.workTarget) copy.workTarget = { ...copy.workTarget };
   return copy;

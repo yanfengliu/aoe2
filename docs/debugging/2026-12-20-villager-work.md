@@ -23,6 +23,9 @@ Compare contact with life state before testing the walking blend or the grip. Ch
 - In shared-gathering-tree-fixture one Villager at tick 97 struck a separate block while the original tree stood untouched. Eight workers at tick 140 each had their own surface. The same path drew extra rock at a mine.
 - On auto-mine-camp-fixture two builders on a House at (10, 14) stopped after completion while another built one at (13, 14). Farm and Lumber Camp builders also had no follow-up job.
 
+- The first longer matches after adding felling time found a delivery at tick 407 on gather-island-food-fixture. Both workers went to (13, 7) on the far side of a woodline at (13, 8) from a Town Center at (8, 8). The first seat on the boot map also reached Castle Age but lost 30 of its 31 sampled military units. Use the live economy trace to check the approach, drop and match outcome together.
+- Through the fall the axe held its lowest pose, then jumped through 53% of its cycle on the first harvest frame. A 60 Hz approach test measures the recovery as well as the two contacts.
+
 ## Root cause
 
 Arrival ran the first gathering step on the same tick. The animation remembered recent walks even with both feet planted. Sheep keep their entity when they die. Group selection only dropped destroyed entities. Loose pieces were deliberately added as a substitute for contact. Only the Shift construction chain and two drop sites had a next-order rule.
@@ -32,6 +35,16 @@ Arrival ran the first gathering step on the same tick. The animation remembered 
 A cancellable eight-tick first stroke runs through impact before a three-tick fall. During the approach, standing at the work site releases the walking blend. Check the shared clock and the animated blade in the actual scene. A group drops the fallen sheep, retaining the remaining Villagers and livestock.
 
 The completion callback creates the Farm first and records normal local gather orders. Builders who remain free continue through the usual site chain. Checks on an abandoned site, a cancelled link and a replay from before completion cover the transition.
+
+Use the assigned surface to place the feet and aim the tool. A tree remembers a completed first cut, even if its Villager leaves. A second hit, or one with Sappers, starts its fall. A resource in an older save that already gave wood is on the ground. On the solo fixture the walk ends at 64 and the axe lands at 74 and 94. Wood stays at 100 through the fall. Earlier experiments used the first three wood as the trigger, which let a standing tree give wood.
+
+A woodcutter who freely chose an edge took seven steps instead of five around two blocked cells. Compare four-way path lengths at trees, skipping any edge whose lower bound cannot win. Keep the established tie order, prefer the current cell and leave plain moves and legacy replay routes alone. The island fixture now delivers at 389. Before adding axe research the winner reached Castle at 19,500 and the match ended at 30,867.
+
+Five pick swings out of 528 tool contacts missed the lowest shelf of limestone. Lowering every swing moved workers too far from full deposits. Keep the same shaft length and lower the right wrist only for the final layer. A change of layer invalidates the chosen stance. The second sweep found no gap over 0.04 tiles.
+
+Neither seat trained siege in the high-resource lab. The first player's army grew to 126 by tick 33,000 while the seat had only 13 wood. Neither player ever bought a Lumber Camp upgrade. Use the existing purchase budget to buy Double-Bit Axe with available resources. Both players produced a ram. In the combat match a Battering Ram and a Capped Ram died at (47, 26), hitting the Town Center at (48, 24). A follow-up beyond 45,000 ticks found the Town Center gone by 49,000 and conquest by 51,300. The contact positions came from getDebugSnapshot().unitPaths and the live economy trace.
+
+In the full frame at the second hit, the status had changed to Gathering wood while the tree still stood upright. Use the same nine-tick test for both the label and the first work tick.
 
 ## Verification
 

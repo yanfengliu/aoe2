@@ -8,6 +8,7 @@
 
 import type { Position } from 'civ-engine';
 import { ANIMAL_STRIKE_TICKS } from '../../animalStrike';
+import { nextChop, standingTree, treeIsFalling } from '../../treeFelling';
 import { MEAT_DECAY_TICKS } from '../carcassDecay';
 
 import type {
@@ -158,12 +159,30 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
     }
   }
 
-  // Rate accumulation: add the owner's gather-rate multiplier each tick and
-  // complete a gather cycle when it crosses the base cadence, carrying the
-  // remainder so stacked gather-rate techs raise throughput faithfully even
-  // at tiny base cadences (mirrors ticksToGatherCarry).
   const ownerTechs = researchedTechnologies.get(unit.owner) ?? NO_RESEARCHED_TECHS;
-  // Tech gather-rate × civ gather bonus (Britons shepherds +25% on sheep).
+  if (standingTree(targetResource)) {
+    // Windups belong to the worker. A landed cut belongs to the tree.
+    // A second worker can finish it, even after a stop, save or handoff.
+    const elapsed = gatherer.gatherProgressTicks++;
+    if (elapsed < nextChop(elapsed)) return 'continue';
+    if (targetResource.notched || ownerTechs.has('sappers')) {
+      const foot = activeWorld.getComponent<Position>(id, 'position')!;
+      const right = foot.x - foot.y < targetPosition.x - targetPosition.y;
+      targetResource.treeFall = { tick: activeWorld.tick + 1, right };
+      delete targetResource.notched;
+      gatherer.gatherProgressTicks = 0;
+    } else targetResource.notched = true;
+    activeWorld.setComponent(gatherer.targetResourceId, 'resource', targetResource);
+    return 'continue';
+  }
+  if (treeIsFalling(targetResource, activeWorld.tick + 1)) {
+    // A neighbour may have felled this tree earlier in the same tick.
+    // No part of an unfinished swing can turn into carried wood.
+    gatherer.gatherProgressTicks = 0;
+    return 'continue';
+  }
+  // Carry any remainder past the base cadence so stacked gather-rate
+  // techs and civ bonuses keep their full throughput (ticksToGatherCarry).
   // Both DERIVED from persisted per-owner state; a non-bonus civ multiplies
   // by 1 so every other owner is byte-identical.
   const rate = gatherRateMultiplierForKind(

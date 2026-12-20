@@ -6,6 +6,7 @@
  * and preventing accidental coupling to the bridge's mutable state.
  */
 
+import { standingTree, treeIsFalling } from './treeFelling';
 import { isMonasticUnit } from './monasticUnits';
 import type { EntityRef, World } from 'civ-engine';
 import type { PatrolRoute } from './patrolRoute';
@@ -153,6 +154,9 @@ export function computeUnitActivity(
         if (gatherer.targetResourceId !== null) {
           const r = sources.world.getComponent<ResourceComponent>(gatherer.targetResourceId, 'resource');
           if (r) {
+            if (gatherer.task === 'gathering' && (standingTree(r) || treeIsFalling(r, sources.world.tick))) {
+              return { verb: 'felling', target: { kind: 'resource', type: 'tree' } };
+            }
             if (gatherer.task === 'striking' && !r.carcass) {
               return {
                 verb: r.resourceType === 'sheep' ? 'slaughtering' : 'hunting',

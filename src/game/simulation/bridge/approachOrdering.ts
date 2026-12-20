@@ -16,7 +16,8 @@
 //
 //  - A plain MOVE's candidate list is arrival SLOTS, where the caller's order
 //    IS the allocation. Sorting it broke 99 tests at once.
-//  - Except for player-directed meat gathering, a RESOURCE approach keeps its enumeration
+//  - Trees take the shortest safe walk. Player-directed meat orders split
+//    equal approaches. Other RESOURCE approaches keep their enumeration
 //    order because sorting it DEADLOCKED the gather economy: on the boot map
 //    all nine of owner 2's villagers ended stacked on one cell (51,28), every
 //    one latched in `to-resource` and motionless across a 60-tick trace, its
@@ -40,7 +41,9 @@ import type { Position } from 'civ-engine';
 /**
  * Orders approach candidates nearest-first from `start`.
  *
- * Chebyshev distance because a step is 8-way; squared straight-line distance
+ * Chebyshev distance keeps the established ordering for buildings.
+ * Trees compare actual four-way walks and use this order for ties.
+ * Here, squared straight-line distance
  * breaks a Chebyshev tie toward the cell that is genuinely closer; the x then
  * y comparison breaks what is left, so two equidistant cells always resolve
  * the same way — replay determinism depends on that last clause.

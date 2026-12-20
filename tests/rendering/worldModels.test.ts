@@ -73,7 +73,8 @@ describe('game scene models', () => {
       expect(resumed.tools).toBe(mining.tools);
       expect(resumed.hand).not.toEqual(mining.hand);
       expect(at(24, false, wrap + 210)).toEqual(resumed);
-      expect(mining).toMatchObject({ tools: 2, scenery: 3 });
+      // The original deposit and the worker contact. There is no extra nugget.
+      expect(mining).toMatchObject({ tools: 2, scenery: 2 });
       expect(at(25, false, wrap + 310)).toMatchObject({ tools: 1, scenery: 1 });
       expect(at(22, false, wrap + 5)).toMatchObject({ tools: 1, scenery: 1 });
     } finally {

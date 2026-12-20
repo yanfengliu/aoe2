@@ -18,6 +18,7 @@
 // (`compositionGround`, a constant 0). `tests/rendering/aoeVoxelStillCache.test.ts` changes every field of a
 // still view one at a time and requires fresh parts each time.
 import { mobileCrown, ModelContext, modelHull, type AnimalMotion } from '../foundry/modelShape';
+import { fallingTree } from '../foundry/treeFall';
 import { sameView, snapshotView } from './aoeVoxelView';
 import type { WallAxis } from '../foundry/buildingShape';
 import { knownProjectedEntityLists } from '../../game/simulation/projectedEntityLists';
@@ -215,7 +216,8 @@ export class AoeVoxelEntityPreparer {
     let stillChanged = false;
     const posed = knownProjectedEntityLists(entities)?.others ?? entities.filter((entity) => entity.layer !== 'terrain');
     this.models?.begin(posed, sampleTimeMs);
-    const prepared = posed.map((entity): PreparedVoxelEntity => {
+    const prepared = posed.map((source): PreparedVoxelEntity => {
+      const entity = source.treeFall ? fallingTree(source, sampleTimeMs) : source;
       const explicit = explicitEntityKey(entity);
       let identity = explicit;
       if (!identity) {

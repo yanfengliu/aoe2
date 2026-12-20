@@ -95,6 +95,28 @@ function random(seed: number): () => number {
 }
 
 describe('findMovementPathToCandidates', () => {
+  it('works the reachable near side of a tree instead of walking around two obstacles', () => {
+    const world = makeWorld(7, 6);
+    world.registerComponent('position');
+    world.registerComponent('resource');
+    const blocked = new Set(['3,3', '4,2', '5,3']);
+    let worker = 0, tree = 0;
+    world.runMaintenance(() => {
+      worker = world.createEntity();
+      tree = world.createEntity();
+      world.addComponent(tree, 'resource', { resourceType: 'tree', amount: 100, maxAmount: 100, owner: null, baseOwner: null });
+      world.setPosition(worker, { x: 1, y: 1 });
+      world.setPosition(tree, { x: 5, y: 3 });
+    });
+    const ops = createMovementPlanOps({
+      world, mapWidth: 7, mapHeight: 6, movePathCache: new Map(),
+      isCellPassableForUnit: (_, x, y) => !blocked.has([x, y].join(',')),
+      isCellPassableForWildlife: () => true,
+    });
+    // Five steps along the top. Getting to the west face takes seven.
+    expect(ops.findResourceApproachPlan(worker, tree)?.destination).toEqual({ x: 5, y: 2 });
+  });
+
   it('walks a unit off a blocked cell it stands on (work 145)', () => {
     const grid: Grid = { width: 4, height: 1, open: (x) => x !== 0 };
     const ops = createMovementPlanOps({

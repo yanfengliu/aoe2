@@ -1,5 +1,5 @@
 import { villagerModel } from '../game/content/villagerAppearance';
-import { aimWorkpiece } from './workpieceAim';
+import { axeTurn, toolReach } from './foundry/toolContact';
 import type { ProjectedEntityView, UnitActiveVerb } from '../game/simulation/types';
 
 export interface WorkSite {
@@ -14,6 +14,7 @@ export interface WorkSite {
   stepX: number;
   stepY: number;
   reach: number;
+  oreCut?: ProjectedEntityView['oreCut'];
   stance?: { x: number; y: number };
 }
 
@@ -57,10 +58,12 @@ export function workSite(
     return previous;
   }
   if (worker.workTarget?.id !== target.id || worker.workTarget.generation !== target.generation) return;
-  // Once a butcher has a place, later arrivals fit around it. Changing
+  if (worker.activeVerb === 'chopping' && target.entityType !== 'tree') return;
+  if (worker.activeVerb === 'mining' && target.entityType !== 'gold-mine' && target.entityType !== 'stone-mine') return;
+  // Once a worker has a place, later arrivals fit around it. Changing
   // target, generation or either position releases the place immediately.
-  if ((worker.activeVerb === 'butchering' || worker.activeVerb === 'striking')
-      && previous?.stance && target.id === previous.id
+  if ((worker.activeVerb === previous?.verb || worker.activeVerb === 'butchering')
+      && previous?.stance && target.oreCut === previous.oreCut && target.id === previous.id
       && target.generation === previous.generation && x === previous.x && y === previous.y
       && worker.x === previous.workerX && worker.y === previous.workerY) {
     return { ...previous, verb: worker.activeVerb, deliveryTick: Math.floor(time) + 1 };
@@ -70,9 +73,10 @@ export function workSite(
   // A distant job can be queued while still walking. A field can have
   // its worker standing inside it. Neither needs help reaching a surface.
   const carving = worker.activeVerb === 'butchering' || worker.activeVerb === 'striking';
-  if ((distance < 0.001 && !carving) || distance > 2.05) return;
+  const tool = worker.activeVerb === 'chopping' || worker.activeVerb === 'mining';
+  if ((distance < 0.001 && !carving && !tool) || distance > 2.05) return;
   const reach = worker.activeVerb === 'building' ? 0.97
-    : worker.activeVerb === 'mining' ? 0.86
+    : worker.activeVerb === 'mining' ? .62 : worker.activeVerb === 'chopping' ? .38
     : carving ? (worker.activeVerb === 'striking' ? .36 : .52)
     : 0.74;
   const step = distance > 0 ? 1 - reach / distance : 0;
@@ -80,7 +84,7 @@ export function workSite(
     id: target.id, generation: target.generation, workerX: worker.x, workerY: worker.y,
     verb: worker.activeVerb,
     deliveryTick: worker.activeVerb === 'building' ? -1 : Math.floor(time) + 1,
-    x, y, reach, stepX: dx * step, stepY: dy * step,
+    x, y, reach, oreCut: target.oreCut, stepX: dx * step, stepY: dy * step,
   };
 }
 
@@ -124,31 +128,48 @@ function placeWorker(worker: Worker, crew: Worker[], limit: number): void {
   }
 }
 
-// Pick a free place at the animal for each new arrival. A worker who
-// already has a foothold keeps it, even when the crew or order changes.
-function standAtAnimal(crew: Worker[]): void {
+// Pick a free place on arrival. Leave the previous workers in place.
+function standAtResource(crew: Worker[], target: ProjectedEntityView): void {
+  // An outer miner has fewer faces within a short step. Give that
+  // approach first choice on a simultaneous arrival or a fresh load.
+  if (crew[0]!.site!.verb === 'mining') {
+    const distance = (w: Worker) => Math.hypot(w.view.x - target.x, w.view.y - target.y);
+    crew.sort((a, b) => distance(b) - distance(a) || a.view.id - b.view.id);
+  }
   const taken = crew.filter(w => w.site!.stance);
   for (const worker of crew) {
     const site = worker.site!;
     if (site.stance) continue;
     const { view } = worker;
+    const tree = site.verb === 'chopping';
+    const tool = tree || site.verb === 'mining' ? toolReach(target, view.id) : undefined;
     const start = Math.atan2(view.x - site.x, view.y - site.y);
+    // Reserve room around a narrow trunk for up to eight woodcutters.
+    const anchor = tree ? taken[0] : undefined;
+    const base = anchor ? Math.atan2(anchor.x - site.x, anchor.y - site.y) : start;
     let best = Infinity;
-    for (let ring = 0; ring <= Math.min(2, taken.length); ring++) {
-      const radius = site.reach + ring * .18;
-      // Prefer a short step and a clear view across the work. Try every
-      // bearing before using the wider ring for a crowded animal.
-      for (let i = -12; i < 12; i++) {
-        const angle = start + i * Math.PI / 12;
+    const rings = tool ? 0 : Math.min(2, taken.length);
+    for (let ring = 0; ring <= rings; ring++) {
+      for (let i = -12; i < 12; i += anchor ? 3 : 1) {
+        const angle = base + i * Math.PI / 12;
+        const reach = tool?.(angle);
+        const radius = reach ?? (site.reach + ring * .18);
         const dx = radius * Math.sin(angle), dy = radius * Math.cos(angle);
         const x = site.x + dx, y = site.y + dy;
         let cost = .009 * i * i + ring * .34 + 3 * Math.max(0, .32 - Math.abs(dx - dy)) ** 2;
+        if (tool) {
+          cost = .28 * (1 - Math.cos(angle - start)) + .08 * Math.max(0, .5 - Math.abs(dx - dy));
+          if (tree) cost += .7 * Math.max(0, .27 - dx - dy);
+          else cost += .9 * Math.max(0, Math.abs(x - view.x) - .43, Math.abs(y - view.y) - .43);
+          if (!reach) cost += 2;
+        }
         if (dx + dy > 0) cost += 7 * Math.max(0, .5 - Math.abs(dx - dy)) ** 2;
         if (cost >= best) continue;
         for (const peer of taken) {
           const u = x - peer.x, v = y - peer.y;
           const across = u - v, down = (u + v) * .5;
-          cost += 21 * Math.max(0, .53 - Math.hypot(across, down)) ** 2
+          if (tool) cost += 100 * Math.max(0, .31 - Math.hypot(u, v)) ** 2;
+          cost += 21 * Math.max(0, (site.verb === 'mining' ? .69 : .53) - Math.hypot(across, down)) ** 2
             + 4 * Math.max(0, .32 - Math.abs(across)) ** 2;
         }
         if (cost < best) {
@@ -163,7 +184,9 @@ function standAtAnimal(crew: Worker[]): void {
   }
 }
 
-export function spaceWorkCrews(units: Worker[], limit: number): Map<number, Worker[]> {
+export function spaceWorkCrews(
+  units: Worker[], limit: number, sites: Map<number, ProjectedEntityView>,
+): Map<number, Worker[]> {
   const groups = new Map<number, Worker[]>();
   for (const worker of units) {
     if (!worker.site) continue;
@@ -174,9 +197,9 @@ export function spaceWorkCrews(units: Worker[], limit: number): Map<number, Work
   }
   for (const crew of groups.values()) {
     crew.sort((a, b) => a.view.id - b.view.id);
-    const verb = crew[0]!.site!.verb;
-    if (crew.length <= 8 && (verb === 'striking' || verb === 'butchering')) {
-      standAtAnimal(crew);
+    const { id, verb } = crew[0]!.site!;
+    if (crew.length <= 8 && (verb === 'striking' || verb === 'butchering' || verb === 'chopping' || verb === 'mining')) {
+      standAtResource(crew, sites.get(id)!);
       continue;
     }
     if (crew.length < 2) continue;
@@ -191,6 +214,7 @@ export function spaceWorkCrews(units: Worker[], limit: number): Map<number, Work
 // Derive heading after spacing so workers side by side converge on the
 // same target without having to stand on top of each other.
 const headings = new WeakMap<ProjectedEntityView, WorkDirection>();
+const lowPicks = new WeakSet<ProjectedEntityView>();
 const finishing = new WeakMap<ProjectedEntityView, UnitActiveVerb>();
 
 // Only the drawn frame keeps the last pose. No order, target or work
@@ -199,15 +223,18 @@ export function finishingStroke(view: ProjectedEntityView): UnitActiveVerb | und
   return finishing.get(view);
 }
 
+export function lowPick(view: ProjectedEntityView): boolean {
+  return lowPicks.has(view);
+}
+
 export function faceWorkCrews(
-  frame: ProjectedEntityView[], groups: Map<number, Worker[]>, sites: Map<number, ProjectedEntityView>,
+  frame: ProjectedEntityView[], groups: Map<number, Worker[]>,
 ): void {
-  for (const [id, crew] of groups) {
-    const target = sites.get(id)!;
-    const cut: { x: number; y: number }[] = [];
+  for (const crew of groups.values()) {
     for (const worker of crew) {
       const shown = frame[worker.index]!, site = worker.site!;
       if (!shown.activeVerb) finishing.set(shown, site.verb);
+      if (site.verb === 'mining' && site.oreCut === 3) lowPicks.add(shown);
       const dx = site.x - shown.x, dy = site.y - shown.y;
       const length = Math.hypot(dx, dy);
       if (length <= .001) continue;
@@ -218,8 +245,10 @@ export function faceWorkCrews(
         headings.set(shown, [Math.sin(yaw), Math.cos(yaw)]);
         continue;
       }
-      const piece = aimWorkpiece(shown, site.verb, target, dx / length, dy / length, length, crew, cut);
-      headings.set(shown, piece ? [piece.dx, piece.dy] : [dx / length, dy / length]);
+      if (site.verb === 'chopping') {
+        const yaw = Math.atan2(dx, dy) + axeTurn(shown.id);
+        headings.set(shown, [Math.sin(yaw), Math.cos(yaw)]);
+      } else headings.set(shown, [dx / length, dy / length]);
     }
   }
 }

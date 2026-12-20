@@ -48,7 +48,7 @@ interface Pair {
 }
 
 // About 15 pixels between hats on an unzoomed 64 by 32 diamond.
-// A full tile needs tighter ranks. Never displace a foot by half a cell.
+// Crowd corrections stay inside half a cell. A planted worker has its own stance.
 const CLEARANCE = 0.46;
 const LIMIT = 0.44;
 const SWEEPS = 7;
@@ -199,7 +199,7 @@ export function spaceDisplayedUnits(
   }
   if (units.length < 2 && !settling && !footing) return;
   if (rams && rams.length > 1) spaceRamLine(rams);
-  const crews = sites && spaceWorkCrews(units, LIMIT);
+  const crews = sites && spaceWorkCrews(units, LIMIT, sites);
   units.sort((a, b) => a.x - b.x || a.y - b.y || a.view.id - b.view.id);
   const pairs: Pair[] = [];
   let touched = false;
@@ -273,5 +273,5 @@ export function spaceDisplayedUnits(
       frame[index] = spaced;
     }
   }
-  if (crews && sites) faceWorkCrews(frame, crews, sites);
+  if (crews) faceWorkCrews(frame, crews);
 }

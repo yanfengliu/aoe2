@@ -6,6 +6,12 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-20 — A Villager chopped a new log beside the target tree (owner report, FIXED and gated)
+
+On shared-gathering-tree-fixture the tree at (14, 16) retained its crown while a second trunk appeared under the axe. Eight workers could produce eight separate logs. Mining had the same problem. The renderer deliberately put a new surface within reach of each tool. Its contact test even required that surface. A standing tree could also give wood for half its life without ever falling.
+
+The test now compares the cutting edge with the original target's submitted triangles at both zoom levels. A crew adds no scenery beyond ordinary ground contact. Two real strikes fell the selected tree before anyone takes wood. The simulation tests interrupt a swing, save a cut, hand it to a different worker and check Sappers. The browser test sends another worker to the same stump. See [Work 161](../work/161_villager-work/plan.md).
+
 ## 2026-12-20 — Builders stopped beside an unfinished House (owner report, FIXED and gated)
 
 Two Villagers finished the House at (10, 14) on auto-mine-camp-fixture. The only worker on the House at (13, 14) received no help. Finishing a Farm or Lumber Camp also left its builders without a job. Only a queued build and the two older drop sites had continuations. One cancelled Shift site could suppress the next assignment even after it ceased to exist.
@@ -63,12 +69,6 @@ A construction site starts with some health and can lose health independently of
 `tests/rendering/constructionProgress.test.ts` steps an actual crew, checks every visible stage against the construction ledger and then loads an injured site through the live and replay adapters. The walls stay at their earned height, the injury survives completion and the last-seen view has no live progress. The construction health rules and the save format stay the same.
 
 Completed and partly built structures also kept every solid part through an attack. A damaged house still had all 5,468 measured points of the original above-ground structure. Fire sat on the baked roof regardless of what stood underneath. `tests/rendering/buildingCondition.test.ts` checks loss and restoration of the actual mesh, including work sites and fog. `tests/rendering/fractureSurface.test.ts` checks that the open rooms have no broad slanted sheets and that fire sits on surviving faces across all building models.
-
-## 2026-12-15 — Buildings looked factory-made even up close (owner report, FIXED and gated)
-
-Shingles and stone courses shared clean straight edges. A grain texture covered whole planes, so corners and joints on adjacent blocks aged together. Existing checks could count triangles and identify a material without testing how the pieces met.
-
-`tests/rendering/handCutBuildings.test.ts` checks the actual exposed edges of regional models, including shared points, winding, paving, cloth and thin roof seams. `tests/rendering/buildingWear.test.ts` checks that the two triangles of each dressed face carry a single wear pattern and that both camera paths preserve seams. It also checks every building family and protects team cloth, timber on unrelated models and crops. Fixed and random in-game comparisons cover the shader, including an empty field and software rendering.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

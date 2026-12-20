@@ -41,7 +41,7 @@ Computer Scouts explore different parts of the map and return to patrol the vill
 
 ## Renderer and artwork
 
-The game draws a 3d-maker model library inside the existing Three.js voxel renderer. Regional town centers, castles and monuments identify different building traditions. Workers change tools by task and carry bundles of logs or laden baskets back to the settlement. Trees give way to stumps and stacks of cut logs. Rock faces recede as villagers mine them. Riders move with their mounts and ships have distinct silhouettes. The selection panel uses portraits rendered from the same models. Player colors, moving poses, roof fires and occlusion cues derive from the current player's view.
+The game draws a 3d-maker model library inside the existing Three.js voxel renderer. Regional town centers, castles and monuments identify different building traditions. Workers change tools by task and carry bundles of logs or laden baskets back to the settlement. Woodcutters strike the tree you chose and keep working at its stump. Miners work directly on the receding face of the rock. Riders move with their mounts and ships have distinct silhouettes. The selection panel uses portraits rendered from the same models. Player colors, moving poses, roof fires and occlusion cues derive from the current player's view.
 
 Battering Rams carry a hanging timber with an iron head. The Capped Ram adds bands around the roof and the Siege Ram carries overlapping plates. The wheels stop outside the wall while the beam swings.
 
@@ -81,6 +81,7 @@ Orders:
 - Right click to issue a context-sensitive order to the current selection
 - Builders without a queued order help at nearby unfinished buildings. They look for work at the new building first. One builder stays to tend a Farm, and Lumber Camp builders start on nearby trees.
 - Mill builders look for nearby berries, carcasses, free farms and shore fish. To hunt a live sheep or deer, send a Villager to it. The Villager raises a knife and strikes. A move order before impact spares the animal. After it falls, the group gathers meat there.
+- Villagers fell a tree with two axe blows before they gather wood. Two Villagers can share those blows. With Sappers, one blow is enough. Send another Villager to the stump to help. Computer players now research Double-Bit Axe when they have enough to cover their other orders.
 - Right-click a resource with a villager to gather, or a damaged building you own to repair it. `Alt`+right-click an eligible Town Center, Watch Tower or Castle to take shelter even when it needs repair.
 - Hover or focus a building to see its purpose, price and availability. Choose a card, then a clear map tile.
 - DE's default command keys: with a villager selected, `Q` opens the Economic buildings and `W` the Military ones, and the next key builds (`Q` `Q` a House, `W` `Q` a Barracks); with the Town Center selected, `Q` trains a Villager, `A` researches Loom and `B` rings the Town Bell; with soldiers selected, `R` arms attack-move, `Q` patrol and `T` attack-ground (siege that throws stones), `A` `S` `D` `F` set the stance and `Z` `X` `C` `V` the formation; a Fishing Ship builds a Fish Trap on `Q`

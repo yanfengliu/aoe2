@@ -26,7 +26,7 @@ const VIEW_FIELDS = [
   'id', 'generation', 'kind', 'layer', 'entityType', 'owner', 'x', 'y', 'elevation', 'tint', 'size',
   'footprintWidth', 'footprintHeight', 'visualVariant', 'architecture', 'selected', 'currentHp', 'maxHp',
   'buildProgress', 'contactFacing', 'attackAnimation', 'wildlifeAlive', 'berriesPerBunch', 'cropRows', 'oreCut',
-  'woodPile', 'haul', 'activeVerb', 'workTarget', 'strikeTick', 'isMemory',
+  'woodPile', 'treeFall', 'haul', 'activeVerb', 'workTarget', 'strikeTick', 'isMemory',
 ] as const;
 const seenFields = new Set<string>();
 const applyToStore = RenderStore.prototype.apply;
@@ -154,7 +154,7 @@ describe('the game\'s render projection', () => {
         pair.game.step(100);
         pair.full.step(100);
       }
-      if (tick % 20) continue;
+      if (tick % 20 && (kind !== 'tree' || tick > 120)) continue;
       expect(compare(pair, kind + ' harvest ' + tick)).toEqual([]);
       const views = pair.game.getRenderState().entities;
       expect(views.filter(v => v.id !== deposit.id && v[field])).toHaveLength(0);
@@ -166,7 +166,7 @@ describe('the game\'s render projection', () => {
         break;
       }
       const stage = kind === 'tree'
-        ? (amount > 50 ? 0 : amount > 25 ? 3 : 1)
+        ? (!node?.treeFall ? 0 : amount > 25 ? 3 : 1)
         : (amount > 120 ? 0 : amount > 80 ? 1 : amount > 40 ? 2 : 3);
       expect(node?.entityType).toBe(kind);
       expect(node![field] ?? 0).toBe(stage);

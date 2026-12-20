@@ -1,3 +1,4 @@
+import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { expect, it } from 'vitest';
 import { Matrix4, Scene, type BatchedMesh } from 'three';
 import type { ProjectedEntityView } from '../../src/game/simulation/types';
@@ -89,4 +90,55 @@ it('shows the right bark and pile, keeps the root on the ground and drops the ol
   } finally {
     world.dispose();
   }
+});
+
+it('brings down the ordered tree at its own roots and resumes the fall after loading', () => {
+  const seed = 'shared-gathering-tree-fixture';
+  const live = createSimulationBridge(seed);
+  const worker = live.getEconomyState().units.find(u => u.owner === 1 && u.unitType === 'villager')!;
+  const tree = live.getEconomyState().resources.find(r => r.x === 14 && r.y === 16)!;
+  expect(live.selectEntityById(worker.id) && live.issueContextCommandAtEntity(tree.id)).toBe(true);
+  const scene = new Scene();
+  const models = new WorldModels(scene);
+  const adapter = new AoeVoxelAdapter({ models: true });
+  const sample = (game: typeof live, tick: number) => {
+    const views = game.getRenderState().entities;
+    const resource = views.find(e => e.id === tree.id)!;
+    const cutter = views.find(e => e.id === worker.id)!;
+    expect(cutter.activeVerb).toBe('chopping');
+    expect(cutter.workTarget).toEqual({ id: tree.id, generation: resource.generation });
+    expect(resource).toMatchObject({ x: tree.x, y: tree.y, entityType: 'tree' });
+    expect(views.some(v => v.id !== tree.id && (v.woodPile || v.treeFall))).toBe(false);
+    adapter.createSnapshot([resource], tick * 100);
+    models.update(adapter.modelFrame()!, false, 2.4);
+    const batch = scene.getObjectByName('Foundry scenery') as BatchedMesh;
+    const m = batch.getMatrixAt(0, new Matrix4()).elements;
+    expect(m[12]).toBeCloseTo(tree.x + .5);
+    expect(m[14]).toBeCloseTo(tree.y + .5);
+    return { shape: batch.getGeometryIdAt(0), up: m[5]! / Math.hypot(m[4]!, m[5]!, m[6]!), resource };
+  };
+  try {
+    for (let t = 0; t < 93; t++) live.step(100);
+    const standing = sample(live, 93);
+    expect(standing.up).toBeCloseTo(1);
+    expect(standing.resource.woodPile).toBeUndefined();
+    live.step(100);
+    const cut = sample(live, 94);
+    expect(cut.resource.treeFall?.tick).toBe(94);
+    expect(cut.resource.woodPile).toBe(3);
+    expect(cut.shape).toBe(standing.shape);
+    for (let t = 0; t < 6; t++) live.step(100);
+    const leaning = sample(live, 100);
+    expect(leaning.shape).toBe(standing.shape);
+    expect(leaning.up).toBeLessThan(.85);
+    expect(leaning.up).toBeGreaterThan(.1);
+    const saved = createSimulationBridge(seed, { savedGame: live.saveGame() });
+    expect(sample(saved, 100)).toEqual(leaning);
+    expect(sample(saved, 94)).toEqual(cut);
+    for (let t = 0; t < 5; t++) saved.step(100);
+    const stump = sample(saved, 105);
+    expect(stump.shape).not.toBe(standing.shape);
+    expect(stump.resource.woodPile).toBe(3);
+    expect(sample(saved, 100)).toEqual(leaning);
+  } finally { models.dispose(); }
 });

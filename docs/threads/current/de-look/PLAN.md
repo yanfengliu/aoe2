@@ -10,7 +10,7 @@
 
 **2026-12-20 · [Work 160](../../../work/160_command-icons/plan.md).** The bottom commands and build page buttons now show pictures. Checked distinct technology tiers, directional Market arrows and hover help at play size. Crowded routes to food and shoreline detail remain open.
 
-**2026-12-20 · [Work 161](../../../work/161_villager-work/plan.md).** The first stroke on sheep and deer now uses the same clock as the fall. Contact tests cover all three villager appearances. Woodcutting and mining still need the working surface checked.
+**2026-12-20 · [Work 161](../../../work/161_villager-work/plan.md).** The first stroke on sheep and deer now uses the same clock as the fall. Contact tests cover all three villager appearances. Woodcutters now fell the original tree. Miners and woodcutters use the face of the visible resource at the height of the tool. Both zoom levels have contact tests.
 
 ## What ships together
 

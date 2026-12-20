@@ -177,7 +177,7 @@ function initialUnitMotion(
     attackPhase: attackSample?.phase ?? 0,
     attackWeight: attack?.poseWeight ?? 0,
     ambientSuppressionWeight: attackSample?.ambientSuppressionWeight ?? 0,
-    workPhase: builderWorkPhase(sampleTimeMs, phaseRadians),
+    workPhase: builderWorkPhase(sampleTimeMs, phaseRadians, entity),
     workWeight: builderWorkWeight(entity, false, attack?.poseWeight ?? 0),
     targetDistance: attackSample?.targetDistance ?? 0,
   };
@@ -397,7 +397,7 @@ function resolveMotion(
     ambientSuppressionWeight: attackSample?.ambientSuppressionWeight ?? 0,
     // During a stationary handoff, the tool can remain visible but the
     // hands must stop immediately, even at the boundary of a new stroke.
-    workPhase: finishingStroke(shown) ? previous.workPhase : builderWorkPhase(sampleTimeMs, previous.phaseRadians),
+    workPhase: finishingStroke(shown) ? previous.workPhase : builderWorkPhase(sampleTimeMs, previous.phaseRadians, entity),
     // The WINDOW gates the work pose: a builder commuting to its site is
     // walking (zero-step frames included) and must not strobe its hammer.
     workWeight: builderWorkWeight(entity, moving, attackWeight),
