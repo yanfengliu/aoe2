@@ -21,6 +21,7 @@ import {
   unitDomain,
   type UnitDomain,
 } from '../unitDomain';
+import { hasShelteringWorkers } from './shelterWork';
 import { buildingGarrisonCapacity } from '../prototypeBuildingRules';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
@@ -418,15 +419,10 @@ export function createCellPassability(deps: CellPassabilityDeps): CellPassabilit
     ) {
       options.push('ungarrison');
     }
-    // The town bell (v0.3.115): the Town Center carries the alarm. Back to
-    // Work appears once anyone is sheltering anywhere of the owner's.
+    // Do not reveal an enemy garrison, or offer to recall a soldier or a passenger.
     if (owner === humanPlayerId && buildingType === 'town-center') {
       options.push('ring-town-bell');
-      let anySheltered = false;
-      for (const ids of accessor.get(garrisonedByBuildingCodec).values()) {
-        if (ids.length > 0) { anySheltered = true; break; }
-      }
-      if (anySheltered) options.push('back-to-work');
+      if (hasShelteringWorkers(world, accessor, owner)) options.push('back-to-work');
     }
     return options;
   }

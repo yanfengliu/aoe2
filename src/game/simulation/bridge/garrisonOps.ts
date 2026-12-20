@@ -8,7 +8,7 @@
 
 import type { Position } from 'civ-engine';
 
-import type { BuildingComponent, UnitComponent, VisionSourceComponent } from '../types';
+import type { BuildingComponent, GathererComponent, ShelterWork, UnitComponent, VisionSourceComponent } from '../types';
 import { buildingGarrisonCapacity, canGarrisonAt } from '../prototypeBuildingRules';
 import { canBoardTransport, transportCapacity } from '../transportShip';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
@@ -73,11 +73,13 @@ export interface GarrisonOpsDeps {
   markOutOfBandRenderChange: () => void;
 }
 
+type OnExit = (unitId: number, work?: ShelterWork) => void;
+
 export interface GarrisonOps {
   /** Put a unit inside a building. */
   garrisonUnit(unitId: number, buildingId: number): boolean;
   /** Turn a building's whole garrison out onto its perimeter. */
-  ungarrisonBuilding(buildingId: number): boolean;
+  ungarrisonBuilding(buildingId: number, onlyUnitType?: string, onExit?: OnExit): boolean;
   /** Load a land unit onto a Transport Ship. */
   boardTransport(unitId: number, transportId: number): boolean;
   /** Put a Transport Ship's cargo ashore near `target`. */
@@ -210,8 +212,12 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
       return false;
     }
 
+    // Keep the interrupted job from the walk across the transition indoors.
+    const worker = world.getComponent<GathererComponent>(unitId, 'gatherer');
+    const pending = worker?.shelter;
     clearGathererOrder(unitId);
     clearUnitCommand(unitId);
+    if (pending && worker) worker.shelter = pending;
 
     const visionSource = world.getComponent<VisionSourceComponent>(unitId, 'visionSource');
     if (visionSource) {
@@ -241,7 +247,7 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
     return true;
   }
 
-  function ungarrisonBuilding(buildingId: number, onlyUnitType?: string): boolean {
+  function ungarrisonBuilding(buildingId: number, onlyUnitType?: string, onExit?: OnExit): boolean {
     const building = world.getComponent<BuildingComponent>(buildingId, 'building');
     const buildingPosition = world.getComponent<Position>(buildingId, 'position');
     const garrisonedUnits = accessor.get(garrisonedByBuildingCodec).get(buildingId) ?? [];
@@ -282,7 +288,9 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
         accessor.mutate(garrisonedUnitVisionSourcesCodec, (m) => m.delete(unitId));
       }
       accessor.mutate(garrisonedUnitToBuildingCodec, (m) => m.delete(unitId));
+      const work = world.getComponent<GathererComponent>(unitId, 'gatherer')?.shelter;
       clearGathererOrder(unitId);
+      onExit?.(unitId, work);
       didUngarrisonUnit = true;
     }
 

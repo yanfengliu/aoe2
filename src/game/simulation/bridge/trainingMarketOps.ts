@@ -19,7 +19,7 @@ import type {
   UnitType,
   VisionSourceComponent,
 } from '../types';
-import { createGarrisonOps } from './garrisonOps';
+import { createGarrisonOps, type GarrisonOps } from './garrisonOps';
 import type { GameWorld } from './pureHelpers';
 import { createEnemyDefenceLookup, isFootprintInsideDefenceReach } from './enemyDefenceRange';
 import { haulersForBuilder } from './houseTraffic';
@@ -131,7 +131,7 @@ export interface TrainingMarketOps {
   boardTransport(unitId: number, transportId: number): boolean;
   /** Put a Transport Ship's cargo ashore near `target`. */
   unloadTransport(transportId: number, target: Position): boolean;
-  ungarrisonBuilding(buildingId: number): boolean;
+  ungarrisonBuilding: GarrisonOps['ungarrisonBuilding'];
   // Multi-villager construction: spend resources once, create the building
   // once, then set a `build` command on each id in the list. Stale or
   // out-of-faction helper ids are silently skipped (AI tolerance pattern).

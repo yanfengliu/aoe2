@@ -129,7 +129,8 @@ export interface UnitCommandOps extends SheepCommandOps, UnitSelectionOps {
   // is non-monk only.
   routeUnitContextCommandDirect(unitId: number, target: Position, allowGarrison: boolean): boolean;
   /** Walk-then-enter garrison order (v0.3.115 town bell reuses it). */
-  orderGarrison(unitId: number, buildingId: number): boolean;
+  orderGarrison(unitId: number, buildingId: number, bell?: boolean): boolean;
+  resumeRepair(unitId: number, targetId: number): boolean;
   // Phase 1B unit.contextAtEntity: routing helper by entity id.
   routeUnitContextAtEntityCommandDirect(unitId: number, targetEntityId: number, allowGarrison: boolean): boolean;
   // Phase 1B monk.contextAtEntity: reads monk + target afresh, then routes to
@@ -351,7 +352,7 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
   });
 
   const { orderGarrison } = createGarrisonOrderOps({
-    world,
+    world, accessor, legacyReplay: deps.legacyReplay,
     garrisonUnit,
     getEntityRef,
     clearGathererOrder,
@@ -460,6 +461,12 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
     ...selectionOps,
     ...sheepOps,
     orderGarrison,
+    resumeRepair(unitId, targetId) {
+      const target = world.getComponent<BuildingComponent>(targetId, 'building');
+      return target
+        ? buildRepairOps.tryRepairCharge(unitId, targetId, target)
+        : buildRepairOps.tryRepairUnitCharge(unitId, targetId);
+    },
     appendMoveWaypointDirect,
     issueUnitMoveCommand,
     setUnitMoveCommandDirect,

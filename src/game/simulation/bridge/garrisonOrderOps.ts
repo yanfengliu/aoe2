@@ -7,17 +7,21 @@
 
 import type { EntityRef, Position } from 'civ-engine';
 
-import type { BuildingComponent } from '../types';
+import { workBeforeShelter } from './shelterWork';
+import type { BridgeStateAccessor } from './bridgeStateAccessor';
+import type { BuildingComponent, GathererComponent } from '../types';
 import { buildingFootprint, type GameWorld } from './pureHelpers';
 import type { UnitCommand } from './sharedTypes';
 
 export interface GarrisonOrderOps {
   isUnitAdjacentToBuilding(unitId: number, buildingId: number): boolean;
-  orderGarrison(unitId: number, buildingId: number): boolean;
+  orderGarrison(unitId: number, buildingId: number, bell?: boolean): boolean;
 }
 
 export function createGarrisonOrderOps(deps: {
   world: GameWorld;
+  accessor: BridgeStateAccessor;
+  legacyReplay: boolean;
   garrisonUnit: (unitId: number, buildingId: number) => boolean;
   getEntityRef: (id: number) => EntityRef | null;
   clearGathererOrder: (id: number) => void;
@@ -45,19 +49,20 @@ export function createGarrisonOrderOps(deps: {
   /** Garrison as an ORDER: walk to the building, go in on arrival. A unit
    *  already standing against it enters now, so a click at point-blank range
    *  still feels immediate. */
-  function orderGarrison(unitId: number, buildingId: number): boolean {
+  function orderGarrison(unitId: number, buildingId: number, bell = false): boolean {
+    // Capture only a job that was actually interrupted. Attach it after
+    // admission, so a full shelter cannot clobber a villager's current order.
+    const work = deps.legacyReplay ? undefined : workBeforeShelter(world, deps.accessor, unitId, bell);
     if (isUnitAdjacentToBuilding(unitId, buildingId)) {
-      return garrisonUnit(unitId, buildingId);
+      if (!garrisonUnit(unitId, buildingId)) return false;
+    } else {
+      const buildingPosition = world.getComponent<Position>(buildingId, 'position');
+      const buildingRef = getEntityRef(buildingId);
+      if (!buildingPosition || !buildingRef) return false;
+      clearGathererOrder(unitId);
+      setUnitCommand(unitId, { type: 'garrison', target: { ...buildingPosition }, buildingRef });
     }
-    const buildingPosition = world.getComponent<Position>(buildingId, 'position');
-    const buildingRef = getEntityRef(buildingId);
-    if (!buildingPosition || !buildingRef) return false;
-    clearGathererOrder(unitId);
-    setUnitCommand(unitId, {
-      type: 'garrison',
-      target: { x: buildingPosition.x, y: buildingPosition.y },
-      buildingRef,
-    });
+    if (work) world.getComponent<GathererComponent>(unitId, 'gatherer')!.shelter = work;
     return true;
   }
 

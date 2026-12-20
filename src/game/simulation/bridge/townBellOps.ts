@@ -5,7 +5,12 @@
 
 import type { Position } from 'civ-engine';
 
-import type { BuildingComponent, UnitComponent } from '../types';
+import { followRallyPoint, type RallyOrders } from './rallyOrders';
+import { hasShelteringWorkers, returnToWork } from './shelterWork';
+import type { UnitCommandOps } from './unitCommandOps';
+import type { MovementPlanOps } from './movementPlanOps';
+import type { GarrisonOps } from './garrisonOps';
+import type { BuildingComponent, GathererComponent, UnitComponent } from '../types';
 import { buildingGarrisonCapacity, canGarrisonAt } from '../prototypeBuildingRules';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
@@ -13,18 +18,22 @@ import {
   garrisonedByBuildingCodec,
   garrisonedUnitToBuildingCodec,
   playerCivilizationsCodec,
+  rallyPointsCodec,
+  unitCommandsCodec,
 } from './bridgeStateSerialize';
-import type { GameWorld } from './pureHelpers';
 
-export function createTownBellOps(deps: {
-  world: GameWorld;
+export function createTownBellOps(deps: RallyOrders & {
   accessor: BridgeStateAccessor;
-  orderGarrison: (unitId: number, buildingId: number) => boolean;
-  ungarrisonBuilding: (buildingId: number, onlyUnitType?: string) => boolean;
+  commands: UnitCommandOps;
+  clearUnitCommand: (id: number) => void;
+  ungarrisonBuilding: GarrisonOps['ungarrisonBuilding'];
+  findBuildingApproachPlan: MovementPlanOps['findBuildingApproachPlan'];
+  legacyReplay: boolean;
 }) {
-  const { world, accessor, orderGarrison, ungarrisonBuilding } = deps;
+  const { world, accessor, commands, ungarrisonBuilding } = deps;
 
   function ringTownBell(owner: number): boolean {
+    if (!deps.legacyReplay && hasShelteringWorkers(world, accessor, owner, true)) return backToWork(owner);
     // Shelters: complete, owned, villager-admitting, with free room. Planned
     // occupancy fills as the bell assigns, so a full house overflows to the
     // next-nearest shelter rather than queueing twenty at one door.
@@ -57,12 +66,14 @@ export function createTownBellOps(deps: {
         const distance = Math.abs(shelter.position.x - position.x)
           + Math.abs(shelter.position.y - position.y);
         if (distance < bestDistance) {
+          // A door behind trees or walls has no free place this worker can use.
+          if (!deps.legacyReplay && !deps.findBuildingApproachPlan(id, shelter.id)) continue;
           bestDistance = distance;
           best = shelter;
         }
       }
-      if (!best) break;
-      if (orderGarrison(id, best.id)) {
+      if (!best) continue;
+      if (commands.orderGarrison(id, best.id, true)) {
         best.free -= 1;
         rang = true;
       }
@@ -72,13 +83,37 @@ export function createTownBellOps(deps: {
 
   function backToWork(owner: number): boolean {
     let released = false;
+    // Include workers still approaching the door. An interrupted shelter
+    // walk must not carry on after the other villagers have come out.
+    if (!deps.legacyReplay) {
+      for (const [id, order] of [...accessor.get(unitCommandsCodec)]) {
+        if (order.type !== 'garrison') continue;
+        const unit = world.getComponent<UnitComponent>(id, 'unit');
+        if (unit?.owner !== owner || unit.unitType !== 'villager') continue;
+        const job = world.getComponent<GathererComponent>(id, 'gatherer')?.shelter?.job;
+        deps.clearUnitCommand(id);
+        returnToWork(world, accessor, commands, id, job);
+        released = true;
+      }
+    }
     for (const [buildingId] of [...accessor.get(garrisonedByBuildingCodec)]) {
       const building = world.getComponent<BuildingComponent>(buildingId, 'building');
       if (!building || building.owner !== owner) continue;
-      if (ungarrisonBuilding(buildingId, 'villager')) released = true;
+      if (ungarrisonBuilding(buildingId, 'villager', (id, work) => {
+        if (!deps.legacyReplay) returnToWork(world, accessor, commands, id, work?.job);
+      })) released = true;
     }
     return released;
   }
 
-  return { ringTownBell, backToWork };
+  function ungarrison(buildingId: number): boolean {
+    const point = accessor.get(rallyPointsCodec).get(buildingId);
+    if (!point || deps.legacyReplay) return ungarrisonBuilding(buildingId);
+    return ungarrisonBuilding(buildingId, undefined, id => {
+      const unit = world.getComponent<UnitComponent>(id, 'unit');
+      if (unit) followRallyPoint(deps, id, unit.owner, unit.unitType, point);
+    });
+  }
+
+  return { ringTownBell, backToWork, ungarrison };
 }

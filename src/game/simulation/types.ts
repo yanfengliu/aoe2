@@ -1,3 +1,4 @@
+import type { EntityRef } from 'civ-engine';
 import type { ActivityPayload } from './activityTypes';
 import type { UnitMovementPersistence } from './movementPersistenceTypes';
 
@@ -145,7 +146,21 @@ export interface ResourceComponent {
   baseOwner: number | null;
 }
 
+export type ShelterJob =
+  | { kind: 'gather'; target: EntityRef; delivering: boolean }
+  | { kind: 'deliver' }
+  | { kind: 'idle'; at: { x: number; y: number } }
+  | { kind: 'build'; sites: EntityRef[] }
+  | { kind: 'repair'; target: EntityRef };
+
+export interface ShelterWork {
+  readonly bell: boolean;
+  readonly job?: ShelterJob;
+}
+
 export interface GathererComponent {
+  // Only while heading to shelter or safely inside. Optional in older saves.
+  shelter?: ShelterWork;
   desiredResource: EconomyResourceKind;
   hasExplicitGatherOrder: boolean;
   task: GatherTaskState;

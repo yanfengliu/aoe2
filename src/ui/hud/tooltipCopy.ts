@@ -93,11 +93,11 @@ export function inventoryDetail(
 export function formatActionTooltip(actionType: ActionType): string {
   switch (actionType) {
     case 'ungarrison':
-      return 'Empty the building of all garrisoned units.';
+      return 'Release all units here. If you set a gather point, they go there.';
     case 'ring-town-bell':
-      return 'Send every villager to the nearest shelter with room.';
+      return 'Send villagers to the nearest shelter with room. Ring again to return to work.';
     case 'back-to-work':
-      return 'Release sheltering villagers back to their tasks.';
+      return 'Send villagers back to their last jobs, including those still on the way to shelter.';
   }
 }
 

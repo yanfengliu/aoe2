@@ -5,6 +5,7 @@ function sameWork(a: GathererComponent, b: GathererComponent): boolean {
   const x = a.creditTenThousandths;
   const y = b.creditTenThousandths;
   return a.gatherProgressTicks === b.gatherProgressTicks
+    && a.shelter === b.shelter
     && a.task === b.task
     && a.desiredResource === b.desiredResource
     && a.hasExplicitGatherOrder === b.hasExplicitGatherOrder

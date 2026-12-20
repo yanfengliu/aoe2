@@ -138,7 +138,12 @@ export function createBridgeHelpers(deps: BridgeHelpersDeps): BridgeHelpers {
 
   function clearUnitCommand(unitId: number): void {
     const unitCommands = accessor.get(unitCommandsCodec);
-    if (changesWork(unitCommands.get(unitId))) deps.markOutOfBandRenderChange();
+    const prior = unitCommands.get(unitId);
+    if (changesWork(prior)) deps.markOutOfBandRenderChange();
+    if (prior?.type === 'garrison') {
+      const worker = world.getComponent<GathererComponent>(unitId, 'gatherer');
+      if (worker?.shelter) delete worker.shelter;
+    }
     if (unitCommands.delete(unitId)) {
       accessor.markDirty(unitCommandsCodec);
     }
@@ -309,6 +314,7 @@ export function createGathererOrderOps(deps: {
       return;
     }
     setResourceOccupation(world, id, null);
+    if (gatherer.shelter) delete gatherer.shelter;
     gatherer.hasExplicitGatherOrder = false;
     gatherer.task = 'idle';
     gatherer.targetResourceId = null;

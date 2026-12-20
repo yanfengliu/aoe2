@@ -72,6 +72,10 @@ The first pass used the animalStrike simulation and rendering suites, shared-gat
 
 A 1920 × 1080 capture of the Town Center bell showed the shortcut and effect but omitted the command name. All three orders and all six trades shared that omission. Market clicks also moved the exchange rate without showing the player what they could get. Check the real rendered help on hover and focus, then click and read the balance and next quote.
 
+## Alarm and release
+
+After sending a worker to the first bush, ring the bell once it has two food. The worker used to leave with the food but no order, or enter after the alarm ended. The command discarded both the previous job and the record of who was still approaching. Preserve the job across entry and resume it only after a successful exit. Test a sealed tower above the work site too. A short distance to the tower says nothing about a route to its door.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

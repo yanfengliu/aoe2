@@ -244,11 +244,6 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     issueSheepMoveCommand,
     getSelectedOwnedSheepIds,
     issueUnitAttackCommand,
-    // setUnitAttackCommandDirect + setUnitGatherCommandDirect are used by the
-    // registerCommandHandlers call below, but NOT threaded into any system —
-    // no deterministic-resolution system calls attack or gather today, and
-    // their AI-decision counterparts (when they exist) push intentions
-    // instead. Bridge facade routes HUD-time calls through submitWithResult.
     setUnitAttackCommandDirect,
     setUnitGatherCommandDirect,
     routeUnitContextCommandDirect,
@@ -373,10 +368,11 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     mapHeight: world.grid.height,
   });
   const townBellOps = createTownBellOps({
-    world,
-    accessor,
-    orderGarrison: unitCommandOps.orderGarrison,
-    ungarrisonBuilding,
+    world, accessor, commands: unitCommandOps, legacyReplay,
+    clearUnitCommand, ungarrisonBuilding, isHarvestableResource,
+    findBuildingApproachPlan: movementPlanOps.findBuildingApproachPlan,
+    isLandCell: (x, y) => isTerrainPassableForUnit(x, y),
+    issueUnitMoveCommand: setUnitMoveCommandDirect,
   });
   registerCommandHandlers(world, {
     accessor,
@@ -419,7 +415,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     executeMarketActionDirect,
     executeTributeDirect: tributeOps.executeTributeDirect,
     startConstructionWithBuildersDirect,
-    ungarrisonBuildingDirect: ungarrisonBuilding,
+    ungarrisonBuildingDirect: townBellOps.ungarrison,
     beginTrebuchetPackDirect: trebuchetStateOps.beginTrebuchetPack,
     beginTrebuchetUnpackDirect: trebuchetStateOps.beginTrebuchetUnpack,
     ...validatorDeps,
