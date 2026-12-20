@@ -12,11 +12,15 @@ In the deterministic aoe2-prototype match on e7a74e11, three computer Villagers 
 
 Eleven workers shared the tile. Of the two lines facing clear exits, each front worker yielded to the other line because even a follower could take priority in the crossing decision. Choose the front worker first, then compare only leaders who can leave the tile. movementTrafficGridlock.test.ts holds the same winner in either processing order through a full crossing. In a rerun both sides reached Castle Age, previously Feudal. This covers a shared tile with clear exits. The general movement warnings also include productive short trips and still need individual checks.
 
+The fish waits had a second cause. At (11,7) a worker still bound for the same opening skipped its movement request at each 400 tick crowd review. That reset the wait before the 750 tick relief rule could ever apply. The 600 tick route timeout had the same gap. Check the first step after reassignment and request it on the review tick if the worker still needs it. gatherApproachBudget.test.ts checks retained, changed and reversed routes. In the same 20,000 tick boot match the longest stay in one cell en route to fish fell from 2,916 ticks to 892. A long queue can still take time to clear.
+
 ## 2026-12-20 — Unattended meat keeps all its food (FIXED and gated)
 
 The decay rule in §5.6 has no rate or simulation step. In shared-gathering-fixture and carry-on-deer-fixture, order one Villager to gather, then move it home as soon as it kills the animal. After another 1200 ticks, with nothing collected, the sheep still held 100 food and the deer 30. Verify decay rates before changing the economy. Check time spent unattended, simultaneous gathering, exhaustion and reloading a partly decayed carcass.
 
 The rate is in design/stats/units.csv. A carcass loses one food every 40 simulation ticks from the kill. This also applies when several Villagers work it and while they deliver a load. villageFood.test.ts checks the first boundary through a save and the final portion. huntCarryOn.test.ts and civBonusDeParityInMatch.test.ts account for the elapsed lifetime of each boar separately.
+
+Neutral meat also ranked behind every owned sheep. villagerGatherAssignment.test.ts holds the local rule for a new food job and a crew carrying on, including enemy sheep, blocked paths and the computer's worker limit.
 
 ## 2026-12-20 — Shepherds foraged on live sheep and Mill builders missed nearby food (owner report, FIXED and gated)
 

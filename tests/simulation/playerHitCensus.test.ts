@@ -8,16 +8,9 @@
 // Town Centre took a villager from 25 to 10 hit points at tick 678 and the
 // minimap's mark covered 0 screen pixels.
 //
-// THE CLASS this gates is every way a blow can land. So the census does not
-// list the ways and trust the list. It reads the ground truth instead: every
-// player-owned unit's and building's hit points, every tick. Each loss, and
-// each death, must arrive in the hit feed (`getRecentPlayerHits`) on the tick
-// it happened, for that target, naming the attacker's owner whenever a player
-// dealt it. And each recorded blow on a target that is still standing must
-// match a loss, so the census is compared both ways. A new damage path that
-// forgets the feed fails here by name, if one of the scenarios below reaches
-// it. A floor per scenario checks that the census saw the attacker kind that
-// scenario is for, so a scenario that stops fighting fails instead of passing.
+// Read owned entities each tick. A loss or death must name a matching
+// blow and player when applicable, and recorded blows on surviving targets
+// must cost health. Require the expected attacker to actually fight.
 //
 // BOUNDS, so a green run is not read for more than it holds:
 //  - A death counts only when the entity is gone from the world, not when it
@@ -44,9 +37,9 @@
 //    position) and a Monk's heresy remove entities without a blow; no
 //    scenario below does any of them, but those farm cases, which delete a
 //    farm to find the edge.
-//  - A loss is read as the net change over a tick, so a foundation hit on the
-//    tick its builders add hit points can hide a blow. No scenario below hits
-//    a foundation.
+//  - Compare hit points plus outstanding construction credit so a hit in
+//    the middle of a builder's tick still counts. Healing and paid repair
+//    on a hit tick could mask a loss. Neither is modelled here.
 //  - Only the scenarios below, for their horizons. A damage path none of them
 //    reaches is not covered. The floors say which kinds each one reached.
 //  - The feed's contract only. That the warning reads the feed and shows the
@@ -55,7 +48,9 @@
 import type { EntityRef } from 'civ-engine';
 import { describe, expect, it } from 'vitest';
 
-import { projectilesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import type { ConstructionState } from '../../src/game/simulation/bridge/sharedTypes';
+import { constructionEarnedHp } from '../../src/game/simulation/bridge/constructionHealth';
+import { constructionStatesCodec, projectilesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import type { ProjectileSlotState } from '../../src/game/simulation/bridge/projectileTypes';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { BLAST_CENSUS_UNIT_TARGET, blastCensusSeed } from '../../src/game/simulation/fixtures/blastCensusLayout';
@@ -127,7 +122,10 @@ function readOwned(bridge: Bridge): Map<number, Owned> {
   const economy = bridge.getEconomyState();
   const unitHp = new Map((bridge.world.getState('aoe2.combatStates') ?? []) as Array<[number, { currentHp: number }]>);
   const buildingHp = new Map(
-    (bridge.world.getState('aoe2.buildingHealthStates') ?? []) as Array<[number, { currentHp: number }]>,
+    (bridge.world.getState('aoe2.buildingHealthStates') ?? []) as Array<[number, { currentHp: number; maxHp: number }]>,
+  );
+  const sites = new Map(
+    (bridge.world.getState(constructionStatesCodec.slot) ?? []) as Array<[number, ConstructionState]>,
   );
   const owned = new Map<number, Owned>();
   const gatherers = gatherersByTarget(bridge);
@@ -142,8 +140,14 @@ function readOwned(bridge: Bridge): Map<number, Owned> {
   for (const building of economy.buildings) {
     const health = buildingHp.get(building.id);
     if (health) {
+      const site = sites.get(building.id);
+      const outstanding = site && !site.isComplete
+        ? health.maxHp - constructionEarnedHp(health.maxHp, site.buildProgressTicks, site.totalBuildTicks)
+        : 0;
+      // Construction uses fractional ticks and the last tick rounds HP.
+      const hp = Math.round(health.currentHp + outstanding);
       owned.set(building.id, {
-        owner: building.owner, hp: health.currentHp, type: building.buildingType, building: true, ref: bridge.world.getEntityRef(building.id),
+        owner: building.owner, hp, type: building.buildingType, building: true, ref: bridge.world.getEntityRef(building.id),
         ...(building.buildingType === 'farm'
           ? { food: bridge.world.getComponent<{ amount: number }>(building.id, 'resource')?.amount, farmers: gatherers.get(building.id) ?? 0 }
           : {}),

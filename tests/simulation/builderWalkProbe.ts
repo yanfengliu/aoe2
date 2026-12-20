@@ -16,7 +16,7 @@
 // as the choice was made: a read after the tick would find walkers a cell
 // further on. For each order it lists who else the seat could have sent: its
 // villagers on the map that pass the game's own test (no command; when none is
-// free, any that is not building), less those already sent to a site in this
+// free, any that is not building), less those sent to shelter or another site in this
 // decision, and, for a building still to be placed, less those the placement
 // validator would refuse as its builder (`world.precheckCommand`, which
 // observes validation and submits nothing). A placement the validator refuses
@@ -146,7 +146,8 @@ export function observeBuilderOrders(bridge: Bridge): BuilderOrder[] {
   const orders: BuilderOrder[] = [];
   const world = bridge.world;
   const aiSeats = new Set(bridge.getDebugSnapshot().aiSummaries.map((seat) => seat.owner));
-  // Villagers a seat has already sent to a site in the decision under way.
+  // Earlier placement and defence orders have claimed their workers even
+  // while the command is still pending and the debug paths look empty.
   let sentAtTick = -1;
   const sentBySeat = new Map<number, Set<number>>();
 
@@ -160,6 +161,24 @@ export function observeBuilderOrders(bridge: Bridge): BuilderOrder[] {
   };
 
   const note = (command: Bridge['pendingCommands'][number]): void => {
+    if (world.tick !== sentAtTick) {
+      sentAtTick = world.tick;
+      sentBySeat.clear();
+    }
+    // The defence phase runs before construction. A villager already
+    // ordered to withdraw or garrison cannot be offered as a shorter walk.
+    if (command.type === 'unit.move'
+      || (command.type === 'unit.contextAtEntity' && command.data.garrison === true)) {
+      const { unitId } = command.data;
+      if (typeof unitId !== 'number') return;
+      const unit = world.getComponent<UnitComponent>(unitId, 'unit');
+      if (unit?.unitType === 'villager' && aiSeats.has(unit.owner)) {
+        const sent = sentBySeat.get(unit.owner) ?? new Set<number>();
+        sent.add(unitId);
+        sentBySeat.set(unit.owner, sent);
+      }
+      return;
+    }
     let builderId: number;
     let kind: BuilderOrder['kind'];
     let buildingType: string;
@@ -174,7 +193,6 @@ export function observeBuilderOrders(bridge: Bridge): BuilderOrder[] {
       placement = { buildingType: data.buildingType, position: { ...data.position } };
     } else if (command.type === 'unit.contextAtEntity') {
       const data = command.data as { unitId: number; targetEntityId: number; garrison?: boolean };
-      if (data.garrison === true) return;
       const target = bridge.getEconomyState().buildings.find((building) => building.id === data.targetEntityId);
       const villager = world.getComponent<UnitComponent>(data.unitId, 'unit');
       const building = world.getComponent<BuildingComponent>(data.targetEntityId, 'building');
@@ -189,10 +207,6 @@ export function observeBuilderOrders(bridge: Bridge): BuilderOrder[] {
     const owner = world.getComponent<UnitComponent>(builderId, 'unit')?.owner;
     if (owner === undefined || !aiSeats.has(owner)) return;
 
-    if (world.tick !== sentAtTick) {
-      sentAtTick = world.tick;
-      sentBySeat.clear();
-    }
     const sent = sentBySeat.get(owner) ?? new Set<number>();
     sentBySeat.set(owner, sent);
 

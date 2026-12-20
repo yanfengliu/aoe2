@@ -6,6 +6,7 @@
 // one instead of latching.
 
 import { describe, it, expect } from 'vitest';
+import { findCarryOnTarget } from '../../src/game/simulation/bridge/gatherCarryOn';
 
 import type { Position } from 'civ-engine';
 import type { GathererComponent, ResourceComponent } from '../../src/game/simulation/types';
@@ -89,6 +90,55 @@ function deps(reach: ReadonlySet<number>): GatherAssignmentDeps {
         : null,
   };
 }
+
+describe('finishing nearby meat before starting a fresh animal', () => {
+  const live = 2;
+  const dead = 3;
+  const open = deps(new Set([live, dead]));
+  const from = { id: 4, position: { x: 0, y: 1 }, resourceType: 'sheep' } as const;
+  function herd(distance: number, liveOwner = 1) {
+    return makeWorld({
+      [VILLAGER]: { position: { x: 0, y: 0 }, unit: { owner: 1, unitType: 'villager' } },
+      [live]: {
+        position: { x: 1, y: 0 },
+        resource: { resourceType: 'sheep', amount: 100, owner: liveOwner, baseOwner: liveOwner },
+      },
+      [dead]: {
+        position: { x: distance, y: 0 },
+        resource: { resourceType: 'sheep', amount: 40, owner: null, baseOwner: 1, carcass: true },
+      },
+    });
+  }
+
+  it('shepherds carry on to the carcass unless blocked or fully staffed by the AI', () => {
+    const world = herd(3);
+    const counts = new Map([[dead, 4]]);
+    expect(findCarryOnTarget(open, world, VILLAGER, 1, from, counts)).toBe(dead);
+    expect(findCarryOnTarget(open, world, VILLAGER, 1, from, counts, 4)).toBe(live);
+    expect(findCarryOnTarget(deps(new Set([live])), world, VILLAGER, 1, from, counts)).toBe(live);
+  });
+
+  it('new food assignments finish local meat but leave distant or fully staffed meat alone', () => {
+    function assign(distance: number, working: number) {
+      const worker = makeGatherer();
+      assignNearestResource(open, herd(distance), VILLAGER, worker, 1, new Map([[dead, working]]), {
+        preferUnsaturated: true, spreadCap: 4,
+      });
+      return worker.targetResourceId;
+    }
+    expect(assign(3, 1)).toBe(dead);
+    expect(assign(6, 1)).toBe(live);
+    expect(assign(3, 4)).toBe(live);
+  });
+
+  it('leaves sheep claimed by other players alone', () => {
+    const worker = makeGatherer();
+    assignNearestResource(deps(new Set([live])), herd(3, 2), VILLAGER, worker, 1, new Map(), {
+      preferUnsaturated: true, spreadCap: 4, requireReachable: true, excludeResourceId: dead,
+    });
+    expect(worker.targetResourceId).toBeNull();
+  });
+});
 
 describe('assignNearestResource reachability-aware reroute', () => {
   it('default (no requireReachable) picks the nearest match even if it is unreachable — legacy behaviour', () => {

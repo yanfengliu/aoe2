@@ -86,7 +86,12 @@
 // expectation records that silence rather than asserting it away; the register's
 // 2026-09-03 hoarding entry is the open defect underneath it.
 //
-// THE BUILDER'S WALK (work 152 M1d), judged on the same match: of every
+// THE BUILDER'S WALK (work 152 M1d). Also run the standard corpus's second
+// map for 20,000 ticks. A Castle calls seven helpers. If there is no place
+// for a second Castle even a seat with the stone cannot send them. On
+// 2026-12-20 the maps gave 14 and 15 crew orders. Judge every order on
+// both maps and require real crew work on each. Only the original match
+// supplies the exact content census and the placement floor. Of every
 // villager a seat sends to a building it places, and of every villager it sends
 // to crew a standing site, none it could have sent instead had a shorter walk
 // to the site, nor the same walk and a lower id. A resource's last gatherer is
@@ -99,8 +104,8 @@
 // below is the same with it and without.
 //   main's rule put back (the first in entity order sent), 2026-11-11   197 of 225 orders, 51 of its 58 crew orders, past a villager the rule would send; 5,321 cells in all, 144 at the most   RED
 //   the crew phase asks without the site                                 the crew orders                                                                                              RED
-// Bound: this match, so the building types and layouts this AI reaches on this
-// seed; a refused placement is not judged (nothing is built).
+// Bound: the layouts and buildings reached on these two maps. A refused
+// placement is not judged when nobody could have built there.
 //
 // COST: 194 s alone on a 32-core machine when that was measured on 2026-09-05;
 // 398 s on 2026-09-10 with the three content-pipeline gates running beside it,
@@ -125,6 +130,7 @@ import type { BuildingType } from '../../src/game/simulation/types';
 import { betterBuilders, describeOrder, observeBuilderOrders, type BuilderOrder } from './builderWalkProbe';
 
 const HORIZON_TICKS = 45000;
+const SECOND_MAP_TICKS = 20_000;
 const SAMPLE_INTERVAL = 250;
 const OWNERS = [1, 2] as const;
 const EXPECTATION_PATH = 'tests/simulation/selfPlayContentCensus.expected.json';
@@ -162,7 +168,7 @@ function labOf(seed: string): PlayedLab {
   return played;
 }
 
-function playCoverageLab(seed: string): PlayedLab {
+function playCoverageLab(seed: string, horizon = HORIZON_TICKS): PlayedLab {
   const bridge = createSimulationBridge(seed, {
     forceAiForOwners: new Set([HUMAN_PLAYER_ID]),
     disableAiAttacks: true,
@@ -182,7 +188,7 @@ function playCoverageLab(seed: string): PlayedLab {
   const buildingsByOwner = new Map<number, Set<string>>(OWNERS.map((o) => [o, new Set<string>()]));
   const unitsByOwner = new Map<number, Set<string>>(OWNERS.map((o) => [o, new Set<string>()]));
   let lastTick = 0;
-  for (let tick = 1; tick <= HORIZON_TICKS; tick += 1) {
+  for (let tick = 1; tick <= horizon; tick += 1) {
     bridge.step(100);
     lastTick = tick;
     if (bridge.getMatchState().outcome !== 'running') break;
@@ -324,17 +330,22 @@ describe('self-play content coverage — the no-attack lab (spec §15.8)', () =>
   }, 1_800_000);
 
   it('sends every site it places or crews the available villager with the shortest walk', () => {
-    const { builderOrders, lastTick } = labOf('aoe2-prototype');
-    expect(lastTick, 'the lab stopped before its horizon').toBe(HORIZON_TICKS);
-    // A walk is judged only where something is built: a placement the game refuses is listed, not judged.
-    const placed = builderOrders.filter((order) => order.kind === 'placement' && order.refusal === null);
+    const boot = labOf('aoe2-prototype');
+    const second = playCoverageLab('default-seed', SECOND_MAP_TICKS);
+    expect(boot.lastTick, 'the lab stopped before its horizon').toBe(HORIZON_TICKS);
+    expect(second.lastTick, 'the second map stopped before its horizon').toBe(SECOND_MAP_TICKS);
+    for (const lab of [boot, second]) {
+      expect(lab.builderOrders.some(order => order.kind === 'crew'), 'a map produced no crew orders').toBe(true);
+    }
+    const builderOrders = [...boot.builderOrders, ...second.builderOrders];
+    const placed = boot.builderOrders.filter((order) => order.kind === 'placement' && order.refusal === null);
     const crews = builderOrders.filter((order) => order.kind === 'crew');
     const byKind = new Map<string, number>();
     for (const order of builderOrders) {
       const kind = `${order.kind} ${order.buildingType}${order.refusal === null ? '' : ' (refused)'}`;
       byKind.set(kind, (byKind.get(kind) ?? 0) + 1);
     }
-    console.log(`BUILDERS aoe2-prototype lab: ${[...byKind].sort().map(([kind, count]) => `${kind} ${String(count)}`).join(', ')}`);
+    console.log(`BUILDERS aoe2-prototype and default-seed: ${[...byKind].sort().map(([kind, count]) => `${kind} ${String(count)}`).join(', ')}`);
     expect(placed.length, 'placements seen: the record is not reading the match').toBeGreaterThanOrEqual(BUILDER_ORDERS_FLOOR.placements);
     expect(crews.length, 'crew orders seen: the crews\' case needs them').toBeGreaterThanOrEqual(BUILDER_ORDERS_FLOOR.crews);
     expect(builderOrders.filter((order) => !order.builderAvailable).map(describeOrder), 'a builder that was not available').toEqual([]);

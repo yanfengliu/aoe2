@@ -8,6 +8,8 @@
 // The budget is flat now, so the property it must have is about the constant.
 
 import { describe, expect, it } from 'vitest';
+import type { GameWorld } from '../../src/game/simulation/bridge/pureHelpers';
+import { runToResourceStep } from '../../src/game/simulation/bridge/systems/toResourceStep';
 
 import {
   GATHER_APPROACH_BUDGET_TICKS,
@@ -47,5 +49,48 @@ describe('the gather approach budget', () => {
   it('still gives up eventually, so fan-out remains a real mechanism', () => {
     expect(GATHER_APPROACH_BUDGET_TICKS).toBeGreaterThan(0);
     expect(GATHER_APPROACH_BUDGET_TICKS).toBeLessThan(GATHER_UNREACHABLE_TIMEOUT_TICKS);
+  });
+});
+
+describe('villagers queued for fish through the same passage', () => {
+  it.each([
+    { ticks: GATHER_APPROACH_BUDGET_TICKS, newTarget: 10, step: 1, attempts: 1 },
+    { ticks: GATHER_APPROACH_BUDGET_TICKS, newTarget: 11, step: 1, attempts: 1 },
+    { ticks: GATHER_UNREACHABLE_TIMEOUT_TICKS, newTarget: 11, step: 1, attempts: 1 },
+    { ticks: GATHER_UNREACHABLE_TIMEOUT_TICKS, newTarget: 11, step: -1, attempts: 0 },
+  ])('at $ticks ticks a reroute to $newTarget with step $step gets $attempts attempts on the old route', ({
+    ticks, newTarget, step, attempts,
+  }) => {
+    const at = { x: 0, y: 0 };
+    const activeWorld = {
+      tick: ticks,
+      getComponent: (_id: number, key: string) => {
+        if (key === 'position') return at;
+        if (key === 'unitTransform') return {
+          trafficProgressTick: 0, trafficProgressCellX: 0, trafficProgressCellY: 0, trafficAttemptTick: ticks - 1,
+        };
+        return { resourceType: 'fish', amount: 50 };
+      },
+    } as unknown as GameWorld;
+    const moves: number[] = [];
+    runToResourceStep({
+      activeWorld, id: 1, unit: { unitType: 'villager', owner: 2 },
+      gatherer: {
+        task: 'to-resource', targetResourceId: 10, desiredResource: 'food', hasExplicitGatherOrder: false,
+        gatherProgressTicks: ticks - 1, carriedAmount: 0, carryCapacity: 10, carriedResource: null, dropOffBuildingId: null,
+      },
+      gatherTargetCounts: new Map([[10, 7]]),
+      enemyStaticDefences: () => [], playerCarryOn: null, endExplicitOrderIfChained: () => {},
+      isUnitAtTarget: () => false, isHarvestableResource: () => true,
+      findResourceApproachPlan: (_, target) => ({
+        nextStep: { x: target === 10 ? 1 : step, y: 0 }, destination: { x: target, y: 0 },
+      }),
+      assignResource: (_, __, gatherer) => {
+        gatherer.targetResourceId = newTarget;
+        return 'assigned';
+      },
+      moveUnitOneSubgridStep: (_, next) => { moves.push(next.x); },
+    });
+    expect(moves).toEqual(attempts ? [1] : []);
   });
 });

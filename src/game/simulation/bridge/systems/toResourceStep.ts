@@ -109,6 +109,20 @@ function stalledStep(deps: ToResourceStepDeps, next: Position): Position | undef
     ? next : undefined;
 }
 
+// A new fishing spot may be through the same narrow passage. Skipping one
+// movement request at every 400 or 600 tick review resets the queue clock
+// before the worker can ever qualify for relief at 750.
+function continueQueuedStep(deps: ToResourceStepDeps, previous: number | null, step: Position): void {
+  const { activeWorld, id, gatherer } = deps;
+  if (deps.legacyReplay || gatherer.task !== 'to-resource' || gatherer.targetResourceId === null) return;
+  if (gatherer.targetResourceId !== previous) {
+    const plan = deps.findResourceApproachPlan(id, gatherer.targetResourceId, activeWorld);
+    if (!plan || plan.nextStep.x !== step.x || plan.nextStep.y !== step.y
+      || deps.isUnitAtTarget(id, plan.destination, activeWorld)) return;
+  }
+  deps.moveUnitOneSubgridStep(id, step, activeWorld);
+}
+
 export function runToResourceStep(deps: ToResourceStepDeps): void {
   const {
     activeWorld,
@@ -286,6 +300,7 @@ export function runToResourceStep(deps: ToResourceStepDeps): void {
                 requireSafe: safeOnly,
               })
             ));
+            continueQueuedStep(deps, abandoned, resourceApproachPlan.nextStep);
           } else if (
             !playerCarryOn
             && overSubscribed
@@ -334,6 +349,7 @@ export function runToResourceStep(deps: ToResourceStepDeps): void {
                 );
               }
             }
+            continueQueuedStep(deps, previousTarget, resourceApproachPlan.nextStep);
           } else {
             moveUnitOneSubgridStep(id, resourceApproachPlan.nextStep, activeWorld);
           }

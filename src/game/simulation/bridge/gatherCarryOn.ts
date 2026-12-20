@@ -51,6 +51,15 @@ import type { GatherAssignmentDeps } from './villagerGatherAssignment';
  *  its own patch, which is what a DE player sees. A reversible default. */
 export const CARRY_ON_RADIUS = 5;
 
+/** A killed animal loses ownership. Put local meat first while it spoils,
+ *  without undoing the computer's distribution of its workers. A boar only
+ *  passes the harvestability check after death. */
+export function gatherPriority(resource: ResourceComponent, owner: number, saturated: boolean, local: boolean): number {
+  if (local && !saturated && (resource.carcass || resource.resourceType === 'boar')) return -1;
+  if (resource.owner === owner) return 0;
+  return resource.owner === null && resource.baseOwner === owner ? 1 : 2;
+}
+
 /** The bounded reachability probe, as the unreachable-target reroute has it:
  *  candidates nearest first, at most this many path searches. */
 const MAX_CARRY_ON_PROBES = 16;
@@ -97,7 +106,7 @@ export function isPlayerTaskedVillager(owner: number, unitType: string, isAiCont
  * The node the villager carries on to from `from`: the same kind, within
  * CARRY_ON_RADIUS of it, harvestable, workable from the villager's domain, its
  * owner's to take (never another player's sheep), clear of enemy arrows (§6.4)
- * and reachable. Ranked own before neutral, then nearest the villager — beside
+ * and reachable. Ranked spoiling meat first, then own before neutral, then nearest — beside
  * the node it finished, that is the next one in the patch; walking home with a
  * load, the one nearest the drop-off. Null when there is none.
  *
@@ -145,10 +154,11 @@ export function findCarryOnTarget(
     if (!canGatherResource(owner, isOwnedStructure, resource.baseOwner)) continue;
     if (defences.length > 0 && isInsideDefenceReach(position, defences)) continue;
     if (resource.resourceType === 'farm' && (gatherTargetCounts.get(id) ?? 0) > 0) continue;
+    const saturated = spreadCap !== null && (gatherTargetCounts.get(id) ?? 0) >= spreadCap;
     candidates.push({
       id,
-      tier: resource.owner === owner ? 0 : resource.baseOwner === owner ? 1 : 2,
-      saturated: spreadCap !== null && (gatherTargetCounts.get(id) ?? 0) >= spreadCap ? 1 : 0,
+      tier: gatherPriority(resource, owner, saturated, true),
+      saturated: saturated ? 1 : 0,
       distance: (position.x - at.x) ** 2 + (position.y - at.y) ** 2,
     });
   }

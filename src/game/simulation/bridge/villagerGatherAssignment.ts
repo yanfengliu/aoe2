@@ -1,7 +1,7 @@
 // Villager gather-target assignment (extracted from villagerEconomySystem to
 // keep that file under the 500-LOC cap and to give the reachability-aware
 // reroute a clean home). `assignNearestResource` picks an owner's nearest
-// matching, gatherable resource, honouring owner preference (own > home-base
+// matching, gatherable resource, finishing local meat before owner preference (own > home-base
 // neutral > other) and an optional fan-out that prefers under-subscribed
 // resources.
 //
@@ -38,6 +38,7 @@
 // was the defect, not the weights.
 
 import type { Position } from 'civ-engine';
+import { CARRY_ON_RADIUS, gatherPriority } from './gatherCarryOn';
 import { setResourceOccupation } from '../resourceWorkerCounts';
 import type {
   BuildingComponent,
@@ -144,6 +145,7 @@ interface Candidate {
   id: number;
   position: Position;
   resource: ResourceComponent;
+  priority: number;
   /** The walk from beside this node to the nearest drop-off — the cost a
    *  villager pays on every load. Infinity when no drop-off can reach it. */
   haul: number;
@@ -175,6 +177,7 @@ export function assignNearestResource(
     const resource = activeWorld.getComponent<ResourceComponent>(id, 'resource');
     if (!position || !resource) continue;
     if (!deps.isHarvestableResource(id, resource)) continue;
+    if (resource.resourceType === 'sheep' && resource.owner !== null && resource.owner !== owner) continue;
     if (resourceKindToEconomyResource(resource.resourceType) !== gatherer.desiredResource) continue;
     // A fish is FOOD, so the kind filter above lets a land villager pick one —
     // and it then walks to the shoreline and never arrives. Domain first.
@@ -190,7 +193,14 @@ export function assignNearestResource(
     const isOwnedStructure =
       activeWorld.getComponent<BuildingComponent>(id, 'building') !== undefined;
     if (!canGatherResource(owner, isOwnedStructure, resource.baseOwner)) continue;
-    matchingResources.push({ id, position, resource, haul: Number.POSITIVE_INFINITY });
+    const priority = gatherPriority(
+      resource,
+      owner,
+      preferUnsaturated && (gatherTargetCounts.get(id) ?? 0) >= spreadCap,
+      gatherer.desiredResource === 'food'
+        && (position.x - villagerPosition.x) ** 2 + (position.y - villagerPosition.y) ** 2 <= CARRY_ON_RADIUS ** 2,
+    );
+    matchingResources.push({ id, position, resource, priority, haul: Number.POSITIVE_INFINITY });
   }
 
   // No matching resource of the desired kind at all → idle, before paying the
@@ -288,21 +298,9 @@ export function assignNearestResource(
     right: Candidate,
     rankByHaul: boolean,
   ): number => {
-    // Owner preference FIRST (own > home-base neutral > other), so fan-out
-    // NEVER jumps to an enemy or far-off neutral resource just because it is
-    // unsaturated — it stays within the player's own forest (Codex
-    // gather-stall iter-1 HIGH).
-    const leftPreferred =
-      left.resource.owner === owner ? 0
-      : left.resource.owner === null && left.resource.baseOwner === owner ? 1
-      : 2;
-    const rightPreferred =
-      right.resource.owner === owner ? 0
-      : right.resource.owner === null && right.resource.baseOwner === owner ? 1
-      : 2;
-    if (leftPreferred !== rightPreferred) {
-      return leftPreferred - rightPreferred;
-    }
+    // Finish nearby meat before starting a fresh animal. Otherwise prefer
+    // the owner's resources, then home neutrals, then the rest.
+    if (left.priority !== right.priority) return left.priority - right.priority;
     // Within the same owner tier, when redistributing a stuck villager, push
     // already-saturated resources to the back so it picks an under-subscribed
     // one; saturated resources stay a last resort.

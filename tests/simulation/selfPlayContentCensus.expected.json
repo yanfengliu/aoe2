@@ -23,6 +23,7 @@
       ],
       "units": [
         "archer",
+        "capped-ram",
         "crossbowman",
         "knight",
         "light-cavalry",
@@ -50,6 +51,7 @@
         "feudal-age",
         "fletching",
         "forging",
+        "hoardings",
         "husbandry",
         "imperial-age",
         "iron-casting",
@@ -59,8 +61,7 @@
         "man-at-arms-upgrade",
         "padded-archer-armor",
         "pikeman-upgrade",
-        "plate-barding",
-        "plate-mail-armor",
+        "sappers",
         "scale-barding-armor",
         "scale-mail-armor",
         "squires",
@@ -81,6 +82,7 @@
         "castle",
         "market",
         "monastery",
+        "siege-workshop",
         "stable",
         "town-center"
       ]
@@ -90,7 +92,6 @@
         "archery-range",
         "barracks",
         "blacksmith",
-        "castle",
         "farm",
         "house",
         "lumber-camp",
@@ -105,8 +106,6 @@
       ],
       "units": [
         "archer",
-        "battering-ram",
-        "capped-ram",
         "crossbowman",
         "knight",
         "light-cavalry",
@@ -118,22 +117,23 @@
         "scout",
         "spearman",
         "trade-cart",
+        "two-handed-swordsman",
         "villager"
       ],
       "technologies": [
+        "blast-furnace",
         "bodkin-arrow",
         "capped-ram-upgrade",
         "castle-age",
         "chain-barding-armor",
         "chain-mail-armor",
-        "conscription",
         "crop-rotation",
         "crossbowman-upgrade",
+        "elite-skirmisher-upgrade",
         "feudal-age",
         "fletching",
         "forging",
         "heavy-plow",
-        "hoardings",
         "horse-collar",
         "husbandry",
         "imperial-age",
@@ -144,16 +144,15 @@
         "man-at-arms-upgrade",
         "padded-archer-armor",
         "pikeman-upgrade",
-        "sappers",
         "scale-barding-armor",
         "scale-mail-armor",
-        "squires"
+        "squires",
+        "two-handed-swordsman-upgrade"
       ],
       "researchProducers": [
         "archery-range",
         "barracks",
         "blacksmith",
-        "castle",
         "mill",
         "siege-workshop",
         "stable",
@@ -164,7 +163,6 @@
         "barracks",
         "market",
         "monastery",
-        "siege-workshop",
         "stable",
         "town-center"
       ]
@@ -189,7 +187,6 @@
   ],
   "units": [
     "archer",
-    "battering-ram",
     "capped-ram",
     "crossbowman",
     "knight",
@@ -207,6 +204,7 @@
     "villager"
   ],
   "technologies": [
+    "blast-furnace",
     "bodkin-arrow",
     "bracer",
     "capped-ram-upgrade",
@@ -216,6 +214,7 @@
     "conscription",
     "crop-rotation",
     "crossbowman-upgrade",
+    "elite-skirmisher-upgrade",
     "feudal-age",
     "fletching",
     "forging",
@@ -231,8 +230,6 @@
     "man-at-arms-upgrade",
     "padded-archer-armor",
     "pikeman-upgrade",
-    "plate-barding",
-    "plate-mail-armor",
     "sappers",
     "scale-barding-armor",
     "scale-mail-armor",
