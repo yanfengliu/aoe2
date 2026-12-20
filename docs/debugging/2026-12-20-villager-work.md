@@ -58,6 +58,8 @@ On the standard two-computer opening, the first player spent its last 100 wood o
 
 The construction coverage test reached the Stable with all twelve builders standing at (5, 6), the only working position for a Watch Tower. A Bombard Tower at (5, 5) had just closed their only exit. The preview correctly refused every Stable on the map. Before the first blow, use the remaining walkable opening and let the assigned crew cross. On the isolated tower test twelve builders at (12, 12) walked to (11, 11), (12, 10) and (13, 11), four per side. Test the same exit after reload, with an early builder already on the outside and with a two-tile House.
 
+The combat budget change revealed a different queue. In 20,000 ticks on aoe2-prototype with both computer players, workers 2489 and 2503 waited at (50, 23) and (51, 23) until tick 11,890. Every trip from the north ended at the Town Center wall at (49, 23). The next trip turned back through (49, 22). The same three cells kept admitting workers from the north while the entrance on the east never got a vote. Reproduced both call orders in movementTrafficCorner. Waiters enter the same election as the main line after more than 750 ticks of continuous requests. Workers farther back still have to wait. The longest sampled wait fell from 2,559 to 789 ticks.
+
 ## Verification
 
 The first pass used the animalStrike simulation and rendering suites, shared-gathering browser checks, the render store comparison and paired frames of one worker, a crew and a deer. See the [work record](../work/161_villager-work/plan.md) for the integrated checks.

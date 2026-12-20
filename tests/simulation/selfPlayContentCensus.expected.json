@@ -42,6 +42,7 @@
         "villager"
       ],
       "technologies": [
+        "blast-furnace",
         "bodkin-arrow",
         "bracer",
         "capped-ram-upgrade",
@@ -66,7 +67,6 @@
         "pikeman-upgrade",
         "plate-barding",
         "plate-mail-armor",
-        "sappers",
         "scale-barding-armor",
         "scale-mail-armor",
         "squires",
@@ -158,6 +158,7 @@
         "pikeman-upgrade",
         "plate-barding",
         "plate-mail-armor",
+        "sappers",
         "scale-barding-armor",
         "scale-mail-armor",
         "squires",

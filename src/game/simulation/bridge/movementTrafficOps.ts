@@ -16,7 +16,8 @@ import { monkTasksCodec, unitCommandsCodec } from './bridgeStateSerialize';
 import {
   UNIT_SUBGRID_RESOLUTION, buildingFootprint, currentEntityId, distanceFromBuildingFootprint, type GameWorld,
 } from './pureHelpers';
-import { electTrafficWinnerDetailed, trafficProgressClock } from './movementTrafficElection';
+import { closedTrafficGroup } from './movementTrafficClosure';
+import { TRAFFIC_STARVATION_TICKS, electTrafficWinnerDetailed, trafficProgressClock } from './movementTrafficElection';
 
 export type MovementLaneAxis = 'horizontal' | 'vertical';
 
@@ -124,6 +125,7 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
   const attemptedDirections = new Map<number, Position>();
   const originReservations = new Map<string, number>();
   const destinationReservations = new Map<string, number>();
+  const waitingAt = new Map<string, number[]>();
 
   function trafficIntentFor(
     id: number,
@@ -200,6 +202,7 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
     attemptedDirections.clear();
     originReservations.clear();
     destinationReservations.clear();
+    waitingAt.clear();
     for (const id of activeWorld.query('position', 'unit', 'unitTransform')) {
       const position = activeWorld.getComponent<Position>(id, 'position');
       const unit = activeWorld.getComponent<UnitComponent>(id, 'unit');
@@ -239,7 +242,19 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
       });
     }
     snapshot.sort((left, right) => left.id - right.id);
-    for (const unit of snapshot) snapshotById.set(unit.id, unit);
+    for (const unit of snapshot) {
+      snapshotById.set(unit.id, unit);
+      // Snapshot every entrance before any voter moves, including
+      // workers in lines that the cycle itself cannot see.
+      if (deps.legacyReplay || !unit.recentAttempt || !unit.direction || unit.progressTick === undefined
+        || activeWorld.tick - unit.progressTick <= TRAFFIC_STARVATION_TICKS) continue;
+      const key = laneKey(unit.owner, {
+        x: unit.position.x + unit.direction.x, y: unit.position.y + unit.direction.y,
+      });
+      const line = waitingAt.get(key);
+      if (line) line.push(unit.id);
+      else waitingAt.set(key, [unit.id]);
+    }
     snapshotTick = activeWorld.tick;
   }
 
@@ -397,38 +412,13 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
           ? { x: unit.position.x + unitDirection.x, y: unit.position.y + unitDirection.y }
           : null;
       };
-      // Iterative closure (v0.3.160). The recursive version copied its
-      // visited-Set per branch — combinatorial in ball size, profiled at
-      // multi-second ticks with sixteen carriers sharing a door's cells. One
-      // BFS over the wait-for graph closes the same set: every member of the
-      // mover's reachable jam must itself be trying to move (a member with no
-      // learned direction, or facing an empty cell, is not a closed jam — it
-      // will move on its own, so the caller waits for it instead of pushing).
-      const closeDependencies = (): ReadonlySet<number> | null => {
-        const closedIds = new Set<number>([mover.id]);
-        let reachesOrigin = false;
-        const queue: TrafficUnitSnapshot[] = [mover];
-        while (queue.length > 0) {
-          const current = queue.pop()!;
-          const currentNext = nextFor(current);
-          if (!currentNext) return null;
-          const occupants = lanes.get(laneKey(mover.owner, currentNext));
-          if (!occupants?.some(participating)) return null;
-          for (const occupant of occupants) {
-            if (occupant.id === mover.id) reachesOrigin = true;
-            if (closedIds.has(occupant.id) || !participating(occupant)) continue;
-            closedIds.add(occupant.id);
-            queue.push(occupant);
-          }
-        }
-        // A queue *behind* a loop can see the loop, but its members
-        // cannot all claim their own separate turn into the same jam.
-        return reachesOrigin || deps.legacyReplay ? closedIds : null;
-      };
-      const cycle = closeDependencies();
-      // A normal occupied lane has no directed cycle, so its follower waits.
-      // A fully learned head-on pair or longer occupied loop admits only the
-      // stable lowest-id caller when every blocking branch closes back to it.
+      const cycle = closedTrafficGroup(
+        mover, nextFor, cell => lanes.get(laneKey(mover.owner, cell)), participating,
+        waitingAt.size ? cell => waitingAt.get(laneKey(mover.owner, cell)) : undefined,
+        deps.legacyReplay === true,
+      );
+      // A closed loop and any starved workers at its entrances
+      // share one election. Ordinary followers keep waiting.
       // Clocks come from the snapshot like every other input. A member's own
       // consult re-stamps its record mid-tick, and reading that live made the
       // members that asked before it elect a different winner (review E2).
