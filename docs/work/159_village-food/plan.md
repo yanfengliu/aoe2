@@ -1,6 +1,6 @@
 # Town Center gather points, animal harvests and Mill crews
 
-Status: active
+Status: complete
 Owner: Codex
 Created: 2026-12-20
 Updated: 2026-12-20
@@ -45,3 +45,5 @@ The 17 focused browser cases passed, including the warning from an enemy Town Ce
 At the 640 by 560 layout minimum the extra line pushed the last Castle button four pixels past the panel. The compact summary pairs the gather point with Faction. The browser test sets a point and checks the deck stays put. Both size minima passed.
 
 At e7a74e11 both standard matches ended on score. In 43494 consecutive comparisons while the same Villager worked the same sheep there were no changes of fine position. All 1436 increases of carried food during those comparisons followed the kill. The defect register records two separate audit findings, waiting on the way to food and the missing decay of unattended meat.
+
+Shipped in 0.4.59 through 0.4.62. The final browser pass checked 5 attack with one Villager sheltered and no attack when empty. At 640 by 560 the last Castle button ended at y 540 inside the edge at 550. All 74 visible boxes outside the panel stayed put. The image comparison also showed 805 changed pixels on other HUD icons and edges. At 1121 by 700 the images were identical. The full gate on 34f7da41 certified 7902 Vitest and 484 Playwright passes, two skipped in each suite. Both dependency audits reported zero vulnerabilities.
