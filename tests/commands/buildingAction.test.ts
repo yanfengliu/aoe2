@@ -135,6 +135,7 @@ describe('buildingActionHandler', () => {
     const calls: number[] = [];
     const handler = makeBuildingActionHandler({
       ringTownBellDirect: () => true,
+      removeGatherPoint: () => undefined,
       backToWorkDirect: () => true,
       ungarrisonBuildingDirect: (buildingId) => {
         calls.push(buildingId);

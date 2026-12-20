@@ -318,6 +318,10 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     select: (refs) => { bridgeRef().select(refs); },
     getEntityHealth: (id) => bridgeRef().getEntityHealth(id),
     getPopulationState: (playerId) => bridgeRef().getPopulationState(playerId),
+    gatherPoint: {
+      active: selection => view.armedGroundOrder(selection) === 'gather-point',
+      press: id => view.pressFlag(id),
+    },
     issueDropOffResources: () => bridge.issueDropOffResources(),
     issueAction: (actionType) => bridge.issueAction(actionType),
     setSelectionStance: (stance) => bridge.setSelectionStance(stance),
@@ -427,7 +431,7 @@ export async function createApp(): Promise<AoeVoxelGameView> {
   // in-game menu only when nothing is. The stack, its order and the reasoning
   // all live in `escapeLayers.ts`.
   registerEscapeLayerHotkey({
-    hotkeyRegistry, hudController, referencePanels, replayController, getBridge: bridgeRef,
+    hotkeyRegistry, hudController, referencePanels, replayController, getBridge: bridgeRef, view,
   });
   const replayHotkeys = registerReplayHotkeys({
     hotkeys: hotkeyRegistry,

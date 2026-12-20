@@ -459,6 +459,8 @@ const ACTION_GLYPH_BODY: Record<ActionType, string> = {
     '<path d="M5 13v6h14v-6"/>' +
     '<path d="M12 16.5V5"/>' +
     '<path d="M8.5 8.5 12 5l3.5 3.5"/>',
+  'remove-gather-point':
+    '<path d="M5 21V3c5-2 8 3 14 0v8c-6 3-9-2-14 0M14 15l6 6m0-6-6 6"/>',
   // A bell with a clapper: the town alarm.
   'ring-town-bell':
     '<path d="M12 4a5 5 0 0 1 5 5v4l1.5 2.5H5.5L7 13V9a5 5 0 0 1 5-5z"/>' +

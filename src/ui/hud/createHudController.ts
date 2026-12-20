@@ -66,6 +66,7 @@ interface HudBridge {
   // v0.3.223: a RIGHT click on the minimap is an order at that cell, the same
   // meaning the world's right-click has. See minimapInput.ts.
   issueContextCommand(cellX: number, cellY: number): boolean;
+  gatherPoint: SelectionPanelDeps['gatherPoint'];
   issueDropOffResources(): boolean;
   issueAction(actionType: ActionType): boolean;
   setSelectionStance(stance: UnitStance): boolean;
@@ -164,9 +165,10 @@ export type SelectionPanelBridge = Pick<
 /** The selection panel's wiring to the bridge, in one place so a test mounts
  *  the panel exactly as the HUD does. It carries no price: every price the
  *  panel quotes comes in the selection state, from the seam the charge reads. */
-export function selectionPanelDepsFor(bridge: SelectionPanelBridge): SelectionPanelDeps {
+export function selectionPanelDepsFor(bridge: SelectionPanelBridge, gatherPoint: SelectionPanelDeps['gatherPoint']): SelectionPanelDeps {
   return {
     getEconomyState: () => bridge.getEconomyState(),
+    gatherPoint,
     issueDropOffResources: () => bridge.issueDropOffResources(),
     issueAction: (actionType) => bridge.issueAction(actionType),
     setSelectionStance: (stance) => bridge.setSelectionStance(stance),
@@ -347,7 +349,7 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
   // Selection panel: icons + details + queue + command buttons. Skips
   // re-render when the `selectionState` signature is unchanged.
   const selectionPanelHandle = createSelectionPanel(selectionPanel, {
-    ...selectionPanelDepsFor(bridge),
+    ...selectionPanelDepsFor(bridge, bridge.gatherPoint),
     getRenderState: () => bridge.getRenderState(),
   });
   teardownCallbacks.push(() => selectionPanelHandle.destroy());

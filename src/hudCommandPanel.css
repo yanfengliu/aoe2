@@ -942,12 +942,14 @@
 /* M6 control: the stance row is a set of radio-like toggles, so the unit's
    CURRENT stance has to look chosen — otherwise the row only offers changes
    and never answers "what is this unit doing right now". */
+[data-command="set-gather-point"][aria-pressed="true"],
 .hud-command-button--stance[aria-pressed="true"] {
   background: var(--hud-accent-dim, rgba(233, 185, 73, 0.22));
   border-color: var(--hud-accent, #e9b949);
   color: var(--hud-text, #f1f4f8);
 }
 
+[data-command="set-gather-point"][aria-pressed="true"]:hover:not(:disabled),
 .hud-command-button--stance[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--hud-accent-dim, rgba(233, 185, 73, 0.22));
   border-color: var(--hud-accent, #e9b949);

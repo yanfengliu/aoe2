@@ -159,8 +159,12 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     let point = accessor.get(rallyPointsCodec).get(id);
     if (Array.isArray(pending)) {
       for (const command of pending) {
-        if (isHumanCommand(command) && command.type === 'building.setRallyPoint' && command.data.buildingId === id) {
+        if (!isHumanCommand(command)) continue;
+        if (command.type === 'building.setRallyPoint' && command.data.buildingId === id) {
           point = command.data.target as Position;
+        } else if (command.type === 'building.action' && command.data.buildingId === id
+          && command.data.actionType === 'remove-gather-point') {
+          point = undefined;
         }
       }
     }

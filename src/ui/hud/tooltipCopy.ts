@@ -94,6 +94,8 @@ export function formatActionTooltip(actionType: ActionType): string {
   switch (actionType) {
     case 'ungarrison':
       return 'Release all units here. If you set a gather point, they go there.';
+    case 'remove-gather-point':
+      return 'Clear this flag. Left-click the map to move it, or press Escape to cancel.';
     case 'ring-town-bell':
       return 'Send villagers to the nearest shelter with room. Ring again to return to work.';
     case 'back-to-work':

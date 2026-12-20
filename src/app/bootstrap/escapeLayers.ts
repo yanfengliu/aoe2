@@ -74,6 +74,7 @@ export interface EscapeLayerHotkeyDeps {
   referencePanels: { isAnyOpen(): boolean; closeAll(): void };
   replayController: { readonly mode: string; exitReplay(): void };
   getBridge(): PlacementCancelBridge;
+  view: { armedGroundOrder(): string | null; cancelGroundOrder(): void };
 }
 
 /**
@@ -85,7 +86,7 @@ export interface EscapeLayerHotkeyDeps {
  *  3. a reference panel (technology tree, civilizations) above the game menu;
  *  4. the game menu;
  *  5. an armed building placement — cancelling it leaves the villagers selected;
- *  6. replay mode.
+ *  6. a ground order waiting for its target, then replay mode.
  *
  * With none of them up, Escape opens the game menu, which is what it has meant
  * since v0.1.95.
@@ -116,6 +117,11 @@ export function registerEscapeLayerHotkey(deps: EscapeLayerHotkeyDeps): EscapeLa
         name: 'building-placement',
         isOpen: () => isBuildingPlacementArmed(deps.getBridge()),
         dismiss: () => { cancelBuildingPlacement(deps.getBridge()); },
+      },
+      {
+        name: 'ground-order',
+        isOpen: () => deps.view.armedGroundOrder() !== null,
+        dismiss: () => { deps.view.cancelGroundOrder(); },
       },
       {
         name: 'replay',

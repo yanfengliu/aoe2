@@ -14,6 +14,7 @@
 // is written directly: every price is read off the card, every charge is a
 // click.
 
+import { ArmedGroundOrder } from '../../src/app/armedGroundOrder';
 import { expect } from 'vitest';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
@@ -49,7 +50,11 @@ export function mountSelectionPanel(bridge: Bridge): MountedPanel {
   const host = document.createElement('div');
   document.body.append(host);
   // The HUD's own wiring, so the panel under test is mounted as the HUD mounts it.
-  const panel = createSelectionPanel(host, selectionPanelDepsFor(bridge));
+  const target = new ArmedGroundOrder();
+  const panel = createSelectionPanel(host, selectionPanelDepsFor(bridge, {
+    active: selection => target.get(bridge, selection) === 'gather-point',
+    press: id => target.pressFlag(bridge, id),
+  }));
   return {
     host,
     refresh: () => panel.update(bridge.getSelectionState(), bridge.getHudState().playerResources),

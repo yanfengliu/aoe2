@@ -170,7 +170,7 @@ export interface BrowserTestApi {
   replay: BrowserTestReplayApi;
   getSelectionBoxState(): SelectionBoxState | null;
   /** The ground order (A, P, G) the next left click spends, or null. */
-  getArmedGroundOrder(): 'attack-move' | 'patrol' | 'attack-ground' | null;
+  getArmedGroundOrder(): 'attack-move' | 'patrol' | 'attack-ground' | 'gather-point' | null;
   getPlacementPreviewState(): PlacementPreviewViewState | null;
   getPlacementPreviewVisualState(): PlacementPreviewVisualState | null;
   getPlacementPreviewAt(cellX: number, cellY: number): PlacementPreviewState | null;

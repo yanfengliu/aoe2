@@ -250,3 +250,27 @@ test.describe('DE building cards and their keys (work 142 M2b-2)', () => {
     ]);
   });
 });
+
+for (const buildings of [
+  ['town-center', 'barracks', 'archery-range'],
+  ['market', 'stable', 'siege-workshop'],
+  ['castle', 'monastery', 'dock'],
+]) {
+  test('the flag on ' + buildings.join(', ') + ' accepts T without changing production', async ({ page }) => {
+    await game.waitForPausedBootWithSeed(page, SEED);
+    const flag = page.locator('[data-command="set-gather-point"]');
+    for (const kind of buildings) {
+      await clickOwnBuilding(page, kind);
+      await expect(flag).toHaveAccessibleName('Set Gather Point');
+      await expect(flag).toHaveAttribute('aria-keyshortcuts', 'T');
+      await expect(flag).toHaveText('');
+      const before = await queuedNow(page);
+      await page.keyboard.press('t');
+      await expect(flag).toHaveAttribute('aria-pressed', 'true');
+      await expect(flag).toHaveAccessibleName('Cancel Gather Point');
+      await page.keyboard.press('t');
+      await expect(flag).toHaveAttribute('aria-pressed', 'false');
+      expect(await queuedNow(page)).toEqual(before);
+    }
+  });
+}

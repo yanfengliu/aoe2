@@ -57,7 +57,7 @@ export {
   renderTributeButtons,
 } from './selectionPanel/buttons';
 import {
-  commandCostsByHook, renderDropOffButton,
+  commandCostsByHook, renderDropOffButton, renderGatherPointButton,
   renderActionButtons,
   renderMarketButtons,
   renderResearchButtons,
@@ -80,6 +80,7 @@ import { renderProductionQueue } from './selectionPanel/productionQueue';
 export interface SelectionPanelDeps {
   getEconomyState(): EconomyState;
   getRenderState?(): import('../../game/simulation/types').RenderState;
+  gatherPoint: { active(selection: SelectionState): boolean; press(id: number): void };
   issueDropOffResources(): boolean;
   issueAction(actionType: ActionType): boolean;
   setSelectionStance(stance: UnitStance): boolean;
@@ -111,11 +112,7 @@ export interface SelectionPanelHandle {
   destroy(): void;
 }
 
-// Renders the left-side selection panel: icons, detail rows, production
-// queue items, active placement-mode hint, and the per-command button
-// grid (train / action / market / research / build). Skips re-render
-// when the `selectionState` signature is unchanged across frames so the
-// HUD stays cheap in the common no-change case.
+// Redraw the panel only when the selection, available orders or prices change.
 export function createSelectionPanel(
   selectionPanel: HTMLElement | null,
   deps: SelectionPanelDeps,
@@ -189,8 +186,9 @@ export function createSelectionPanel(
     const queuePopulation = selectionState.queue.length > 0 && selectionState.owner !== null
       ? deps.getPopulation(selectionState.owner)
       : null;
+    const settingFlag = deps.gatherPoint.active(selectionState);
     const signature = JSON.stringify([
-      selectionState,
+      selectionState, settingFlag,
       selectionState.buildOptions.length > 0
         ? buildAvailabilitySignature(
             selectionState.buildOptions, playerResources, costOf)
@@ -282,7 +280,9 @@ export function createSelectionPanel(
     // A building's buttons are drawn in DE's slot order (work 142 M2b-2).
     const building = cardBuildingTypeOf(selectionState, economyState.buildings);
     const card = inBuildingCardSlotOrder(selectionState, building);
-    const actionButtons = renderActionButtons(card.actionOptions) + (buildButtons ? '' : dropOff);
+    const flag = selectionState.rallyPoint === undefined ? '' : renderGatherPointButton(settingFlag, !!selectionState.rallyPoint);
+    const extra = flag || (buildButtons ? '' : dropOff);
+    const actionButtons = renderActionButtons(card.actionOptions) + extra;
     const trainButtons = renderTrainButtons(card.trainOptions, reasons, costs);
     const marketButtons = renderMarketButtons(card.marketOptions, reasons, costs);
     // Tribute rides the Market card: buttons exist only while a completed own
@@ -300,7 +300,7 @@ export function createSelectionPanel(
     );
 
     const commandGroups = [
-      renderCommandGroup('action', 'Orders', actionButtons, selectionState.actionOptions.length + Number(!buildButtons && !!dropOff)),
+      renderCommandGroup('action', 'Orders', actionButtons, selectionState.actionOptions.length + Number(!!extra)),
       renderCommandGroup(
         'stance',
         'Stance',
@@ -367,6 +367,9 @@ export function createSelectionPanel(
       button.addEventListener('click', () => {
         deps.queueTrainUnit(unitType);
       });
+    });
+    el.querySelector<HTMLButtonElement>('[data-command="set-gather-point"]')?.addEventListener('click', () => {
+      if (selectionState.selectedEntityId !== null) deps.gatherPoint.press(selectionState.selectedEntityId);
     });
     el.querySelector<HTMLButtonElement>('[data-command="drop-off"]')?.addEventListener('click', () => {
       deps.issueDropOffResources();

@@ -93,6 +93,7 @@ import {
   makeBuildingActionValidator,
   type BuildingActionValidatorDeps,
 } from '../handlers/building/buildingActionValidator';
+import { rallyPointsCodec } from './bridgeStateSerialize';
 import { makeBuildingActionHandler } from '../handlers/building/buildingActionHandler';
 import {
   makeTrebuchetPackValidator,
@@ -380,6 +381,7 @@ export function registerCommandHandlers(
   world.registerHandler('building.action', makeBuildingActionHandler({
     ringTownBellDirect: deps.ringTownBellDirect,
     backToWorkDirect: deps.backToWorkDirect,
+    removeGatherPoint: id => deps.accessor.mutate(rallyPointsCodec, points => points.delete(id)),
     ungarrisonBuildingDirect: deps.ungarrisonBuildingDirect,
   }));
   // Phase 1B — trebuchet.pack

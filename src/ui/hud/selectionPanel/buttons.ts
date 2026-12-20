@@ -31,7 +31,7 @@ import {
   withRefusal,
 } from '../tooltips';
 import { escapeHtml } from '../../utils/escapeHtml';
-import { deliveryGlyph } from '../icons/commandGlyphs';
+import { deliveryGlyph, gatherPointGlyph } from '../icons/commandGlyphs';
 import { actionGlyph, marketActionGlyph, resourceGlyph } from '../icons/glyphs';
 import { unitGlyphRole, unitRoleGlyph } from '../icons/unitGlyphs';
 import { TRIBUTE_AMOUNT, tributeCost } from '../../../game/simulation/tributeRules';
@@ -94,6 +94,17 @@ export function renderResearchButtons(
         `;
     })
     .join('');
+}
+
+export function renderGatherPointButton(active: boolean, hasPoint: boolean): string {
+  const remove = active && hasPoint;
+  const name = remove ? formatActionName('remove-gather-point') : active ? 'Cancel Gather Point' : 'Set Gather Point';
+  const help = remove ? formatActionTooltip('remove-gather-point') : active
+    ? 'Left-click the destination. Press Escape or right-click to cancel.'
+    : 'Choose where new units go. Click here, then left-click the map or a resource. You can also right-click it directly.';
+  return `<button type="button" class="hud-command-button hud-command-button--icon"
+    data-command="set-gather-point" aria-pressed="${active}" ${commandMarkup(name, undefined, name + '\n' + help)}>
+    ${remove ? actionGlyph('remove-gather-point') : gatherPointGlyph()}</button>`;
 }
 
 // Workers share the two build tabs' height, leaving the building grid in place.

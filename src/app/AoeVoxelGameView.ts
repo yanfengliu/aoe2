@@ -11,7 +11,7 @@ import { createVoxelSelectionController, type VoxelSelectionController } from '.
 import { architectureStyleFor } from '../game/simulation/architectureStyles';
 import { HUMAN_PLAYER_ID } from '../game/simulation/prototypeScenario';
 import type { SimulationBridge } from '../game/simulation/createSimulationBridge';
-import type { ProjectedEntityView } from '../game/simulation/types';
+import type { ProjectedEntityView, SelectionState } from '../game/simulation/types';
 import { worldToIso } from '../rendering/isometricProjection';
 import { AoeVoxelWorldRenderer, type AoeVoxelRendererState, type PresentedVoxelPartMatrix } from '../rendering/voxel/AoeVoxelWorldRenderer';
 import {
@@ -119,7 +119,7 @@ export class AoeVoxelGameView {
       clearRecentSelectionClicks: () => this.selection.clearRecentSelectionClicks(),
       // M6 control: attack-move arming lives on the view so the R, Q and T keys and
       // the pointer share one piece of state.
-      armedGroundOrder: () => this.groundOrder.get(),
+      armedGroundOrder: () => this.armedGroundOrder(),
       disarmGroundOrder: () => { this.groundOrder.disarm(); },
       // `worldCellAt` can hand back a fractional cell, and the engine rejects
       // non-integer grid coordinates outright — floor before ordering.
@@ -190,6 +190,7 @@ export class AoeVoxelGameView {
     });
     const { width, height } = bridge.getMapSize();
     this.camera.setMapSize(width, height);
+    this.groundOrder.disarm();
     this.pointer.reset();
     this.camera.resetEdgePanState();
     this.selection.clearRecentSelectionClicks();
@@ -256,8 +257,11 @@ export class AoeVoxelGameView {
   armAttackMove(): void { this.groundOrder.arm('attack-move'); }
   armPatrol(): void { this.groundOrder.arm('patrol'); }
   armAttackGround(): void { this.groundOrder.arm('attack-ground'); }
-  /** What the next left click spends, if anything: a test reads it (work 142). */
-  armedGroundOrder(): ReturnType<ArmedGroundOrder['get']> { return this.groundOrder.get(); }
+  pressFlag(id: number): void { this.groundOrder.pressFlag(this.bridge, id); }
+  cancelGroundOrder(): void { this.groundOrder.disarm(); }
+  armedGroundOrder(selection?: SelectionState): ReturnType<ArmedGroundOrder['get']> {
+    return this.groundOrder.get(this.bridge, selection);
+  }
 
   centerCameraOnWorldPosition(worldX: number, worldY: number): void {
     this.camera.centerOnWorldPosition(worldX, worldY);

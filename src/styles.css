@@ -113,6 +113,10 @@ body:has(#game-root > canvas) {
   height: 100%;
 }
 
+body:has([data-command="set-gather-point"][aria-pressed="true"]) #game-root > canvas {
+  cursor: crosshair;
+}
+
 .voxel-world-canvas {
   z-index: 0;
   pointer-events: auto;

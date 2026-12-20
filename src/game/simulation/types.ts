@@ -17,7 +17,7 @@ export type {
   ProjectedUnitAttackView,
   UnitAttackParticipants,
 } from './attackAnimationTypes';
-export type ActionType = 'ungarrison' | 'ring-town-bell' | 'back-to-work';
+export type ActionType = 'ungarrison' | 'ring-town-bell' | 'back-to-work' | 'remove-gather-point';
 // The work a unit is visibly doing (spec §14.5): drives the renderer's swing
 // arc. 'gathering' survives as the legacy alias no new code emits.
 export type UnitActiveVerb = 'building' | 'gathering' | 'chopping' | 'mining' | 'foraging' | 'striking' | 'butchering' | 'fishing' | 'farming';

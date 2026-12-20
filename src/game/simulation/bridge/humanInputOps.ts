@@ -414,7 +414,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
 
     const building = world.getComponent<BuildingComponent>(selectedEntityId, 'building');
     if (!building || building.owner !== humanPlayerId) return false;
-    const supported: ActionType[] = ['ungarrison', 'ring-town-bell', 'back-to-work'];
+    const supported: ActionType[] = ['ungarrison', 'ring-town-bell', 'back-to-work', 'remove-gather-point'];
     if (!supported.includes(actionType)) return false;
     return admitHumanCommand(world, 'building.action', {
       buildingId: selectedEntityId,

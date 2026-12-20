@@ -6,6 +6,7 @@ import type { World } from 'civ-engine';
 import type { GameCommands, GameEvents, GameComponents } from '../../bridge/pureHelpers';
 
 export interface BuildingActionHandlerDeps {
+  removeGatherPoint: (id: number) => void;
   ungarrisonBuildingDirect: (buildingId: number) => boolean;
   // The town bell (v0.3.115): both act on the OWNER of the rung building.
   ringTownBellDirect: (owner: number) => boolean;
@@ -22,6 +23,9 @@ export function makeBuildingActionHandler(
 ): BuildingActionHandler {
   return (data, world) => {
     switch (data.actionType) {
+      case 'remove-gather-point':
+        deps.removeGatherPoint(data.buildingId);
+        return;
       case 'ungarrison':
         deps.ungarrisonBuildingDirect(data.buildingId);
         return;

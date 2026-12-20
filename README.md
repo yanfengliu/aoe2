@@ -33,7 +33,7 @@ Once an animal dies, its remaining meat loses one food every four game seconds. 
 
 The bottom command buttons show pictures. Hover or focus one for its name, shortcut where available, and help. A gold chevron marks a unit upgrade. Market arrows point down for buying and up for selling. Hover or focus a trade to see what you pay and receive at the current rate.
 
-Select a Town Center and right-click the map to set its gather point. The flag and the selection panel show where new Villagers will go. Choose a bush, sheep or other harvestable resource to put them to work.
+Select a Town Center and right-click the map to set its gather point. The flag and the selection panel show where new Villagers will go. Choose a bush, sheep or other harvestable resource to put them to work. You can also click the flag or press T and then left-click the target. T twice removes a gather point. Escape cancels aiming.
 
 Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. Each sheltered Villager adds one arrow, up to ten. You can follow the arrow from the tower to the flash above the target when it hits.
 

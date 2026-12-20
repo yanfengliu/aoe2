@@ -123,6 +123,7 @@ describe('villager build palette', () => {
     const deliver = vi.fn(() => true);
     const panel = createSelectionPanel(host, {
       getEconomyState: () => economy,
+      gatherPoint: { active: () => false, press: vi.fn() },
       issueDropOffResources: deliver,
       issueAction: vi.fn(() => true),
     setSelectionStance: vi.fn(() => true),
@@ -202,6 +203,7 @@ describe('villager build palette', () => {
     document.body.append(host);
     const panel = createSelectionPanel(host, {
       getEconomyState: () => economyState(READY_RESOURCES),
+      gatherPoint: { active: () => false, press: vi.fn() },
       issueDropOffResources: vi.fn(() => true),
       issueAction: vi.fn(() => true),
       setSelectionStance: vi.fn(() => true),

@@ -15,6 +15,7 @@ const SUPPORTED_ACTIONS: ReadonlySet<BuildingActionType> = new Set<BuildingActio
   'ungarrison',
   'ring-town-bell',
   'back-to-work',
+  'remove-gather-point',
 ]);
 
 export interface BuildingActionValidatorDeps {

@@ -94,6 +94,62 @@ test.describe('selection and targeting as in DE (work 142)', () => {
     expect(eaten, 'the villager never took food from the sheep it was right-clicked onto').toBe(true);
   });
 
+  test('the flag button targets a sheep and a second T removes a pending point', async ({ page }) => {
+    await game.waitForPausedBootWithSeed(page, SEED);
+    const sheep = await sheepAt(page, SELECTION_CONTROLS_HIDDEN_SHEEP);
+    await game.clickWorldPosition(page, 10, 10);
+    const button = page.locator('[data-command="set-gather-point"]');
+    const point = page.locator('[data-selection-detail-value="rally"]');
+    const canvas = page.locator('#game-root > canvas').first();
+    await expect(button).toHaveAccessibleName('Set Gather Point');
+    await expect(button).toHaveAttribute('aria-keyshortcuts', 'T');
+    await expect(button).toHaveText('');
+    await button.hover();
+    await expect(page.locator('[data-hud="tooltip"]')).toContainText('new units');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas).toHaveCSS('cursor', 'crosshair');
+    await game.clickUnit(page, sheep);
+    await expect(point).toHaveText('Sheep');
+    await expect(page.locator('[data-rally-point]')).toBeVisible();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await expect(canvas).not.toHaveCSS('cursor', 'crosshair');
+    await page.keyboard.press('t');
+    await expect(button).toHaveAccessibleName('Remove Gather Point');
+    await page.keyboard.press('t');
+    await expect(point).toHaveText('Right-click');
+    await expect(page.locator('[data-rally-point]')).not.toBeVisible();
+    await page.evaluate(() => window.__AOE2_TEST__!.stepTicks(1, 100));
+    await expect(point).toHaveText('Right-click');
+  });
+
+  test('T aims at ground and cancelling leaves the last flag in place', async ({ page }) => {
+    await game.waitForPausedBootWithSeed(page, SEED);
+    await game.clickWorldPosition(page, 10, 10);
+    const point = page.locator('[data-selection-detail-value="rally"]');
+    const button = page.locator('[data-command="set-gather-point"]');
+    const armed = () => page.evaluate(() => window.__AOE2_TEST__!.getArmedGroundOrder());
+    await page.keyboard.press('t');
+    expect(await armed()).toBe('gather-point');
+    await game.clickWorldPosition(page, 6.5, 13.5);
+    await expect(point).toHaveText('6, 13');
+    await button.click();
+    await page.keyboard.press('Escape');
+    expect(await armed()).toBeNull();
+    await expect(point).toHaveText('6, 13');
+    await page.keyboard.press('t');
+    await game.clickWorldPosition(page, 12.5, 7.5, 'right');
+    expect(await armed()).toBeNull();
+    await expect(point).toHaveText('6, 13');
+    await game.clickWorldPosition(page, 12.5, 7.5, 'right');
+    await expect(point).not.toHaveText('6, 13');
+    await page.keyboard.press('t');
+    await page.keyboard.press('.');
+    expect(await armed()).toBeNull();
+    await expect(button).toHaveCount(0);
+  });
+
+
   test('a gather point set on a sheep the Town Center hides puts the next villager to work on it', async ({ page }) => {
     await game.waitForPausedBootWithSeed(page, SEED);
     const sheep = await sheepAt(page, SELECTION_CONTROLS_HIDDEN_SHEEP);

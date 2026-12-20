@@ -71,6 +71,23 @@ describe('folding tick diffs after parked human orders', () => {
     compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
   });
 
+  it('replays a paused gather point removal without recreating the point', () => {
+    const bridge = createSimulationBridge('aoe2-prototype', { renderProjection: 'on-read' });
+    const town = bridge.getEconomyState().buildings.find(b => b.owner === 1 && b.buildingType === 'town-center')!;
+    bridge.selectEntityById(town.id);
+    bridge.setPaused(true);
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    recorder.connect();
+    expect(bridge.issueContextCommand(13, 13)).toBe(true);
+    expect(bridge.issueAction('remove-gather-point')).toBe(true);
+    bridge.saveGame();
+    bridge.setPaused(false);
+    bridge.step(100);
+    recorder.disconnect();
+    expect(bridge.getSelectionState().rallyPoint).toBeNull();
+    compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
+  });
+
   it('carries the cancellation of a monk task into the next diff even after saving', () => {
     const bridge = createSimulationBridge('redemption-buildings-fixture');
     const monk = findOwnedUnit(bridge, 1, 'monk');

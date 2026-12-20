@@ -26,6 +26,7 @@ function testHud() {
   const game = { bridge: createSimulationBridge('aoe2-prototype') };
   const controller = createHudController(root, {
     ...game.bridge,
+    gatherPoint: { active: () => false, press: vi.fn() },
     getHudState: () => game.bridge.getHudState(),
     getRenderState: () => game.bridge.getRenderState(),
     getSelectionState: () => game.bridge.getSelectionState(),

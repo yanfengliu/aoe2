@@ -75,7 +75,7 @@ const shapes = {
     additionalBuilderIds: (value) => missing(value) || ids(value),
   },
   'building.setRallyPoint': { buildingId: id, target: position },
-  'building.action': { buildingId: id, actionType: oneOf(['ungarrison', 'ring-town-bell', 'back-to-work']) },
+  'building.action': { buildingId: id, actionType: oneOf(['ungarrison', 'ring-town-bell', 'back-to-work', 'remove-gather-point']) },
 } satisfies CommandShapes;
 
 export type HumanCommand = Extract<PendingCommand, { type: HumanCommandType }>;

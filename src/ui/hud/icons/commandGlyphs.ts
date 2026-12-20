@@ -127,6 +127,13 @@ export function buildPageGlyph(
   return svg(cls, BUILD_PAGE_GLYPH_BODY[page]);
 }
 
+// A pennant on a stake, rooted on the tile where units should go.
+export function gatherPointGlyph(): string {
+  return svg('hud-command-glyph',
+    '<path d="M7 18V3m0 1q3-2 7 0t7-1v8q-3 2-7 1t-7 0z" stroke-width="1.8"/>' +
+    '<path d="M4 17c-4 2 0 4 4 4s7-2 3-4M10 6v4l5-2z" fill="currentColor"/>');
+}
+
 // A down arrow over an open delivery crate.
 export function deliveryGlyph(compact: boolean): string {
   return svg(compact ? 'hud-build-page-glyph' : 'hud-command-glyph',

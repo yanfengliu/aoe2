@@ -235,6 +235,7 @@ export function hasBuildingCardKeys(buildingType: string): boolean {
 /** The DE key of a button on a building's card, or null when DE gives it none there. */
 export function buildingCardKeyOf(buildingType: string, command: string): GridKey | null {
   if (!hasBuildingCardKeys(buildingType)) return null;
+  if (command === 'set-gather-point') return 't'; // SET and REMOVE_GATHER_POINT, 19002 and 19121
   if (command === 'action-ungarrison') return 'g'; // UNGARRISON, 20208
   if (buildingType === 'castle') return castleKeyOf(command);
   return BUILDING_CARD_KEYS[buildingType as BuildingType][command] ?? null;

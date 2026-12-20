@@ -39,7 +39,7 @@ export interface VoxelPointerInputControllerDeps {
   ) => boolean;
   // M6 control: attack-move arming state, owned by the app so the HUD and the
   // hotkey can both drive it. Optional so existing callers/tests are unaffected.
-  readonly armedGroundOrder?: () => 'attack-move' | 'patrol' | 'attack-ground' | null;
+  readonly armedGroundOrder?: () => 'attack-move' | 'patrol' | 'attack-ground' | 'gather-point' | null;
   readonly disarmGroundOrder?: () => void;
   readonly issueAttackMoveCommand?: (cellX: number, cellY: number) => boolean;
   readonly issuePatrolCommand?: (cellX: number, cellY: number) => boolean;
@@ -151,14 +151,22 @@ export function createVoxelPointerInputController(
     } catch {
       // Pointer capture can fail when the browser has already canceled it.
     }
-    const armedOrder = event.button === 0 ? deps.armedGroundOrder?.() : null;
-    if (armedOrder) {
+    const armedOrder = deps.armedGroundOrder?.();
+    if (event.button === 0 && armedOrder) {
       // M6 control: the player armed a ground order (R for attack-move, Q for
       // patrol) and this left click is its destination, exactly like AoE2.
       // Disarm FIRST so a rejected order cannot leave the cursor stuck.
       event.preventDefault();
       const cell = worldCellAt(point.x, point.y);
       deps.disarmGroundOrder?.();
+      if (armedOrder === 'gather-point') {
+        deps.clearRecentSelectionClicks();
+        const { width, height } = deps.getBridge().getMapSize();
+        if (cell.x >= 0 && cell.y >= 0 && cell.x < width && cell.y < height) {
+          deps.issueContextCommandAtWorldPosition(cell.x, cell.y, cell.isoX, cell.isoY);
+        }
+        return;
+      }
       if (armedOrder === 'patrol') deps.issuePatrolCommand?.(cell.x, cell.y);
       else if (armedOrder === 'attack-ground') deps.issueAttackGroundCommand?.(cell.x, cell.y);
       else deps.issueAttackMoveCommand?.(cell.x, cell.y);
@@ -166,9 +174,10 @@ export function createVoxelPointerInputController(
     }
     if (event.button === 2) {
       event.preventDefault();
-      // A right-click cancels an armed ground order rather than issuing one.
+      // While aiming the flag, cancellation must not also move it.
       deps.disarmGroundOrder?.();
       deps.clearRecentSelectionClicks();
+      if (armedOrder === 'gather-point') return;
       const cell = worldCellAt(point.x, point.y);
       // Alt+right-click = garrison; Ctrl+right-click = explicit attack (the
       // deliberate order that can hit an ALLY); plain right-click moves (§9.3).
