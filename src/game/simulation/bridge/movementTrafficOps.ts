@@ -420,8 +420,9 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
       const leaders = new Map<string, TrafficUnitSnapshot>();
       for (const peer of occupants) {
         if (!participating(peer)) continue;
-        const flow = directionFor(peer);
-        if (!flow) continue;
+        // A gather order can start after the snapshot, before that worker
+        // has tried a step. Keep its place in this line until it chooses one.
+        const flow = directionFor(peer) ?? direction;
         const key = flow.x + ',' + flow.y;
         const front = leaders.get(key);
         const lead = front ? projection(peer, flow) - projection(front, flow) : 0;

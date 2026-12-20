@@ -35,3 +35,7 @@ The bottom commands shared the book and trade glyphs. Check each technology and 
 Replayed the boot game to tick 4802 after the movement warnings. At (51,28) eleven gatherers faced two clear exits. Worker 2161 on the eastbound line would let 2255 ahead, 2255 yielded to 2168 going west, and 2168 yielded to 2161. In a three-worker lane neither processing order admitted anyone. Considering only the leaders gives the westbound worker the turn in both orders. The standard games both reached Castle Age after the change.
 
 The unit table gives sheep, deer and boar a decay rate of 0.25. Removing the shepherd left the full 100 on the sheep after 1200 ticks, and the deer kept all 30. With a stored next loss the deer now vanishes at 1200. A six-worker test accounts separately for the crew's cargo and two lost units after 80 ticks. Existing hunting tests assumed the whole animal could be delivered. They now check the recoverable amount and the rounding on the last load. The return-trip fixture needs enough meat left to visit twice.
+
+The full pass caught a pending order whose worker had no heading at the start of the tick. Keep its position in the line until its own attempt. The existing late activation test and both opposing order tests cover this together.
+
+After spoilage the first Town Center hits landed at 4627. The census had stopped at 3200. Start its 1200 ticks on the first arrow in flight. The trigger is the independent projectile slot, so a missing hit in the feed still fails. Keep the later 6000 ticks and every attacker check.

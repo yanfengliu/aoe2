@@ -55,6 +55,8 @@
 import type { EntityRef } from 'civ-engine';
 import { describe, expect, it } from 'vitest';
 
+import { projectilesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import type { ProjectileSlotState } from '../../src/game/simulation/bridge/projectileTypes';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { BLAST_CENSUS_UNIT_TARGET, blastCensusSeed } from '../../src/game/simulation/fixtures/blastCensusLayout';
 import { gatherAmountFor } from '../../src/game/simulation/prototypeEconomyRules';
@@ -350,9 +352,16 @@ const SCENARIOS: Scenario[] = [
   { name: "a wolf's bite", seed: 'wolf-aggro-fixture', ticks: 120, attacker: 'wildlife' },
 ];
 
-// The garrisoned volley on the first incursion lands around tick 2553.
-// The later window has the raiders and tower fire, but empty Town Centers
-// can no longer satisfy the volley check during that window.
+// Opening paths and food deliveries change when a raid reaches the town.
+// Start on launch, independently of the hit feed we are checking. That
+// includes the first impact even if the villagers leave before it lands.
+function townArrowInFlight(bridge: Bridge): boolean {
+  const sky = bridge.world.getState(projectilesCodec.slot) as ProjectileSlotState | undefined;
+  return sky?.inFlight.some(shot =>
+    bridge.world.getComponent<{ buildingType: string }>(shot.attackerId, 'building')?.buildingType === 'town-center',
+  ) ?? false;
+}
+
 const ALL_AI_CENSUS_FROM = 15_600;
 const ALL_AI_CENSUS_TICKS = 6_000;
 
@@ -360,10 +369,12 @@ describe('every hit point a player loses is recorded as a blow', () => {
   it('in an all-AI match on the real map, through its first raids', () => {
     // The render projection runs only when read, here once a census tick: it
     // never writes the world, so the match is the same (renderProjectionOnRead.test.ts),
-    // and the 20,000 ticks before the census do not pay for it.
+    // and the ticks between windows do not pay for it.
     const bridge = createSimulationBridge('aoe2-prototype', { forceAiForOwners: new Set([1]), renderProjection: 'on-read' });
-    while (bridge.world.tick < 2000) bridge.step(100);
-    const opening = census(bridge, 1200);
+    const openingTicks = 1_200;
+    while (bridge.world.tick < ALL_AI_CENSUS_FROM - openingTicks && !townArrowInFlight(bridge)) bridge.step(100);
+    expect(townArrowInFlight(bridge), 'no Town Center volley before the later raids').toBe(true);
+    const opening = census(bridge, openingTicks);
     expectClean(opening);
     expect(opening.byAttacker.get('town-center') ?? 0).toBeGreaterThan(0);
     while (bridge.world.tick < ALL_AI_CENSUS_FROM) bridge.step(100);
