@@ -44,3 +44,12 @@ export function isShoreFish(
   }
   return false;
 }
+
+/** Water can touch only a corner of a Dock or a fishing spot. These
+ *  are work and launch positions, never diagonal movement steps. */
+export function shoreCorners(at: Position, width = 1, height = 1): Position[] {
+  return [
+    { x: at.x - 1, y: at.y - 1 }, { x: at.x + width, y: at.y - 1 },
+    { x: at.x - 1, y: at.y + height }, { x: at.x + width, y: at.y + height },
+  ];
+}

@@ -39,6 +39,8 @@ Town Centers fire only while Villagers are inside. Use the Town Bell to call the
 
 Villagers keep what they carry until they collect a different resource. Right-click an appropriate drop-off to deliver a partial load there before switching jobs. To deliver nearby and resume work, click the crate or press A with a Villager or Fishing Ship selected. Finishing a Town Center, Mill, Farm, Lumber Camp or Mining Camp deposits what its builders are holding at the site.
 
+Right-click fish with a Dock selected to send new Fishing Ships there. The boats return to that spot after unloading at a Dock. A Fishing Ship can resume a Fish Trap and starts fishing when it finishes. Villagers can fish from shore and take their catch to a Dock, Mill or Town Center.
+
 Press B to ring the bell. Press B again or F to send Villagers back to their previous jobs, even while they are walking to shelter. G empties the selected building and sends those units to its current gather point.
 
 Computer Scouts explore different parts of the map and return to patrol the village when wounded. Computer players check both legs of a trade route, keep a working partner until other reachable buildings fall, bring troops through wall openings and search for survivors at the end of a match.

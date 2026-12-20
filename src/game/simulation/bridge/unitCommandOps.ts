@@ -345,7 +345,7 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
   // deterministic-system or AI call sites today — gather goes through
   // the HUD context-command fallthrough only).
   const { setUnitGatherCommandDirect, issueUnitGatherCommand } = createGatherCommandOps({
-    world,
+    world, isLandCell, legacyReplay: deps.legacyReplay,
     isHarvestableResource,
     clearGathererOrder,
     clearUnitCommand,
@@ -365,7 +365,7 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
   // precondition miss (non-villager, foreign owner, building missing or
   // complete), so both right-click routers can fall through on a miss.
   const buildRepairOps = createBuildRepairCommandOps({
-    world,
+    world, legacyReplay: deps.legacyReplay,
     accessor,
     getEntityRef,
     clearGathererOrder,

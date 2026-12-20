@@ -49,6 +49,7 @@ export function creditGatherSwing(swing: GatherSwing): { paid: number; collected
       owed += gatherer.carriedAmount;
       gatherer.carriedAmount = 0;
       gatherer.carriedResource = null;
+      if (gatherer.shoreCatch) delete gatherer.shoreCatch;
     }
     paid += payWhole(swing, resource, owed * depositMultiplier);
     collected = true;

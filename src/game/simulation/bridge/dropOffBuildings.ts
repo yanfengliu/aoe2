@@ -4,7 +4,7 @@
 // owner's own, and of a type that accepts the kind.
 
 import type { Position } from 'civ-engine';
-import type { BuildingComponent, EconomyResourceKind } from '../types';
+import type { BuildingComponent, EconomyResourceKind, GathererComponent, SelectionState, UnitComponent } from '../types';
 import { canDropOffAt } from '../prototypeEconomyRules';
 import { getBuildingFootprint } from '../../content/buildingFootprints';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
@@ -18,13 +18,42 @@ export interface DropOffBuildingView {
   footprint: { width: number; height: number };
 }
 
+// A shore catch accepts any food depot. Ships require a Dock and
+// other food on land requires a Mill or Town Center. Saved games
+// without an origin keep their food and deliver it as land food.
+export type FoodRoute = 'boat' | 'land' | 'shore' | undefined;
+
+export function foodRoute(world: GameWorld, id: number, shore?: boolean): FoodRoute {
+  if (world.getComponent<UnitComponent>(id, 'unit')?.unitType === 'fishing-ship') return 'boat';
+  return (shore ?? world.getComponent<GathererComponent>(id, 'gatherer')?.shoreCatch) ? 'shore' : 'land';
+}
+
 export function deliveryBuilding(
   world: GameWorld, accessor: BridgeStateAccessor, id: number,
-  owner: number, kind: EconomyResourceKind,
+  owner: number, kind: EconomyResourceKind, route?: FoodRoute,
 ): BuildingComponent | null {
   const building = world.getComponent<BuildingComponent>(id, 'building');
+  if (kind === 'food' && route && route !== 'shore' && (building?.buildingType === 'dock') !== (route === 'boat')) return null;
   return building?.owner === owner && canDropOffAt(building.buildingType, kind)
     && accessor.get(constructionStatesCodec).get(id)?.isComplete !== false ? building : null;
+}
+
+// Keep the command card in sync with the order validator even when
+// the last Dock fell while a boat was still away.
+export function dropOffStatus(
+  world: GameWorld, accessor: BridgeStateAccessor, owner: number, carriers: readonly number[],
+): NonNullable<SelectionState['dropOff']> {
+  let loaded = false;
+  for (const unit of carriers) {
+    const worker = world.getComponent<GathererComponent>(unit, 'gatherer');
+    if (!worker?.carriedResource || worker.carriedAmount <= 0) continue;
+    loaded = true;
+    const route = worker.carriedResource === 'food' ? foodRoute(world, unit) : undefined;
+    for (const site of world.query('position', 'building')) {
+      if (deliveryBuilding(world, accessor, site, owner, worker.carriedResource, route)) return 'loaded';
+    }
+  }
+  return loaded ? 'unavailable' : 'empty';
 }
 
 export function collectDropOffBuildings(
@@ -32,10 +61,11 @@ export function collectDropOffBuildings(
   accessor: BridgeStateAccessor,
   owner: number,
   kind: EconomyResourceKind,
+  route?: FoodRoute,
 ): DropOffBuildingView[] {
   const dropOffs: DropOffBuildingView[] = [];
   for (const id of activeWorld.query('position', 'building')) {
-    const building = deliveryBuilding(activeWorld, accessor, id, owner, kind);
+    const building = deliveryBuilding(activeWorld, accessor, id, owner, kind, route);
     if (!building) continue;
     const position = activeWorld.getComponent<Position>(id, 'position');
     if (!position) continue;

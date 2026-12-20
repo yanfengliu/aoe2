@@ -25,7 +25,8 @@ import type {
   GameWorld,
 } from './pureHelpers';
 import { manhattanDistanceToFootprint } from './footprintDistance';
-import { collectDropOffBuildings } from './dropOffBuildings';
+import type { DropOffAssignmentDeps } from './villagerDropOffAssignment';
+import { collectDropOffBuildings, type FoodRoute } from './dropOffBuildings';
 import { createEnemyDefenceLookup, isFootprintInsideDefenceReach } from './enemyDefenceRange';
 import {
   distanceFromBuildingFootprint,
@@ -81,12 +82,7 @@ export interface TargetFindingOps {
   // Nearest owned, complete building that accepts drop-off of
   // `resourceKind`. `activeWorld` parameter lets system-loop callers
   // thread the world reference they already hold.
-  findNearestDropOffBuilding(
-    activeWorld: GameWorld,
-    owner: number,
-    resourceKind: EconomyResourceKind,
-    origin: Position,
-  ): number | null;
+  findNearestDropOffBuilding: DropOffAssignmentDeps['findNearestDropOffBuilding'];
   // Scan for the nearest hostile unit within `aggroRange` of `origin`.
   // Used by wildlife aggro + similar auto-target behaviors.
   findNearestHostileWildlifeTarget(
@@ -319,6 +315,7 @@ export function createTargetFindingOps(deps: TargetFindingDeps): TargetFindingOp
     resourceKind: EconomyResourceKind,
     origin: Position,
     excludeIds?: ReadonlySet<number>,
+    route?: FoodRoute,
   ): number | null {
     let nearestBuildingId: number | null = null;
     let nearestDistance = Number.POSITIVE_INFINITY;
@@ -328,7 +325,7 @@ export function createTargetFindingOps(deps: TargetFindingDeps): TargetFindingOp
 
     // The same enumeration the drop-off walk field reads, so the two cannot
     // disagree about which buildings count (dropOffBuildings.ts).
-    for (const { id, position, footprint } of collectDropOffBuildings(activeWorld, accessor, owner, resourceKind)) {
+    for (const { id, position, footprint } of collectDropOffBuildings(activeWorld, accessor, owner, resourceKind, route)) {
       // `excludeIds` lets the drop-off reroute skip ones already found unreachable.
       if (excludeIds?.has(id)) continue;
 

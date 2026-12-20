@@ -166,6 +166,8 @@ export interface GathererComponent {
   shelter?: ShelterWork;
   // An explicit deposit names a particular building until delivery or cancellation.
   delivery?: EntityRef;
+  // Villagers can deliver shore fish to a Dock as well as a Mill or Town Center.
+  shoreCatch?: true;
   afterDelivery?: InterruptedSite;
   desiredResource: EconomyResourceKind;
   hasExplicitGatherOrder: boolean;
@@ -336,7 +338,7 @@ export interface SelectionState {
   resourceAmount: number | null;
   resourceMaxAmount: number | null;
   actionOptions: UnitOrBuildingActionType[];
-  dropOff?: 'loaded' | 'empty';
+  dropOff?: 'loaded' | 'empty' | 'unavailable';
   // M6 control: the stances offerable for this selection (empty unless the
   // player has their OWN units selected), and the one they currently share —
   // null for a mixed selection, so the HUD highlights nothing rather than

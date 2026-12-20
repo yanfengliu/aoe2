@@ -27,6 +27,7 @@ export interface BuildRepairCommandOps {
 
 export function createBuildRepairCommandOps(deps: {
   world: GameWorld;
+  legacyReplay?: boolean;
   accessor: BridgeStateAccessor;
   getEntityRef: (id: number) => EntityRef | null;
   clearGathererOrder: (id: number) => void;
@@ -38,10 +39,14 @@ export function createBuildRepairCommandOps(deps: {
   // construction precondition and the queued command type.
   function setBuildOrRepair(unitId: number, buildingId: number, mode: 'build' | 'repair'): boolean {
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
-    if (!unit || unit.unitType !== 'villager') return false;
+    if (!unit) return false;
     const buildingPosition = world.getComponent<Position>(buildingId, 'position');
     const targetBuilding = world.getComponent<BuildingComponent>(buildingId, 'building');
     if (!buildingPosition || !targetBuilding || targetBuilding.owner !== unit.owner) return false;
+    // The builder that can place this foundation can also finish it by
+    // right-click. Before v0.4.80 only villagers could resume construction.
+    const trap = mode === 'build' && !deps.legacyReplay && targetBuilding.buildingType === 'fish-trap';
+    if (unit.unitType !== (trap ? 'fishing-ship' : 'villager')) return false;
     const construction = accessor.get(constructionStatesCodec).get(buildingId);
     const underConstruction = Boolean(construction && !construction.isComplete);
     // 'build' needs an in-progress building; 'repair' needs a complete one.

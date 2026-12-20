@@ -80,6 +80,12 @@ After sending a worker to the first bush, ring the bell once it has two food. Th
 
 When a loaded worker started mining, the swing changed the resource label and added one to the old amount. The first new amount now comes entirely from the mine. The completion rule uses the same credit as an ordinary deposit. Check two Mills on open ground with the berry fixture. A site accepted under fog can be cancelled and refunded as the worker approaches, so check that both foundations stand before interpreting an incomplete chain.
 
+## Work at the coast
+
+Use naval-fixture and click the farther fish at (17,10) with a Fishing Ship. The entity route fell through to move. The cell route gathered for one trip and then replaced the order on delivery. At tick 355 of the return check the boat chose the closer fish instead. A separate move to (17,11) reached open water and later drifted to (14,11) because the land slot check rejected every water cell. Keep that check on land.
+
+A corner-only shoreline passed placement and shore fishing tests but both the launch and work searches used only side cells. Cover the corner in a saved coastal scenario. Two Villagers delivering berries and shore fish on the same tick need separate sets of food depots. A nearby House crew even helped a trap and either right-click path let a Villager resume it. Test the land and water builders together.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

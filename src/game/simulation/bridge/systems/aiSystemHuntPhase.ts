@@ -16,14 +16,11 @@
 
 import type { Position } from 'civ-engine';
 import type {
-  BuildingComponent,
   GathererComponent,
   ResourceComponent,
   UnitComponent,
 } from '../../types';
-import { canGathererHarvest } from '../../gatherDomain';
-import { canGatherResource } from '../../prototypeEconomyRules';
-import { isShoreFish } from '../../shoreFishing';
+import { canWorkNode } from '../../gatherDomain';
 import { playerTeamsCodec, wildlifeStatesCodec } from '../bridgeStateSerialize';
 import {
   collectStaticDefences,
@@ -85,13 +82,8 @@ export function runHuntPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     // a farm belongs to whoever built it.
     const resourcePosition = activeWorld.getComponent<Position>(id, 'position');
     if (!resourcePosition) continue;
-    if (!canGathererHarvest('villager', resource.resourceType, {
-      onShore: resource.resourceType === 'fish'
-        && isShoreFish(resourcePosition, deps.isLandCell),
-    })) continue;
-    const isOwnedStructure =
-      activeWorld.getComponent<BuildingComponent>(id, 'building') !== undefined;
-    if (!canGatherResource(owner, isOwnedStructure, resource.baseOwner)) continue;
+    const built = !!activeWorld.getComponent(id, 'building');
+    if (!canWorkNode({ owner, unitType: 'villager' }, resource, resourcePosition, deps.isLandCell, built, deps.legacyReplay)) continue;
     return;
   }
 

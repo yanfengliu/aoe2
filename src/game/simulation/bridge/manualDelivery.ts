@@ -3,14 +3,14 @@
 import type { Position } from 'civ-engine';
 
 import type { EconomyResourceKind, GathererComponent, UnitComponent } from '../types';
-import { deliveryBuilding, collectDropOffBuildings } from './dropOffBuildings';
+import { collectDropOffBuildings, deliveryBuilding, foodRoute, type FoodRoute } from './dropOffBuildings';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import type { GameWorld } from './pureHelpers';
 
 type Context = { world: GameWorld; accessor: BridgeStateAccessor };
 
-function atCell({ world, accessor }: Context, point: Position, owner: number, kind: EconomyResourceKind): number | null {
-  for (const { id, position, footprint } of collectDropOffBuildings(world, accessor, owner, kind)) {
+function atCell({ world, accessor }: Context, point: Position, owner: number, kind: EconomyResourceKind, route: FoodRoute): number | null {
+  for (const { id, position, footprint } of collectDropOffBuildings(world, accessor, owner, kind, route)) {
     if (point.x >= position.x && point.x < position.x + footprint.width
       && point.y >= position.y && point.y < position.y + footprint.height) return id;
   }
@@ -29,8 +29,9 @@ export function createManualDelivery(deps: Context & {
     const unit = deps.world.getComponent<UnitComponent>(id, 'unit');
     if (!unit) return false;
     const kind = worker.carriedResource;
-    const site = typeof target === 'number' ? target : atCell(deps, target, unit.owner, kind);
-    if (site === null || !deliveryBuilding(deps.world, deps.accessor, site, unit.owner, kind)) return false;
+    const route = kind === 'food' ? foodRoute(deps.world, id) : undefined;
+    const site = typeof target === 'number' ? target : atCell(deps, target, unit.owner, kind, route);
+    if (site === null || !deliveryBuilding(deps.world, deps.accessor, site, unit.owner, kind, route)) return false;
     const ref = deps.world.getEntityRef(site);
     if (!ref) return false;
     deps.clearUnitCommand(id);
@@ -43,9 +44,9 @@ export function createManualDelivery(deps: Context & {
 }
 
 export function requestedDropOff(
-  deps: Context, owner: number, kind: EconomyResourceKind, worker: GathererComponent,
+  deps: Context, owner: number, kind: EconomyResourceKind, worker: GathererComponent, route?: FoodRoute,
 ): number | null {
   const request = worker.delivery;
   return request && deps.world.isCurrent(request)
-    && deliveryBuilding(deps.world, deps.accessor, request.id, owner, kind) ? request.id : null;
+    && deliveryBuilding(deps.world, deps.accessor, request.id, owner, kind, route) ? request.id : null;
 }

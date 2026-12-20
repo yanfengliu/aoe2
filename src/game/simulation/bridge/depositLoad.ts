@@ -23,4 +23,5 @@ export function depositLoad(
   ensureScore(owner).resourcesGathered += deposited;
   worker.carriedAmount = 0;
   worker.carriedResource = null;
+  if (worker.shoreCatch) delete worker.shoreCatch;
 }

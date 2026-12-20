@@ -126,7 +126,7 @@ export function createContextRouter(deps: ContextRouterDeps) {
     // to the site and stood there for the rest of the match.
     // The sibling by-entity route (contextAtEntityRouter) already did this;
     // right-click is routed twice here and a rule belonging to it needs both.
-    if (unit.unitType === 'villager') {
+    if (gathersResources(unit.unitType)) {
       const constructionSiteId = findOwnedConstructionSiteAtCell(target.x, target.y, unit.owner);
       if (constructionSiteId !== null && setUnitBuildCommandDirect(unitId, constructionSiteId)) {
         return true;

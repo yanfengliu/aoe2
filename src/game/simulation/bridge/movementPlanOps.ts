@@ -3,6 +3,7 @@
 // walk order reuses a shortest path until the order or passability changes.
 // See moveDestinationSearch for the tie rule that makes a reload agree.
 
+import { shoreCorners } from '../shoreFishing';
 import { findGridPath, type Position } from 'civ-engine';
 
 import { avoidOnApproach, type GatherDanger, type GatherDangerLookup } from './gatherRouteSafety';
@@ -378,9 +379,12 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     const tree = !deps.legacyReplay && kind === 'tree';
     const candidates = tree ? orderApproachCandidates(position, cells)
       : hunter && deps.playerVillager?.(hunter) ? orderHuntingApproach(unitId, position, cells) : cells;
-    const plan = findMovementPlan(
+    let plan = findMovementPlan(
       unitId, position, candidates, true, activeWorld, outsideFire(danger), tree,
     );
+    if (!plan && !deps.legacyReplay && kind === 'fish') {
+      plan = findMovementPlan(unitId, position, shoreCorners(resourcePosition), true, activeWorld, outsideFire(danger), true);
+    }
     if (revision === undefined) return plan;
     approachPlans.set(cacheKey, revision, position, plan);
     return copyPlan(plan);
@@ -411,12 +415,12 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     // discarded allocations per 20,000 ticks (92.2% of calls hit the cache).
     const { width, height } = buildingFootprint(building.buildingType);
     const cells = getApproachCellsForFootprint(buildingPosition, width, height, range);
-    const plan = findMovementPlan(
-      unitId,
-      position,
-      nearestFirst ? orderApproachCandidates(position, cells) : cells,
-      true, activeWorld, outsideFire(danger),
-    );
+    const goals = nearestFirst ? orderApproachCandidates(position, cells) : cells;
+    let plan = findMovementPlan(unitId, position, goals, true, activeWorld, outsideFire(danger));
+    if (!plan && range === 1 && building.buildingType === 'dock' && !deps.legacyReplay
+        && activeWorld.getComponent<UnitComponent>(unitId, 'unit')?.unitType === 'fishing-ship') {
+      plan = findMovementPlan(unitId, position, shoreCorners(buildingPosition, width, height), true, activeWorld);
+    }
     if (revision === undefined) return plan;
     approachPlans.set(cacheKey, revision, position, plan);
     return copyPlan(plan);

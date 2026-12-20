@@ -15,7 +15,7 @@ import type { Position } from 'civ-engine';
 import type {
   GathererComponent,
   ResourceComponent,
-  UnitComponent, EconomyResourceKind,
+  UnitComponent,
 } from '../../types';
 import { type GameWorld } from '../pureHelpers';
 import { gathersResources } from '../../unitDomain';
@@ -34,6 +34,7 @@ import {
   carryOnFromEndedNode,
   carryOnFromUnworkable,
   isPlayerTaskedVillager,
+  playerFishing,
   resumePlayerGatherOrder,
 } from '../gatherCarryOn';
 import {
@@ -103,13 +104,7 @@ export interface VillagerEconomySystemDeps {
     stepPerTick?: number,
   ) => void;
   destroyResourceEntity: (id: number) => void;
-  findNearestDropOffBuilding: (
-    activeWorld: CivWorld,
-    owner: number,
-    resource: EconomyResourceKind,
-    position: Position,
-    excludeIds?: ReadonlySet<number>,
-  ) => number | null;
+  findNearestDropOffBuilding: DropOffAssignmentDeps['findNearestDropOffBuilding'];
   findBuildingApproachPlan: (
     unitId: number,
     targetId: number,
@@ -145,13 +140,14 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
     ? (id: number) => accessor.mutate(sheepMoveOrdersCodec, orders => orders.delete(id))
     : undefined;
   const deliveryPass: DropOffPass = new Map();
-  const findDropOffWalkField: GatherAssignmentDeps['findDropOffWalkField'] = (activeWorld, owner, kind, unitId) =>
-    deps.findDropOffWalkField(activeWorld, owner, kind, unitId, deliveryPass);
+  const findDropOffWalkField: GatherAssignmentDeps['findDropOffWalkField'] = (activeWorld, owner, kind, unitId, route) =>
+    deps.findDropOffWalkField(activeWorld, owner, kind, unitId, deliveryPass, route);
 
   // The enemy's static defences, cached per tick: every assignment below keeps
   // its target out of their reach (§6.4, the 2026-09-02 register entry).
   const enemyStaticDefences = createEnemyDefenceLookup(accessor);
   const assignmentDeps: GatherAssignmentDeps = {
+    legacyReplay: deps.legacyReplay,
     lastResort: deps.legacyReplay ? undefined : new LastResortGathering(),
     isHarvestableResource,
     isLandCell,
@@ -277,7 +273,8 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
         // The human player's villager is re-tasked by the player alone: between
         // trips it goes back to its node, and the carry-on (gatherCarryOn.ts)
         // is all it does by itself. The computer's are re-tasked at once.
-        const playerTasked = isPlayerTaskedVillager(unit.owner, unit.unitType, aiStates.has(unit.owner));
+        const playerTasked = isPlayerTaskedVillager(unit.owner, unit.unitType, aiStates.has(unit.owner))
+          || playerFishing(unit.owner, unit.unitType, aiStates.has(unit.owner), deps.legacyReplay);
         const maintainIdle = (): void => {
           if (gatherer.task !== 'idle' || !shouldMaintainGatheringOrder(unit.owner, gatherer, aiStates.has(unit.owner))) {
             return;
@@ -336,6 +333,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
 
         if (gatherer.task === 'to-dropoff') {
           const result = runDropOffStep({
+            legacyReplay: deps.legacyReplay,
             world: activeWorld,
             accessor,
             id,

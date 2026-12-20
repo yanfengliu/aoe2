@@ -17,6 +17,7 @@
 // of a reachable farther one. It reuses `findNearestDropOffBuilding`'s
 // `excludeIds` param to advance to the next-nearest candidate.
 
+import type { FoodRoute } from './dropOffBuildings';
 import type { UnitMovementPlan } from './movementTypes';
 import type { GameWorld } from './pureHelpers';
 import type { Position } from 'civ-engine';
@@ -38,6 +39,7 @@ export interface DropOffAssignmentDeps {
     resource: EconomyResourceKind,
     position: Position,
     excludeIds?: ReadonlySet<number>,
+    route?: FoodRoute,
   ) => number | null;
   findBuildingApproachPlan: (
     unitId: number,
@@ -62,6 +64,7 @@ export function findReachableDropOff(
   resource: EconomyResourceKind,
   villagerId: number,
   origin: Position,
+  route?: FoodRoute,
 ): ReachableDropOff | null {
   const excludeIds = new Set<number>();
   for (let probes = 0; probes < MAX_DROPOFF_PROBES; probes += 1) {
@@ -71,6 +74,7 @@ export function findReachableDropOff(
       resource,
       origin,
       excludeIds,
+      route,
     );
     if (buildingId === null) {
       return null;

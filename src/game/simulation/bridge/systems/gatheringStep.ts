@@ -258,6 +258,10 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
   if (!payGatherSwing(creditDeps, unit.owner, gatherer, targetResource.resourceType, gatherAmount)) {
     gatherer.carriedResource = carriedResource;
     gatherer.carriedAmount += gatherAmount;
+    if (!ctx.legacyReplay && gatherAmount > 0) {
+      if (unit.unitType === 'villager' && targetResource.resourceType === 'fish') gatherer.shoreCatch = true;
+      else if (gatherer.shoreCatch) delete gatherer.shoreCatch;
+    }
   }
 
   // Capture depletion BEFORE a reseed refills `amount` (so the villager still

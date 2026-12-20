@@ -270,7 +270,7 @@ export function createSelectionPanel(
       ) + renderBuildSlots(widestPage - activePageOptions.length)
       : '';
     const dropOff = selectionState.dropOff && !selectionState.placementMode
-      ? renderDropOffButton(selectionState.dropOff === 'loaded', !!buildButtons) : '';
+      ? renderDropOffButton(selectionState.dropOff, !!buildButtons) : '';
     const buildPageTabs = selectionState.buildOptions.length > 0
       ? renderBuildPageTabs(buildPages, activeBuildPage) + dropOff
       : '';

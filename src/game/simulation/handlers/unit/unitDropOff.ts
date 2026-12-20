@@ -3,7 +3,7 @@
 import type { GameWorld } from '../../bridge/pureHelpers';
 import type { BridgeStateAccessor } from '../../bridge/bridgeStateAccessor';
 import { gathererDropOffStuckSinceTickCodec } from '../../bridge/bridgeStateSerialize';
-import { collectDropOffBuildings } from '../../bridge/dropOffBuildings';
+import { dropOffStatus } from '../../bridge/dropOffBuildings';
 import { activeJob } from '../../bridge/shelterWork';
 import type { GathererComponent, UnitComponent } from '../../types';
 import { gathersResources } from '../../unitDomain';
@@ -27,7 +27,7 @@ export function registerDropOff(world: GameWorld, deps: Dependencies): void {
   world.registerValidator('unit.dropOff', ({ unitId }) => {
     const worker = carrier(world, unitId, humanPlayerId);
     if (!worker?.carriedResource) return { code: 'empty', message: 'No resources to drop off.' };
-    return collectDropOffBuildings(world, accessor, humanPlayerId, worker.carriedResource).length > 0
+    return dropOffStatus(world, accessor, humanPlayerId, [unitId]) === 'loaded'
       || { code: 'missing_drop_off', message: 'Build a place to drop off these resources.' };
   });
   world.registerHandler('unit.dropOff', ({ unitId }) => {

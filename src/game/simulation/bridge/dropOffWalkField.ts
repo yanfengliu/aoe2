@@ -27,9 +27,11 @@
 // revision, so the set is part of the key. Units never block passability, so
 // nothing else the search reads can change between bumps.
 
+import { shoreCorners } from '../shoreFishing';
 import type { Position } from 'civ-engine';
 import type { EconomyResourceKind, UnitComponent } from '../types';
 import { unitDomain } from '../unitDomain';
+import type { FoodRoute } from './dropOffBuildings';
 import type { GatherDanger, GatherDangerLookup } from './gatherRouteSafety';
 import type { GameWorld } from './pureHelpers';
 
@@ -81,6 +83,7 @@ export interface DropOffWalkFieldDeps {
     activeWorld: GameWorld,
     owner: number,
     kind: EconomyResourceKind,
+    route?: FoodRoute,
   ) => readonly DropOffSource[];
 }
 
@@ -116,6 +119,7 @@ export interface DropOffWalkFields {
     kind: EconomyResourceKind,
     probeUnitId: number,
     pass?: DropOffPass,
+    route?: FoodRoute,
   ): DropOffWalkField | null;
   readonly stats: DropOffWalkFieldStats;
 }
@@ -186,6 +190,7 @@ export function createDropOffWalkFields(deps: DropOffWalkFieldDeps): DropOffWalk
     sources: readonly DropOffSource[],
     memo: Uint8Array,
     danger: GatherDanger | undefined,
+    route?: FoodRoute,
   ): DropOffWalkField {
     const distance = new Int32Array(size).fill(UNREACHABLE);
     const nearest = new Int32Array(size).fill(NO_SOURCE);
@@ -207,7 +212,8 @@ export function createDropOffWalkFields(deps: DropOffWalkFieldDeps): DropOffWalk
       x >= 0 && x < mapWidth && y >= 0 && y < mapHeight;
 
     sources.forEach((source, sourceIndex) => {
-      forEachRingCell(source, (x, y) => {
+      const start = tail;
+      const add = (x: number, y: number) => {
         if (!inBounds(x, y)) return;
         const index = y * mapWidth + x;
         if (distance[index] !== UNREACHABLE || !passable(index, x, y)) return;
@@ -215,7 +221,11 @@ export function createDropOffWalkFields(deps: DropOffWalkFieldDeps): DropOffWalk
         nearest[index] = sourceIndex;
         queue[tail] = index;
         tail += 1;
-      });
+      };
+      forEachRingCell(source, add);
+      if (route === 'boat' && start === tail) {
+        for (const { x, y } of shoreCorners(source.position, source.footprint.width, source.footprint.height)) add(x, y);
+      }
     });
 
     const visit = (x: number, y: number, fromIndex: number): void => {
@@ -261,6 +271,9 @@ export function createDropOffWalkFields(deps: DropOffWalkFieldDeps): DropOffWalk
       consider(position.x + 1, position.y);
       consider(position.x, position.y - 1);
       consider(position.x, position.y + 1);
+      if (best === NO_SOURCE && (route === 'shore' || route === 'boat')) {
+        for (const { x, y } of shoreCorners(position)) consider(x, y);
+      }
       return best;
     };
 
@@ -315,17 +328,19 @@ export function createDropOffWalkFields(deps: DropOffWalkFieldDeps): DropOffWalk
     };
   }
 
-  function sourcesFor(world: GameWorld, owner: number, kind: EconomyResourceKind, revision: number, pass?: DropOffPass) {
-    // Every carrier has the same candidates for this owner and resource. Keep
+  function sourcesFor(
+    world: GameWorld, owner: number, kind: EconomyResourceKind, revision: number, pass?: DropOffPass, route?: FoodRoute,
+  ) {
+    // Carriers share sources for one owner, kind and food origin. Keep
     // domain, the probe's danger mask and route selection per carrier below.
-    const key = `${String(owner)}:${kind}`;
+    const key = `${String(owner)}:${kind}:${route ?? 'all'}`;
     const saved = pass?.get(key);
     if (saved && saved.world === world && saved.revision === revision) {
       stats.sourceReuses += 1;
       return saved;
     }
     stats.sourceScans += 1;
-    const sources = deps.listDropOffBuildings(world, owner, kind);
+    const sources = deps.listDropOffBuildings(world, owner, kind, route);
     const sourcesKey = sources.map((source) => source.id).sort((a, b) => a - b).join(',');
     const result = { world, revision, sources, sourcesKey };
     pass?.set(key, result);
@@ -333,14 +348,14 @@ export function createDropOffWalkFields(deps: DropOffWalkFieldDeps): DropOffWalk
   }
 
   return {
-    fieldFor(activeWorld, owner, kind, probeUnitId, pass) {
+    fieldFor(activeWorld, owner, kind, probeUnitId, pass, route) {
       const revision = structuralRevision();
-      const { sources, sourcesKey } = sourcesFor(activeWorld, owner, kind, revision, pass);
+      const { sources, sourcesKey } = sourcesFor(activeWorld, owner, kind, revision, pass, route);
       if (sources.length === 0) return null;
       const unit = activeWorld.getComponent<UnitComponent>(probeUnitId, 'unit');
       const domain = unit ? unitDomain(unit.unitType) : 'land';
       const danger = deps.gatherDangerFor?.(activeWorld, probeUnitId);
-      const key = `${String(owner)}:${domain}:${kind}:${danger ? 'safe' : 'all'}`;
+      const key = `${String(owner)}:${domain}:${kind}:${route ?? 'all'}:${danger ? 'safe' : 'all'}`;
       const cached = entries.get(key);
       if (
         cached
@@ -354,7 +369,7 @@ export function createDropOffWalkFields(deps: DropOffWalkFieldDeps): DropOffWalk
       }
       const memo = passabilityMemo(`${String(owner)}:${domain}`, activeWorld, revision);
       const startedAt = performance.now();
-      const field = compute(activeWorld, probeUnitId, sources, memo, danger);
+      const field = compute(activeWorld, probeUnitId, sources, memo, danger, route);
       stats.computeMs += performance.now() - startedAt;
       entries.set(key, { world: activeWorld, revision, sourcesKey, danger, field });
       stats.computed += 1;

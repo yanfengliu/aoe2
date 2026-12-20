@@ -11,6 +11,7 @@ import { ownerTint } from '../../../game/simulation/playerColors';
 import { tintToCss } from '../minimapLayers';
 import type {
   ActionType,
+  SelectionState,
   CommandCost,
   EconomyResourceKind,
   MarketActionType,
@@ -108,14 +109,15 @@ export function renderGatherPointButton(active: boolean, hasPoint: boolean): str
 }
 
 // Workers share the two build tabs' height, leaving the building grid in place.
-export function renderDropOffButton(loaded: boolean, compact: boolean): string {
+export function renderDropOffButton(status: NonNullable<SelectionState['dropOff']>, compact: boolean): string {
   const name = 'Drop Off Resources';
   const help = 'Deliver the current load to the nearest drop-off and return to work.';
-  const reason = loaded ? undefined : 'No resources in hand.';
+  const reason = status === 'unavailable' ? 'Build a place to drop off these resources.'
+    : status === 'empty' ? 'No resources in hand.' : undefined;
   const classes = compact ? 'hud-build-page-tab' : 'hud-command-button hud-command-button--icon';
   return `<button class="${classes}" type="button" data-command="drop-off"
     ${commandMarkup(name, reason, withRefusal(name + '\n' + help, reason))}
-    ${loaded ? '' : 'disabled aria-disabled="true"'}>${deliveryGlyph(compact)}</button>`;
+    ${reason ? 'disabled aria-disabled="true"' : ''}>${deliveryGlyph(compact)}</button>`;
 }
 
 export function renderActionButtons(actionOptions: ActionType[]): string {

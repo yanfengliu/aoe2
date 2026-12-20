@@ -28,6 +28,7 @@ import { playerCivilizationsCodec, playerTeamsCodec,
 
 export interface ProductionQueueSystemDeps {
   world: GameWorld;
+  legacyReplay?: boolean;
   // Phase 2D: population migrated to world.state.aoe2.* via accessor.
   // Phase 2D: rallyPoints + productionQueues + inFlightTechByOwner migrated
   // to world.state.aoe2.* via accessor.

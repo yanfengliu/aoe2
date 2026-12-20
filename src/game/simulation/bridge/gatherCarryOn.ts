@@ -26,15 +26,14 @@
 import type { Position } from 'civ-engine';
 
 import type {
-  BuildingComponent,
   GathererComponent,
   ResourceComponent,
   ResourceKind,
   UnitComponent,
 } from '../types';
-import { canGatherResource, resourceKindToEconomyResource } from '../prototypeEconomyRules';
-import { canGathererHarvest } from '../gatherDomain';
-import { isShoreFish } from '../shoreFishing';
+import { resourceKindToEconomyResource } from '../prototypeEconomyRules';
+import { foodRoute } from './dropOffBuildings';
+import { canWorkNode } from '../gatherDomain';
 import { setResourceOccupation } from '../resourceWorkerCounts';
 import { HUMAN_PLAYER_ID } from '../prototypeScenario';
 import { isInsideDefenceReach } from './enemyDefenceRange';
@@ -96,6 +95,12 @@ export interface CarryOnFrom {
   readonly position: Position;
 }
 
+/** An explicit job covers repeat trips and the next nearby shoal.
+ *  Older replays reassigned a boat from the Dock after every trip. */
+export function playerFishing(owner: number, type: string, ai: boolean, legacy?: boolean): boolean {
+  return !legacy && owner === HUMAN_PLAYER_ID && !ai && type === 'fishing-ship';
+}
+
 /** Whether the human player re-tasks this gatherer — the human's villagers,
  *  unless an AI drives the human slot. Everyone else's are the computer's. */
 export function isPlayerTaskedVillager(owner: number, unitType: string, isAiControlled: boolean): boolean {
@@ -147,13 +152,10 @@ export function findCarryOnTarget(
     if (dx * dx + dy * dy > reach) continue;
     if (resource.owner !== null && resource.owner !== owner) continue;
     if (!deps.isHarvestableResource(id, resource)) continue;
-    if (!canGathererHarvest(unit.unitType, resource.resourceType, {
-      onShore: resource.resourceType === 'fish' && isShoreFish(position, deps.isLandCell),
-    })) continue;
-    const isOwnedStructure = world.getComponent<BuildingComponent>(id, 'building') !== undefined;
-    if (!canGatherResource(owner, isOwnedStructure, resource.baseOwner)) continue;
+    const built = !!world.getComponent(id, 'building');
+    if (!canWorkNode(unit, resource, position, deps.isLandCell, built, deps.legacyReplay)) continue;
     if (defences.length > 0 && isInsideDefenceReach(position, defences)) continue;
-    if (resource.resourceType === 'farm' && (gatherTargetCounts.get(id) ?? 0) > 0) continue;
+    if (built && (gatherTargetCounts.get(id) ?? 0) > 0) continue;
     const saturated = spreadCap !== null && (gatherTargetCounts.get(id) ?? 0) >= spreadCap;
     candidates.push({
       id,
@@ -200,7 +202,8 @@ export function carryOnTo(
     gatherer.task = 'to-resource';
     // A hint only: the deposit leg re-resolves the drop-off when it loads.
     if (kind !== null && position) {
-      gatherer.dropOffBuildingId = deps.findNearestDropOffBuilding(world, owner, kind, position);
+      const route = !deps.legacyReplay && kind === 'food' ? foodRoute(world, villagerId, resource?.resourceType === 'fish') : undefined;
+      gatherer.dropOffBuildingId = deps.findNearestDropOffBuilding(world, owner, kind, position, undefined, route);
     }
   }
 }
@@ -249,9 +252,8 @@ export function endGatherOrder(gatherer: GathererComponent): void {
  * villager away at the drop-off is carried on too — from the node's own
  * position, which is gone by the time it comes back.
  *
- * Two kinds of gatherer keep the rule they had: a Fishing Ship (work 131 does
- * not cover them) and a villager with a shift-queued chain, whose next order
- * is the player's (v0.3.141): its explicit flag drops so the chain fires.
+ * A shift-queued chain belongs to the player. Drop the explicit flag so
+ * the next order can begin. Computer ships choose their own next job.
  */
 export function carryOnFromEndedNode(params: {
   deps: GatherAssignmentDeps;
@@ -271,14 +273,15 @@ export function carryOnFromEndedNode(params: {
     if (!gatherer || !unit || gatherer.targetResourceId !== ended.id) continue;
     gatherTargetCounts.set(ended.id, Math.max(0, (gatherTargetCounts.get(ended.id) ?? 1) - 1));
     const queued = hasQueuedEntityOrders(id);
-    if (unit.unitType !== 'villager' || queued) {
+    const boat = playerFishing(unit.owner, unit.unitType, params.isAiControlled(unit.owner), deps.legacyReplay);
+    if ((unit.unitType !== 'villager' && !boat) || queued) {
       if (queued) gatherer.hasExplicitGatherOrder = false;
       gatherer.targetResourceId = null;
       gatherer.gatherProgressTicks = 0;
       if (gatherer.task !== 'to-dropoff') gatherer.task = gatherer.carriedAmount > 0 ? 'to-dropoff' : 'idle';
       continue;
     }
-    const spreadCap = isPlayerTaskedVillager(unit.owner, unit.unitType, params.isAiControlled(unit.owner))
+    const spreadCap = boat || isPlayerTaskedVillager(unit.owner, unit.unitType, params.isAiControlled(unit.owner))
       ? null
       : params.computerSpreadCap;
     const next = findCarryOnTarget(deps, world, id, unit.owner, ended, gatherTargetCounts, spreadCap);
@@ -322,13 +325,13 @@ export function resumePlayerGatherOrder(
   endGatherOrder(gatherer);
 }
 
-/** Whether a villager other than `villagerId` is working Farm `farmId` now.
- *  DE: "Only one Villager may work a Farm at a time" (string 26149). */
-export function farmWorkedByAnother(world: GameWorld, farmId: number, villagerId: number): boolean {
+/** One farmer per Farm and one Fishing Ship per Fish Trap. A boat
+ *  unloading at the Dock still has its claim on the trap. */
+export function workedByAnother(world: GameWorld, site: number, worker: number, trap: boolean): boolean {
   for (const id of world.query('gatherer')) {
-    if (id === villagerId) continue;
-    const gatherer = world.getComponent<GathererComponent>(id, 'gatherer');
-    if (gatherer?.task === 'gathering' && gatherer.targetResourceId === farmId) return true;
+    if (id === worker) continue;
+    const other = world.getComponent<GathererComponent>(id, 'gatherer');
+    if (other?.targetResourceId === site && (other.task === 'gathering' || (trap && other.task === 'to-dropoff'))) return true;
   }
   return false;
 }

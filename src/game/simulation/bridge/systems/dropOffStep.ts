@@ -18,6 +18,7 @@
 
 import type { Position } from 'civ-engine';
 
+import { foodRoute, type FoodRoute } from '../dropOffBuildings';
 import { requestedDropOff } from '../manualDelivery';
 import { depositLoad } from '../depositLoad';
 import type { AiState } from '../../ai';
@@ -45,12 +46,8 @@ export interface DropOffStepContext {
   setStuck: (id: number, tick: number) => void;
   clearStuck: (id: number) => void;
   dropOffDeps: DropOffAssignmentDeps;
-  findNearestDropOffBuilding: (
-    world: GameWorld,
-    owner: number,
-    resource: EconomyResourceKind,
-    position: Position,
-  ) => number | null;
+  legacyReplay?: boolean;
+  findNearestDropOffBuilding: DropOffAssignmentDeps['findNearestDropOffBuilding'];
   findBuildingApproachPlan: (
     unitId: number,
     buildingId: number,
@@ -64,6 +61,7 @@ export interface DropOffStepContext {
     owner: number,
     kind: EconomyResourceKind,
     probeUnitId: number,
+    route?: FoodRoute,
   ) => DropOffWalkField | null;
   isUnitAtTarget: (unitId: number, target: Position, world: GameWorld) => boolean;
   moveUnitOneSubgridStep: (unitId: number, step: Position, world: GameWorld) => void;
@@ -96,6 +94,7 @@ export interface DropOffStepContext {
       gatherer.task = 'idle';
       gatherer.carriedAmount = 0;
       gatherer.carriedResource = null;
+      if (gatherer.shoreCatch) delete gatherer.shoreCatch;
       clearStuck(id);
       return 'handled';
     }
@@ -107,13 +106,14 @@ export interface DropOffStepContext {
       return 'handled';
     }
 
-    const requested = gatherer.delivery ? requestedDropOff(ctx, unit.owner, carriedResource, gatherer) : null;
+    const route = !ctx.legacyReplay && carriedResource === 'food' ? foodRoute(activeWorld, id) : undefined;
+    const requested = gatherer.delivery ? requestedDropOff(ctx, unit.owner, carriedResource, gatherer, route) : null;
     const chosen = requested !== null ? findBuildingApproachPlan(id, requested, 1, activeWorld) : null;
     if (gatherer.delivery && !chosen) delete gatherer.delivery;
 
     // Hot path: down the walk field — the true shortest route to the
     // walk-nearest ring cell of the walk-nearest drop-off (see the header).
-    const descent = chosen ? null : findDropOffWalkField(activeWorld, unit.owner, carriedResource, id)
+    const descent = chosen ? null : findDropOffWalkField(activeWorld, unit.owner, carriedResource, id, route)
       ?.descendFrom(position) ?? null;
     let dropOffBuildingId: number | null = chosen ? requested : descent?.dropOffId ?? null;
     let dropOffPlan: UnitMovementPlan | null = descent
@@ -123,7 +123,7 @@ export interface DropOffStepContext {
     if (!descent && !chosen) {
       // Off the field: the legacy search. Nearest drop-off by Manhattan
       // distance, then its approach plan.
-      const nearestId = findNearestDropOffBuilding(activeWorld, unit.owner, carriedResource, position);
+      const nearestId = findNearestDropOffBuilding(activeWorld, unit.owner, carriedResource, position, undefined, route);
       dropOffBuildingId = nearestId;
       dropOffPlan = nearestId === null ? null : findBuildingApproachPlan(id, nearestId, 1, activeWorld);
 
@@ -136,7 +136,7 @@ export interface DropOffStepContext {
       // (< one interval) still just waits → hot path byte-identical.
       if (!dropOffPlan && stuckSince !== undefined) {
         const reachable = findReachableDropOff(
-          dropOffDeps, activeWorld, unit.owner, carriedResource, id, position,
+          dropOffDeps, activeWorld, unit.owner, carriedResource, id, position, route,
         );
         if (reachable) {
           dropOffBuildingId = reachable.buildingId;

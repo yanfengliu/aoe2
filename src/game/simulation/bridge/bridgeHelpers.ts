@@ -3,6 +3,7 @@
 // few collaborator functions; ownership of the side maps still lives in
 // createBridgeState — these helpers are pure operations on top.
 
+import { shoreCorners } from '../shoreFishing';
 import type { EntityRef, Position } from 'civ-engine';
 import { setResourceOccupation } from '../resourceWorkerCounts';
 
@@ -216,6 +217,7 @@ export type FindBuildingSpawnPosition = (
 // the same egress-aware definition. They take their collaborators as
 // arguments since each pre-existing factory provides a different combo.
 export function createSpawnFinders(deps: {
+  legacyReplay?: boolean;
   workExits?: ReturnType<typeof import('./aiTownExit').createWorkExits>;
   uniquePositions: (positions: Position[]) => Position[];
   getApproachCellsForFootprint: (
@@ -284,6 +286,9 @@ export function createSpawnFinders(deps: {
       );
     }
     const front = findSafeSpawnPosition(perimeter, domain);
+    if (!front && !deps.legacyReplay && buildingType === 'dock' && domain === 'water') {
+      return findSafeSpawnPosition(shoreCorners(anchor, footprint.width, footprint.height), domain);
+    }
     if (front && releasedUnitId !== undefined && buildingType === 'town-center') {
       const near = deps.workExits?.(releasedUnitId, anchor, front, perimeter);
       if (near?.length) return findSafeSpawnPosition(near, domain) ?? front;

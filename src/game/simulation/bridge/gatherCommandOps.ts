@@ -5,9 +5,11 @@
 import { admitHumanCommand } from './humanCommandBoundary';
 import type { Position } from 'civ-engine';
 
+import type { DropOffAssignmentDeps } from './villagerDropOffAssignment';
+import { foodRoute } from './dropOffBuildings';
+import { canWorkNode } from '../gatherDomain';
 import { canGatherResource, resourceKindToEconomyResource } from '../prototypeEconomyRules';
 import type {
-  BuildingComponent,
   GathererComponent,
   ResourceComponent,
   UnitComponent,
@@ -17,15 +19,12 @@ import { setResourceOccupation } from '../resourceWorkerCounts';
 
 export interface GatherCommandOpsDeps {
   world: GameWorld;
+  isLandCell: (x: number, y: number) => boolean;
+  legacyReplay: boolean;
   isHarvestableResource: (resourceId: number, resource: ResourceComponent) => boolean;
   clearGathererOrder: (unitId: number) => void;
   clearUnitCommand: (unitId: number) => void;
-  findNearestDropOffBuilding: (
-    world: GameWorld,
-    owner: number,
-    economyResource: 'food' | 'wood' | 'gold' | 'stone',
-    from: Position,
-  ) => number | null;
+  findNearestDropOffBuilding: DropOffAssignmentDeps['findNearestDropOffBuilding'];
 }
 
 export function createGatherCommandOps(deps: GatherCommandOpsDeps) {
@@ -48,18 +47,11 @@ export function createGatherCommandOps(deps: GatherCommandOpsDeps) {
     if (economyResource === null || !isHarvestableResource(resourceId, resource)) {
       return false;
     }
-    // M1 Farms: a farm (resource + building hybrid) is owner-only. Reject an
-    // explicit gather order on another player's farm so a manual/context
-    // command can't steal food from it. Neutral resources are unaffected.
-    if (
-      !canGatherResource(
-        unit.owner,
-        world.getComponent<BuildingComponent>(resourceId, 'building') !== undefined,
-        resource.baseOwner,
-      )
-    ) {
-      return false;
-    }
+    const built = !!world.getComponent(resourceId, 'building');
+    const allowed = deps.legacyReplay
+      ? canGatherResource(unit.owner, built, resource.baseOwner)
+      : canWorkNode(unit, resource, targetPosition, deps.isLandCell, built);
+    if (!allowed) return false;
 
     clearGathererOrder(unitId);
     gatherer.hasExplicitGatherOrder = true;
@@ -73,6 +65,8 @@ export function createGatherCommandOps(deps: GatherCommandOpsDeps) {
       unit.owner,
       economyResource,
       targetPosition,
+      undefined,
+      !deps.legacyReplay && economyResource === 'food' ? foodRoute(world, unitId, resource.resourceType === 'fish') : undefined,
     );
     gatherer.gatherProgressTicks = 0;
     return true;

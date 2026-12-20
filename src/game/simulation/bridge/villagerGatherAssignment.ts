@@ -41,18 +41,18 @@ import type { Position } from 'civ-engine';
 import { CARRY_ON_RADIUS, gatherPriority } from './gatherCarryOn';
 import { setResourceOccupation } from '../resourceWorkerCounts';
 import type {
-  BuildingComponent,
   UnitComponent,
   GathererComponent,
   ResourceComponent,
   EconomyResourceKind,
 } from '../types';
 import { manhattanDistance, type GameWorld } from './pureHelpers';
-import { canGatherResource, resourceKindToEconomyResource } from '../prototypeEconomyRules';
-import { canGathererHarvest } from '../gatherDomain';
-import { isShoreFish } from '../shoreFishing';
+import { resourceKindToEconomyResource } from '../prototypeEconomyRules';
+import { canWorkNode } from '../gatherDomain';
 import type { UnitMovementPlan } from './movementTypes';
 import { isInsideDefenceReach, type EnemyStaticDefenceLookup } from './enemyDefenceRange';
+import { foodRoute, type FoodRoute } from './dropOffBuildings';
+import type { DropOffAssignmentDeps } from './villagerDropOffAssignment';
 import type { DropOffWalkField } from './dropOffWalkField';
 import type { LastResortGathering } from './lastResortGathering';
 
@@ -72,12 +72,8 @@ export interface GatherAssignmentDeps {
   isHarvestableResource: (id: number, resource: ResourceComponent) => boolean;
   /** Whether a land unit can stand on this cell — the shore test for fish. */
   isLandCell: (x: number, y: number) => boolean;
-  findNearestDropOffBuilding: (
-    activeWorld: GameWorld,
-    owner: number,
-    resource: EconomyResourceKind,
-    position: Position,
-  ) => number | null;
+  legacyReplay?: boolean;
+  findNearestDropOffBuilding: DropOffAssignmentDeps['findNearestDropOffBuilding'];
   // Used only when `requireReachable` is set: a null plan means the villager
   // cannot path to any cell adjacent to the resource (it is boxed in).
   findResourceApproachPlan: (
@@ -95,6 +91,7 @@ export interface GatherAssignmentDeps {
     owner: number,
     kind: EconomyResourceKind,
     probeUnitId: number,
+    route?: FoodRoute,
   ) => DropOffWalkField | null;
 }
 
@@ -179,20 +176,8 @@ export function assignNearestResource(
     if (!deps.isHarvestableResource(id, resource)) continue;
     if (resource.resourceType === 'sheep' && resource.owner !== null && resource.owner !== owner) continue;
     if (resourceKindToEconomyResource(resource.resourceType) !== gatherer.desiredResource) continue;
-    // A fish is FOOD, so the kind filter above lets a land villager pick one —
-    // and it then walks to the shoreline and never arrives. Domain first.
-    // AoE2 gathers SHORE fish with villagers standing on the land beside them
-    // and leaves open water to boats. A fish with land next to it is therefore
-    // ordinary villager work; one without is not, and assigning a villager to
-    // it is the walk-to-the-coast-forever failure the domain rule exists for.
-    if (!canGathererHarvest(gathererUnitType, resource.resourceType, {
-      onShore: resource.resourceType === 'fish' && isShoreFish(position, deps.isLandCell),
-    })) continue;
-    // M1 Farms: a farm (resource+building hybrid) is owner-only — exclude it
-    // from another player's matching set. Neutral resources are unaffected.
-    const isOwnedStructure =
-      activeWorld.getComponent<BuildingComponent>(id, 'building') !== undefined;
-    if (!canGatherResource(owner, isOwnedStructure, resource.baseOwner)) continue;
+    const built = !!activeWorld.getComponent(id, 'building');
+    if (!canWorkNode(gathererUnit, resource, position, deps.isLandCell, built, deps.legacyReplay)) continue;
     const priority = gatherPriority(
       resource,
       owner,
@@ -222,15 +207,18 @@ export function assignNearestResource(
   // (the grounded AI wood-starvation of 2026-07-02, and the 35-cell hauls of
   // 2026-09-01). Null field — the owner has no drop-off for the kind — leaves
   // every haul Infinity, so the sort falls back to villager distance.
-  const walkField = deps.findDropOffWalkField(
-    activeWorld,
-    owner,
-    gatherer.desiredResource,
-    villagerId,
-  );
-  if (walkField) {
+  // A forager and a shore fisher on the same beach can have different
+  // return trips. Rank the next load by its source, not a previous catch.
+  const kind = gatherer.desiredResource;
+  const route = !deps.legacyReplay && kind === 'food' ? foodRoute(activeWorld, villagerId, false) : undefined;
+  const walkField = deps.findDropOffWalkField(activeWorld, owner, kind, villagerId, route);
+  const shoreField = route === 'land' && matchingResources.some(c => c.resource.resourceType === 'fish')
+    ? deps.findDropOffWalkField(activeWorld, owner, kind, villagerId, 'shore')
+    : walkField;
+  if (walkField || shoreField) {
     for (const candidate of matchingResources) {
-      candidate.haul = walkField.haulDistance(candidate.position);
+      const field = candidate.resource.resourceType === 'fish' ? shoreField : walkField;
+      if (field) candidate.haul = field.haulDistance(candidate.position);
     }
   }
 
@@ -275,7 +263,7 @@ export function assignNearestResource(
   // passed the filter and then ranked ahead of every reachable one.
   const everyMatch = candidates;
   let homeCandidates = candidates;
-  if (walkField) {
+  if (walkField || shoreField) {
     const withinHomeRange = candidates.filter((candidate) => (
       candidate.haul <= HOME_GATHER_RANGE
     ));
@@ -415,6 +403,8 @@ export function assignNearestResource(
     owner,
     gatherer.desiredResource,
     target.position,
+    undefined,
+    route === 'land' && target.resource.resourceType === 'fish' ? 'shore' : route,
   );
   gatherer.gatherProgressTicks = 0;
   return 'assigned';

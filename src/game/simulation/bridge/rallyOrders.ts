@@ -1,21 +1,21 @@
 import type { Position } from 'civ-engine';
 
-import { canGathererHarvest } from '../gatherDomain';
-import { canGatherResource, resourceKindToEconomyResource } from '../prototypeEconomyRules';
+import { canWorkNode } from '../gatherDomain';
+import { resourceKindToEconomyResource } from '../prototypeEconomyRules';
 import { setResourceOccupation } from '../resourceWorkerCounts';
-import { isShoreFish } from '../shoreFishing';
-import type { BuildingComponent, EconomyResourceKind, GathererComponent, ResourceComponent, UnitType } from '../types';
+import type { EconomyResourceKind, GathererComponent, ResourceComponent, UnitType } from '../types';
 import type { GameWorld } from './pureHelpers';
 
 export interface RallyOrders {
   world: GameWorld;
+  legacyReplay?: boolean;
   issueUnitMoveCommand: (unitId: number, target: Position) => boolean;
   isHarvestableResource: (resourceId: number, resource: ResourceComponent) => boolean;
   isLandCell: (x: number, y: number) => boolean;
 }
 
 // AoE2 rally-on-resource: if a harvestable resource sits on the rally cell,
-// return it and its economy kind so a freshly-trained villager can gather it.
+// return it and its economy kind so a new Villager or Fishing Ship can gather it.
 // Fog-agnostic on purpose — a deterministic system must not depend on
 // per-player visibility, and the human sets the rally on a cell they can see,
 // so a resource there is real. Uses the canonical `isHarvestableResource`
@@ -30,6 +30,7 @@ function rallyResource(
   unitType: UnitType,
   isHarvestableResource: (resourceId: number, resource: ResourceComponent) => boolean,
   isLandCell: (x: number, y: number) => boolean,
+  legacyReplay?: boolean,
 ): { id: number; kind: EconomyResourceKind } | null {
   for (const id of world.query('position', 'resource')) {
     const resourcePosition = world.getComponent<Position>(id, 'position');
@@ -44,10 +45,8 @@ function rallyResource(
     if (!resource || !isHarvestableResource(id, resource)) continue;
     // Exact-node assignment keeps the same eligibility as ordinary gathering:
     // another player's Farm is owner-only, and deep fish need a water unit.
-    if (!canGatherResource(owner, world.getComponent<BuildingComponent>(id, 'building') !== undefined, resource.baseOwner)) continue;
-    if (!canGathererHarvest(unitType, resource.resourceType, {
-      onShore: resource.resourceType === 'fish' && isShoreFish(resourcePosition, isLandCell),
-    })) continue;
+    const built = !!world.getComponent(id, 'building');
+    if (!canWorkNode({ owner, unitType }, resource, resourcePosition, isLandCell, built, legacyReplay)) continue;
     const kind = resourceKindToEconomyResource(resource.resourceType);
     return kind === null ? null : { id, kind };
   }
@@ -60,8 +59,8 @@ export function followRallyPoint(
   orders: RallyOrders, id: number, owner: number, type: UnitType, point: Position,
 ): void {
   const { world, isHarvestableResource, isLandCell } = orders;
-  const node = type === 'villager'
-    ? rallyResource(world, point, owner, type, isHarvestableResource, isLandCell)
+  const node = type === 'villager' || (!orders.legacyReplay && type === 'fishing-ship')
+    ? rallyResource(world, point, owner, type, isHarvestableResource, isLandCell, orders.legacyReplay)
     : null;
   const worker = node ? world.getComponent<GathererComponent>(id, 'gatherer') : null;
   if (!node || !worker) {

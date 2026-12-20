@@ -10,6 +10,7 @@ import type {
   ResourceComponent,
   UnitComponent,
 } from '../types';
+import { gathersResources } from '../unitDomain';
 import { canGarrisonAt } from '../prototypeBuildingRules';
 import type { GameWorld } from './pureHelpers';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
@@ -104,7 +105,7 @@ export function createContextAtEntityRouter(deps: {
       if (
         construction
         && !construction.isComplete
-        && unit.unitType === 'villager'
+        && gathersResources(unit.unitType)
         && setUnitBuildCommandDirect(unitId, targetEntityId)
       ) {
         return true;
@@ -140,7 +141,8 @@ export function createContextAtEntityRouter(deps: {
       return setUnitAttackCommandDirect(unitId, targetEntityId, 'resource');
     }
 
-    if (unit.unitType === 'villager' && setUnitGatherCommandDirect(unitId, targetEntityId)) {
+    if ((unit.unitType === 'villager' || (!deps.legacyReplay && unit.unitType === 'fishing-ship'))
+      && setUnitGatherCommandDirect(unitId, targetEntityId)) {
       return true;
     }
 

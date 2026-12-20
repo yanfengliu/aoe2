@@ -279,8 +279,8 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
     mapHeight: world.grid.height,
     isCellPassableForUnit,
     structuralRevision: () => worldOccupancy.structuralRevision(),
-    listDropOffBuildings: (activeWorld, owner, kind) => preferSafeDropOffs(
-      collectDropOffBuildings(activeWorld, accessor, owner, kind),
+    listDropOffBuildings: (activeWorld, owner, kind, route) => preferSafeDropOffs(
+      collectDropOffBuildings(activeWorld, accessor, owner, kind, route),
       enemyStaticDefences(activeWorld, owner),
     ),
   });
@@ -402,6 +402,7 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   });
 
   const { findScenarioSpawnPosition, findBuildingSpawnPosition } = createSpawnFinders({
+    legacyReplay: deps.legacyReplay,
     workExits: gatherDangerFor && createWorkExits({
       world, accessor, isHarvestableResource, isCellPassableForUnit, enemyStaticDefences, gatherDangerFor,
       isVisible: (owner, id) => playerKnowledge.isEntityDrawnFor(owner, id),

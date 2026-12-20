@@ -19,7 +19,7 @@ import type { EnemyStaticDefenceLookup } from '../enemyDefenceRange';
 import { retargetOutOfEnemyDefence } from '../enemyDefenceRetarget';
 import { trafficProgressClock } from '../movementTrafficElection';
 import { GATHER_APPROACH_BUDGET_TICKS } from './gatherApproachBudget';
-import { endGatherOrder, farmWorkedByAnother } from '../gatherCarryOn';
+import { endGatherOrder, workedByAnother } from '../gatherCarryOn';
 
 // Wood/gather gridlock fix (campaign-4): villagers piled onto ONE nearest tree
 // (14/18 stuck) and to-resource had no give-up path, jamming forever. Fix: a
@@ -242,11 +242,13 @@ export function runToResourceStep(deps: ToResourceStepDeps): void {
           // arrives at a Farm another villager works takes a free Farm close
           // by, or with none stands idle. The computer's farmers are as before:
           // holding them to one a Farm moved two self-play gates (plan 145).
-          const farmId = gatherer.targetResourceId;
-          if (playerCarryOn && farmId !== null && targetResource.resourceType === 'farm' && farmWorkedByAnother(activeWorld, farmId, id)) {
-            gatherTargetCounts.set(farmId, Math.max(0, (gatherTargetCounts.get(farmId) ?? 1) - 1));
+          const site = gatherer.targetResourceId;
+          const trap = site !== null && targetResource.resourceType === 'fish' && !!activeWorld.getComponent(site, 'building');
+          if (playerCarryOn && site !== null && (trap || targetResource.resourceType === 'farm')
+            && workedByAnother(activeWorld, site, id, trap)) {
+            gatherTargetCounts.set(site, Math.max(0, (gatherTargetCounts.get(site) ?? 1) - 1));
             gatherer.gatherProgressTicks = 0;
-            if (!playerCarryOn(farmId)) endGatherOrder(gatherer);
+            if (!playerCarryOn(site)) endGatherOrder(gatherer);
             return;
           }
           gatherer.task = 'gathering';

@@ -77,7 +77,7 @@ function localResources(params: Completion, anchor: Position) {
         if (node.baseOwner !== owner) continue;
         break;
       case 'fish':
-        if (!isShoreFish(at, isLandCell)) continue;
+        if (world.getComponent(id, 'building') || !isShoreFish(at, isLandCell)) continue;
         break;
       case 'deer':
       case 'sheep':
@@ -128,7 +128,7 @@ function nearbySites(params: Completion, anchor: Position) {
     if (site.isComplete || id === params.buildingId) continue;
     const building = world.getComponent<BuildingComponent>(id, 'building');
     const at = world.getComponent<Position>(id, 'position');
-    if (!building || !at || building.owner !== owner) continue;
+    if (!building || !at || building.owner !== owner || building.buildingType === 'fish-trap') continue;
     const size = buildingFootprint(building.buildingType);
     // Measure edge to edge so a large building works the same on all sides.
     const dx = Math.max(0, at.x - anchor.x - footprint.width + 1, anchor.x - at.x - size.width + 1);
@@ -176,20 +176,23 @@ export function continueAfterConstruction(params: Completion): void {
   const mine = buildingType === 'mining-camp' ? findNearestHarvestableMine(world, anchor) : null;
   const gather = buildingType === 'mill' || buildingType === 'lumber-camp' || buildingType === 'farm'
     ? localResources(params, anchor) : null;
+  const trap = buildingType === 'fish-trap';
   let findSite: ReturnType<typeof nearbySites> | undefined;
   for (const [unitId, command] of accessor.get(unitCommandsCodec)) {
     if (command.type !== 'build' || command.buildingRef?.id !== buildingId || !world.isCurrent(command.buildingRef)) continue;
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
-    if (unit?.unitType !== 'villager' || unit.owner !== owner || params.hasQueuedEntityOrders(unitId)) continue;
+    if (unit?.unitType !== (trap ? 'fishing-ship' : 'villager')
+      || unit.owner !== owner || params.hasQueuedEntityOrders(unitId)) continue;
     // A cancelled or already completed link does not reserve this worker.
     if (command.queuedBuildRefs?.some(ref => world.isCurrent(ref)
         && accessor.get(constructionStatesCodec).get(ref.id)?.isComplete === false)) continue;
-    const resourceId = gather ? gather(unitId) : mine;
+    const resourceId = trap ? buildingId : gather ? gather(unitId) : mine;
     if (resourceId !== null) {
       pendingCommands.push({
         type: 'unit.autoGather',
         data: { unitId, resourceId, campBuildingId: buildingId },
       });
+      if (trap) break;
     } else if (free) {
       findSite ??= nearbySites(params, anchor);
       const next = findSite(unitId);
