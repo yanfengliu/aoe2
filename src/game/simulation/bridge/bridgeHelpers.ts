@@ -316,6 +316,7 @@ export function createGathererOrderOps(deps: {
     setResourceOccupation(world, id, null);
     if (gatherer.shelter) delete gatherer.shelter;
     if (gatherer.delivery) delete gatherer.delivery;
+    if (gatherer.afterDelivery) delete gatherer.afterDelivery;
     gatherer.hasExplicitGatherOrder = false;
     gatherer.task = 'idle';
     gatherer.targetResourceId = null;

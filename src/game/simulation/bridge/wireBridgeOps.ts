@@ -11,6 +11,7 @@ import { bootScenarioOrLoad } from './bootScenarioOrLoad';
 import { createControlGroupOps } from './controlGroupOps';
 import { createSelectionModifierOps } from './selectionModifierOps';
 import { createQueuedEntityOrderOps } from './queuedEntityOrderOps';
+import { returnToWork } from './shelterWork';
 import { createTownBellOps } from './townBellOps';
 import { registerBridgeSystems } from './registerBridgeSystems';
 import { registerCommandHandlers } from './registerCommandHandlers';
@@ -275,6 +276,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     selectUnitsByIds, legacyReplay,
     popQueuedEntityOrder: queuedOrders.popQueuedEntityOrder,
     gatherKilledAnimal: setUnitGatherCommandDirect,
+    resumeAfterDelivery: (id, job) => returnToWork(world, accessor, unitCommandOps, id, job),
     hasQueuedEntityOrders: queuedOrders.hasQueuedEntityOrders,
     world,
     systemMode,
@@ -375,7 +377,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     issueUnitMoveCommand: setUnitMoveCommandDirect,
   });
   registerCommandHandlers(world, {
-    accessor,
+    accessor, clearUnitCommand,
     humanPlayerId: HUMAN_PLAYER_ID,
     destroyUnitEntity: entityDestroyOps.destroyUnitEntity,
     destroyBuildingEntity: entityDestroyOps.destroyBuildingEntity,

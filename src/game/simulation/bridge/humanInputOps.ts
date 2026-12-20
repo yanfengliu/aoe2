@@ -69,6 +69,7 @@ export interface HumanInputOps {
   issueContextCommandAtEntityInternal(entityId: number, garrison?: boolean, forceAttack?: boolean, queue?: boolean): boolean;
   queueTrainUnit(unitType: TrainableUnitType): boolean;
   queueResearch(technologyType: ResearchableTechnologyType): boolean;
+  issueDropOffResources(): boolean;
   issueAction(actionType: ActionType): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
@@ -391,6 +392,19 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     return admitHumanCommand(world, 'unit.formation', { unitIds, formation }).accepted;
   }
 
+  function issueDropOffResources(): boolean {
+    if (!isMatchRunning()) return false;
+    let accepted = false;
+    let loaded = false;
+    for (const unitId of getSelectedHumanUnitIds()) {
+      if (!world.getComponent(unitId, 'gatherer')?.carriedAmount) continue;
+      loaded = true;
+      if (admitHumanCommand(world, 'unit.dropOff', { unitId }).accepted) accepted = true;
+    }
+    if (loaded && !accepted) enqueueRejection('Build a place to drop off these resources.');
+    return accepted;
+  }
+
   // The validator has no humanPlayerId, so enforce ownership here.
   function issueAction(actionType: ActionType): boolean {
     if (!isMatchRunning()) return false;
@@ -455,7 +469,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     issueContextCommandAtEntityInternal,
     queueTrainUnit, queueResearch,
     issueAction,
-    setSelectionStance, setSelectionFormation,
+    setSelectionStance, setSelectionFormation, issueDropOffResources,
     issueAttackMoveCommand, issueAttackGroundCommand, issuePatrolCommand,
     issueMarketAction,
   };

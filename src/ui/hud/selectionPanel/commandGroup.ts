@@ -14,6 +14,8 @@ export function labelCommandKeys(panel: Element, building: string | null, select
   panel.querySelectorAll<HTMLButtonElement>('button[data-command],button[data-build-page]').forEach(button => {
     if (button.disabled) return;
     const command = button.dataset.command ?? '';
+    // The open build page takes A for the building in that slot.
+    if (paged && command === 'drop-off' && button.closest('[data-build-page-chosen="true"]')) return;
     const page = button.dataset.buildPage as keyof typeof BUILD_PAGE_KEYS | undefined;
     if (!paged && page) return;
     if (paged && command.startsWith('build-')) {

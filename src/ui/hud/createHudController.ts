@@ -66,6 +66,7 @@ interface HudBridge {
   // v0.3.223: a RIGHT click on the minimap is an order at that cell, the same
   // meaning the world's right-click has. See minimapInput.ts.
   issueContextCommand(cellX: number, cellY: number): boolean;
+  issueDropOffResources(): boolean;
   issueAction(actionType: ActionType): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
@@ -144,10 +145,7 @@ export interface HudController {
   // Iter-3 V3-11 / iter-2 M2-6 / iter-1 H-7: tear-down hook so HMR,
   // browser-test teardown, or any future "reset to title" path can
   // cancel the per-frame RAF loop, drop window-level listeners, and
-  // dispose the debug-overlay sub-controller. createApp doesn't call
-  // this on save-load (the HUD facade closures re-read the bridge so
-  // the same controller continues with the new bridge), but the
-  // capability now exists for teardown contexts that need it.
+  // dispose the debug overlay. Loading a saved game reuses this controller.
   destroy(): void;
   /** Redraws the selection panel for the selection NOW, not at the next frame,
    *  so a key pressed right after a click finds the clicked card (work 142). */
@@ -157,7 +155,7 @@ export interface HudController {
 /** What the selection panel needs from the bridge. */
 export type SelectionPanelBridge = Pick<
   HudBridge,
-  | 'getEconomyState' | 'issueAction' | 'setSelectionStance' | 'setSelectionFormation'
+  | 'getEconomyState' | 'issueDropOffResources' | 'issueAction' | 'setSelectionStance' | 'setSelectionFormation'
   | 'queueTrainUnit' | 'queueResearch' | 'issueMarketAction' | 'sendTribute'
   | 'listTributeTargets' | 'humanTributeFeeRate' | 'beginBuildingPlacement'
   | 'getSelectionState' | 'getSelectedEntityRefs' | 'select' | 'getEntityHealth' | 'getPopulationState'
@@ -169,6 +167,7 @@ export type SelectionPanelBridge = Pick<
 export function selectionPanelDepsFor(bridge: SelectionPanelBridge): SelectionPanelDeps {
   return {
     getEconomyState: () => bridge.getEconomyState(),
+    issueDropOffResources: () => bridge.issueDropOffResources(),
     issueAction: (actionType) => bridge.issueAction(actionType),
     setSelectionStance: (stance) => bridge.setSelectionStance(stance),
     setSelectionFormation: (formation) => bridge.setSelectionFormation(formation),

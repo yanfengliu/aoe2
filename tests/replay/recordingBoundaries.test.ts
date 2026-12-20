@@ -51,6 +51,26 @@ describe('folding tick diffs after parked human orders', () => {
     compareFoldedTick(bridge, bundle);
   });
 
+  it.each(['manual', 'nearest'] as const)('replays a %s delivery between checkpoints', order => {
+    const bridge = createSimulationBridge('shared-gathering-berry-bush-fixture', { renderProjection: 'on-read' });
+    const worker = findOwnedUnit(bridge, 1, 'villager');
+    const town = bridge.getEconomyState().buildings.find(b => b.owner === 1 && b.buildingType === 'town-center')!;
+    bridge.selectUnitsByIds([worker.id]);
+    expect(bridge.issueContextCommand(14, 16)).toBe(true);
+    for (let tick = 0; tick < 132; tick++) bridge.step(100);
+    const original = bridge.getHudState().playerResources.food;
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    recorder.connect();
+    expect(order === 'manual'
+      ? bridge.issueContextCommandAtEntity(town.id)
+      : bridge.issueDropOffResources()).toBe(true);
+    bridge.saveGame();
+    for (let tick = 0; tick < 201; tick++) bridge.step(100);
+    recorder.disconnect();
+    expect(bridge.getHudState().playerResources.food).toBe(original + 2);
+    compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
+  });
+
   it('carries the cancellation of a monk task into the next diff even after saving', () => {
     const bridge = createSimulationBridge('redemption-buildings-fixture');
     const monk = findOwnedUnit(bridge, 1, 'monk');

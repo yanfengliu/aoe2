@@ -63,6 +63,7 @@ interface PlayerScoreCountersLike {
 }
 
 export interface VillagerEconomySystemDeps {
+  resumeAfterDelivery: (id: number, job: import('../../types').InterruptedSite) => void;
   world: GameWorld;
   legacyReplay?: boolean;
   // Phase 2D: sheepMoveOrders migrated to world.state.aoe2.* via accessor.
@@ -354,6 +355,12 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
             ensurePlayerScoreCounters,
           });
           if (result === 'handled') continue;
+          if (gatherer.afterDelivery && !gatherer.carriedAmount) {
+            const job = gatherer.afterDelivery;
+            delete gatherer.afterDelivery;
+            deps.resumeAfterDelivery(id, job);
+            if (unitCommands.has(id)) continue;
+          }
         }
 
         // The SECOND idle-assign site: a villager that has just delivered its

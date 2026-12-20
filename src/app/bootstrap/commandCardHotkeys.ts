@@ -93,6 +93,9 @@ export function registerCommandCardHotkeys(deps: {
       // The tab's own click makes the page the chosen one, and the click
       // listener above clears `buildingChosen`.
       if (tab && !tab.disabled) tab.click();
+      if (key === unitCardKeyOf('drop-off')) {
+        panel.querySelector<HTMLButtonElement>('[data-command="drop-off"]')?.click();
+      }
       return;
     }
     const card = [...panel.querySelectorAll<HTMLButtonElement>('[data-command^="build-"]')].find((button) => {

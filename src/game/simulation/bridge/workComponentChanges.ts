@@ -7,6 +7,7 @@ function sameWork(a: GathererComponent, b: GathererComponent): boolean {
   return a.gatherProgressTicks === b.gatherProgressTicks
     && a.shelter === b.shelter
     && a.delivery === b.delivery
+    && a.afterDelivery === b.afterDelivery
     && a.task === b.task
     && a.desiredResource === b.desiredResource
     && a.hasExplicitGatherOrder === b.hasExplicitGatherOrder

@@ -120,8 +120,10 @@ describe('villager build palette', () => {
     document.body.append(host);
     let economy = economyState(POOR_RESOURCES);
     const beginBuildingPlacement = vi.fn(() => true);
+    const deliver = vi.fn(() => true);
     const panel = createSelectionPanel(host, {
       getEconomyState: () => economy,
+      issueDropOffResources: deliver,
       issueAction: vi.fn(() => true),
     setSelectionStance: vi.fn(() => true),
     setSelectionFormation: vi.fn(() => true),
@@ -138,7 +140,21 @@ describe('villager build palette', () => {
     });
     const selection = villagerSelection();
 
+    const deposit = () => host.querySelector<HTMLButtonElement>('[data-command="drop-off"]')!;
+    panel.update({ ...selection, dropOff: 'empty' }, POOR_RESOURCES);
+    expect(deposit().disabled).toBe(true);
+    deposit().click();
+    expect(deliver).not.toHaveBeenCalled();
+    panel.update({ ...selection, dropOff: 'loaded' }, POOR_RESOURCES);
+    expect(deposit().disabled).toBe(false);
+    expect(deposit().querySelector('svg')).not.toBeNull();
+    expect(deposit().textContent?.trim()).toBe('');
+    expect(deposit().getAttribute('aria-label')).toBe('Drop Off Resources');
+    expect(deposit().getAttribute('aria-keyshortcuts')).toBe('A');
+    deposit().click();
+    expect(deliver).toHaveBeenCalledTimes(1);
     panel.update(selection, POOR_RESOURCES);
+    expect(deposit()).toBeNull();
     const group = host.querySelector<HTMLElement>('[data-command-group="build"]')!;
     expect(group).not.toBeNull();
     expect(group.getAttribute('aria-labelledby')).toBeTruthy();
@@ -186,6 +202,7 @@ describe('villager build palette', () => {
     document.body.append(host);
     const panel = createSelectionPanel(host, {
       getEconomyState: () => economyState(READY_RESOURCES),
+      issueDropOffResources: vi.fn(() => true),
       issueAction: vi.fn(() => true),
       setSelectionStance: vi.fn(() => true),
       setSelectionFormation: vi.fn(() => true),

@@ -146,12 +146,15 @@ export interface ResourceComponent {
   baseOwner: number | null;
 }
 
-export type ShelterJob =
-  | { kind: 'gather'; target: EntityRef; delivering: boolean }
-  | { kind: 'deliver'; site?: EntityRef }
-  | { kind: 'idle'; at: { x: number; y: number } }
+export type InterruptedSite =
   | { kind: 'build'; sites: EntityRef[] }
   | { kind: 'repair'; target: EntityRef };
+
+export type ShelterJob =
+  | { kind: 'gather'; target: EntityRef; delivering: boolean }
+  | { kind: 'deliver'; site?: EntityRef; then?: InterruptedSite }
+  | { kind: 'idle'; at: { x: number; y: number } }
+  | InterruptedSite;
 
 export interface ShelterWork {
   readonly bell: boolean;
@@ -163,6 +166,7 @@ export interface GathererComponent {
   shelter?: ShelterWork;
   // An explicit deposit names a particular building until delivery or cancellation.
   delivery?: EntityRef;
+  afterDelivery?: InterruptedSite;
   desiredResource: EconomyResourceKind;
   hasExplicitGatherOrder: boolean;
   task: GatherTaskState;
@@ -332,6 +336,7 @@ export interface SelectionState {
   resourceAmount: number | null;
   resourceMaxAmount: number | null;
   actionOptions: UnitOrBuildingActionType[];
+  dropOff?: 'loaded' | 'empty';
   // M6 control: the stances offerable for this selection (empty unless the
   // player has their OWN units selected), and the one they currently share —
   // null for a mixed selection, so the HUD highlights nothing rather than

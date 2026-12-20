@@ -8,7 +8,7 @@ import type { UnitCommandOps } from './unitCommandOps';
 
 type WorkCommands = Pick<UnitCommandOps, 'setUnitGatherCommandDirect' | 'setUnitBuildCommandDirect' | 'resumeRepair' | 'setUnitMoveCommandDirect'>;
 
-function activeJob(world: GameWorld, accessor: BridgeStateAccessor, id: number, worker: GathererComponent): ShelterJob | undefined {
+export function activeJob(world: GameWorld, accessor: BridgeStateAccessor, id: number, worker: GathererComponent): ShelterJob | undefined {
   const order = accessor.get(unitCommandsCodec).get(id);
   if (order?.type === 'garrison') return worker.shelter?.job;
   if (order?.type === 'build' && order.buildingRef) {
@@ -22,7 +22,10 @@ function activeJob(world: GameWorld, accessor: BridgeStateAccessor, id: number, 
     const target = worker.targetResourceId === null ? null : world.getEntityRef(worker.targetResourceId);
     const delivering = worker.task === 'to-dropoff';
     if (target) return { kind: 'gather', target, delivering };
-    if (delivering) return { kind: 'deliver', ...(worker.delivery ? { site: worker.delivery } : {}) };
+    if (delivering) return { kind: 'deliver',
+      ...(worker.delivery ? { site: worker.delivery } : {}),
+      ...(worker.afterDelivery ? { then: worker.afterDelivery } : {}),
+    };
   } else if (!order) {
     const at = world.getComponent(id, 'position');
     if (at) return { kind: 'idle', at: { x: at.x, y: at.y } };
@@ -69,6 +72,7 @@ export function returnToWork(
   if (worker.carriedAmount > 0 && (!assigned || (job.kind === 'gather' && job.delivering))) {
     worker.task = 'to-dropoff';
     if (job.kind === 'deliver' && job.site) worker.delivery = job.site;
+    if (job.kind === 'deliver' && job.then) worker.afterDelivery = job.then;
   }
 }
 

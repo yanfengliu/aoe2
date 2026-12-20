@@ -186,8 +186,7 @@ test.describe('DE command card and its keys (work 142 M2a)', () => {
     expect(await armedGroundOrder(page)).toBeNull();
     await expect(page.locator('[data-selection-queue-item]')).toHaveCount(0);
 
-    // A villager's first page has nothing on A (DE's Drop Off Resources is not
-    // in this game): A no longer arms attack-move with a villager selected.
+    // An empty-handed Villager cannot deposit. A must leave the cursor alone.
     await clickFirstVillager(page);
     await page.keyboard.press('a');
     expect(await armedGroundOrder(page)).toBeNull();

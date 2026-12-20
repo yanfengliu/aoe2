@@ -133,6 +133,7 @@ export interface RegisterBridgeSystemsDeps {
   selectUnitsByIds: (ids: number[]) => boolean;
   // Shift-queued entity orders (v0.3.141): villager in-pass pop hook.
   popQueuedEntityOrder: (unitId: number) => boolean;
+  resumeAfterDelivery: (id: number, job: import('../types').InterruptedSite) => void;
   gatherKilledAnimal: (unitId: number, resourceId: number) => boolean;
   hasQueuedEntityOrders: (unitId: number) => boolean;
   getSelectedEntityIds: () => number[];
@@ -167,6 +168,7 @@ export interface RegisterBridgeSystemsResult {
   queueResearch: CreateWorldResult['queueResearch'];
   issueAction: CreateWorldResult['issueAction'];
   setSelectionStance: CreateWorldResult['setSelectionStance'];
+  issueDropOffResources: CreateWorldResult['issueDropOffResources'];
   setSelectionFormation: CreateWorldResult['setSelectionFormation'];
   issueAttackMoveCommand: CreateWorldResult['issueAttackMoveCommand'];
   issueAttackGroundCommand: CreateWorldResult['issueAttackGroundCommand'];
@@ -266,6 +268,7 @@ export function registerBridgeSystems(
   registerAllSystems({
     isLandCell,
     popQueuedEntityOrder: deps.popQueuedEntityOrder,
+    resumeAfterDelivery: deps.resumeAfterDelivery,
     gatherKilledAnimal: deps.gatherKilledAnimal,
     hasQueuedEntityOrders: deps.hasQueuedEntityOrders,
     ...playerQueries,
@@ -351,7 +354,7 @@ export function registerBridgeSystems(
     queueResearch,
     issueAction,
     setSelectionStance,
-    setSelectionFormation,
+    setSelectionFormation, issueDropOffResources,
     issueAttackMoveCommand,
     issueAttackGroundCommand,
     issuePatrolCommand,
@@ -430,7 +433,7 @@ export function registerBridgeSystems(
     queueResearch,
     issueAction,
     setSelectionStance,
-    setSelectionFormation,
+    setSelectionFormation, issueDropOffResources,
     issueAttackMoveCommand,
     issueAttackGroundCommand,
     issuePatrolCommand,

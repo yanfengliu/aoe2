@@ -53,6 +53,7 @@ const shapes = {
   'unit.attack': {
     unitId: id, targetEntityId: id, targetEntityKind: oneOf(['unit', 'building', 'resource']), auto: missing,
   },
+  'unit.dropOff': { unitId: id },
   'unit.gather': { unitId: id, resourceId: id },
   'unit.stance': { unitIds: ids, stance: oneOf(UNIT_STANCES) },
   'unit.formation': { unitIds: ids, formation: oneOf(UNIT_FORMATIONS) },

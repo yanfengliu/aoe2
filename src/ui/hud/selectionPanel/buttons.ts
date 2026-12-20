@@ -31,6 +31,7 @@ import {
   withRefusal,
 } from '../tooltips';
 import { escapeHtml } from '../../utils/escapeHtml';
+import { deliveryGlyph } from '../icons/commandGlyphs';
 import { actionGlyph, marketActionGlyph, resourceGlyph } from '../icons/glyphs';
 import { unitGlyphRole, unitRoleGlyph } from '../icons/unitGlyphs';
 import { TRIBUTE_AMOUNT, tributeCost } from '../../../game/simulation/tributeRules';
@@ -93,6 +94,17 @@ export function renderResearchButtons(
         `;
     })
     .join('');
+}
+
+// Workers share the two build tabs' height, leaving the building grid in place.
+export function renderDropOffButton(loaded: boolean, compact: boolean): string {
+  const name = 'Drop Off Resources';
+  const help = 'Deliver the current load to the nearest drop-off and return to work.';
+  const reason = loaded ? undefined : 'No resources in hand.';
+  const classes = compact ? 'hud-build-page-tab' : 'hud-command-button hud-command-button--icon';
+  return `<button class="${classes}" type="button" data-command="drop-off"
+    ${commandMarkup(name, reason, withRefusal(name + '\n' + help, reason))}
+    ${loaded ? '' : 'disabled aria-disabled="true"'}>${deliveryGlyph(compact)}</button>`;
 }
 
 export function renderActionButtons(actionOptions: ActionType[]): string {

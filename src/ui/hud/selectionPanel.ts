@@ -57,7 +57,7 @@ export {
   renderTributeButtons,
 } from './selectionPanel/buttons';
 import {
-  commandCostsByHook,
+  commandCostsByHook, renderDropOffButton,
   renderActionButtons,
   renderMarketButtons,
   renderResearchButtons,
@@ -80,6 +80,7 @@ import { renderProductionQueue } from './selectionPanel/productionQueue';
 export interface SelectionPanelDeps {
   getEconomyState(): EconomyState;
   getRenderState?(): import('../../game/simulation/types').RenderState;
+  issueDropOffResources(): boolean;
   issueAction(actionType: ActionType): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
@@ -270,8 +271,10 @@ export function createSelectionPanel(
         reasons,
       ) + renderBuildSlots(widestPage - activePageOptions.length)
       : '';
+    const dropOff = selectionState.dropOff && !selectionState.placementMode
+      ? renderDropOffButton(selectionState.dropOff === 'loaded', !!buildButtons) : '';
     const buildPageTabs = selectionState.buildOptions.length > 0
-      ? renderBuildPageTabs(buildPages, activeBuildPage)
+      ? renderBuildPageTabs(buildPages, activeBuildPage) + dropOff
       : '';
     // Only a selection with a build palette can be placing; the fallback keeps
     // the status visible if that ever stops being true.
@@ -279,7 +282,7 @@ export function createSelectionPanel(
     // A building's buttons are drawn in DE's slot order (work 142 M2b-2).
     const building = cardBuildingTypeOf(selectionState, economyState.buildings);
     const card = inBuildingCardSlotOrder(selectionState, building);
-    const actionButtons = renderActionButtons(card.actionOptions);
+    const actionButtons = renderActionButtons(card.actionOptions) + (buildButtons ? '' : dropOff);
     const trainButtons = renderTrainButtons(card.trainOptions, reasons, costs);
     const marketButtons = renderMarketButtons(card.marketOptions, reasons, costs);
     // Tribute rides the Market card: buttons exist only while a completed own
@@ -297,7 +300,7 @@ export function createSelectionPanel(
     );
 
     const commandGroups = [
-      renderCommandGroup('action', 'Orders', actionButtons, selectionState.actionOptions.length),
+      renderCommandGroup('action', 'Orders', actionButtons, selectionState.actionOptions.length + Number(!buildButtons && !!dropOff)),
       renderCommandGroup(
         'stance',
         'Stance',
@@ -364,6 +367,9 @@ export function createSelectionPanel(
       button.addEventListener('click', () => {
         deps.queueTrainUnit(unitType);
       });
+    });
+    el.querySelector<HTMLButtonElement>('[data-command="drop-off"]')?.addEventListener('click', () => {
+      deps.issueDropOffResources();
     });
     el.querySelectorAll<HTMLButtonElement>('[data-command^="action-"]').forEach((button) => {
       const actionType = button.dataset.command?.replace('action-', '') as ActionType | undefined;

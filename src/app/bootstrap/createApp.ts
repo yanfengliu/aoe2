@@ -318,6 +318,7 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     select: (refs) => { bridgeRef().select(refs); },
     getEntityHealth: (id) => bridgeRef().getEntityHealth(id),
     getPopulationState: (playerId) => bridgeRef().getPopulationState(playerId),
+    issueDropOffResources: () => bridge.issueDropOffResources(),
     issueAction: (actionType) => bridge.issueAction(actionType),
     setSelectionStance: (stance) => bridge.setSelectionStance(stance),
     setSelectionFormation: (formation: import('../../game/simulation/unitFormation').UnitFormation) =>

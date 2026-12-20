@@ -205,6 +205,7 @@ export function makeReplayBridge(
       // from the viewer.
       return false;
     },
+    issueDropOffResources() { return false; },
     setSelectionFormation() {
       // Replay is playback: stance changes come from the recorded stream, not
       // from the viewer.

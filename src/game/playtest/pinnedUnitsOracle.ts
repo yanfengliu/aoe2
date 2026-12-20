@@ -148,6 +148,7 @@ const COMMAND_ACTOR_KEYS: { [K in keyof GameCommands]: readonly string[] } = {
   // An attack-move is a direct order at a named unit, and so is a patrol.
   'unit.attackMove': ['unitId'],
   'unit.patrol': ['unitId'],
+  'unit.dropOff': ['unitId'],
   // unit.autoGather is SYSTEM-issued at Mining Camp completion (spec §6.2) on
   // behalf of any owner — like unit.attack's auto-aggression, it is not
   // evidence that the owner is driving units, so it carries no actor keys.

@@ -1,5 +1,4 @@
-import { RenderAdapter } from 'civ-engine';
-import type { EntityRef } from 'civ-engine';
+import { RenderAdapter, type EntityRef } from 'civ-engine';
 
 import { clamp, toEngineWorld } from './bridge/pureHelpers';
 import { createProjector } from './bridge/visibility';
@@ -22,10 +21,7 @@ import { guardLiveStep } from './commandTransfer';
 import { DEFAULT_SEED, HUMAN_PLAYER_ID, TPS, createPrototypeScenario } from './prototypeScenario';
 import { RenderStore } from './renderStore';
 import { createRenderMetricsCapture } from './renderMetricsCapture';
-import {
-  SAVE_SCHEMA_VERSION,
-  isSupportedSaveSchema,
-} from './saveSchema';
+import { SAVE_SCHEMA_VERSION, isSupportedSaveSchema } from './saveSchema';
 
 // MemoryEntry has moved to `bridge/memoryTypes` — re-export so external
 // consumers of this module's types still resolve.
@@ -114,7 +110,7 @@ export function createSimulationBridge(
     getMatchState,
     getInFlightProjectiles,
     setSelectionStance,
-    setSelectionFormation,
+    setSelectionFormation, issueDropOffResources,
     issueAttackMoveCommand,
     issueAttackGroundCommand,
     issuePatrolCommand,
@@ -436,6 +432,7 @@ export function createSimulationBridge(
     }),
     setSelectionStance: gesture(setSelectionStance),
     setSelectionFormation: gesture(setSelectionFormation),
+    issueDropOffResources: gesture(() => ack(issueDropOffResources())),
     issueAttackMoveCommand: gesture((x: number, y: number) => ack(issueAttackMoveCommand(x, y))),
     issueAttackGroundCommand: gesture((x: number, y: number) => ack(issueAttackGroundCommand(x, y))),
     issuePatrolCommand: gesture((x: number, y: number) => ack(issuePatrolCommand(x, y))),

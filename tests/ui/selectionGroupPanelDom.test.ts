@@ -57,6 +57,7 @@ function mount(hp: Map<number, number> = new Map(), getRenderState?: () => Rende
   const deps: SelectionPanelDeps = {
     getEconomyState: () => ECONOMY,
     getRenderState,
+    issueDropOffResources: vi.fn(() => true),
     issueAction: vi.fn(() => true),
     setSelectionStance: vi.fn(() => true),
     setSelectionFormation: vi.fn(() => true),

@@ -110,6 +110,7 @@ export interface CreateWorldResult {
   issueMoveCommand: (x: number, y: number, options?: { queue?: boolean }) => boolean;
   issueAction: (actionType: ActionType) => boolean;
   setSelectionStance: (stance: import('../unitStance').UnitStance) => boolean;
+  issueDropOffResources: () => boolean;
   setSelectionFormation: (
     formation: import('../unitFormation').UnitFormation,
   ) => boolean;

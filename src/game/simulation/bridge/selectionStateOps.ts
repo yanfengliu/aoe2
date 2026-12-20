@@ -234,6 +234,11 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       ?? null
     ));
     const allSelectedUnitsShareType = new Set(selectedEntityTypes).size === 1;
+    const carriers = allSelectedUnitsAreHumanVillagers || (
+      selectedUnits.length === selectedEntityIds.length
+      && selectedUnits.every(e => e.unit.owner === humanPlayerId && e.unit.unitType === 'fishing-ship')
+    );
+    const loaded = carriers && selectedUnits.some(e => world.getComponent(e.id, 'gatherer')?.carriedAmount);
     const trainOptions: TrainableUnitType[] =
       building?.owner === humanPlayerId
         ? getTrainOptions(building.owner, building.buildingType)
@@ -341,6 +346,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       resourceAmount: resource?.amount ?? null,
       resourceMaxAmount: resource?.maxAmount ?? null,
       actionOptions,
+      ...(carriers ? { dropOff: loaded ? 'loaded' as const : 'empty' as const } : {}),
       stanceOptions,
       formationOptions,
       formation,

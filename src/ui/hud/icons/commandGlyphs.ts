@@ -126,3 +126,11 @@ export function buildPageGlyph(
 ): string {
   return svg(cls, BUILD_PAGE_GLYPH_BODY[page]);
 }
+
+// A down arrow over an open delivery crate.
+export function deliveryGlyph(compact: boolean): string {
+  return svg(compact ? 'hud-build-page-glyph' : 'hud-command-glyph',
+    '<path d="M12 2v10m-4-4 4 4 4-4" stroke-width="2.2"/>' +
+    '<path d="m6 10-3 4h18l-3-4M3 14v7h18v-7M7 14v7m10-7v7"/>' +
+    '<path d="M9 16h6v3H9z" fill="currentColor" stroke="none"/>');
+}

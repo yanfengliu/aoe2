@@ -84,3 +84,40 @@ test('right-clicking the Town Center banks a partial load exactly once', async (
   expect(after.original).toBe(working.original);
   expect((await advance(page, 40)).food).toBe(after.food);
 });
+
+
+for (const method of ['icon', 'key']) {
+  test('a partial deposit via the ' + method + ' resumes the same berry bush', async ({ page }) => {
+    const working = await startForaging(page);
+    const button = page.locator('[data-command="drop-off"]');
+    await expect(button).toBeEnabled();
+    await expect(button).toHaveText('');
+    await expect(button).toHaveAccessibleName('Drop Off Resources');
+    await expect(button).toHaveAttribute('aria-keyshortcuts', 'A');
+    await button.hover();
+    await expect(page.locator('[data-hud="tooltip"]')).toContainText('return to work');
+    if (method === 'key') await page.keyboard.press('a');
+    else await button.click();
+    const walking = await advance(page, 1);
+    expect(walking.food).toBe(working.food);
+    // Two walks and one gather cycle. The first pickup is at tick 183.
+    const banked = await advance(page, 100);
+    expect(banked.food).toBe(working.food + working.carried);
+    expect(banked.carried).toBe(0);
+    expect(banked.original).toBe(working.original);
+    await expect(button).toBeDisabled();
+    const after = await advance(page, 100);
+    expect(after.food).toBe(banked.food);
+    expect(after.carried).toBe(1);
+    expect(after.original).toBe(working.original - 1);
+    expect(after.flagged).toBe(working.flagged);
+  });
+}
+
+test('A on the build page places a farm even when the villager carries food', async ({ page }) => {
+  await startForaging(page);
+  await page.keyboard.press('q');
+  await expect(page.locator('[data-command="drop-off"]')).not.toHaveAttribute('aria-keyshortcuts', 'A');
+  await page.keyboard.press('a');
+  await expect(page.locator('[data-placement-mode]')).toHaveText('Placing: Farm');
+});

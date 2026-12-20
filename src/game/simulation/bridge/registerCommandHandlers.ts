@@ -24,6 +24,7 @@
 //  - `{ executed: true, code: 'executed', ... }`: handler ran without throwing.
 //  - `{ executed: false, code: 'missing_handler' | ... }`: handler failed.
 
+import { registerDropOff } from '../handlers/unit/unitDropOff';
 import type { Position } from 'civ-engine';
 import {
   makeUnitAttackMoveHandler,
@@ -105,6 +106,7 @@ import {
 import { makeTrebuchetUnpackHandler } from '../handlers/trebuchet/trebuchetUnpackHandler';
 
 export interface CommandHandlerDeps {
+  clearUnitCommand: (id: number) => void;
   // Phase 2D: accessor for migrated slots (currently rallyPoints; expand
   // as more slots migrate).
   accessor: import('./bridgeStateAccessor').BridgeStateAccessor;
@@ -257,6 +259,7 @@ export function registerCommandHandlers(
     wipeQueuedEntityOrders: deps.queuedOrders.wipeQueuedEntityOrders,
   }));
   // Phase 1B — unit.gather
+  registerDropOff(world, deps);
   world.registerValidator('unit.gather', unitGatherValidator);
   world.registerHandler('unit.gather', makeUnitGatherHandler({
     setUnitGatherCommandDirect: wipeThen(deps.setUnitGatherCommandDirect),
