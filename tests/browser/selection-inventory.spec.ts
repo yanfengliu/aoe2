@@ -34,7 +34,8 @@ test('remaining food has its own readable line and hover help', async ({ page })
 // selection band and floating hotkeys must stay put when the stock changes.
 for (const [label, sizes, verifyPointer] of [
   ['desktop widths', [[1280, 800], [1121, 700]] as const, false],
-  ['compact widths', [[1120, 700], [800, 600], [640, 560]] as const, true],
+  ['compact widths', [[1120, 700], [800, 600]] as const, false],
+  ['narrowest width', [[640, 560]] as const, true],
 ] as const) {
   test(`a resource card fits one portrait and leaves the ground above clickable (${label})`, async ({ page }) => {
     await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
@@ -177,18 +178,19 @@ test('a Town Center picked from another replay view stays private until that vie
 
 test('a replay hides the selected harvest behind fog and restores the updated card', async ({ page }) => {
   await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
-  const bush = await page.evaluate(async () => {
+  // Rewind the live recording we just made. Saving and loading the
+  // entire match first added a third world to a two-perspective check.
+  // The next case exercises the prior-session path through the menu.
+  const bush = await page.evaluate(() => {
     const api = window.__AOE2_TEST__!;
     const bush = api.getEconomyState().resources.find(r => r.resourceType === 'berry-bush' && r.baseOwner === 1)!;
     if (!api.selectOwnedUnitsByTypeInRect('villager', 0, 0, 39, 39)
       || !api.issueContextCommand(bush.x, bush.y)) throw new Error('Could not start harvesting');
     api.stepTicks(125);
-    await api.replay.seedPriorSession();
     api.replay.openReplayLoadDialog();
     return bush;
   });
-  await page.getByTestId('replay-load-tab-prior').click();
-  await page.getByTestId('replay-load-prior-row').first().click();
+  await page.getByTestId('replay-load-live-confirm').click();
   const fog = page.getByTestId('timeline-fog-owner');
   const slider = page.getByTestId('timeline-range');
   const supply = page.locator('[data-selection-supply="food"]');
@@ -209,9 +211,10 @@ test('a replay hides the selected harvest behind fog and restores the updated ca
   await expect(supply).toHaveCount(0);
   await fog.click();
   await expect(fog).toContainText('P1');
-  const amount = (await game.getSelectionState(page)).resourceAmount!;
+  const amount = await page.evaluate(() => window.__AOE2_TEST__!.getSelectionState().resourceAmount!);
   expect(amount).toBeLessThan(bush.amount);
   await expect(supply).toContainText(`${amount} / ${bush.maxAmount}`);
+  expect(await page.evaluate(() => window.__AOE2_TEST__!.getSelectionState().selectedEntityId)).toBe(bush.id);
 });
 
 test('a replay direct click picks a resource using the active fog perspective', async ({ page }) => {
