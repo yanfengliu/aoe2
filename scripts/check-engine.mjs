@@ -39,7 +39,7 @@ export async function checkEngineInstall(root = defaultRoot) {
     readJson(path.join(root, 'package-lock.json')),
   ]);
   // A linked git worktree shares its primary checkout's install: `scripts/controlWorktree.mjs`
-  // makes its `node_modules` a link to the primary's (docs/policies/rules/worktrees.md). That
+  // makes its `node_modules` a link to the primary's (docs/policies/local-rules.md). That
   // is the one link accepted (owner decision, 2026-11-11), and only to that primary's own
   // `node_modules`. Everything below is then checked in the primary's install, against this
   // checkout's own pin, manifest and lock, so a worktree on another pin is still refused.
@@ -51,7 +51,7 @@ export async function checkEngineInstall(root = defaultRoot) {
   const advice = !linked
     ? 'Run npm ci --ignore-scripts after restoring the verified pin and lockfile.'
     : primary === null
-      ? 'Never run npm ci here while node_modules is a link: npm would install through it. A worktree is made, and its link removed, only by scripts/controlWorktree.mjs (docs/policies/rules/worktrees.md).'
+      ? 'Never run npm ci here while node_modules is a link: npm would install through it. A worktree is made, and its link removed, only by scripts/controlWorktree.mjs (docs/policies/local-rules.md).'
       : `Never run npm ci in this worktree, whose node_modules is a link: restore the verified pin and lockfile and run npm ci --ignore-scripts in the primary checkout ${primary}.`;
   const requireMatch = (condition, message) => {
     if (!condition) throw new Error(`Engine installation: ${message}. ${advice}`);

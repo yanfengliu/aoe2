@@ -101,8 +101,8 @@ describe('retained engine installation', () => {
 });
 
 // A linked git worktree shares its primary checkout's install: `scripts/controlWorktree.mjs`
-// makes its `node_modules` a link to the primary's (docs/policies/rules/worktrees.md, whose
-// "Gates inside a worktree" says every npm script runs there). The guard refused every such
+// makes its `node_modules` a link to the primary's (docs/policies/local-rules.md, whose
+// worktree guard requires running npm scripts there). The guard refused every such
 // link from 2026-11-07, so no gate ran in a worktree; the owner chose on 2026-11-11 that it
 // accepts that one link and checks the primary's install against the worktree's own pin.
 // The fixtures are real repositories and real `git worktree add`s, linked as the controller
