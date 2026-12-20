@@ -57,8 +57,8 @@ test.describe('voxel behind-building unit silhouette', () => {
       .toEqual(new Set([states.hiddenId, states.enemyHiddenId]));
     expect(states.occluded.map((entry) => entry.id)).not.toContain(states.controlId);
     expect(states.occluded.every((entry) => entry.entityType === 'villager')).toBe(true);
-    // The shared scene draws the cue and projected shadows outside the nine Voxel lanes.
-    expect(states.batches).toBe(9);
+    // The shared scene draws the cue and projected shadows outside the eleven Voxel lanes.
+    expect(states.batches).toBe(11);
 
     // The cue is the owner's silhouette colour, not white — a flat white body
     // read as a ghost standing in FRONT of the building and said nothing about

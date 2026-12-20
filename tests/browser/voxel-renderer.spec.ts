@@ -60,11 +60,11 @@ test.describe('voxel world renderer', () => {
       presentedEpoch: 'aoe2:bridge:0',
       chunks: 0,
       visibleChunks: 0,
-      // Matte, metal, shadow, fog memory and interface.
-      materialResources: 5,
-      // Cubes, flat shadow triangles and faceted land details.
-      geometryResources: 3,
-      instanceBatches: 9,
+      // Matte, metal, shadow, fog memory, arrow and interface.
+      materialResources: 6,
+      // Cubes, shadow triangles, land facets, arrow and spark.
+      geometryResources: 5,
+      instanceBatches: 11,
       // Ground waves use shader uniforms. Units use skinned geometry.
       animatedBatches: 0,
       contextLosses: 0,

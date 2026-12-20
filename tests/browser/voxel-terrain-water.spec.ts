@@ -113,8 +113,8 @@ test.describe('voxel terrain and water presentation', () => {
     expect(sameTime.digest).toEqual(before.digest);
     expect(before.metrics).toMatchObject({
       // The continuous wave field occupies no instance lanes.
-      materialResources: 5,
-      instanceBatches: 9,
+      materialResources: 6,
+      instanceBatches: 11,
       animatedBatches: 0,
       animatedInstances: 0,
       animationMatrixUpdates: 0,
