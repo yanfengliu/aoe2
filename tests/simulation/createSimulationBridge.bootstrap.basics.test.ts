@@ -179,7 +179,7 @@ describe('createSimulationBridge core systems — visibility/health/selection', 
         current: 2400,
         max: 2400,
       },
-      attack: 5,
+      attack: null,
       // DE's Dark Age Town Center, total armor (work 140).
       armor: 3,
       pierceArmor: 5,

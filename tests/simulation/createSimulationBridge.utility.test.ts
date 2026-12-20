@@ -257,8 +257,8 @@ describe('createSimulationBridge utility progression', () => {
 
     // The TC fires PIERCE arrows (attack 5) and a Scout carries 2 pierce armor
     // (units.csv 0/2), so each arrow deals 3. §12.4.2 clock: the garrisoning
-    // villager WALKS in first, so the boosted volleys start tens of ticks in;
-    // 300 ticks covers the walk plus the ~8 reloads that clear 45 HP.
+    // villager WALKS in first, so the first shot waits for entry and
+    // 300 ticks covers the walk plus the ~15 reloads that clear 45 HP.
     for (let index = 0; index < 300; index += 1) {
       bridge.step(100);
     }

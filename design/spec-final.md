@@ -1090,7 +1090,7 @@ The rules framework must support:
 - ram or building garrison mechanics where present
 - packed and unpacked simulation states for trebuchets and similar units
 
-**Town Center shelter (corrected 2026-08-23).** A Town Center holds **15 units** by default and **25** for the Teutons. It fires **one arrow per sheltered unit to a ceiling of 10** — `structures.csv`'s "15 units (supports 5 population)" and "max 10 arrows". It had held 5 and fired at most 5, which let a base under raid shelter about a quarter of its villagers. The empty Town Center's single base arrow (§10.8) is this game's deliberate departure from AoE2, where an empty Town Center does not shoot at all, and it stays: it is what gives a Dark-Age economy any passive defence.
+**Town Center shelter.** A Town Center holds 15 units by default and 25 for the Teutons. It fires one arrow for each Villager actually inside, up to the 10 arrows in structures.csv. Other occupants add no arrows. An empty Town Center cannot shoot. The attack stat appears on entry and disappears when the last Villager leaves. A shot already in flight completes its flight.
 
 **Garrisoning is an ORDER, not an instant effect (corrected 2026-08-23).** A unit told to garrison WALKS to the building and goes inside when it arrives — AoE2's behaviour, and the reason garrison is a `garrison` unit command with the building's `EntityRef`, advanced by the same player-commands loop that walks a builder to its site. A unit already standing against the footprint (Manhattan distance ≤ 1 from any of its cells) enters immediately, so a point-blank order still feels instant. Entering from ANY distance, which is what the game did before, made garrison a free escape from anything chasing the unit — and it is exactly the mechanism a raid response leans on, so the distance has to be paid. The order survives a save: the command type is additive in the save schema, and an older save simply never carries one.
 
@@ -1291,8 +1291,8 @@ Sappers (implemented v0.1.64; corrected v0.3.132) gives the owner's VILLAGERS +1
 
 Town Centers, Towers, and Castles must support:
 
-- base attack — fired whenever the building is completed, independent of garrison. A completed but empty Town Center, Tower, or Castle still fires its base arrow (this is the building's passive defense during the economy phase; it is not gated on a garrisoned unit).
-- additional garrisoned arrows where applicable (added on top of the base attack, up to the building's cap)
+- Towers and Castles have a base attack when complete. A completed Town Center requires garrisoned Villagers to fire (§9.6).
+- Garrisoned Villagers supply the entire Town Center volley. Other defensive buildings add garrison bonuses to their base attack where applicable.
 - technology modifiers
 - civ-specific modifiers
 

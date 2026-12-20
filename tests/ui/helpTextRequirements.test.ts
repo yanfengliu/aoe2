@@ -235,11 +235,9 @@ describe('a line that says whose garrison adds arrows names the units both rules
     expect(BUILDING_HELP.castle).toContain('the Archer and Cavalry Archer lines and Longbowmen garrisoned inside add more.');
   });
 
-  it('a Town Center: every unit it admits, as its line says; a Bombard Tower: none', () => {
-    const admitted = UNITS.filter((unit) => canGarrisonAt('town-center', unit)).sort();
-    expect(admitted.length).toBeGreaterThan(10);
-    expect(addsAnArrowInside('town-center')).toEqual(admitted);
-    expect(BUILDING_HELP['town-center']).toContain('one more for each unit garrisoned inside, up to 10');
+  it('only villagers arm a Town Center and none add shots to a Bombard Tower', () => {
+    expect(addsAnArrowInside('town-center')).toEqual(['villager']);
+    expect(BUILDING_HELP['town-center']).toContain('one arrow per garrisoned Villager, up to 10');
     expect(addsAnArrowInside('bombard-tower')).toEqual([]);
   });
 

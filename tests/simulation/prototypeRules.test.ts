@@ -173,10 +173,8 @@ describe('prototype building rules', () => {
     expect(canGarrisonAt('castle', 'knight')).toBe(true);
     expect(canGarrisonAt('castle', 'battering-ram')).toBe(false);
     expect(canGarrisonAt('watch-tower', 'trade-cart')).toBe(false);
-    // Spec §10.8: an empty completed Town Center fires its base arrow (1),
-    // like the Castle; garrisoned units add one each up to 4.
-    expect(buildingArrowCount('town-center', 0, 0)).toBe(1);
-    expect(buildingArrowCount('town-center', 3, 0)).toBe(4);
+    expect(buildingArrowCount('town-center', 0, 0)).toBe(0);
+    expect(buildingArrowCount('town-center', 3, 0, 3)).toBe(3);
     expect(buildingArrowCount('castle', 8, 3)).toBe(4);
   });
 });

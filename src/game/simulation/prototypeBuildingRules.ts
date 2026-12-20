@@ -351,17 +351,14 @@ export function canGarrisonAt(
 
 export function buildingArrowCount(
   buildingType: BuildingType,
-  garrisonedUnitsTotal: number,
+  _garrisonedUnitsTotal: number,
   garrisonedArchers: number,
   garrisonedVillagers = 0,
 ): number {
   switch (buildingType) {
     case 'town-center':
-      // Spec §10.8: a completed Town Center provides a base attack even when
-      // empty (1 arrow) — this game's deliberate departure, which gives a
-      // Town Center passive economy-phase defence. Every sheltered unit adds
-      // one more, to structures.csv's ceiling of "max 10 arrows".
-      return Math.min(10, 1 + garrisonedUnitsTotal);
+      // Only villagers man the Town Center, up to the structures.csv cap.
+      return Math.min(10, garrisonedVillagers);
     case 'watch-tower':
       // structures.csv "Max 5 arrows" (v0.3.96): archers and villagers each
       // add an arrow to the base one; sheltering infantry add none. The

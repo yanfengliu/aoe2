@@ -135,24 +135,25 @@ describe('Teuton Town Center sight and attack in the world', () => {
   });
 
   it('a Teuton TC arrow hits like any other (the +1 attack is DE-dead)', () => {
-    // The militia's 1 pierce armor is applied when the arrow LANDS
-    // (projectileOps), so the observed hit is 5-1=4 for everyone.
-    for (const [civ, expected] of [['Teutons', 31], [undefined, 31]] as const) {
-      const bridge = createSimulationBridge('civ-teutons-fixture', {
+    // One villager fires for 5 minus the scout's 2 pierce armor.
+    for (const civ of ['Teutons', undefined]) {
+      const bridge = createSimulationBridge('town-center-defense-fixture', {
         ...(civ ? { civilizationsByOwner: new Map([[1, civ]]) } : {}),
       });
-      const enemy = findUnit(bridge, 2, 'militia');
+      expect(bridge.selectEntityAtCell(8, 8)).toBe(true);
+      expect(bridge.issueAction('ring-town-bell')).toBe(true);
+      const enemy = findUnit(bridge, 2, 'scout');
       expect(enemy).toBeDefined();
-      expect(bridge.getEntityHealth(enemy!.id)?.currentHp).toBe(35);
+      const initial = bridge.getEntityHealth(enemy!.id)!.currentHp;
       expect(
         stepBridgeUntil(
           bridge,
-          () => (bridge.getEntityHealth(enemy!.id)?.currentHp ?? 35) < 35,
+          () => (bridge.getEntityHealth(enemy!.id)?.currentHp ?? initial) < initial,
           { maxSteps: 400 },
         ),
       ).toBe(true);
       // The first arrow that lands carries the whole answer.
-      expect(bridge.getEntityHealth(enemy!.id)?.currentHp).toBe(expected);
+      expect(bridge.getEntityHealth(enemy!.id)?.currentHp).toBe(initial - 3);
     }
   });
 });

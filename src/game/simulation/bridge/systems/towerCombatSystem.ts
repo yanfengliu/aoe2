@@ -1,7 +1,7 @@
 // Tower / Town Center / Castle ranged combat. Each completed building
 // with a combat state fires up to `arrowCount` arrows per reload cycle at
 // the highest-priority visible enemy unit in range. Arrow count scales
-// with garrisoned units (Castle gets +2 per archer-line garrisoned).
+// with eligible garrisoned units. Only villagers arm Town Centers.
 
 import { heatedShotMultiplier } from '../../buildingTechEffects';
 import { buildingMinimumRange } from '../../buildingMinimumRange';
@@ -122,6 +122,7 @@ export function registerTowerCombatSystem(deps: TowerCombatSystemDeps): void {
           garrisonedArcherCount,
           garrisonedVillagerCount,
         );
+        if (arrowCount === 0) continue;
         // Building fire bonuses are DERIVED from the owner's researched set at
         // the fire site — no per-building state; un-teched owners read 0 so
         // behaviour is identical to before. Blacksmith arrow techs (Fletching /
@@ -160,7 +161,7 @@ export function registerTowerCombatSystem(deps: TowerCombatSystemDeps): void {
         );
         // cooldownTicks is guaranteed 0 here (the hoisted M11 guard above
         // `continue`d while reloading), so it no longer needs re-checking.
-        if (targetId === null || arrowCount <= 0) {
+        if (targetId === null) {
           continue;
         }
 

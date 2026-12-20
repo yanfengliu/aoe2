@@ -10,7 +10,7 @@ import type { BuildingType } from '../../../game/simulation/types';
 // tests/ui/helpTextRequirements.test.ts checks for every building.
 export const BUILDING_HELP = {
   // Every sheltered unit adds an arrow, and an empty one still fires one (spec §9.6).
-  'town-center': 'Trains Villagers, researches technologies and advances to the next Age. Takes in all four resources. Fires arrows, one more for each unit garrisoned inside, up to 10. Supports 5 population.',
+  'town-center': 'Trains Villagers, researches technologies and advances to the next Age. Takes in all four resources. Fires one arrow per garrisoned Villager, up to 10. Without Villagers inside it cannot fire. Supports 5 population.',
   house: 'Supports 5 population. The top bar shows your population against its limit.',
   mill: 'Villagers drop off food here, and it researches Farm upgrades. Build it close to food to shorten the walk.',
   'lumber-camp': 'Villagers drop off wood here, and it researches woodcutting upgrades. Build it beside a forest to shorten the walk.',

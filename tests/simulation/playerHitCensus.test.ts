@@ -264,7 +264,10 @@ function orderAttack(bridge: Bridge, attacker: { id: number }, targetId: number)
 // are launched by the same loop as a Watch Tower's (`towerCombatSystem.ts`).
 const SCENARIOS: Scenario[] = [
   { name: "a Watch Tower's arrows", seed: 'tower-upgrade-baseline-fixture', ticks: 300, attacker: 'watch-tower' },
-  { name: "a Town Centre's arrows", seed: 'town-center-defense-fixture', ticks: 300, attacker: 'town-center' },
+  {
+    name: "a Town Centre's arrows", seed: 'town-center-defense-fixture', ticks: 300, attacker: 'town-center',
+    order: bridge => expect(bridge.selectEntityAtCell(8, 8) && bridge.issueAction('ring-town-bell')).toBe(true),
+  },
   { name: "a Castle's arrows", seed: 'castle-defensive-fire-fixture', ticks: 300, attacker: 'castle' },
   {
     name: "a mangonel stone's blast, friend and foe",
@@ -347,30 +350,9 @@ const SCENARIOS: Scenario[] = [
   { name: "a wolf's bite", seed: 'wolf-aggro-fixture', ticks: 120, attacker: 'wildlife' },
 ];
 
-/** THE ALL-AI WINDOW MOVED (work 144 M2, 2026-11-06; the coordinator's
- *  decision 4 of 2026-11-05). It was the match's first 6,000 ticks, which held
- *  the Dark Age Militia's raids and the Town Centres' arrows at them. Under DE's
- *  Dark Age boom neither seat buys a Dark Age Militia (`aiReachesCastleAge.test.ts`
- *  says why), and the old window held no loss at all ("the census tested
- *  nothing"). Read off the bridge's own hit feed over 30,000 ticks (a scratch
- *  probe, 2026-11-06): its first blows are a Spearman's at tick 20,585 and a
- *  Town Centre's arrows at 20,758, and it records blows at 20,400-21,599 and
- *  22,200-23,399 (Spearmen, Town Centres and a Watch Tower) and 25,200-25,799
- *  (Light Cavalry), none before. So the census ran the same 6,000 ticks from
- *  tick 20,000, which held all three; the match is played to there without it.
- *
- *  MOVED AGAIN (work 152 M1d, 2026-11-11). The computer now sends the villager
- *  with the shortest walk to each building, every all-AI match plays out
- *  differently, and this one's blows fall earlier: the window from 20,000 held
- *  a Castle's arrows and Spearmen and no Town Centre's (blows by spearman 34,
- *  castle 12), so the floor below failed. Read off the hit feed again, over
- *  the whole match, which now ends in defeat at tick 32,405 (a scratch probe,
- *  2026-11-11): Militia and a Town Centre's arrows at 9,374-10,199; then
- *  15,600-18,599 (Spearmen, Archers, a Crossbowman, Scouts, Knights, Light
- *  Cavalry and the Town Centres' arrows); 21,000-22,199 (a Castle's arrows and
- *  Spearmen); and from 27,600 to the end. The census runs the same 6,000 ticks
- *  from tick 15,600, which hold the second and the Castle's arrows. Nothing
- *  else moved: the length, the floor and every assertion are as they were. */
+// The garrisoned volley on the first incursion lands around tick 2553.
+// The later window has the raiders and tower fire, but empty Town Centers
+// can no longer satisfy the volley check during that window.
 const ALL_AI_CENSUS_FROM = 15_600;
 const ALL_AI_CENSUS_TICKS = 6_000;
 
@@ -380,12 +362,14 @@ describe('every hit point a player loses is recorded as a blow', () => {
     // never writes the world, so the match is the same (renderProjectionOnRead.test.ts),
     // and the 20,000 ticks before the census do not pay for it.
     const bridge = createSimulationBridge('aoe2-prototype', { forceAiForOwners: new Set([1]), renderProjection: 'on-read' });
+    while (bridge.world.tick < 2000) bridge.step(100);
+    const opening = census(bridge, 1200);
+    expectClean(opening);
+    expect(opening.byAttacker.get('town-center') ?? 0).toBeGreaterThan(0);
     while (bridge.world.tick < ALL_AI_CENSUS_FROM) bridge.step(100);
     const result = census(bridge, ALL_AI_CENSUS_TICKS);
     expectClean(result);
-    // The floor: the match's own raids and its Town Centres' arrows happened,
-    // or this case proved less than it claims.
-    expect(result.byAttacker.get('town-center') ?? 0, `blows by attacker: ${JSON.stringify([...result.byAttacker])}`).toBeGreaterThan(0);
+    expect(result.byAttacker.size, 'the raid window has no combat').toBeGreaterThan(0);
   }, 300_000);
 
   for (const scenario of SCENARIOS) {

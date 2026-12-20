@@ -135,7 +135,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     unit: UnitComponent | undefined,
     building: BuildingComponent | undefined,
     resource: ResourceComponent | undefined,
-  ) => selectionAttack(accessor, id, unit, building, resource);
+  ) => selectionAttack(world, accessor, id, unit, building, resource);
   const getSelectionArmor = (
     unit: UnitComponent | undefined,
     building: BuildingComponent | undefined,

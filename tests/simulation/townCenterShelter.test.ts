@@ -5,6 +5,7 @@
 // from a raid is the whole reason a Town Center takes people in.
 
 import { describe, it, expect } from 'vitest';
+import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 
 import {
   buildingArrowCount,
@@ -18,13 +19,32 @@ describe('Town Center shelter', () => {
     expect(canGarrisonAt('town-center', 'villager')).toBe(true);
   });
 
-  it('shoots one arrow per sheltered unit, to a ceiling of ten', () => {
-    // The empty Town Center's single arrow is this game's deliberate departure
-    // (spec §10.8) and stays.
-    expect(buildingArrowCount('town-center', 0, 0)).toBe(1);
-    expect(buildingArrowCount('town-center', 3, 0)).toBe(4);
-    expect(buildingArrowCount('town-center', 9, 0)).toBe(10);
-    // structures.csv: "max 10 arrows" — a fifteenth villager adds no more.
-    expect(buildingArrowCount('town-center', 15, 0)).toBe(10);
+  it('fires only for sheltered villagers, to a ceiling of ten', () => {
+    expect(buildingArrowCount('town-center', 0, 0)).toBe(0);
+    expect(buildingArrowCount('town-center', 3, 3)).toBe(0);
+    expect(buildingArrowCount('town-center', 4, 1, 2)).toBe(2);
+    expect(buildingArrowCount('town-center', 15, 0, 15)).toBe(10);
+  });
+
+  it('stays silent until entry and stops launching when the last villager leaves', () => {
+    const bridge = createSimulationBridge('town-center-defense-fixture');
+    expect(bridge.selectEntityAtCell(8, 8)).toBe(true);
+    expect(bridge.getSelectionState().attack).toBeNull();
+    expect(bridge.issueAction('ring-town-bell')).toBe(true);
+    for (let tick = 0; tick < 80; tick++) {
+      bridge.step(100);
+      if (bridge.getSelectionState().inventory?.startsWith('1 /')) break;
+      expect(bridge.getInFlightProjectiles()).toHaveLength(0);
+    }
+    expect(bridge.getSelectionState().attack).toBe(5);
+    const shots = bridge.getInFlightProjectiles();
+    expect(shots).toHaveLength(1);
+    const last = shots[0]!.id;
+    expect(bridge.issueAction('ungarrison')).toBe(true);
+    for (let tick = 0; tick < 50; tick++) {
+      bridge.step(100);
+      expect(bridge.getSelectionState().attack).toBeNull();
+      expect(bridge.getInFlightProjectiles().every(shot => shot.id === last)).toBe(true);
+    }
   });
 });
