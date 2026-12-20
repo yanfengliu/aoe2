@@ -98,6 +98,7 @@ export function visibleProjectiles(
       launchTick: shot.launchTick,
       impactTick: shot.impactTick,
       visual: projectileVisualKind(shot.attackerUnitType),
+      ...(shot.attackerUnitType === null ? { fromBuilding: true as const } : {}),
     });
   }
   // Ascending id: a stable draw order across frames.

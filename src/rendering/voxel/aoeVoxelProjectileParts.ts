@@ -1,12 +1,5 @@
-// Drawing shots in flight (spec §10.4). The simulation decides where a
-// projectile is; this decides what it looks like getting there.
-//
-// Each shot is one box interpolated along origin->aim, lifted onto a shallow
-// arc so it reads as thrown rather than slid along the ground, and yawed to
-// point where it is going. Purely presentational: the arc height and the per
-// class sizes exist nowhere in the simulation, which only knows the endpoints
-// and the impact tick.
-
+// In-flight models use the recorded trajectory and the display clock.
+// Damage and the tick of impact belong to the simulation.
 import type { ProjectedFrameView, ProjectedProjectileView } from '../../game/simulation/types';
 import { VOXEL_COLORS, type VoxelPart } from './aoeVoxelRecipeTypes';
 
@@ -27,7 +20,7 @@ interface ProjectileLook {
 
 const LOOKS: Record<ProjectedProjectileView['visual'], ProjectileLook> = {
   // A thin shaft, longer than it is wide, flying nearly flat.
-  arrow: { width: 0.1, height: 0.1, depth: 0.52, tint: VOXEL_COLORS.plaster, arc: 0.55 },
+  arrow: { width: 0.033, height: 0.033, depth: 0.61, tint: VOXEL_COLORS.timber, arc: 0.65 },
   // A scorpion bolt: heavier and longer than an arrow.
   bolt: { width: 0.13, height: 0.13, depth: 0.62, tint: VOXEL_COLORS.timber, arc: 0.45 },
   // Mangonel stone.
@@ -44,40 +37,63 @@ function progressOf(shot: ProjectedProjectileView, tick: number): number {
   return Math.max(0, Math.min(1, (tick - shot.launchTick) / span));
 }
 
-/**
- * One box per visible in-flight shot, positioned for this frame's tick.
- * Returns an empty list for a frame with nothing in the air.
- */
-export function createProjectileParts(frame: ProjectedFrameView | null): VoxelPart[] {
-  if (!frame || frame.projectiles.length === 0) return [];
-
-  const parts: VoxelPart[] = [];
-  for (const shot of frame.projectiles) {
-    const progress = progressOf(shot, frame.tick);
-    const spanX = shot.aimX - shot.originX;
-    const spanY = shot.aimY - shot.originY;
-    const look = LOOKS[shot.visual];
-
-    // Parabola peaking at the midpoint, scaled by how far the shot travels —
-    // a point-blank shot barely rises, a siege lob climbs.
-    const distance = Math.hypot(spanX, spanY);
-    const peak = ARC_PEAK * look.arc * Math.min(1, distance / 6);
-    const height = MUZZLE_HEIGHT + peak * 4 * progress * (1 - progress);
-
+// Keep every fitting on the shaft's local Z axis. Positive pitch turns
+// the head downwards. Contrasting vanes keep the tail visible edge-on.
+function arrowDetails(parts: VoxelPart[], shaft: VoxelPart) {
+  const yaw = shaft.yaw ?? 0;
+  const pitch = shaft.pitch ?? 0;
+  function fit(name: string, along: number, width: number, height: number, depth: number, tint: number) {
+    const run = along * Math.cos(pitch);
     parts.push({
-      key: `ui:projectile:${String(shot.id)}`,
-      surface: 'ui',
-      tint: look.tint,
-      centerX: shot.originX + spanX * progress + 0.5,
-      centerY: height,
-      centerZ: shot.originY + spanY * progress + 0.5,
-      width: look.width,
-      height: look.height,
-      depth: look.depth,
-      // Point along the direction of travel. A zero-length flight keeps yaw 0
-      // rather than producing NaN from atan2(0, 0)'s undefined heading.
-      yaw: distance > 0 ? Math.atan2(spanX, spanY) : 0,
+      ...shaft, key: shaft.key + ':' + name, width, height, depth, tint,
+      centerX: shaft.centerX + run * Math.sin(yaw),
+      centerY: shaft.centerY - along * Math.sin(pitch),
+      centerZ: shaft.centerZ + run * Math.cos(yaw),
     });
+  }
+  fit('socket', .273, .041, .041, .079, VOXEL_COLORS.timberDark);
+  fit('barbs', .309, .13, .033, .033, VOXEL_COLORS.steelDark);
+  fit('head', .344, .096, .04, .043, VOXEL_COLORS.steel);
+  fit('tip', .38, .057, .028, .041, VOXEL_COLORS.steel);
+  fit('point', .416, .029, .018, .034, VOXEL_COLORS.steelDark);
+  fit('feather', -.292, .018, .118, .086, VOXEL_COLORS.plasterLight);
+  fit('vane', -.292, .118, .018, .086, VOXEL_COLORS.plaster);
+  fit('quill', -.222, .016, .074, .062, VOXEL_COLORS.plaster);
+  fit('binding', -.176, .043, .043, .038, VOXEL_COLORS.roofTileDark);
+}
+
+export function createProjectileParts(frame: ProjectedFrameView | null, alpha = 0): VoxelPart[] {
+  if (!frame || frame.projectiles.length === 0) return [];
+  const parts: VoxelPart[] = [];
+  const fraction = Math.max(0, Math.min(1, alpha));
+  for (const shot of frame.projectiles) {
+    const dx = shot.aimX - shot.originX;
+    const dz = shot.aimY - shot.originY;
+    const look = LOOKS[shot.visual];
+    const distance = Math.hypot(dx, dz);
+    const peak = ARC_PEAK * look.arc * Math.min(1, distance / 6);
+    const drop = shot.fromBuilding ? 1.85 : 0;
+    const tick = progressOf(shot, frame.tick);
+    const p = fraction ? progressOf(shot, frame.tick + fraction) : tick;
+    const x = shot.originX + dx * p;
+    const z = shot.originY + dz * p;
+    // A visible shot may cross into fog between simulation samples.
+    if (p !== tick && (Math.floor(x) !== Math.floor(shot.originX + dx * tick)
+        || Math.floor(z) !== Math.floor(shot.originY + dz * tick))
+        && !frame.visibleCells.includes(Math.floor(z) * frame.mapWidth + Math.floor(x))) continue;
+    const slope = 4 * peak * (1 - 2 * p) - drop;
+    const part: VoxelPart = {
+      key: 'ui:projectile:' + shot.id,
+      surface: 'ui', tint: look.tint,
+      centerX: x + .5,
+      centerY: MUZZLE_HEIGHT + drop * (1 - p) + peak * 4 * p * (1 - p),
+      centerZ: z + .5,
+      width: look.width, height: look.height, depth: look.depth,
+      yaw: distance > 0 ? Math.atan2(dx, dz) : 0,
+      pitch: distance > 0 ? -Math.atan2(slope, distance) : 0,
+    };
+    parts.push(part);
+    if (shot.visual === 'arrow') arrowDetails(parts, part);
   }
   return parts;
 }

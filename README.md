@@ -29,6 +29,8 @@ Choose a landscape in **Skirmish**, then your civilization, opponents and match 
 
 Natural combines textured terrain, daylight and animated low-poly models on one WebGL canvas. The HUD and minimap stay in screen space. The top strip shows current resources and worker counts. Select a unit or building to open its commands. The map remains clickable in the gaps between panels. Matching refusals share a repeat count. Each attack warning has its own timer.
 
+Select a Town Center and right-click the map to set its gather point. The flag and the selection panel show where new Villagers will go. Choose a bush, sheep or other harvestable resource to put them to work.
+
 Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. Each sheltered Villager adds one arrow, up to ten.
 
 Computer Scouts explore different parts of the map and return to patrol the village when wounded. Computer players check both legs of a trade route, keep a working partner until other reachable buildings fall, bring troops through wall openings and search for survivors at the end of a match.

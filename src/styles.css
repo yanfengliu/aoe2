@@ -136,6 +136,15 @@ body:has(.timeline-panel:not([hidden])) #game-root {
   padding: 12px;
 }
 
+[data-rally-point] {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px var(--hud-surface-shade));
+}
+
 .hud-top {
   justify-self: stretch;
   min-width: 0;

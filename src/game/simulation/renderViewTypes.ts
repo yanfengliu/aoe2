@@ -84,6 +84,7 @@ export interface ProjectedUnitDeathView {
 // TRANSIENT render info derived from the authoritative in-flight slot: the
 // renderer interpolates along origin->aim between launch and impact.
 export interface ProjectedProjectileView {
+  fromBuilding?: true;
   id: number;
   originX: number;
   originY: number;

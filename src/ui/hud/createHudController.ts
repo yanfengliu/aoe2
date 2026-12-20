@@ -1,3 +1,4 @@
+import { createRallyFlag } from './rallyFlag';
 import { HUMAN_PLAYER_ID } from '../../game/simulation/prototypeScenario';
 import { TRIBUTE_AMOUNT } from '../../game/simulation/tributeRules';
 import type { SimulationBridge } from '../../game/simulation/simulationBridgeTypes';
@@ -194,11 +195,9 @@ export function selectionPanelDepsFor(bridge: SelectionPanelBridge): SelectionPa
 export function createHudController(root: HTMLElement, bridge: HudBridge): HudController {
   root.innerHTML = HUD_TEMPLATE_HTML;
   preparePortraits(root);
+  const rallyFlag = createRallyFlag(root);
 
-  // Iter-3 V3-11: collect any teardown work the controller body
-  // schedules (window listener removals, sub-controller destroy() calls,
-  // RAF cancellation). The returned destroy() walks this in order.
-  const teardownCallbacks: Array<() => void> = [];
+  const teardownCallbacks: Array<() => void> = [rallyFlag.destroy];
 
   const food = root.querySelector<HTMLElement>('[data-hud="food"]');
   const wood = root.querySelector<HTMLElement>('[data-hud="wood"]');
@@ -381,6 +380,7 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
     latestRenderState = renderState;
     const selectionState = bridge.getSelectionState();
     const cameraState = bridge.getCameraState();
+    rallyFlag.update(selectionState.rallyPoint, cameraState, renderState.entities);
 
     for (const value of [food, wood, gold, stone]) {
       if (!value) continue;

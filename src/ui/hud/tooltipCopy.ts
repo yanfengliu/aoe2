@@ -51,7 +51,7 @@ export const HUD_CHIP_TOOLTIPS: Record<string, string> = {
 // render slots in the selection panel (health / attack / melee armor /
 // pierce armor / faction / civ / inventory).
 export const SELECTION_DETAIL_TOOLTIPS: Record<
-  'health' | 'attack' | 'armor' | 'pierce-armor' | 'faction' | 'civ' | 'inventory',
+  'health' | 'attack' | 'armor' | 'pierce-armor' | 'faction' | 'civ' | 'inventory' | 'rally',
   string
 > = {
   health: 'Current hit points and maximum hit points.',
@@ -61,6 +61,7 @@ export const SELECTION_DETAIL_TOOLTIPS: Record<
   'pierce-armor': 'Pierce armor: subtracted from every pierce hit, base plus upgrades. Top-tier armor and Loom add +2.',
   faction: 'Group the entity belongs to (player, ally, enemy, neutral).',
   civ: 'Civilization bonuses and unique units that apply.',
+  rally: 'Right-click the ground to send new units there. Right-click a resource to send new Villagers to gather.',
   inventory: 'Resources currently carried by the unit.',
 };
 

@@ -466,6 +466,9 @@ function chooseVillagerContextTarget(
   displayed: readonly ProjectedEntityView[],
 ): ProjectedEntityView | null {
   const firstHit = rawHits[0] ?? null;
+  if (selectionState.rallyPoint !== undefined && firstHit?.kind === 'unit' && firstHit.owner === HUMAN_PLAYER_ID) {
+    return rawHits.find(hit => hit.kind === 'resource' || hit.entityType === 'farm') ?? firstHit;
+  }
   // The members, not the group's type: villagers with a sheep among them are
   // a group with no type since work 142, and still a villager group here.
   if (!isVillagerGroup(selectionState.selectedEntityIds, displayed)) {

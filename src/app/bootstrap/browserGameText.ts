@@ -62,6 +62,7 @@ function describeSelection(visible: ProjectedEntityView[], selection: SelectionS
     count: members.length,
     ids: members,
     amount: primary.kind === 'resource' ? selection.resourceAmount : undefined,
+    rallyPoint: own ? selection.rallyPoint : undefined,
     activity: own ? selection.activity : undefined,
     stance: own ? selection.stance : undefined,
     formation: own ? selection.formation : undefined,

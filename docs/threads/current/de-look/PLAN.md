@@ -6,6 +6,8 @@
 
 **2026-12-17 · [Work 158](../../../work/158_scouting-and-craft/plan.md).** Approaching siege engines now occupy different open positions. Compared reeds at the waterline, masonry, roof wear, lifting gear and damaged buildings through repairs. Inspected both orientations of marked walls behind their posts. Combat losses keep the visible structure and its materials through collapse, including walls and the last building of a match. Three ram tiers have distinct carriages and a two-link swing. Checked wheel placement at the bank and through a narrow attack. Worker contact in crowded scenes and the full integrated checks remain open.
 
+**2026-12-20 · [Work 159](../../../work/159_village-food/plan.md).** A gather point now marks the destination of recruits. Checked a six-person crew around a fallen sheep, food on the way home and the shot of a sheltered Villager. Fixed the flag offset on a letterboxed canvas and kept the capacity line visible when the building arms. Contact on other crowded sites and shoreline detail remain open.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.

@@ -23,3 +23,5 @@ Town Center fire counted a base shot and every occupant. The selection panel rea
 ## Fix and verification
 
 townCenterShelter.test.ts checks the volley, entry, exit, attack display and previously launched arrow. The original game failed the empty-building count and attack tests.
+
+Food previously used the same picking action for berries and meat. At first contact a sheep or deer now becomes a stationary carcass, and only a butcher uses the short blade. Six workers reached two sides and held through their first load. A neighbour joining or leaving no longer moves a settled butcher in workerDirection.test.ts. A Mill now uses the recorded auto-gather command for each builder, verified across reload. The first flag capture showed the horizontal margin of the canvas as an offset. Mounting it on the map keeps it aligned in both aspect ratios. Verified a fresh recruit by ID after a starting worker died before training finished.

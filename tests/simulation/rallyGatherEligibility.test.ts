@@ -41,6 +41,35 @@ function run(bridge: Bridge, ticks: number): void {
 }
 
 describe('a trained villager rallies to gather only an eligible resource', () => {
+  it('shows the latest rally immediately, saves it and hides it on deselection', () => {
+    const seed = 'shared-gathering-berry-bush-fixture';
+    const b = createSimulationBridge(seed);
+    // The shared crew starts over the Town Center's housing limit.
+    b.selectUnitsByIds(b.getEconomyState().units.filter(u => u.owner === 1).map(u => u.id));
+    expect(b.beginBuildingPlacement('house') && b.confirmBuildingPlacement(15, 10)).toBe(true);
+    run(b, 350);
+    expect(b.selectEntityAtCell(8, 8)).toBe(true);
+    expect(b.getSelectionState().rallyPoint).toBeNull();
+    expect(b.issueContextCommand(12, 14)).toBe(true);
+    expect(b.getSelectionState().rallyPoint).toMatchObject({ x: 12, y: 14 });
+    const bush = b.getEconomyState().resources.find(node => node.x === 14 && node.y === 16)!;
+    expect(b.issueContextCommandAtEntity(bush.id)).toBe(true);
+    const target = { x: 14, y: 16, resourceType: 'berry-bush' };
+    expect(b.getSelectionState().rallyPoint).toEqual(target);
+    const saved = createSimulationBridge(seed, { savedGame: b.saveGame() });
+    saved.step(100);
+    saved.selectEntityAtCell(8, 8);
+    expect(saved.getSelectionState().rallyPoint).toEqual(target);
+    const old = new Set(saved.getEconomyState().units.map(u => u.id));
+    expect(saved.queueTrainUnit('villager')).toBe(true);
+    run(saved, 270);
+    const fresh = saved.getEconomyState().units.find(u => !old.has(u.id) && u.unitType === 'villager');
+    expect(fresh).toBeDefined();
+    expect(saved.world.getComponent<GathererComponent>(fresh!.id, 'gatherer')?.targetResourceId).toBe(bush.id);
+    saved.selectEntityById(fresh!.id);
+    expect(saved.getSelectionState().rallyPoint).toBeUndefined();
+  });
+
   for (const target of ['enemyFarm', 'alliedFarm', 'deepFish'] as const) {
     it(`${target}: keeps a movement rally and never harvests the forbidden node`, () => {
       const result = trainTo(target);

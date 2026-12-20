@@ -211,6 +211,7 @@ export function createAoeVoxelPresentationCoordinator(
     deps.present(displayedEntities, (state.tick + alpha) * 1_000 / TPS, {
       // Keep the original impact timestamp, positions, arrows and simulation clock.
       // Expire the display records too, so vegetation can return after conquest.
+      projectileAlpha: alpha,
       frame: settlingTicks && state.frame && losses ? {
         ...state.frame,
         recentBuildingLosses: losses

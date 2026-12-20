@@ -103,14 +103,38 @@ test.describe('selection and targeting as in DE (work 142)', () => {
     await game.clickWorldPosition(page, 10, 10);
     await expect(page.locator('[data-selection-name]')).toHaveText('Town Center');
 
+    const flag = page.locator('[data-rally-point]');
+    const card = page.locator('[data-selection-detail-value="rally"]');
+    await expect(card).toHaveText('Right-click');
+    await game.clickWorldPosition(page, 6.5, 13.5, 'right');
+    await expect(flag).toBeVisible();
+    await expect(card).toHaveText('6, 13');
+    const ground = await flag.boundingBox();
+    const anchor = await game.getScreenPointForWorldPosition(page, 6.5, 13.5);
+    expect(Math.abs(ground!.x + 18 - anchor.x)).toBeLessThan(2);
+    expect(Math.abs(ground!.y + 58 - anchor.y)).toBeLessThan(2);
     await game.clickUnit(page, sheep, 'right');
+    await expect(card).toHaveText('Sheep');
+    expect(await flag.boundingBox()).not.toEqual(ground);
     await page.locator('[data-command="train-villager"]').click();
-    const villagersBefore = (await game.getEconomyState(page)).units.filter((unit) => unit.owner === 1 && unit.unitType === 'villager').length;
-    const trained = await stepUntil(page, 600, async () => (await game.getEconomyState(page)).units
-      .filter((unit) => unit.owner === 1 && unit.unitType === 'villager').length > villagersBefore);
+    // A nearby fight can kill a starting Villager before training ends.
+    // Follow the recruit and the food remaining when it joins the crew.
+    const owned = async () => (await game.getEconomyState(page)).units
+      .filter(unit => unit.owner === 1 && unit.unitType === 'villager');
+    const starting = new Set((await owned()).map(unit => unit.id));
+    const trained = await stepUntil(page, 600, async () => (await owned()).some(unit => !starting.has(unit.id)));
     expect(trained, 'the Town Center trained no villager').toBe(true);
-    const eaten = await stepUntil(page, 400, async () => (await sheepFood(page, sheep)) < 100);
+    const recruit = (await owned()).find(unit => !starting.has(unit.id))!;
+    const left = await sheepFood(page, sheep);
+    const eaten = await stepUntil(page, 400, async () => (await sheepFood(page, sheep)) < left
+      && (await owned()).some(unit => unit.id === recruit.id && unit.task === 'gathering'
+        && Math.abs(unit.x - SELECTION_CONTROLS_HIDDEN_SHEEP.x) + Math.abs(unit.y - SELECTION_CONTROLS_HIDDEN_SHEEP.y) <= 1));
     expect(eaten, 'the new villager never took food from the sheep its gather point was set on').toBe(true);
+    await expect(flag).toBeVisible();
+    await game.clickWorldPosition(page, 6.5, 13.5);
+    await expect(flag).toBeHidden();
+    await game.clickWorldPosition(page, 10, 10);
+    await expect(flag).toBeVisible();
   });
 
   test('a box takes every unit of yours inside it, the sheep among them too, and names the group by its count', async ({ page }) => {

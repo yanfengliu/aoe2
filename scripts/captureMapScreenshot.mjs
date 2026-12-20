@@ -290,6 +290,12 @@ async function capture() {
     }
   }
 
+  // ORDER="x,y" right-clicks a cell with the SELECT group or building.
+  if (process.env.ORDER) {
+    const cell = /^(\d+),(\d+)$/.exec(process.env.ORDER)?.slice(1).map(Number);
+    if (!cell || !await page.evaluate(([x, y]) => window.__AOE2_TEST__.issueContextCommand(x, y), cell))
+      throw new Error('ORDER needs x,y and a selection that accepts the order');
+  }
   // GATHER="x,y" orders every unit the human owns to one cell before the TICKS
   // run, so a capture can show a CROWD. Units share cells here (four villagers
   // on one tile is ordinary), and a crowd is where per-entity ground art —

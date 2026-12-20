@@ -8,6 +8,8 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 ## 2026-12-20 — Shepherds foraged on live sheep and Mill builders missed nearby food (owner report, FIXED and gated)
 
+A Town Center accepted a gather point without showing it. The selection now reads the last admitted click, and `selection-controls.spec.ts` checks the map marker, panel and a recruit gathering from a sheep behind the building. The old projectile was one light block at chest height. `projectileParts.test.ts` checks elevation, direction, fletching and movement during a tick.
+
 A sheep or deer had no death state, the work pose treated all food as berries and each change of crew moved the feet of working Villagers. The completion handler only assigned miners. Keep first contact, food collection, movement, work poses and delivery distinct. `villageFood.test.ts` follows the animal and the builders through a save, including farm reservations and shore fish. `workerDirection.test.ts` holds a worker in place while a neighbour arrives and leaves.
 
 ## 2026-12-20 — An empty Town Center fired at passing units (owner report, FIXED and gated)

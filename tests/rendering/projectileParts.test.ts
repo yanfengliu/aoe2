@@ -76,6 +76,25 @@ describe('projectile rendering', () => {
     expect(east.yaw ?? 0).not.toBeCloseTo(north.yaw ?? 0, 3);
   });
 
+  it('flies a slim, fletched arrow from above the wall and pitches its head down towards impact', () => {
+    const flight = [shot({ fromBuilding: true })];
+    const launch = createProjectileParts(frame(flight, 0))[0]!;
+    expect(launch.centerY).toBeGreaterThan(1.5);
+    expect(launch.width).toBeLessThan(.06);
+    const late = createProjectileParts(frame(flight, 8));
+    const shaft = late[0]!;
+    const tip = late.find(p => p.key.endsWith(':tip'))!;
+    const feather = late.find(p => p.key.endsWith(':feather'))!;
+    expect(tip.centerX).toBeGreaterThan(shaft.centerX);
+    expect(tip.centerY).toBeLessThan(shaft.centerY);
+    expect(feather.centerX).toBeLessThan(shaft.centerX);
+    expect(feather.centerY).toBeGreaterThan(shaft.centerY);
+    expect(tip.tint).not.toBe(shaft.tint);
+    expect(shaft.pitch).toBeGreaterThan(0);
+    const between = createProjectileParts(frame(flight, 5), .5)[0]!;
+    expect(between.centerX).toBeCloseTo(8.9);
+  });
+
   it('gives each projectile class its own look', () => {
     const kinds: Array<ProjectedProjectileView['visual']> = [
       'arrow', 'bolt', 'stone', 'boulder', 'cannonball',
@@ -98,8 +117,8 @@ describe('projectile rendering', () => {
       shot({ id: 2, originY: 9, aimY: 9 }),
       shot({ id: 3, originY: 14, aimY: 14 }),
     ], 5));
-    expect(parts).toHaveLength(3);
-    expect(new Set(parts.map((part) => part.key)).size).toBe(3);
+    expect(parts.length).toBeGreaterThan(3);
+    expect(new Set(parts.map((part) => part.key)).size).toBe(parts.length);
     // Same shot, same frame -> identical key.
     const again = createProjectileParts(frame([shot({ id: 1 })], 5));
     expect(again[0]!.key).toBe(parts[0]!.key);
@@ -109,7 +128,7 @@ describe('projectile rendering', () => {
     const parts = createProjectileParts(frame([
       shot({ originX: 5, originY: 5, aimX: 5, aimY: 5, launchTick: 3, impactTick: 3 }),
     ], 3));
-    expect(parts).toHaveLength(1);
+    expect(parts.length).toBeGreaterThan(0);
     expect(parts[0]!.width).toBeGreaterThan(0);
     expect(parts[0]!.height).toBeGreaterThan(0);
     expect(parts[0]!.depth).toBeGreaterThan(0);

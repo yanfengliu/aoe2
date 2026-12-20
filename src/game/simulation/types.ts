@@ -269,6 +269,8 @@ export interface EconomyState {
 }
 
 export interface SelectionState {
+  /** Present on a single owned producer. Null until a point is set. */
+  rallyPoint?: { x: number; y: number; resourceType?: ResourceKind } | null;
   selectedEntityId: number | null;
   selectedEntityIds: number[];
   selectedCount: number;

@@ -115,7 +115,7 @@ export function renderSelectionIcons(
 }
 
 function renderSelectionDetail(
-  key: 'health' | 'attack' | 'armor' | 'pierce-armor' | 'faction' | 'civ' | 'inventory',
+  key: 'health' | 'attack' | 'armor' | 'pierce-armor' | 'faction' | 'civ' | 'inventory' | 'rally',
   label: string,
   value: string,
   tooltip = SELECTION_DETAIL_TOOLTIPS[key],
@@ -222,6 +222,13 @@ export function renderSelectionDetails(selectionState: SelectionState): string {
     details.push(renderSelectionDetail('civ', 'Civ', selectionState.civ));
   }
 
+  const point = selectionState.rallyPoint;
+  if (point !== undefined) {
+    const cell = point ? point.x + ', ' + point.y : 'Right-click';
+    const label = point?.resourceType ? formatEntityName(point.resourceType) : cell;
+    const detail = point ? 'Gather point at ' + cell + '. ' : '';
+    details.push(renderSelectionDetail('rally', 'Gather point', label, detail + SELECTION_DETAIL_TOOLTIPS.rally));
+  }
   if (selectionState.inventory) {
     const { label, tooltip } = inventoryDetail(selectionState);
     details.push(renderSelectionDetail('inventory', label, selectionState.inventory, tooltip));

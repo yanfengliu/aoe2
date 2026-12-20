@@ -27,6 +27,8 @@ import type {
 } from '../types';
 import { cloneQueue, type GameWorld } from './pureHelpers';
 import {
+  rallyPointsCodec,
+  TIER_3_SLOTS,
   constructionStatesCodec,
   monkCarriedRelicCodec,
   monkFaithCodec,
@@ -37,6 +39,7 @@ import {
   trebuchetPackStatesCodec,
   unitCommandsCodec,
 } from './bridgeStateSerialize';
+import { isHumanCommand } from './humanCommandCodec';
 import { createEntityReadProbes } from './entityReadProbes';
 import {
   computeUnitActivity,
@@ -148,6 +151,27 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     resource: ResourceComponent | undefined,
     id: number,
   ) => selectionPierceArmor(accessor, unit, building, resource, id);
+
+  function rallyFor(id: number): SelectionState['rallyPoint'] {
+    // Admission is immediate even when paused. The last accepted click wins
+    // until the next tick drains it into the building's recorded position.
+    const pending = world.getState(TIER_3_SLOTS.pendingHumanCommands);
+    let point = accessor.get(rallyPointsCodec).get(id);
+    if (Array.isArray(pending)) {
+      for (const command of pending) {
+        if (isHumanCommand(command) && command.type === 'building.setRallyPoint' && command.data.buildingId === id) {
+          point = command.data.target as Position;
+        }
+      }
+    }
+    if (!point) return null;
+    const { x, y } = point;
+    for (const candidate of getSelectableEntitiesAtCell(x, y)) {
+      const node = world.getComponent<ResourceComponent>(candidate.id, 'resource');
+      if (node && node.amount > 0 && node.resourceType !== 'relic') return { x, y, resourceType: node.resourceType };
+    }
+    return { x, y };
+  }
 
   function getSelectionState(): SelectionState {
     const selectedEntityIds = getSelectedEntityIds();
@@ -272,6 +296,10 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       selectedEntityId,
       selectedEntityIds,
       selectedCount: selectedEntityIds.length,
+      ...(selectedEntityIds.length === 1 && building?.owner === humanPlayerId
+        && (building.buildingType === 'town-center' || trainOptions.length > 0)
+        && activitySources.constructionStates.get(selectedEntityId)?.isComplete !== false
+        ? { rallyPoint: rallyFor(selectedEntityId) } : {}),
       selectedKind,
       selectedEntityType:
         selectedEntityIds.length > 1 && !allSelectedUnitsShareType
