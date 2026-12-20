@@ -137,3 +137,13 @@ export function ownerMarketBuyCost(
   const rate = accessor.get(marketExchangeRatesCodec)[commodity];
   return Math.ceil(rate * (1 + ownerMarketFeeRate(accessor, owner)));
 }
+
+/** The gold received for one sale at the same owner's rate. */
+export function ownerMarketSaleProceeds(
+  accessor: BridgeStateAccessor,
+  owner: number,
+  commodity: Exclude<EconomyResourceKind, 'gold'>,
+): number {
+  const rate = accessor.get(marketExchangeRatesCodec)[commodity];
+  return Math.floor(rate * (1 - ownerMarketFeeRate(accessor, owner)));
+}

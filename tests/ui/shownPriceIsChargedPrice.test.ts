@@ -197,12 +197,22 @@ describe('a shown price is the charged price', () => {
     const buy = panel.host.querySelector<HTMLButtonElement>('[data-command="market-buy-food"]')!;
     expect(buy.dataset.commandReason, 'the buy says it is short of gold').toBeUndefined();
 
+    expect(buy.dataset.tooltip).toBe('Buy Food\nTrade 115 gold for 100 food.');
     const before = purseOf(bridge);
     buy.click();
     // Gated at the un-teched 30% (130 gold), this buy was refused.
     expect(bridge.consumeCommandRejection(), 'the buy was refused').toBeNull();
     bridge.step(100);
     expect(spentBetween(before, purseOf(bridge)), 'gold paid, food gained').toEqual({ food: -100, gold: 115 });
+    panel.refresh();
+    const next = panel.host.querySelector<HTMLButtonElement>('[data-command="market-buy-food"]')!;
+    expect(next.dataset.tooltip).toContain('Trade 119 gold for 100 food.\nNot enough gold');
+    const sell = panel.host.querySelector<HTMLButtonElement>('[data-command="market-sell-food"]')!;
+    expect(sell.dataset.tooltip).toBe('Sell Food\nTrade 100 food for 87 gold.');
+    const afterBuy = purseOf(bridge);
+    sell.click();
+    bridge.step(100);
+    expect(spentBetween(afterBuy, purseOf(bridge))).toEqual({ food: 100, gold: -87 });
     panel.destroy();
   });
 });

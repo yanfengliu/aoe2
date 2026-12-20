@@ -34,8 +34,7 @@
 // its builds once, holding the climb's final set (which unlocks the Bombard
 // Tower), and confirms the whole palette in one step on anchors found once and
 // proved to take that batch (`anchors`, in shownPriceBuildAnchors.ts). The
-// Market's quoted buy price appears only on a refusal, so it has seats of its
-// own. Spies is priced per living enemy villager and the showcase holds none,
+// Market changes rate after each trade, so it has seats of its own. Spies is priced per living enemy villager and the showcase holds none,
 // so here it is charged at its 200-gold floor; its live figure is held by
 // shownPriceIsChargedPrice.test.ts on a seat facing three villagers.
 //
@@ -289,7 +288,7 @@ describe('the shown-price census: every price the card states is the price its c
     expect(found, found.join('\n')).toEqual([]);
   }, CASE_LIMIT_MS);
 
-  it.each(CIVILIZATION_NAMES)('%s — the Market quotes the buy price it charges, with and without Guilds', (civilization) => {
+  it.each(CIVILIZATION_NAMES)('%s — the Market quotes the price it charges and the sale proceeds, with and without Guilds', (civilization) => {
     const states = deniedIdsFor(civilization).has('guilds') ? [[]] : [[], ['guilds']];
     for (const researched of states) {
       const where = `${civilization} Market ${researched.length > 0 ? 'with' : 'without'} Guilds`;
@@ -312,11 +311,24 @@ describe('the shown-price census: every price the card states is the price its c
       expect(selectBuilding(rich, 'market')).toBe(true);
       richPanel.refresh();
       for (const hook of quoted.keys()) {
+        const good = hook.slice('market-buy-'.length) as 'food' | 'wood' | 'stone';
+        const buy = richPanel.host.querySelector<HTMLButtonElement>(`button[data-command="${hook}"]`)!;
+        expect(buy.dataset.tooltip, where).toContain(`Trade ${quoted.get(hook)!.gold} gold for 100 ${good}.`);
         const before = purseOf(rich).gold;
-        richPanel.host.querySelector<HTMLButtonElement>(`button[data-command="${hook}"]`)!.click();
+        buy.click();
         expect(rich.consumeCommandRejection(), `${where}: ${hook} was refused`).toBeNull();
         rich.step(100);
         expect({ gold: before - purseOf(rich).gold }, `${where}: ${hook} quoted ${formatCost(quoted.get(hook)!)}`).toEqual(quoted.get(hook));
+        richPanel.refresh();
+        const sell = richPanel.host.querySelector<HTMLButtonElement>(`button[data-command="market-sell-${good}"]`)!;
+        const stock = purseOf(rich);
+        sell.click();
+        rich.step(100);
+        const gained = purseOf(rich).gold - stock.gold;
+        expect(gained, where).toBeGreaterThan(0);
+        expect(stock[good] - purseOf(rich)[good], where).toBe(100);
+        expect(sell.dataset.tooltip, where).toContain(`Trade 100 ${good} for ${gained} gold.`);
+        richPanel.refresh();
       }
       richPanel.destroy();
     }

@@ -14,7 +14,6 @@ import type {
   CommandCost,
   EconomyResourceKind,
   MarketActionType,
-  PlayerResources,
   ResearchableTechnologyType,
   TrainableUnitType,
 } from '../../../game/simulation/types';
@@ -52,12 +51,12 @@ const NO_REASONS: CommandReasons = new Map();
  * command from the seam its charge reads, so the figure a tooltip quotes is
  * the figure the click takes (spec §14.2). The HUD never prices one itself.
  */
-export type CommandCosts = ReadonlyMap<string, Partial<PlayerResources>>;
+export type CommandCosts = ReadonlyMap<string, CommandCost>;
 
 const NO_COSTS: CommandCosts = new Map();
 
 export function commandCostsByHook(costs: readonly CommandCost[]): CommandCosts {
-  return new Map(costs.map((entry) => [`${entry.kind}-${entry.id}`, entry.cost]));
+  return new Map(costs.map((entry) => [`${entry.kind}-${entry.id}`, entry]));
 }
 
 // Native disabled controls never receive keyboard focus. Include the
@@ -80,7 +79,7 @@ export function renderResearchButtons(
       const name = formatTechnologyName(technologyType);
       const isAvailable = availableResearchOptions.includes(technologyType);
       const reason = reasons.get(`research-${technologyType}`);
-      const tooltip = formatResearchTooltip(technologyType, costs.get(`research-${technologyType}`), reason);
+      const tooltip = formatResearchTooltip(technologyType, costs.get(`research-${technologyType}`)?.cost, reason);
       return `
           <button
             class="hud-command-button hud-command-button--icon"
@@ -96,50 +95,42 @@ export function renderResearchButtons(
     .join('');
 }
 
-// M7 UI-icons (v0.1.76): the command-card "action" buttons (the Ungarrison
-// order) get a per-action glyph before the label. v0.3.187: the Orders group
-// became an ICON grid like DE's command card, so the label is visually hidden
-// (CSS) and the button carries an `aria-label` instead. The
-// `data-command="action-<type>"` hook and the action-name text in the DOM are
-// both preserved.
 export function renderActionButtons(actionOptions: ActionType[]): string {
   return actionOptions
-    .map(
-      (actionType) => `
+    .map((actionType) => {
+      const name = formatActionName(actionType);
+      const tooltip = `${name}\n${formatActionTooltip(actionType)}`;
+      return `
           <button
             class="hud-command-button hud-command-button--icon"
             data-command="action-${actionType}"
-            data-tooltip="${formatActionTooltip(actionType)}"
-            aria-label="${formatActionName(actionType)}"
+            ${commandMarkup(name, undefined, tooltip)}
             type="button"
           >
-            ${actionGlyph(actionType)}<span class="hud-command-label">${formatActionName(actionType)}</span>
+            ${actionGlyph(actionType)}<span class="hud-command-label">${name}</span>
           </button>
-        `,
-    )
+        `;
+    })
     .join('');
-}
-
-// A Market button's tooltip is one sentence, not a help text with a title, so
-// its refusal follows on the same line, as it always has.
-function marketTooltip(actionType: MarketActionType, reason: string | undefined): string {
-  const base = formatMarketActionTooltip(actionType);
-  return reason ? `${base} ${reason}` : base;
 }
 
 export function renderMarketButtons(
   marketOptions: MarketActionType[],
   reasons: CommandReasons = NO_REASONS,
+  costs: CommandCosts = NO_COSTS,
 ): string {
   return marketOptions
     .map((actionType) => {
       const name = formatMarketActionName(actionType);
-      const reason = reasons.get(`market-${actionType}`);
+      const hook = `market-${actionType}`;
+      const reason = reasons.get(hook);
+      const trade = formatMarketActionTooltip(actionType, costs.get(hook));
+      const tooltip = withRefusal(`${name}\n${trade}`, reason);
       return `
           <button
             class="hud-command-button hud-command-button--icon"
-            data-command="market-${actionType}"
-            ${commandMarkup(name, reason, marketTooltip(actionType, reason))}
+            data-command="${hook}"
+            ${commandMarkup(name, reason, tooltip)}
             type="button"
           >
             ${marketActionGlyph(actionType)}<span class="hud-command-label">${name}</span>
@@ -165,7 +156,7 @@ export function renderTrainButtons(
       (unitType) => {
         const name = formatEntityName(unitType);
         const reason = reasons.get(`train-${unitType}`);
-        const tooltip = withRefusal(formatTrainTooltip(unitType, costs.get(`train-${unitType}`)), reason);
+        const tooltip = withRefusal(formatTrainTooltip(unitType, costs.get(`train-${unitType}`)?.cost), reason);
         return `
           <button
             class="hud-command-button hud-command-button--icon"

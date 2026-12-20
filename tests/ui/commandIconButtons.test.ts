@@ -111,6 +111,16 @@ describe('icon command buttons', () => {
     expect(html.indexOf('<svg')).toBeLessThan(html.indexOf('hud-command-label'));
   });
 
+  it('names each order in the tooltip before describing its effect', () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderActionButtons(['ungarrison', 'ring-town-bell', 'back-to-work']);
+    for (const button of host.querySelectorAll('button')) {
+      const [title, help] = (button.dataset.tooltip ?? '').split('\n');
+      expect(title).toBe(button.getAttribute('aria-label'));
+      expect(help.length).toBeGreaterThan(15);
+    }
+  });
+
   it('does the same for formation tiles and for the Orders group', () => {
     const host = document.createElement('div');
     host.innerHTML = renderFormationButtons(FORMATIONS, 'box');

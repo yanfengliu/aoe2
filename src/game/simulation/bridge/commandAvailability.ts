@@ -47,6 +47,7 @@ import { playerResourcesCodec } from './bridgeStateSerialize';
 import {
   ownerConstructionCost,
   ownerMarketBuyCost,
+  ownerMarketSaleProceeds,
   ownerResearchCost,
   ownerTrainingCost,
 } from './ownerCosts';
@@ -261,6 +262,13 @@ export function createCommandAvailability(
     }
     for (const buildingType of query.buildOptions ?? []) {
       out.push({ kind: 'build', id: buildingType, cost: { ...ownerConstructionCost(accessor, owner, buildingType) } });
+    }
+    for (const id of query.marketOptions ?? []) {
+      const commodity = marketCommodityForAction(id);
+      const goods = { [commodity]: deps.marketTransactionAmount };
+      out.push(isBuyMarketAction(id)
+        ? { kind: 'market', id, cost: { gold: ownerMarketBuyCost(accessor, owner, commodity) }, receive: goods }
+        : { kind: 'market', id, cost: goods, receive: { gold: ownerMarketSaleProceeds(accessor, owner, commodity) } });
     }
     return out;
   }

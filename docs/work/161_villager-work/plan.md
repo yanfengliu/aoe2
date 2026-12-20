@@ -73,4 +73,6 @@ At 16–18 seconds in the installed Land Battles lesson (cm6.wmv), the archers c
 
 After the second volley test caught a missing projectile, the renderer now keeps the empty arrow and impact batches alive between shots. All 1,925 rendering checks and 27 browser cases passed. The 27 controlled pairs at 1920 × 1080 show changes only on the arrows and hit flashes at normal and close zoom.
 
+Hover and keyboard help now give the command name before the effect for the bell, Ungarrison and Back to Work. Each Market trade shows both amounts and updates in place. Tested against the stockpile for the supported civilizations, including sales at the changed exchange rate and the Guilds fee. Across six 1920 × 1080 comparisons the changed pixels stay in the tooltip and its shadow. One check caught the shortcut badge wrapping the last word of a trade to the next line. The 18-pixel heading clears the badge. All 34 browser cases, 507 focused tests and 173 architecture tests passed.
+
 Automatic approval review previously denied the external CLI review because sending private source could expose it. Keep the review local and inspect the exact changes and fixture results before landing.

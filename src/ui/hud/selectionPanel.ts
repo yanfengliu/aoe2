@@ -168,7 +168,7 @@ export function createSelectionPanel(
     // charge reads (spec §14.2); the panel prices nothing itself.
     const costs = commandCostsByHook(selectionState.commandCosts);
     const costOf = (buildingType: BuildableBuildingType): Partial<PlayerResources> | undefined =>
-      costs.get(`build-${buildingType}`);
+      costs.get(`build-${buildingType}`)?.cost;
     const buildPages = partitionBuildOptions(selectionState.buildOptions);
     const selectionKey = JSON.stringify([
       selectionState.selectedEntityIds, selectionState.selectedEntityType,
@@ -281,7 +281,7 @@ export function createSelectionPanel(
     const card = inBuildingCardSlotOrder(selectionState, building);
     const actionButtons = renderActionButtons(card.actionOptions);
     const trainButtons = renderTrainButtons(card.trainOptions, reasons, costs);
-    const marketButtons = renderMarketButtons(card.marketOptions, reasons);
+    const marketButtons = renderMarketButtons(card.marketOptions, reasons, costs);
     // Tribute rides the Market card: buttons exist only while a completed own
     // Market is selected, which is exactly when marketOptions is non-empty.
     const tribute = selectionState.marketOptions.length > 0

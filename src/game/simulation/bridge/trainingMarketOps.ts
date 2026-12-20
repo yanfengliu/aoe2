@@ -6,7 +6,7 @@
 // change.
 
 import { teamResearchTimeMultiplier, teamTrainTimeMultiplier } from './teamProductionBonuses';
-import { ownerMarketBuyCost, ownerMarketFeeRate, ownerResearchCost, ownerTrainingCost } from './ownerCosts';
+import { ownerMarketBuyCost, ownerMarketSaleProceeds, ownerResearchCost, ownerTrainingCost } from './ownerCosts';
 import type { EntityRef, Position } from 'civ-engine';
 import type {
   BuildableBuildingType,
@@ -319,9 +319,6 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
 
     const commodity = marketCommodityForAction(actionType);
     const rate = accessor.get(marketExchangeRatesCodec)[commodity];
-    // The owner's fee (Guilds takes it from 30% to 15%) and the owner's buy
-    // price, which the validator and the Market's quoted price also read.
-    const feeRate = ownerMarketFeeRate(accessor, playerId);
     if (isBuyMarketAction(actionType)) {
       const goldCost = ownerMarketBuyCost(accessor, playerId, commodity);
       if (stockpile.gold < goldCost) return false;
@@ -336,7 +333,7 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
 
     if (stockpile[commodity] < marketTransactionAmount) return false;
     stockpile[commodity] -= marketTransactionAmount;
-    stockpile.gold += Math.floor(rate * (1 - feeRate));
+    stockpile.gold += ownerMarketSaleProceeds(accessor, playerId, commodity);
     accessor.markDirty(playerResourcesCodec);
     accessor.mutate(marketExchangeRatesCodec, (m) => {
       m[commodity] = Math.max(marketMinRate, rate - marketRateStep);

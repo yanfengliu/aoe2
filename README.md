@@ -31,7 +31,7 @@ Natural combines textured terrain, daylight and animated low-poly models on one 
 
 Once an animal dies, its remaining meat loses one food every four game seconds. Villagers keep everything they have already collected. Shepherds and hunters finish nearby meat before starting another animal.
 
-The bottom command buttons show pictures. Hover or focus one for its name, shortcut where available, and help. A gold chevron marks a unit upgrade. Market arrows point down for buying and up for selling.
+The bottom command buttons show pictures. Hover or focus one for its name, shortcut where available, and help. A gold chevron marks a unit upgrade. Market arrows point down for buying and up for selling. Hover or focus a trade to see what you pay and receive at the current rate.
 
 Select a Town Center and right-click the map to set its gather point. The flag and the selection panel show where new Villagers will go. Choose a bush, sheep or other harvestable resource to put them to work.
 

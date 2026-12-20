@@ -5,6 +5,7 @@
 import type {
   ActionType,
   BuildingType,
+  CommandCost,
   MarketActionType,
   PlayerResources,
   ResearchableTechnologyType,
@@ -100,21 +101,13 @@ export function formatActionTooltip(actionType: ActionType): string {
   }
 }
 
-export function formatMarketActionTooltip(actionType: MarketActionType): string {
-  switch (actionType) {
-    case 'buy-food':
-      return 'Buy food with gold at the current market rate.';
-    case 'sell-food':
-      return 'Sell food for gold at the current market rate.';
-    case 'buy-wood':
-      return 'Buy wood with gold at the current market rate.';
-    case 'sell-wood':
-      return 'Sell wood for gold at the current market rate.';
-    case 'buy-stone':
-      return 'Buy stone with gold at the current market rate.';
-    case 'sell-stone':
-      return 'Sell stone for gold at the current market rate.';
+export function formatMarketActionTooltip(actionType: MarketActionType, quote?: CommandCost): string {
+  if (quote?.kind === 'market') {
+    return `Trade ${formatResourceCost(quote.cost)} for ${formatResourceCost(quote.receive)}.`;
   }
+  return actionType.startsWith('buy-')
+    ? 'Buy with gold at the current market rate.'
+    : 'Sell for gold at the current market rate.';
 }
 
 // A command's tooltip is DE's help text in shape (work 148 M2): a title line,

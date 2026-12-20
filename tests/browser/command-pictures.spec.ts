@@ -30,6 +30,11 @@ test('Town Center shows pictures with hover help and keyboard hints, including l
   await expect(card).toBeVisible();
   await checkPictures(page);
   const tip = page.locator('[data-hud="tooltip"]');
+  const bell = page.locator('[data-command="action-ring-town-bell"]');
+  await bell.hover();
+  await expect(tip.locator('strong')).toHaveText('Ring Town Bell');
+  await expect(tip).toContainText('nearest shelter');
+  await expect(tip.locator('kbd')).toHaveAttribute('data-key', 'B');
   await card.hover();
   await expect(tip).toContainText('Villager');
   await expect(tip).toContainText('50 food');
@@ -40,6 +45,8 @@ test('Town Center shows pictures with hover help and keyboard hints, including l
   await page.mouse.move(350, 230);
   await expect(tip).toHaveAttribute('aria-hidden', 'true');
   await page.keyboard.press('Tab');
+  await bell.focus();
+  await expect(tip.locator('strong')).toHaveText('Ring Town Bell');
   await page.locator('[data-command="research-loom"]').focus();
   await expect(tip).toContainText('Loom');
   await expect(tip.locator('kbd')).toHaveAttribute('data-key', 'A');
@@ -53,6 +60,29 @@ for (const [seed, type] of [
     await game.waitForPausedBootWithSeed(page, seed);
     expect(type === 'villager' ? await game.selectOwnedUnitDirect(page, 1, type) : await game.selectOwnedBuildingDirect(page, 1, type)).toBe(true);
     await expect(page.locator('[data-command-deck]')).toBeVisible();
+    if (type === 'market') {
+      const tip = page.locator('[data-hud="tooltip"]');
+      const buy = page.locator('[data-command="market-buy-food"]');
+      await buy.hover();
+      await expect(tip.locator('strong')).toHaveText('Buy Food');
+      await expect(tip.locator('kbd')).toHaveAttribute('data-key', 'C');
+      await expect(tip).toContainText('Trade 130 gold for 100 food.');
+      // A key badge must not strand the unit of a short exchange on a third line.
+      const lines = await tip.locator('strong').evaluate(title => {
+        const body = title.nextSibling as Text;
+        const range = new Range();
+        range.setStart(body, 1);
+        range.setEnd(body, body.length);
+        return range.getClientRects().length;
+      });
+      expect(lines).toBe(1);
+      await buy.click();
+      await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(1, 100); });
+      await expect(tip).toContainText('Trade 134 gold for 100 food.');
+      await page.locator('[data-command="market-sell-food"]').hover();
+      await expect(tip.locator('strong')).toHaveText('Sell Food');
+      await expect(tip).toContainText('Trade 100 food for 72 gold.');
+    }
     if (type === 'villager') {
       await page.locator('[data-command="build-house"]').hover();
       await expect(page.locator('[data-hud="tooltip"] kbd')).toHaveAttribute('data-key', 'Q Q');

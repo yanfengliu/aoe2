@@ -35,6 +35,9 @@
 }
 .hud-tooltip kbd::after { content: attr(data-key); }
 
+/* Clear the 18px shortcut badge before wrapping the first line of help. */
+.hud-tooltip kbd + .hud-tooltip__title { line-height: 18px; }
+
 .hud-promotion {
   display: grid;
   position: relative;
