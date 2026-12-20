@@ -2,7 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import * as game from './helpers/gameTestHelpers';
 
 async function open(page: Page, seed: string) {
-  await page.setViewportSize({ width: 1600, height: 900 });
+  // The full route fits above the panel at this size. The 1600 × 900
+  // software-rendered version spent 20.7 seconds on one hosted runner.
+  await page.setViewportSize({ width: 1024, height: 768 });
   await game.waitForPausedBootWithSeed(page, seed);
   await page.evaluate(() => window.__AOE2_TEST__!.centerCameraOnWorldPosition(11, 14));
   await game.waitForRenderedFrames(page, 2);
@@ -45,13 +47,15 @@ for (const [type, seed, x, y, verb] of [
     await page.locator('[data-command="build-' + type + '"]').click();
     await game.clickCell(page, x, y);
     await game.advanceUntilBuildingComplete(page, 1, type, 800);
-    const activity = () => page.evaluate(id => window.__AOE2_TEST__!.getRenderState().entities
-      .find(e => e.id === id)?.activeVerb, builder!.id);
-    let active = await activity();
-    for (let i = 0; i < 10 && !active; i++) {
-      await step(page, 10);
-      active = await activity();
-    }
+    const active = await page.evaluate(id => {
+      const api = window.__AOE2_TEST__!;
+      for (let tick = 0; tick <= 100; tick += 10) {
+        if (tick) api.stepTicks(10, 100);
+        const verb = api.getRenderState().entities.find(e => e.id === id)?.activeVerb;
+        if (verb) return verb;
+      }
+      return null;
+    }, builder!.id);
     expect(active).toBe(verb);
   });
 }
@@ -65,6 +69,9 @@ test('a right-click on a berry bush redirects a Villager in training to that bus
   await game.advanceUntilBuildingComplete(page, 1, 'house', 600);
   await page.keyboard.press('h');
   await expect(page.locator('[data-selection-name]')).toHaveText('Town Center');
+  // H centered the Town Center. Pan the bushes clear of the panel.
+  await page.evaluate(() => window.__AOE2_TEST__!.centerCameraOnWorldPosition(13, 14));
+  await game.waitForRenderedFrames(page, 2);
   const label = page.locator('[data-selection-detail-value="rally"]');
   await game.clickWorldPosition(page, 12.5, 14.5, 'right');
   await expect(label).toHaveText('12, 14');
@@ -75,19 +82,22 @@ test('a right-click on a berry bush redirects a Villager in training to that bus
   await expect(page.locator('[data-rally-point]')).toBeVisible();
   // The new worker can spawn on the far side of the Town Center. Follow
   // the first berry, then check that the trip back actually banks food.
-  await step(page, 250);
-  let economy = await game.getEconomyState(page);
-  for (let i = 0; i < 40 && economy.resources.find(r => r.id === bush.id)!.amount === bush.amount; i++) {
-    await step(page, 10);
-    economy = await game.getEconomyState(page);
-  }
-  const recruit = economy.units.find(u => u.owner === 1 && u.unitType === 'villager'
-    && !original.some(v => v.id === u.id))!;
-  const job = await page.evaluate(id => window.__AOE2_TEST__!.getRenderState().entities
-    .find(e => e.id === id), recruit.id);
-  expect(job).toMatchObject({ activeVerb: 'foraging', workTarget: { id: bush.id } });
-  expect(economy.resources.find(r => r.id === bush.id)!.amount).toBeLessThan(bush.amount);
-  const before = economy.playerResources[1]!.food;
-  await step(page, 600);
-  expect((await game.getEconomyState(page)).playerResources[1]!.food).toBeGreaterThan(before);
+  // Keep the wait inside the page. Only the recruit's job, the berries
+  // left on that bush and the two stockpile readings need cross to Node.
+  const result = await page.evaluate(({ workers, target, amount }) => {
+    const api = window.__AOE2_TEST__!;
+    api.stepTicks(250, 100);
+    const berries = () => api.getEconomyState().resources.find(r => r.id === target)!.amount;
+    for (let i = 0; i < 40 && berries() === amount; i++) api.stepTicks(10, 100);
+    const economy = api.getEconomyState();
+    const recruit = economy.units.find(u => u.owner === 1 && u.unitType === 'villager' && !workers.includes(u.id));
+    const job = api.getRenderState().entities.find(e => e.id === recruit?.id);
+    const left = berries();
+    const before = economy.playerResources[1]!.food;
+    api.stepTicks(600, 100);
+    return { job, left, before, after: api.getEconomyState().playerResources[1]!.food };
+  }, { workers: original.map(v => v.id), target: bush.id, amount: bush.amount });
+  expect(result.job).toMatchObject({ activeVerb: 'foraging', workTarget: { id: bush.id } });
+  expect(result.left).toBeLessThan(bush.amount);
+  expect(result.after).toBeGreaterThan(result.before);
 });
