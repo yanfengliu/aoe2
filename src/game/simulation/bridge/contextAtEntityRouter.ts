@@ -18,6 +18,7 @@ import { isEnemyOwner } from '../alliances';
 
 export function createContextAtEntityRouter(deps: {
   world: GameWorld;
+  deliver?: (id: number, buildingId: number) => boolean;
   legacyReplay: boolean;
   accessor: BridgeStateAccessor;
   setUnitAttackCommandDirect: (
@@ -130,6 +131,7 @@ export function createContextAtEntityRouter(deps: {
         // same place.
         return orderGarrison(unitId, targetEntityId);
       }
+      if (deps.deliver?.(unitId, targetEntityId)) return true;
     }
 
     const targetResource = world.getComponent<ResourceComponent>(targetEntityId, 'resource');

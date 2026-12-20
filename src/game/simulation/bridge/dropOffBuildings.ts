@@ -18,6 +18,15 @@ export interface DropOffBuildingView {
   footprint: { width: number; height: number };
 }
 
+export function deliveryBuilding(
+  world: GameWorld, accessor: BridgeStateAccessor, id: number,
+  owner: number, kind: EconomyResourceKind,
+): BuildingComponent | null {
+  const building = world.getComponent<BuildingComponent>(id, 'building');
+  return building?.owner === owner && canDropOffAt(building.buildingType, kind)
+    && accessor.get(constructionStatesCodec).get(id)?.isComplete !== false ? building : null;
+}
+
 export function collectDropOffBuildings(
   activeWorld: GameWorld,
   accessor: BridgeStateAccessor,
@@ -25,12 +34,9 @@ export function collectDropOffBuildings(
   kind: EconomyResourceKind,
 ): DropOffBuildingView[] {
   const dropOffs: DropOffBuildingView[] = [];
-  const constructionStates = accessor.get(constructionStatesCodec);
   for (const id of activeWorld.query('position', 'building')) {
-    const building = activeWorld.getComponent<BuildingComponent>(id, 'building');
-    if (!building || building.owner !== owner || !canDropOffAt(building.buildingType, kind)) continue;
-    const construction = constructionStates.get(id);
-    if (construction && !construction.isComplete) continue;
+    const building = deliveryBuilding(activeWorld, accessor, id, owner, kind);
+    if (!building) continue;
     const position = activeWorld.getComponent<Position>(id, 'position');
     if (!position) continue;
     const { width, height } = getBuildingFootprint(building.buildingType);

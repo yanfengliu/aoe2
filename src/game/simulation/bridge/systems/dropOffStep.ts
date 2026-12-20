@@ -18,6 +18,7 @@
 
 import type { Position } from 'civ-engine';
 
+import { requestedDropOff } from '../manualDelivery';
 import { depositLoad } from '../depositLoad';
 import type { AiState } from '../../ai';
 import type { EconomyResourceKind, GathererComponent, UnitComponent } from '../../types';
@@ -106,16 +107,20 @@ export interface DropOffStepContext {
       return 'handled';
     }
 
+    const requested = gatherer.delivery ? requestedDropOff(ctx, unit.owner, carriedResource, gatherer) : null;
+    const chosen = requested !== null ? findBuildingApproachPlan(id, requested, 1, activeWorld) : null;
+    if (gatherer.delivery && !chosen) delete gatherer.delivery;
+
     // Hot path: down the walk field — the true shortest route to the
     // walk-nearest ring cell of the walk-nearest drop-off (see the header).
-    const descent = findDropOffWalkField(activeWorld, unit.owner, carriedResource, id)
+    const descent = chosen ? null : findDropOffWalkField(activeWorld, unit.owner, carriedResource, id)
       ?.descendFrom(position) ?? null;
-    let dropOffBuildingId: number | null = descent?.dropOffId ?? null;
+    let dropOffBuildingId: number | null = chosen ? requested : descent?.dropOffId ?? null;
     let dropOffPlan: UnitMovementPlan | null = descent
       ? { destination: descent.destination, nextStep: descent.nextStep }
-      : null;
+      : chosen;
 
-    if (!descent) {
+    if (!descent && !chosen) {
       // Off the field: the legacy search. Nearest drop-off by Manhattan
       // distance, then its approach plan.
       const nearestId = findNearestDropOffBuilding(activeWorld, unit.owner, carriedResource, position);
@@ -145,6 +150,7 @@ export interface DropOffStepContext {
       setStuck(id, activeWorld.tick);
     } else if (isUnitAtTarget(id, dropOffPlan.destination, activeWorld)) {
       depositLoad(accessor, unit.owner, gatherer, aiStates.get(unit.owner), ensurePlayerScoreCounters);
+      if (gatherer.delivery) delete gatherer.delivery;
       gatherer.task = 'idle';
       // A gatherer under an order remembers its node across the delivery: the
       // human player's villager goes back to it (work 131, as DE's does), and

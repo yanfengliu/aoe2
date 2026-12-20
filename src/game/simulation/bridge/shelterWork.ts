@@ -22,7 +22,7 @@ function activeJob(world: GameWorld, accessor: BridgeStateAccessor, id: number, 
     const target = worker.targetResourceId === null ? null : world.getEntityRef(worker.targetResourceId);
     const delivering = worker.task === 'to-dropoff';
     if (target) return { kind: 'gather', target, delivering };
-    if (delivering) return { kind: 'deliver' };
+    if (delivering) return { kind: 'deliver', ...(worker.delivery ? { site: worker.delivery } : {}) };
   } else if (!order) {
     const at = world.getComponent(id, 'position');
     if (at) return { kind: 'idle', at: { x: at.x, y: at.y } };
@@ -68,6 +68,7 @@ export function returnToWork(
   // A full or orphaned load must still get home, even if its node vanished.
   if (worker.carriedAmount > 0 && (!assigned || (job.kind === 'gather' && job.delivering))) {
     worker.task = 'to-dropoff';
+    if (job.kind === 'deliver' && job.site) worker.delivery = job.site;
   }
 }
 

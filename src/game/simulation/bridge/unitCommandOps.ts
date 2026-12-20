@@ -9,6 +9,7 @@ import { admitHumanCommand } from './humanCommandBoundary';
 import { isMonasticUnit } from '../monasticUnits';
 import { setResourceOccupation } from '../resourceWorkerCounts';
 import type { EntityRef, Position } from 'civ-engine';
+import { createManualDelivery } from './manualDelivery';
 import { createContextRouter } from './contextRouter';
 import type {
   BuildingComponent,
@@ -372,7 +373,9 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
   });
 
   // Right-click routing lives in contextRouter.ts (extracted for the LOC budget).
+  const deliver = createManualDelivery(deps);
   const routeUnitContextCommandDirect = createContextRouter({
+    deliver,
     world,
     findResourceAtCell,
     findOwnedGarrisonBuildingAtCell,
@@ -419,7 +422,7 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
   const orderTradeRoute = createTradeRouteOrder({ world, accessor, clearGathererOrder, setUnitCommand, getEntityRef });
 
   const routeUnitContextAtEntityCommandDirect = createContextAtEntityRouter({
-    world,
+    deliver, world,
     legacyReplay: deps.legacyReplay,
     accessor,
     setUnitAttackCommandDirect,

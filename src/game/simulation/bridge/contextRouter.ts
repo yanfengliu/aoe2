@@ -13,6 +13,7 @@ import type { GameWorld } from './pureHelpers';
 
 export interface ContextRouterDeps {
   world: GameWorld;
+  deliver?: (id: number, cell: Position) => boolean;
   findResourceAtCell: (x: number, y: number) => number | null;
   findOwnedGarrisonBuildingAtCell: (
     x: number,
@@ -158,6 +159,7 @@ export function createContextRouter(deps: ContextRouterDeps) {
     if (hostileWildlifeId !== null) {
       return setUnitAttackCommandDirect(unitId, hostileWildlifeId, 'resource');
     }
+    if (deps.deliver?.(unitId, target)) return true;
     if (resourceId === null) {
       return setUnitMoveCommandDirect(unitId, target);
     }

@@ -112,3 +112,88 @@ describe('the contents of a villager’s load', () => {
     },
   );
 });
+
+describe('manual resource delivery', () => {
+  it.each(['building', 'cell'] as const)('a loaded villager can bank a partial load by right-clicking the %s', click => {
+    const { game, worker, tc, until, bank, id } = loaded();
+    const before = bank().food;
+    expect(click === 'building' ? game.issueContextCommandAtEntity(tc.id) : game.issueContextCommand(tc.x + 1, tc.y + 1)).toBe(true);
+    game.step(100);
+    expect(worker().task).toBe('to-dropoff');
+    expect(bank().food).toBe(before);
+    until(() => bank().food > before);
+    expect(bank().food).toBe(before + 3);
+    expect(worker().carriedAmount).toBe(0);
+    expect(game.world.getComponent(id, 'position')).toBeDefined();
+  });
+
+  it('banks the load before a queued switch to gold', () => {
+    const { game, worker, tc, until, bank, resources } = loaded();
+    const before = bank().food;
+    expect(game.issueContextCommandAtEntity(tc.id)).toBe(true);
+    const mine = resources.find(r => r.resourceType === 'gold-mine')!;
+    expect(game.issueContextCommandAtEntity(mine.id, { queue: true })).toBe(true);
+    until(() => worker().carriedResource === 'gold');
+    expect(worker().targetResourceId).toBe(mine.id);
+    expect(worker().carriedAmount).toBe(1);
+    expect(bank().food).toBe(before + 3);
+  });
+
+  it('a fresh move replaces the delivery before arrival and keeps the load', () => {
+    const { game, worker, bank, tc } = loaded();
+    const before = bank().food;
+    expect(game.issueContextCommandAtEntity(tc.id)).toBe(true);
+    game.step(100);
+    expect(game.issueMoveCommand(4, 8)).toBe(true);
+    for (let i = 0; i < 120; i++) game.step(100);
+    expect(worker()).toMatchObject({ carriedResource: 'food', carriedAmount: 3 });
+    expect(bank().food).toBe(before);
+  });
+  it.each(['continue', 'save', 'cancel-site', 'bell'] as const)(
+    'visits the requested Mill ahead of a closer Town Center (%s)', variant => {
+      const seed = 'shared-gathering-berry-bush-fixture';
+      let game = createSimulationBridge(seed, { renderProjection: 'on-read' });
+      const { units, buildings, resources } = game.getEconomyState();
+      const id = units.find(u => u.owner === 1 && u.unitType === 'villager')!.id;
+      const tc = buildings.find(b => b.owner === 1 && b.buildingType === 'town-center')!;
+      const berries = resources.find(r => r.x === 14 && r.y === 16)!;
+      const worker = () => game.world.getComponent<GathererComponent>(id, 'gatherer')!;
+      const until = (done: () => boolean) => {
+        for (let tick = 0; tick < 900 && !done(); tick++) game.step(100);
+        expect(done()).toBe(true);
+      };
+      game.selectEntityById(id);
+      expect(game.beginBuildingPlacement('mill')).toBe(true);
+      expect(game.confirmBuildingPlacement(28, 16)).toBe(true);
+      until(() => game.getEconomyState().buildings.some(b => b.buildingType === 'mill' && b.isComplete));
+      const mill = game.getEconomyState().buildings.find(b => b.buildingType === 'mill')!;
+      const before = game.getHudState().playerResources.food;
+      game.selectEntityById(id);
+      expect(game.issueContextCommandAtEntity(berries.id)).toBe(true);
+      until(() => worker().carriedAmount === 3);
+      expect(game.issueContextCommandAtEntity(mill.id)).toBe(true);
+      game.step(100);
+      expect(worker().dropOffBuildingId).toBe(mill.id);
+      if (variant === 'save') {
+        game = createSimulationBridge(seed, { savedGame: game.saveGame(), renderProjection: 'on-read' });
+      }
+      if (variant === 'cancel-site') {
+        expect(game.selectEntityById(mill.id)).toBe(true);
+        expect(game.deleteSelectedEntity()).toBe(true);
+      }
+      if (variant === 'bell') {
+        game.selectEntityById(tc.id);
+        expect(game.issueAction('ring-town-bell')).toBe(true);
+        until(() => !game.world.getComponent(id, 'position'));
+        expect(game.issueAction('back-to-work')).toBe(true);
+      }
+      until(() => game.getHudState().playerResources.food > before);
+      const arrived = game.world.getComponent(id, 'position')!;
+      const at = variant === 'cancel-site' ? tc : mill;
+      expect(Math.abs(arrived.x - at.x)).toBeLessThanOrEqual(4);
+      expect(Math.abs(arrived.y - at.y)).toBeLessThanOrEqual(4);
+      expect(game.getHudState().playerResources.food).toBe(before + 3);
+      expect(worker().task).toBe('idle');
+    },
+  );
+});

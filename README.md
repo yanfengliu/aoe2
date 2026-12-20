@@ -37,7 +37,7 @@ Select a Town Center and right-click the map to set its gather point. The flag a
 
 Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. Each sheltered Villager adds one arrow, up to ten. You can follow the arrow from the tower to the flash above the target when it hits.
 
-Villagers keep what they carry until they collect a different resource. Finishing a Town Center, Mill, Farm, Lumber Camp or Mining Camp deposits what its builders are holding at the site.
+Villagers keep what they carry until they collect a different resource. Right-click an appropriate drop-off to deliver a partial load there before switching jobs. Finishing a Town Center, Mill, Farm, Lumber Camp or Mining Camp deposits what its builders are holding at the site.
 
 Press B to ring the bell. Press B again or F to send Villagers back to their previous jobs, even while they are walking to shelter. G empties the selected building and sends those units to its current gather point.
 

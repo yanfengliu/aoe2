@@ -148,7 +148,7 @@ export interface ResourceComponent {
 
 export type ShelterJob =
   | { kind: 'gather'; target: EntityRef; delivering: boolean }
-  | { kind: 'deliver' }
+  | { kind: 'deliver'; site?: EntityRef }
   | { kind: 'idle'; at: { x: number; y: number } }
   | { kind: 'build'; sites: EntityRef[] }
   | { kind: 'repair'; target: EntityRef };
@@ -161,6 +161,8 @@ export interface ShelterWork {
 export interface GathererComponent {
   // Only while heading to shelter or safely inside. Optional in older saves.
   shelter?: ShelterWork;
+  // An explicit deposit names a particular building until delivery or cancellation.
+  delivery?: EntityRef;
   desiredResource: EconomyResourceKind;
   hasExplicitGatherOrder: boolean;
   task: GatherTaskState;

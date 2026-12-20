@@ -73,3 +73,14 @@ for (const key of ['f', 'b', 'g']) {
     }
   });
 }
+
+test('right-clicking the Town Center banks a partial load exactly once', async ({ page }) => {
+  const working = await startForaging(page);
+  await game.clickCell(page, 9, 9, 'right');
+  expect((await advance(page, 1)).food).toBe(working.food);
+  const after = await advance(page, 160);
+  expect(after.food).toBe(working.food + working.carried);
+  expect(after.carried).toBe(0);
+  expect(after.original).toBe(working.original);
+  expect((await advance(page, 40)).food).toBe(after.food);
+});
