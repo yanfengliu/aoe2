@@ -22,6 +22,12 @@
     & .hud-selection-activity { color: var(--hud-accent); }
     & .hud-selection-unit-list { order: -1; }
     & .hud-selection-details { gap: 0 13px; font-variant-numeric: tabular-nums; }
+    /* Pair the gather point with Faction and the shorter Civ with Capacity.
+       At 640px a fifth line would clip the Castle's third training row. */
+    & .hud-selection-details:has([data-selection-detail="rally"]):has([data-selection-detail="inventory"]) {
+      column-gap: 8px;
+      & [data-selection-detail="civ"] { order: 1; }
+    }
     & .hud-selection-detail { padding: 0; gap: 5px; line-height: 14px; }
     & .hud-selection-detail-value { font-weight: 500; line-height: 14px; }
 

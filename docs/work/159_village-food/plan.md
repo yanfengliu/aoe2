@@ -41,3 +41,7 @@ On aoe2-prototype the deterministic players played to the 20000-tick score limit
 The original tree passed the patrol and economy tests. Isolating the Town Center rule reproduced the scout trapped outside its patrol area. Isolating the food changes moved ram production from player one to player two. Both players still reached Imperial Age. The coverage test retains its 45000 ticks, two-way comparison and builder requirements.
 
 The 17 focused browser cases passed, including the warning from an enemy Town Center, a Villager entering shelter and six shepherds moving to the next sheep. Automatic approval review refused the independent CLI review because of possible transmission of private source to external models. Review stayed local.
+
+At the 640 by 560 layout minimum the extra line pushed the last Castle button four pixels past the panel. The compact summary pairs the gather point with Faction. The browser test sets a point and checks the deck stays put. Both size minima passed.
+
+At e7a74e11 both standard matches ended on score. In 43494 consecutive comparisons while the same Villager worked the same sheep there were no changes of fine position. All 1436 increases of carried food during those comparisons followed the kill. The defect register records two separate audit findings, waiting on the way to food and the missing decay of unattended meat.

@@ -100,6 +100,14 @@ for (const [seed, building, count] of [
     for (const width of [640, 1121]) {
       await page.setViewportSize({ width, height: width === 640 ? 560 : 700 });
       await expectNothingClipped(page, `${building} at ${width}px`);
+      if (building === 'castle' && width === 640) {
+        const deck = page.locator('.hud-command-deck');
+        const before = await deck.boundingBox();
+        expect(await page.evaluate(() => window.__AOE2_TEST__!.issueContextCommand(10, 12))).toBe(true);
+        await expect(page.locator('[data-rally-point]')).toBeVisible();
+        await expectNothingClipped(page, 'castle with a gather point');
+        expect(await deck.boundingBox(), 'setting a gather point must keep training buttons still').toEqual(before);
+      }
     }
   });
 }

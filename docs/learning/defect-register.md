@@ -6,6 +6,14 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-20 — Workers wait in a passage on the way to food (OPEN)
+
+In the deterministic aoe2-prototype match on e7a74e11, three computer Villagers (2479, 2484 and 2495) were at (51, 28) walking toward sheep 2212 at tick 4802. At tick 5401 all three were still there with different targets. At 6000 two had still not left. Seven other waits involved trips to shore fish. Reproduce with the standard playtest corpus and inspect the movement warnings and cargo. Check time spent waiting across changes of target. A test of feet beside a carcass cannot catch a worker who never arrives.
+
+## 2026-12-20 — Unattended meat keeps all its food (OPEN)
+
+The decay rule in §5.6 has no rate or simulation step. In shared-gathering-fixture and carry-on-deer-fixture, order one Villager to gather, then move it home as soon as it kills the animal. After another 1200 ticks, with nothing collected, the sheep still held 100 food and the deer 30. Verify decay rates before changing the economy. Check time spent unattended, simultaneous gathering, exhaustion and reloading a partly decayed carcass.
+
 ## 2026-12-20 — Shepherds foraged on live sheep and Mill builders missed nearby food (owner report, FIXED and gated)
 
 A Town Center accepted a gather point without showing it. The selection now reads the last admitted click, and `selection-controls.spec.ts` checks the map marker, panel and a recruit gathering from a sheep behind the building. The old projectile was one light block at chest height. `projectileParts.test.ts` checks elevation, direction, fletching and movement during a tick.
