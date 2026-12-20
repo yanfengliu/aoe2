@@ -79,6 +79,7 @@ Selection:
 Orders:
 
 - Right click to issue a context-sensitive order to the current selection
+- Builders without a queued order help at nearby unfinished buildings. They look for work at the new building first. One builder stays to tend a Farm, and Lumber Camp builders start on nearby trees.
 - Mill builders look for nearby berries, carcasses, free farms and shore fish. To hunt a live sheep or deer, send a Villager to it. The Villager raises a knife and strikes. A move order before impact spares the animal. After it falls, the group gathers meat there.
 - Right-click a resource with a villager to gather, or a damaged building you own to repair it. `Alt`+right-click an eligible Town Center, Watch Tower or Castle to take shelter even when it needs repair.
 - Hover or focus a building to see its purpose, price and availability. Choose a card, then a clear map tile.

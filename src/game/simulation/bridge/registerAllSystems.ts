@@ -6,7 +6,7 @@
 import type { RegisterAllSystemsDeps } from './registerAllSystemsTypes';
 import {
   playerCivilizationsCodec, buildingHealthStatesCodec } from './bridgeStateSerialize';
-import { queuePostConstructionAutoGather } from './postConstructionAutoGather';
+import { continueAfterConstruction } from './postConstructionAutoGather';
 import { buildingHitDamage } from './buildingHitDamage';
 export type { RegisterAllSystemsDeps } from './registerAllSystemsTypes';
 
@@ -313,13 +313,13 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
       if (visionSourceAdded) {
         playerCommandVisibilityRevision.markMutation();
       }
-      // Queue before the build command clears so replay sees the same crew.
-      queuePostConstructionAutoGather({
-        world, accessor, pendingCommands, buildingId, buildingType, owner,
-        visibility, isLandCell, isHarvestableResource, findResourceApproachPlan,
+      // Install a new Farm resource before assigning its first farmer.
+      onBuildingConstructionComplete(buildingId, owner, buildingType);
+      continueAfterConstruction({
+        world, accessor, pendingCommands, buildingId, buildingType, owner, humanPlayerId,
+        visibility, isLandCell, isHarvestableResource, findResourceApproachPlan, findBuildingApproachPlan,
         hasQueuedEntityOrders: deps.hasQueuedEntityOrders, legacyReplay: deps.legacyReplay,
       });
-      onBuildingConstructionComplete(buildingId, owner, buildingType);
     },
   });
 

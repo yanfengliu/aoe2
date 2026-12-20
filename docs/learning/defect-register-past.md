@@ -212,6 +212,12 @@ The second 2026-09-26 rollover, of "Three parts of the verification plumbing sai
 
 **2026-12-15.** The development log cleanup moved the closed building armor entry here unchanged.
 
+## 2026-12-15 — Retired development logs still controlled checks and captured screenshots (owner report, FIXED and gated)
+
+The generated fleet rules had changed, but local instructions still required a summary and detailed entries. Two freshness checks read the summary and four capture commands could recreate the folder. The checkout held 110 files under the retired directory.
+
+Thread and open-plan checks now use the HEAD commit date. Captures default to ignored temporary storage. Git preserves the old files. `tests/architecture/devlogRetirement.test.ts` checks the docs root, local instructions and literal paths in scripts and architecture checks. Before cleanup it found the directory, the conflicting instructions and all four writers. Historical review snapshots keep their original bytes.
+
 ## 2026-11-11 — No npm gate ran in a standard worktree for four days, because the engine guard refused the linked `node_modules` every worktree gets (found by work 148 M2's worker; FIXED and gated)
 
 **Symptom.** After merging main (v0.3.278) into `de-hud-m2-1106`, `npm run verify` stopped at its first hooked script: "node_modules must be a physical directory, not linked", exit 1. The same held in every worktree `scripts/controlWorktree.mjs` had made. In the primary checkout the hook failed for another reason: its `node_modules/civ-engine` was still the junction to `../civ-engine`, by then at 2.13.1.

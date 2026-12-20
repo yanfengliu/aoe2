@@ -31,6 +31,8 @@ Arrival ran the first gathering step on the same tick. The animation remembered 
 
 A cancellable eight-tick first stroke runs through impact before a three-tick fall. During the approach, standing at the work site releases the walking blend. Check the shared clock and the animated blade in the actual scene. A group drops the fallen sheep, retaining the remaining Villagers and livestock.
 
+The completion callback creates the Farm first and records normal local gather orders. Builders who remain free continue through the usual site chain. Checks on an abandoned site, a cancelled link and a replay from before completion cover the transition.
+
 ## Verification
 
 The first pass used the animalStrike simulation and rendering suites, shared-gathering browser checks, the render store comparison and paired frames of one worker, a crew and a deer. See the [work record](../work/161_villager-work/plan.md) for the integrated checks.
