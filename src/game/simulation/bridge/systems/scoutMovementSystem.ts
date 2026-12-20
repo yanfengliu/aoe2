@@ -238,7 +238,8 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
           // After a chase the first cell back inside the patrol rectangle
           // can be water. Follow that bank to an opening at normal speed.
           // Turning back on each refusal trapped a scout in two cells.
-          if (!insideBox && !staysInCell(nextGridPosition)
+          if (!insideBox && nextGridPosition.x >= bounds.minX && nextGridPosition.x <= bounds.maxX
+              && nextGridPosition.y >= bounds.minY && nextGridPosition.y <= bounds.maxY
               && !isCellPassableForUnit(id, nextGridPosition.x, nextGridPosition.y, activeWorld)) {
             const outsideY = position.y < bounds.minY || position.y > bounds.maxY;
             const outsideX = position.x < bounds.minX || position.x > bounds.maxX;
