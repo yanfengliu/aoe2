@@ -178,7 +178,7 @@ function initialUnitMotion(
     attackWeight: attack?.poseWeight ?? 0,
     ambientSuppressionWeight: attackSample?.ambientSuppressionWeight ?? 0,
     workPhase: builderWorkPhase(sampleTimeMs, phaseRadians, entity),
-    workWeight: builderWorkWeight(entity, false, attack?.poseWeight ?? 0),
+    workWeight: builderWorkWeight(entity, false, attack?.poseWeight ?? 0, !!workDirection),
     targetDistance: attackSample?.targetDistance ?? 0,
   };
   return {
@@ -400,7 +400,7 @@ function resolveMotion(
     workPhase: finishingStroke(shown) ? previous.workPhase : builderWorkPhase(sampleTimeMs, previous.phaseRadians, entity),
     // The WINDOW gates the work pose: a builder commuting to its site is
     // walking (zero-step frames included) and must not strobe its hammer.
-    workWeight: builderWorkWeight(entity, moving, attackWeight),
+    workWeight: builderWorkWeight(entity, moving, attackWeight, !!workDirection),
     targetDistance: attackSample?.targetDistance ?? 0,
   };
   return {

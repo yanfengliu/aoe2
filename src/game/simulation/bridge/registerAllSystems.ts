@@ -166,6 +166,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     accessor,
     isCellPassableForUnit,
     deferTransformToStep: true,
+    legacyReplay: deps.legacyReplay,
   });
   const moveUnitWithTraffic: typeof moveUnitOneSubgridStep = (
     entityId,
@@ -174,7 +175,10 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     stepPerTick,
   ) => {
     const decision = resolveMovementTraffic(entityId, nextStep, activeWorld);
-    if (decision.kind === 'wait') return null;
+    if (decision.kind === 'wait') {
+      if (decision.lineUp) moveUnitOneSubgridStep(entityId, nextStep, activeWorld, stepPerTick, decision.lineUp);
+      return null;
+    }
     return moveUnitOneSubgridStep(
       entityId, nextStep, activeWorld, stepPerTick, decision.laneAxis, decision.preparedTransform,
     );
@@ -273,7 +277,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     beginTrebuchetUnpack,
     beginTrebuchetPack,
     findUnitRangePlan,
-    findBuildingApproachPlan,
+    findBuildingApproachPlan, findMovementPlan,
     moveUnitOneSubgridStep: (...args) => {
       playerCommandVisibilityRevision.runEntityMutation(args[0], () => {
         moveUnitWithTraffic(...args);

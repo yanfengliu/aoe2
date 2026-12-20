@@ -245,6 +245,39 @@ describe('narrow-corridor temporary-unit queueing', () => {
 });
 
 describe('movement traffic arbitration coverage', () => {
+  it('reserves an open gap when two lines approach from opposite ends', () => {
+    const world = createTrafficWorld();
+    const left = addTrafficVillager(world, { x: 1, y: 2 });
+    const right = addTrafficVillager(world, { x: 3, y: 2 });
+    const accessor = new BridgeStateAccessor(() => world);
+    accessor.mutate(unitCommandsCodec, (commands) => {
+      commands.set(left, { type: 'move', target: { x: 4, y: 2 } });
+      commands.set(right, { type: 'move', target: { x: 0, y: 2 } });
+    });
+    const resolve = trafficResolver(world, accessor, new Set(['0,2', '1,2', '2,2', '3,2', '4,2']));
+    const entries = [left, right].map((id) => resolve(id, { x: 2, y: 2 }).kind);
+    expect(entries.sort()).toEqual(['proceed', 'wait']);
+  });
+
+  it('keeps a following line out of a head-on pair until there is room', () => {
+    const world = createTrafficWorld();
+    const queue = [
+      { id: addTrafficVillager(world, { x: 1, y: 2 }), x: 2 },
+      { id: addTrafficVillager(world, { x: 1, y: 2 }), x: 2 },
+      { id: addTrafficVillager(world, { x: 3, y: 2 }), x: 2 },
+      { id: addTrafficVillager(world, { x: 2, y: 2 }), x: 3 },
+    ];
+    const accessor = new BridgeStateAccessor(() => world);
+    accessor.mutate(unitCommandsCodec, (commands) => {
+      for (const { id, x } of queue) commands.set(id, { type: 'move', target: { x, y: 2 } });
+    });
+    const resolve = trafficResolver(world, accessor, new Set(['1,2', '2,2', '3,2']));
+    const decisions = () => queue.map(({ id, x }) => resolve(id, { x, y: 2 }).kind);
+    world.runMaintenance(decisions);
+    world.step();
+    expect(world.runMaintenance(decisions)).toEqual(['wait', 'wait', 'proceed', 'wait']);
+  });
+
   it('breaks a head-on adjacent-unit deadlock by stable entity priority', () => {
     const world = createTrafficWorld();
     const lowerId = addTrafficVillager(world, { x: 1, y: 2 });

@@ -37,8 +37,12 @@ export function builderWorkWeight(
   entity: ProjectedEntityView,
   moving: boolean,
   attackWeight: number,
+  facingSite: boolean,
 ): number {
   if (moving || attackWeight > 0) return 0;
+  // An order appears in the HUD throughout the walk. A villager waiting
+  // in a queue must not hammer empty ground or face an unseen foundation.
+  if (entity.activeVerb === 'building' && entity.workTarget && !facingSite) return 0;
   return entity.activeVerb !== undefined ? 1 : 0;
 }
 

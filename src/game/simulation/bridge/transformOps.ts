@@ -30,6 +30,7 @@ import {
   movementSpeedPercent,
   settleMovementCarry,
 } from '../movementTechEffects';
+import type { MovementLane } from './movementTrafficOps';
 import type { UnitAttackFeedRuntime } from './bridgeState';
 import { markUnitAttackMovementStartedForEntity } from './unitAttackAnimationFeed';
 import { rebuildWorldOccupancy } from './occupancyRebuild';
@@ -66,7 +67,7 @@ export interface TransformOps {
     target: Position,
     activeWorld?: CivWorld,
     stepUnits?: number,
-    laneAxis?: import('./movementTrafficOps').MovementLaneAxis,
+    lane?: MovementLane,
     preparedTransform?: UnitTransformComponent,
   ): Position | null;
   isUnitAtTarget(id: number, target: Position, activeWorld?: CivWorld): boolean;
@@ -295,7 +296,7 @@ export function createTransformOps(deps: TransformOpsDeps): TransformOps {
     target: Position,
     activeWorld: CivWorld = world,
     stepUnits?: number,
-    laneAxis?: import('./movementTrafficOps').MovementLaneAxis,
+    lane?: MovementLane,
     preparedTransform?: UnitTransformComponent,
   ): Position | null {
     const transform = preparedTransform ?? getUnitTransform(id, activeWorld);
@@ -332,8 +333,10 @@ export function createTransformOps(deps: TransformOpsDeps): TransformOps {
       perTickHundredths = Math.round(UNIT_SUBGRID_STEP_PER_TICK * speedPercent);
     }
 
+    const queue = typeof lane === 'object' ? lane : undefined;
+    const laneAxis = typeof lane === 'string' ? lane : lane?.axis;
     const targetTransform = laneAxis
-      ? getUnitTargetTransformForCell(id, target, { x: 0.5, y: 0.5 })
+      ? getUnitTargetTransformForCell(id, queue?.cell ?? target, queue?.offset ?? { x: 0.5, y: 0.5 })
       : getUnitTargetTransformForPosition(id, target);
     const alignTarget = laneAxis === 'horizontal'
       ? { ...transform, fineY: targetTransform.fineY }

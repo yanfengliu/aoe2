@@ -139,6 +139,25 @@ describe('visible troops sharing ground (§12.6)', () => {
     }
   });
 
+  it('keeps the hammer down until a builder can reach the assigned wall', () => {
+    const job = { ...villager(8), activeVerb: 'building' as const, workTarget: { id: 99, generation: 1 } };
+    const site: ProjectedEntityView = {
+      ...villager(99), kind: 'building', layer: 'building', entityType: 'house',
+      footprintWidth: 2, footprintHeight: 2, x: 9,
+    };
+    for (const [target, weight] of [
+      [site, 1], [{ ...site, x: 16 }, 0], [{ ...site, isMemory: true }, 0], [{ ...site, generation: 2 }, 0],
+    ] as const) {
+      const scene = createDisplayedPositionSmoother();
+      const rig = new AoeVoxelEntityPreparer(true);
+      for (let tick = 0; tick < 14; tick++) {
+        const frame = scene.apply([job, target], tick, 0);
+        const worker = rig.prepare(frame, tick * 100).entities.find(e => e.entity.id === job.id)!;
+        expect(worker.animationState!.workWeight).toBe(weight);
+      }
+    }
+  });
+
   it.each(['working', 'attacking'])('keeps a stationary %s unit facing its job as a walker passes', action => {
     const scene = createDisplayedPositionSmoother({ delayTicksFor: () => 1 });
     const rig = new AoeVoxelEntityPreparer(true);

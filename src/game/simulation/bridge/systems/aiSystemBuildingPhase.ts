@@ -138,7 +138,7 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, housing
     }
     const population = accessor.get(populationCodec).get(owner);
     const hardCap = ownerHardPopCap(accessor, owner);
-    const wantHouse = population !== undefined && houseWanted({
+    const housing = population && {
       age: currentAge,
       popCurrent: population.current,
       popCap: population.cap,
@@ -146,7 +146,8 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, housing
       housesPending,
       // Any Blacksmith placed: interim, as DE's 6/8 rule counts a standing one (aiHousing.ts).
       ownsBlacksmith: findOwnedBuilding(owner, 'blacksmith') !== null,
-    });
+    };
+    const wantHouse = housing !== undefined && houseWanted(housing);
     // The House rule decides the housed path too (work 141 review round 0):
     // that path asked only whether a House was already going up, so at the
     // hard population limit it built Houses that could add nothing. And full
@@ -230,6 +231,17 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, housing
     ctx.blockedBuildCost = blocked === null
       ? null
       : ownerConstructionCost(accessor, owner, blocked);
+
+    // The last optional Dark Age project must leave wood for a House
+    // when Villagers already in training will use up the spare room.
+    // The construction threshold itself still counts only living units.
+    if (!deps.legacyReplay && nextBuild === 'mining-camp' && currentAge === 'dark-age'
+      && ownerTownCenterId !== null && housing && stockpile) {
+      const queued = deps.countQueuedUnits(ownerTownCenterId, 'villager');
+      if (queued > 0 && houseWanted({ ...housing, popCurrent: housing.popCurrent + queued })
+        && !canAffordWithReserve(stockpile, ownerConstructionCost(accessor, owner, nextBuild),
+          ownerConstructionCost(accessor, owner, 'house'))) return;
+    }
 
     // A cheap farm can keep emptying the wood pile before a required
     // building is affordable. Wait only when the research and its usual

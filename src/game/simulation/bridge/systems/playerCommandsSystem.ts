@@ -7,6 +7,7 @@
 import { runAttackCommandStep } from './attackCommandStep';
 import { isMonasticUnit } from '../../monasticUnits';
 import { advanceQueuedBuildCommand, runBuilderWorkStep } from './builderWorkStep';
+import { clearBuilderExit } from './builderExit';
 import { runRepairUnitStep } from './repairUnitStep';
 import { runAttackGroundStep } from './attackGroundStep';
 import { runTradeStep } from '../tradeCommandStep';
@@ -56,6 +57,7 @@ export interface PlayerCommandsSystemDeps {
     range: number,
     activeWorld: CivWorld,
   ) => UnitMovementPlan | null;
+  findMovementPlan: import('../movementPlanOps').MovementPlanOps['findMovementPlan'];
   findBuildingApproachPlan: (
     unitId: number,
     targetId: number,
@@ -302,6 +304,10 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           }
           continue;
         }
+
+        if (command.type === 'build' && unit.unitType === 'villager' && !deps.legacyReplay
+          && construction?.buildProgressTicks === 0
+          && clearBuilderExit(deps, activeWorld, id, position, buildingId, building)) continue;
 
         const advanced = runBuilderWorkStep({
           world: activeWorld,

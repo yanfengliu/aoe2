@@ -10,16 +10,26 @@
 
 import type { Position } from 'civ-engine';
 
-import type { GathererComponent, UnitComponent, UnitTransformComponent } from '../types';
+import type { BuildingComponent, GathererComponent, UnitComponent, UnitTransformComponent } from '../types';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import { monkTasksCodec, unitCommandsCodec } from './bridgeStateSerialize';
-import type { GameWorld } from './pureHelpers';
+import {
+  UNIT_SUBGRID_RESOLUTION, buildingFootprint, currentEntityId, distanceFromBuildingFootprint, type GameWorld,
+} from './pureHelpers';
 import { electTrafficWinnerDetailed, trafficProgressClock } from './movementTrafficElection';
 
 export type MovementLaneAxis = 'horizontal' | 'vertical';
 
+interface QueuePosition {
+  readonly cell: Position;
+  readonly axis: MovementLaneAxis;
+  readonly offset: Position;
+}
+
+export type MovementLane = MovementLaneAxis | QueuePosition;
+
 export type MovementTrafficDecision =
-  | { readonly kind: 'wait' }
+  | { readonly kind: 'wait'; readonly lineUp?: QueuePosition }
   | {
     readonly kind: 'proceed';
     readonly laneAxis?: MovementLaneAxis;
@@ -54,6 +64,7 @@ interface TrafficIntent {
 
 interface MovementTrafficOpsDeps {
   readonly world: GameWorld;
+  readonly legacyReplay?: boolean;
   readonly accessor: BridgeStateAccessor;
   readonly isCellPassableForUnit: (
     unitId: number,
@@ -93,6 +104,12 @@ function projection(unit: TrafficUnitSnapshot, direction: Position): number {
   return unit.fineX * direction.x + unit.fineY * direction.y;
 }
 
+// The last whole substep before the next tile. The other axis is centred.
+function laneOffset(sign: number): number {
+  if (sign === 0) return 0.5;
+  return sign > 0 ? 1 - 1 / UNIT_SUBGRID_RESOLUTION : 0;
+}
+
 export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
   resolveMovementTraffic(
     unitId: number,
@@ -106,6 +123,7 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
   const snapshotById = new Map<number, TrafficUnitSnapshot>();
   const attemptedDirections = new Map<number, Position>();
   const originReservations = new Map<string, number>();
+  const destinationReservations = new Map<string, number>();
 
   function trafficIntentFor(
     id: number,
@@ -114,6 +132,18 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
     const command = accessor.get(unitCommandsCodec).get(id);
     if (command) {
       const targetRef = command.targetEntityRef ?? command.buildingRef;
+      // A builder or repairer at the wall is a stationary occupant. An
+      // order can last minutes here without requesting another lane step.
+      // A worker walking to the site still queues as usual.
+      if (!deps.legacyReplay && (command.type === 'build' || command.type === 'repair')) {
+        const targetId = currentEntityId(activeWorld, targetRef);
+        if (targetId === null) return null;
+        const at = activeWorld.getComponent<Position>(targetId, 'position');
+        const here = activeWorld.getComponent<Position>(id, 'position');
+        const building = activeWorld.getComponent<BuildingComponent>(targetId, 'building');
+        const size = building ? buildingFootprint(building.buildingType) : { width: 1, height: 1 };
+        if (at && here && distanceFromBuildingFootprint(at, size, here) === 1) return null;
+      }
       return {
         key: [
           'command',
@@ -169,6 +199,7 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
     snapshotById.clear();
     attemptedDirections.clear();
     originReservations.clear();
+    destinationReservations.clear();
     for (const id of activeWorld.query('position', 'unit', 'unitTransform')) {
       const position = activeWorld.getComponent<Position>(id, 'position');
       const unit = activeWorld.getComponent<UnitComponent>(id, 'unit');
@@ -349,7 +380,10 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
     if (existingReservation !== undefined && existingReservation !== mover.id) {
       return { kind: 'wait' };
     }
-    if (lanes.get(laneKey(mover.owner, nextStep))?.some(participating)) {
+    const destinationKey = laneKey(mover.owner, nextStep);
+    const incoming = destinationReservations.get(destinationKey);
+    if (incoming !== undefined && incoming !== mover.id) return { kind: 'wait' };
+    if (lanes.get(destinationKey)?.some(participating)) {
       const nextFor = (unit: TrafficUnitSnapshot): Position | null => {
         if (
           unit.id !== mover.id
@@ -372,6 +406,7 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
       // will move on its own, so the caller waits for it instead of pushing).
       const closeDependencies = (): ReadonlySet<number> | null => {
         const closedIds = new Set<number>([mover.id]);
+        let reachesOrigin = false;
         const queue: TrafficUnitSnapshot[] = [mover];
         while (queue.length > 0) {
           const current = queue.pop()!;
@@ -380,12 +415,15 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
           const occupants = lanes.get(laneKey(mover.owner, currentNext));
           if (!occupants?.some(participating)) return null;
           for (const occupant of occupants) {
+            if (occupant.id === mover.id) reachesOrigin = true;
             if (closedIds.has(occupant.id) || !participating(occupant)) continue;
             closedIds.add(occupant.id);
             queue.push(occupant);
           }
         }
-        return closedIds;
+        // A queue *behind* a loop can see the loop, but its members
+        // cannot all claim their own separate turn into the same jam.
+        return reachesOrigin || deps.legacyReplay ? closedIds : null;
       };
       const cycle = closeDependencies();
       // A normal occupied lane has no directed cycle, so its follower waits.
@@ -398,7 +436,20 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
       const election = cycle
         ? electTrafficWinnerDetailed(cycle, activeWorld.tick, lastProgressTick)
         : null;
-      if (!election || mover.id !== election.winner) return { kind: 'wait' };
+      if (!election || mover.id !== election.winner) {
+        // Close up at walking speed on the same leg without taking
+        // the crossing or resetting the original wait clock.
+        const d = mover.direction;
+        if (!deps.legacyReplay && mover.recentAttempt && d?.x === direction.x && d.y === direction.y) {
+          const offset = { x: laneOffset(d.x), y: laneOffset(d.y) };
+          const limit = ((mover.position.x + offset.x) * d.x + (mover.position.y + offset.y) * d.y)
+            * UNIT_SUBGRID_RESOLUTION;
+          if (projection(mover, d) < limit) {
+            return { kind: 'wait', lineUp: { cell: mover.position, axis: laneAxis, offset } };
+          }
+        }
+        return { kind: 'wait' };
+      }
       if (election.starved) {
         onStarvationRelief?.({ unitId: mover.id, tick: activeWorld.tick, waited: election.waited });
       }
@@ -437,6 +488,8 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
         if (!lanes.get(laneKey(mover.owner, ahead))?.some(participating)) return { kind: 'wait' };
       }
     }
+    // Two independent origins may both be facing an empty gap.
+    if (!deps.legacyReplay) destinationReservations.set(destinationKey, mover.id);
     originReservations.set(originKey, mover.id);
     return { kind: 'proceed', laneAxis };
   }
