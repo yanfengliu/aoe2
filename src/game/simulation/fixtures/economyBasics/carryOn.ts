@@ -130,7 +130,8 @@ export function createCarryOnFixture(seed: string): PrototypeScenario {
     spawns: [
       ownedSpawn('town-center', 1, 4, 4, { vision: 7 }),
       ownedSpawn('villager', 1, CARRY_ON_VILLAGER.x, CARRY_ON_VILLAGER.y, { vision: 4 }),
-      nodeSpawn(kind, layout.A, AMOUNT_A),
+      // Leave a partial second load after the first round trip and spoilage.
+      nodeSpawn(kind, layout.A, kind === 'sheep' ? 25 : AMOUNT_A),
       nodeSpawn(kind, layout.B, AMOUNT_B),
       nodeSpawn(kind, layout.D, AMOUNT_FAR),
       ...(decoy === undefined

@@ -119,7 +119,7 @@ describe('hunters gather what they kill, and carry on only to more hunt (DE)', (
     expect(amountOf(bridge, second)).toBe(CARRY_ON_HUNT.secondBoarFood);
     const sheep = bridge.getEconomyState().resources.find((resource) => resource.resourceType === 'sheep')!;
     expect(sheep.amount, 'a hunter went on to the sheep').toBe(100);
-    expect(bridge.getEconomyState().playerResources[HUMAN_PLAYER_ID]!.food).toBe(CARRY_ON_HUNT.firstBoarFood);
+    expect(bridge.getEconomyState().playerResources[HUMAN_PLAYER_ID]!.food).toBe(CARRY_ON_HUNT.firstBoarFood - Math.floor(eaten! / 40));
   }, 60_000);
 
   it('once the carcass is eaten, hunters carry on to the other carcass close by', () => {
@@ -129,10 +129,13 @@ describe('hunters gather what they kill, and carry on only to more hunt (DE)', (
     // The player kills the second boar, then sends the party at the first.
     huntOrder(bridge, second);
     expect(stepUntil(bridge, () => !isAlive(bridge, second), 900), 'the second boar never died').not.toBeNull();
+    const secondKill = bridge.world.tick;
     huntOrder(bridge, first);
     expect(stepUntil(bridge, () => !isAlive(bridge, first), 900), 'the first boar never died').not.toBeNull();
+    const firstKill = bridge.world.tick;
     expect(stepUntil(bridge, () => amountOf(bridge, first) === null, 4_000), 'the first carcass was never eaten')
       .not.toBeNull();
+    const firstLoss = Math.floor((bridge.world.tick - firstKill) / 40);
     expect(amountOf(bridge, second), 'premise: the second carcass still has food').toBeGreaterThan(0);
     bridge.step(100);
     for (const id of villagerIds(bridge)) {
@@ -143,6 +146,7 @@ describe('hunters gather what they kill, and carry on only to more hunt (DE)', (
     expect(
       bridge.getEconomyState().playerResources[HUMAN_PLAYER_ID]!.food
         + villagerIds(bridge).reduce((sum, id) => sum + (gathererOf(bridge, id)?.carriedAmount ?? 0), 0),
-    ).toBe(CARRY_ON_HUNT.firstBoarFood + CARRY_ON_HUNT.secondBoarFood);
+    ).toBe(CARRY_ON_HUNT.firstBoarFood + CARRY_ON_HUNT.secondBoarFood
+      - firstLoss - Math.floor((bridge.world.tick - secondKill) / 40));
   }, 60_000);
 });

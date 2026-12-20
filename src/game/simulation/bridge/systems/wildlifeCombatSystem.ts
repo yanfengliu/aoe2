@@ -79,11 +79,10 @@ export function registerWildlifeCombatSystem(deps: WildlifeCombatSystemDeps): vo
       const wildlifeStates = accessor.get(wildlifeStatesCodec);
       let wildlifeDirty = false;
       for (const id of activeWorld.query('position', 'resource')) {
-        const position = activeWorld.getComponent<Position>(id, 'position');
         const wildlife = wildlifeStates.get(id);
-        if (!position || !wildlife?.isAlive) {
-          continue;
-        }
+        if (!wildlife?.isAlive) continue;
+        const position = activeWorld.getComponent<Position>(id, 'position');
+        if (!position) continue;
 
         if (wildlife.cooldownTicks > 0) {
           wildlife.cooldownTicks -= 1;

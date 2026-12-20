@@ -138,7 +138,7 @@ describe('"Last longer" bonuses run out like any other node', () => {
     expect(mayans).toBeLessThan(control * 1.25);
   }, 30_000);
 
-  it('Goth hunters take 20% more food out of a boar than a control side, in about the same time', () => {
+  it('Goth hunters get 20% extra from the unspoiled meat in about the same time', () => {
     function huntBoar(civilization: string): { food: number; gatherSteps: number } {
       // Owner 2 stays home: a raid on a hunter carrying meat would lose food.
       const bridge = createSimulationBridge('boar-hunt-fixture', {
@@ -170,11 +170,13 @@ describe('"Last longer" bonuses run out like any other node', () => {
     }
     const control = huntBoar('Saracens');
     const goths = huntBoar('Goths');
-    expect(control.food).toBeCloseTo(340, 6);
-    expect(goths.food).toBeCloseTo(340 * 1.2, 6);
-    // A fifth more food at the same rate, in fewer trips (they carry +15):
-    // measured 2,014 steps against 2,047. A carcass shrinking by a fraction
-    // per swing at the end took 5,396.
+    // The hunters finish at different times. Account for each carcass's
+    // elapsed lifetime before applying the bonus to the meat they recovered.
+    expect(control.food).toBeCloseTo(340 - Math.floor(control.gatherSteps / 40), 6);
+    // Drop-off credits whole food, including the last fractional load.
+    expect(goths.food).toBe(Math.round((340 - Math.floor(goths.gatherSteps / 40)) * 1.2));
+    expect(goths.food).toBeGreaterThan(control.food);
+    // A carcass shrinking by a fraction per swing at the end took 5,396 steps.
     expect(goths.gatherSteps).toBeLessThan(control.gatherSteps * 1.25);
   }, 60_000);
 });

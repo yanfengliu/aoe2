@@ -3,6 +3,7 @@
 // the pre-extraction inline implementation byte-for-byte; the only change
 // is the dependency surface is explicit instead of closure-captured.
 
+import { MEAT_DECAY_TICKS } from './carcassDecay';
 import { isMonasticUnit } from '../monasticUnits';
 import type { EntityRef, OccupancyCellStatus, Position } from 'civ-engine';
 import type {
@@ -374,6 +375,7 @@ export function createEntityDestroyOps(deps: EntityDestroyOpsDeps): EntityDestro
       return;
     }
 
+    world.setComponent(id, 'resource', { ...resource, nextDecayTick: world.tick + MEAT_DECAY_TICKS });
     markOutOfBandRenderChange();
   }
 

@@ -108,9 +108,19 @@ function runCarryOn(kind: CarryOnFixtureKind) {
   let afterA: { task: string; target: number | null; carried: number } | null = null;
   let firstDeliveryWhileAStood: number | null = null;
   let targetAfterFirstDelivery: number | null = null;
+  // A dead sheep loses food on the trip home as well as during work.
+  const initial = amountOf(bridge, a, kind)! + amountOf(bridge, b, kind)!;
+  const bodyTicks = new Map<number, number>();
   let lastCarried = 0;
   let idleSince: number | null = null;
   for (let tick = 1; tick <= 6_000; tick += 1) {
+    if (kind === 'sheep') {
+      for (const id of [a, b]) {
+        if (bridge.world.getComponent<ResourceComponent>(id, 'resource')?.carcass) {
+          bodyTicks.set(id, (bodyTicks.get(id) ?? 0) + 1);
+        }
+      }
+    }
     bridge.step(100);
     const g = gatherer();
     if (g.targetResourceId !== null && targets[targets.length - 1] !== g.targetResourceId) {
@@ -139,6 +149,7 @@ function runCarryOn(kind: CarryOnFixtureKind) {
     bridge, a, b, d, c, fish, targets, aGoneAt, afterA, idleSince,
     targetAfterFirstDelivery, untouched,
     gathered: stockpile() - startStock,
+    edible: initial - [...bodyTicks.values()].reduce((sum, ticks) => sum + Math.floor(ticks / 40), 0),
     endTask: gatherer().task,
     idleCount: bridge.countIdleVillagers(),
     amountB: amountOf(bridge, b, kind),
@@ -160,7 +171,7 @@ describe('a gatherer carries on to the same kind close by, or stands idle (DE)',
       expect(run.idleSince, 'the villager never stood idle once its kind ran out within reach').not.toBeNull();
       expect(run.endTask).toBe('idle');
       expect(run.idleCount).toBe(1);
-      expect(run.gathered, 'every unit of A and B reached the stockpile').toBe(15 + 8);
+      expect(run.gathered, 'every unspoiled unit of A and B reached the stockpile').toBe(run.edible);
       for (const node of run.untouched) {
         expect(amountOf(run.bridge, node.id, node.type), `${node.type} #${node.id} was gathered`).toBe(node.amount);
       }

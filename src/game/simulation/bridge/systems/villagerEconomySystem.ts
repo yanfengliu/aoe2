@@ -7,6 +7,7 @@
 
 import { runDropOffStep } from './dropOffStep';
 import { runToResourceStep } from './toResourceStep';
+import { decayCarcasses } from '../carcassDecay';
 import { runGatheringStep } from './gatheringStep';
 import { assignIdleGatherer } from '../idleGatherAssignment';
 import { LastResortGathering } from '../lastResortGathering';
@@ -30,6 +31,7 @@ import {
   type DropOffAssignmentDeps,
 } from '../villagerDropOffAssignment';
 import {
+  carryOnFromEndedNode,
   carryOnFromUnworkable,
   isPlayerTaskedVillager,
   resumePlayerGatherOrder,
@@ -241,6 +243,17 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
 
       const aiStates = accessor.get(aiStatesCodec); // auto-gather gate's AI-control clause
       const creditDeps = { accessor, aiStates, civilizations: playerCivilizations, ensurePlayerScoreCounters };
+
+      if (!deps.legacyReplay) {
+        decayCarcasses(activeWorld, accessor, ended => {
+          carryOnFromEndedNode({
+            deps: assignmentDeps, world: activeWorld, ended, gatherTargetCounts, hasQueuedEntityOrders,
+            computerSpreadCap: IDLE_ASSIGN_SPREAD_CAP,
+            isAiControlled: owner => aiStates.has(owner),
+          });
+          destroyResourceEntity(ended.id);
+        });
+      }
 
       for (const id of activeWorld.query('position', 'unit', 'gatherer')) {
         if (unitCommands.has(id)) {

@@ -7,6 +7,7 @@
 // node, what every gatherer of the node does next.
 
 import type { Position } from 'civ-engine';
+import { MEAT_DECAY_TICKS } from '../carcassDecay';
 
 import type {
   GathererComponent,
@@ -136,6 +137,7 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
   if (!targetResource.carcass && (targetResource.resourceType === 'sheep' || targetResource.resourceType === 'deer')) {
     const animal = gatherer.targetResourceId;
     targetResource.carcass = true;
+    targetResource.nextDecayTick = activeWorld.tick + MEAT_DECAY_TICKS;
     targetResource.owner = null;
     activeWorld.setComponent(animal, 'resource', targetResource);
     if (targetResource.resourceType === 'sheep') {

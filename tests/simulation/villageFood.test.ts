@@ -17,6 +17,32 @@ function reload(b: Bridge, seed: string) {
 
 describe('harvesting animals', () => {
   for (const [kind, seed] of [['sheep', 'shared-gathering-fixture'], ['deer', 'carry-on-deer-fixture']] as const) {
+    it('keeps a ' + kind + ' fresh while alive and loses one food per four seconds after death across a save', () => {
+      const b = createSimulationBridge(seed, { renderProjection: 'on-read' });
+      const animal = b.getEconomyState().resources.find(r => r.resourceType === kind)!;
+      const food = (game: Bridge) => game.getEconomyState().resources.find(r => r.id === animal.id)?.amount;
+      for (let i = 0; i < 43; i++) b.step(100);
+      expect(food(b)).toBe(animal.amount);
+      const actor = villagerIdsOf(b, 1)[0]!;
+      b.selectUnitsByIds([actor]);
+      expect(b.issueContextCommandAtEntity(animal.id)).toBe(true);
+      expect(stepUntil(b, () => gathererOf(b, actor).task === 'gathering', 400)).toBe(true);
+      expect(b.issueMoveCommand(4, 8)).toBe(true);
+      for (let i = 0; i < 23; i++) b.step(100);
+      const saved = reload(b, seed);
+      for (let i = 23; i < 39; i++) saved.step(100);
+      expect(food(saved)).toBe(animal.amount);
+      saved.step(100);
+      expect(food(saved)).toBe(animal.amount - 1);
+      if (kind === 'deer') {
+        for (let i = 40; i < animal.amount * 40 - 1; i++) saved.step(100);
+        expect(food(saved)).toBe(1);
+        saved.step(100);
+        expect(food(saved)).toBeUndefined();
+        expect(gathererOf(saved, actor).carriedAmount).toBe(0);
+      }
+    });
+
     it('kills a ' + kind + ' at contact before collecting, and saves a stationary carcass', () => {
       const b = createSimulationBridge(seed);
       const animal = b.getEconomyState().resources.find(r => r.resourceType === kind)!;
@@ -40,6 +66,19 @@ describe('harvesting animals', () => {
       });
     });
   }
+
+  it('charges decay once to a working carcass, independently of crew size', () => {
+    const b = createSimulationBridge('shared-gathering-fixture');
+    const crew = villagerIdsOf(b, 1);
+    const sheep = b.getEconomyState().resources.find(r => r.x === 7 && r.y === 10)!;
+    b.selectUnitsByIds(crew);
+    expect(b.issueContextCommandAtEntity(sheep.id)).toBe(true);
+    expect(stepUntil(b, () => crew.some(id => gathererOf(b, id).task === 'gathering'), 150)).toBe(true);
+    for (let i = 0; i < 80; i++) b.step(100);
+    const carried = crew.reduce((sum, id) => sum + gathererOf(b, id).carriedAmount, 0);
+    expect(carried).toBeGreaterThan(0);
+    expect(b.getEconomyState().resources.find(r => r.id === sheep.id)?.amount).toBeCloseTo(sheep.amount - carried - 2);
+  });
 
   it('uses multiple approaches for six shepherds and holds them through a load', () => {
     const b = createSimulationBridge('shared-gathering-fixture');

@@ -8,7 +8,9 @@ import type { GathererComponent, ResourceComponent } from '../../src/game/simula
 // carry-on radius. Live boars remain excluded by huntCarryOn.test.ts. This
 // catches a kind-table-only implementation that permits deer but rejects all
 // passive deer as non-harvestable, leaving the hunter idle beside the deer.
-// Deer in this build are gathered directly; only boars/wolves have combat HP.
+// A villager kills a deer on contact. The six hunters recover 60 of 70 food
+// before spoilage on these two trips. Neither load may be lost on a reload.
+const deliveredFood = 60;
 type Bridge = ReturnType<typeof createSimulationBridge>;
 const amount = (bridge: Bridge, id: number) => bridge.world.getComponent<ResourceComponent>(id, 'resource')?.amount ?? 0;
 const hunters = (bridge: Bridge) => bridge.getEconomyState().units
@@ -43,7 +45,7 @@ describe('a hunter carries on to passive deer', () => {
     expect(gatheringDeer(bridge, deer), 'no hunter continued to the deer').toBe(true);
     expect(until(bridge, () => amount(bridge, deer) === 0 && bridge.countIdleVillagers() === hunters(bridge).length, 4_000),
       'the deer was not gathered and delivered').toBe(true);
-    expect(bridge.getEconomyState().playerResources[1]!.food).toBe(70);
+    expect(bridge.getEconomyState().playerResources[1]!.food).toBe(deliveredFood);
     const sheep = bridge.getEconomyState().resources.find((node) => node.resourceType === 'sheep')!;
     expect(sheep.amount, 'the hunt switched to another food kind').toBe(100);
   }, 60_000);
@@ -63,6 +65,6 @@ describe('a hunter carries on to passive deer', () => {
       restored.step(100);
     }
     expect(restored.getEconomyState()).toEqual(bridge.getEconomyState());
-    expect(restored.getEconomyState().playerResources[1]!.food).toBe(70);
+    expect(restored.getEconomyState().playerResources[1]!.food).toBe(deliveredFood);
   }, 60_000);
 });

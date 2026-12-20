@@ -129,6 +129,8 @@ export interface BuildingComponent {
 export interface ResourceComponent {
   /** Sheep and deer are killed at contact. Combat wildlife has its own life state. */
   carcass?: true;
+  /** Absolute simulation tick of the next lost food. Older bodies start on load. */
+  nextDecayTick?: number;
   resourceType: ResourceKind;
   amount: number;
   maxAmount: number;
