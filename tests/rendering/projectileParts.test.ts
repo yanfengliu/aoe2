@@ -1,6 +1,8 @@
+import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import type { ProjectedFrameView, ProjectedProjectileView } from '../../src/game/simulation/types';
+import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
 import { createProjectileParts } from '../../src/rendering/voxel/aoeVoxelProjectileParts';
 
 function frame(
@@ -32,6 +34,27 @@ function shot(overrides: Partial<ProjectedProjectileView> = {}): ProjectedProjec
     visual: 'arrow',
     ...overrides,
   };
+}
+
+// Inspect the production snapshot. A group of differently sized cubes
+// could pass a heading test while still drawing a blunt, stepped head.
+function arrowAt(tick: number, alpha = 0, direction: Partial<ProjectedProjectileView> = {}) {
+  const adapter = new AoeVoxelAdapter({ models: true });
+  const snapshot = adapter.createSnapshot([], tick * 100, {
+    frame: frame([shot({ fromBuilding: true, ...direction })], tick),
+    projectileAlpha: alpha, placementPreview: null, selectionPreviewEntityIds: [],
+  });
+  const batch = snapshot.batches.find(b => b.instanceKeys.includes('ui:projectile:1'))!;
+  const geometry = snapshot.resources.find(r => r.key === batch.geometryKey);
+  if (geometry?.kind !== 'geometry') throw Error('Missing arrow mesh');
+  const material = snapshot.resources.find(r => r.key === batch.materialKey);
+  const pivot = new Vector3().copy(geometry.pivot);
+  const matrix = new Matrix4().fromArray(batch.matrices, 16 * batch.instanceKeys.indexOf('ui:projectile:1'));
+  const vertices = Array.from(geometry.indices, i => {
+    const local = new Vector3().fromArray(geometry.positions, i * 3).sub(pivot);
+    return { local, world: local.clone().applyMatrix4(matrix), tint: geometry.colors?.slice(i * 3, i * 3 + 3) };
+  });
+  return { vertices, matrix, material };
 }
 
 describe('projectile rendering', () => {
@@ -80,19 +103,69 @@ describe('projectile rendering', () => {
     const flight = [shot({ fromBuilding: true })];
     const launch = createProjectileParts(frame(flight, 0))[0]!;
     expect(launch.centerY).toBeGreaterThan(1.5);
-    expect(launch.width).toBeLessThan(.06);
-    const late = createProjectileParts(frame(flight, 8));
-    const shaft = late[0]!;
-    const tip = late.find(p => p.key.endsWith(':tip'))!;
-    const feather = late.find(p => p.key.endsWith(':feather'))!;
-    expect(tip.centerX).toBeGreaterThan(shaft.centerX);
-    expect(tip.centerY).toBeLessThan(shaft.centerY);
-    expect(feather.centerX).toBeLessThan(shaft.centerX);
-    expect(feather.centerY).toBeGreaterThan(shaft.centerY);
-    expect(tip.tint).not.toBe(shaft.tint);
-    expect(shaft.pitch).toBeGreaterThan(0);
+    const { vertices, matrix, material } = arrowAt(8);
+    const shaft = new Vector3().setFromMatrixPosition(matrix);
+    const tip = vertices.reduce((a, b) => a.local.z > b.local.z ? a : b);
+    const feather = vertices.reduce((a, b) => a.local.z < b.local.z ? a : b);
+    expect(tip.world.x).toBeGreaterThan(shaft.x);
+    expect(tip.world.y).toBeLessThan(shaft.y);
+    expect(feather.world.x).toBeLessThan(shaft.x);
+    expect(feather.world.y).toBeGreaterThan(shaft.y);
+    expect(material).toMatchObject({ vertexColors: true });
+    expect(tip.tint).not.toEqual(feather.tint);
+    const middle = vertices.filter(v => Math.abs(v.local.z) < .29);
+    expect(middle.length).toBeGreaterThan(0);
+    const width = Math.max(...middle.map(v => Math.hypot(v.local.x, v.local.y)));
+    expect(2 * width * new Vector3().setFromMatrixScale(matrix).x).toBeLessThan(.05);
     const between = createProjectileParts(frame(flight, 5), .5)[0]!;
     expect(between.centerX).toBeCloseTo(8.9);
+  });
+
+  it('has one sharp tip, a wider blade, and separated vanes sweeping back from the shaft', () => {
+    const { vertices } = arrowAt(5);
+    const tip = Math.max(...vertices.map(v => v.local.z));
+    const ring = vertices.filter(v => v.local.z === tip);
+    expect(ring.every(({ local }) => Math.hypot(local.x, local.y) < .001)).toBe(true);
+    expect(vertices.some(({ local: p }) => p.z > .29 && Math.abs(p.x) > .3)).toBe(true);
+    const vanes = vertices.filter(({ local: p }) => p.z < -.3 && Math.hypot(p.x, p.y) > .3);
+    const angles = vanes.map(({ local: p }) => Math.atan2(p.y, p.x).toFixed(2));
+    expect(new Set(angles).size).toBeGreaterThanOrEqual(3);
+    // The surface that reaches the rasterizer must survive float32 packing.
+    for (let i = 0; i < vertices.length; i += 3) {
+      const [a, b, c] = vertices.slice(i, i + 3).map(v => v.world);
+      expect(b.clone().sub(a).cross(c.clone().sub(a)).length()).toBeGreaterThan(1e-8);
+    }
+  });
+
+  it('keeps the point aligned with the flight tangent in every quadrant', () => {
+    for (const dx of [-3, 0, 3]) for (const dy of [-3, 0, 3]) {
+      if (!dx && !dy) continue;
+      const direction = { aimX: 4 + dx, aimY: 4 + dy };
+      const { matrix } = arrowAt(6, 0, direction);
+      const forward = new Vector3(0, 0, 1).transformDirection(matrix);
+      const at = (t: number) => {
+        const p = createProjectileParts(frame([shot({ fromBuilding: true, ...direction })], t))[0]!;
+        return new Vector3(p.centerX, p.centerY, p.centerZ);
+      };
+      expect(forward.dot(at(7).sub(at(5)).normalize())).toBeCloseTo(1, 5);
+    }
+  });
+
+  it('removes the whole arrow as interpolation carries it into fog, and removes it on impact', () => {
+    const adapter = new AoeVoxelAdapter({ models: true });
+    const keys = (tick: number, alpha: number, visibleCells: number[], inFlight = true) => {
+      const snapshot = adapter.createSnapshot([], (tick + alpha) * 100, {
+        frame: { ...frame(inFlight ? [shot({ fromBuilding: true })] : [], tick), visibleCells },
+        projectileAlpha: alpha, placementPreview: null, selectionPreviewEntityIds: [],
+      });
+      return snapshot.batches.flatMap(b => b.instanceKeys).filter(k => k.startsWith('ui:projectile:'));
+    };
+    // At tick 6 the shaft is in cell 8. At 6.5 it is in cell 9.
+    const visible = [4 * 32 + 8];
+    expect(keys(6, 0, visible)).toEqual(['ui:projectile:1']);
+    expect(keys(6, .5, visible)).toEqual([]);
+    expect(keys(6, .75, [...visible, 4 * 32 + 9])).toEqual(['ui:projectile:1']);
+    expect(keys(10, 0, visible, false)).toEqual([]);
   });
 
   it('gives each projectile class its own look', () => {
@@ -117,7 +190,7 @@ describe('projectile rendering', () => {
       shot({ id: 2, originY: 9, aimY: 9 }),
       shot({ id: 3, originY: 14, aimY: 14 }),
     ], 5));
-    expect(parts.length).toBeGreaterThan(3);
+    expect(parts).toHaveLength(3);
     expect(new Set(parts.map((part) => part.key)).size).toBe(parts.length);
     // Same shot, same frame -> identical key.
     const again = createProjectileParts(frame([shot({ id: 1 })], 5));

@@ -65,6 +65,12 @@ After the bend change the 45,000-tick combat run reached Castle at 23,250 and 21
 
 The [open foundation rule](https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-185872/) allows a crew to walk over the footprint until construction starts. Our crew now crosses first when starting a building would close the only exit from its tile. The separate four cases include a House, one Villager, a mixed crew and twelve Villagers split over the three available sides of a tower. A wall still goes up on the chosen side. The content check reaches the Stable again and builds all 25 types.
 
+The final 60,000-tick conquest audit used Coastal, Gold Rush, Arena and Fortress. All eight players reached Castle Age and five reached Imperial Age. Enemy static defences accounted for zero of 312 lost Villagers. Three matches ended by conquest within that limit. The fourth, Fortress, ended by conquest at tick 94,819 in the longer run.
+
 The browser checks put a House up to make room for another Villager. After training started a right-click moved the gather point from ground to a Berry Bush. The Villager took food from that bush and brought it to the Town Center. Placing a Mill started foraging without another order.
+
+At 16–18 seconds in the installed Land Battles lesson (cm6.wmv), the archers carry thin arrows. For this game an arrow is one coloured model with a narrow wooden shaft, two bindings, three vanes and a single pointed blade. Three tapered sparks mark damage. In the headless test H selects the Town Center, the mouse reveals help on the bell and clicks it, and releasing the Villager with a shot in the air removes the attack stat and stops later shots. The first arrow still resolves against the original tile.
+
+After the second volley test caught a missing projectile, the renderer now keeps the empty arrow and impact batches alive between shots. All 1,925 rendering checks and 27 browser cases passed. The 27 controlled pairs at 1920 × 1080 show changes only on the arrows and hit flashes at normal and close zoom.
 
 Automatic approval review previously denied the external CLI review because sending private source could expose it. Keep the review local and inspect the exact changes and fixture results before landing.

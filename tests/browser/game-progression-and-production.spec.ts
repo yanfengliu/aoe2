@@ -172,6 +172,52 @@ test.describe('browser gameplay smoke tests - progression and production', () =>
     ).toBe(true);
   });
 
+  test('the bell arms the Town Center on entry and the last arrow lands after release', async ({ page }) => {
+    await game.waitForPausedBootWithSeed(page, 'town-center-defense-fixture');
+    await page.keyboard.press('h');
+    await expect(page.locator('[data-selection-name]')).toHaveText('Town Center');
+    const advance = () => page.evaluate(() => {
+      const api = window.__AOE2_TEST__!;
+      api.stepTicks(1, 100);
+      const state = api.getRenderState();
+      return {
+        inventory: api.getSelectionState().inventory,
+        shots: state.frame!.projectiles,
+        scout: state.entities.find(unit => unit.entityType === 'scout' && unit.owner === 2)?.currentHp,
+      };
+    });
+    const bell = page.locator('[data-command="action-ring-town-bell"]');
+    await bell.hover();
+    await expect(page.locator('[data-hud="tooltip"]')).toContainText('nearest shelter');
+    await bell.click();
+    let step = await advance();
+    expect(step.inventory).toBe('0 / 15 garrisoned');
+    await game.expectSelectionDetailAbsent(page, 'attack');
+    for (let t = 0; t < 60 && step.inventory === '0 / 15 garrisoned'; t++) {
+      expect(step.shots).toHaveLength(0);
+      step = await advance();
+    }
+    await game.expectSelectionDetail(page, 'inventory', '1 / 15 garrisoned');
+    await game.expectSelectionDetail(page, 'attack', '5');
+    expect(step.shots).toMatchObject([{ visual: 'arrow', fromBuilding: true }]);
+    const shot = step.shots[0]!;
+    const initialHp = step.scout!;
+    // On the very first tick a released Villager draws the Scout
+    // out of the shot. One more step commits the Scout to the wall.
+    expect((await advance()).shots.map(s => s.id)).toEqual([shot.id]);
+    await page.locator('[data-command="action-ungarrison"]').click();
+    const inFlight = await advance();
+    await game.expectSelectionDetail(page, 'inventory', '0 / 15 garrisoned');
+    await game.expectSelectionDetailAbsent(page, 'attack');
+    expect(inFlight.shots.map(s => s.id)).toEqual([shot.id]);
+    for (let i = 0; i < 28; i++) {
+      step = await advance();
+      expect(step.shots.every(s => s.id === shot.id)).toBe(true);
+    }
+    expect(step.shots).toHaveLength(0);
+    expect(step.scout).toBeLessThan(initialHp);
+  });
+
   test('lets a garrisoned Town Center automatically kill a nearby enemy scout', async ({
     page,
   }) => {

@@ -47,6 +47,35 @@ function picture(snapshot: RenderSnapshotV1): unknown {
 }
 
 describe('snapshot deltas', () => {
+  it.each(['arrows', 'sparks'])('accepts recurring %s across quiet frames during a Town Center defence', kind => {
+    const bridge = createSimulationBridge('town-center-defense-fixture');
+    bridge.selectEntityAtCell(8, 8);
+    expect(bridge.issueAction('ring-town-bell')).toBe(true);
+    const adapter = new AoeVoxelAdapter({ models: true, snapshotMode: 'borrowed' });
+    const world = new RenderWorld();
+    let previous: RenderSnapshotV1 | null = null;
+    let visible = false;
+    let bursts = 0;
+    try {
+      for (let tick = 1; tick <= 50; tick++) {
+        bridge.step(100);
+        const state = bridge.getRenderState();
+        const next = adapter.createSnapshot(state.entities, tick * 100, {
+          frame: kind === 'arrows' ? state.frame : { ...state.frame!, projectiles: [] },
+          selectionPreviewEntityIds: [], placementPreview: null,
+        });
+        const prefix = kind === 'arrows' ? 'ui:projectile:' : 'ui:hit:';
+        const now = next.batches.some(batch => batch.instanceKeys.some(key => key.startsWith(prefix)));
+        if (now && !visible) bursts++;
+        visible = now;
+        const result = acceptAoeVoxelSnapshot(world, next, previous);
+        expect(result, 'tick ' + tick).toMatchObject({ status: 'accepted' });
+        previous = next;
+      }
+    } finally { world.dispose(); }
+    expect(bursts).toBeGreaterThanOrEqual(2);
+  });
+
   it('borrows stable arrays only on the renderer path, refreshes changes and isolates epochs', () => {
     const renderer = new AoeVoxelAdapter({ models: true, snapshotMode: 'borrowed' });
     const detached = new AoeVoxelAdapter({ models: true });

@@ -35,7 +35,7 @@ The bottom command buttons show pictures. Hover or focus one for its name, short
 
 Select a Town Center and right-click the map to set its gather point. The flag and the selection panel show where new Villagers will go. Choose a bush, sheep or other harvestable resource to put them to work.
 
-Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. Each sheltered Villager adds one arrow, up to ten.
+Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. Each sheltered Villager adds one arrow, up to ten. You can follow the arrow from the tower to the flash above the target when it hits.
 
 Computer Scouts explore different parts of the map and return to patrol the village when wounded. Computer players check both legs of a trade route, keep a working partner until other reachable buildings fall, bring troops through wall openings and search for survivors at the end of a match.
 

@@ -7,6 +7,7 @@ import type {
 import { MAX_ACTIVE_INSTANCE_ANIMATIONS_V1 } from 'voxel/core';
 import { DensePaletteChunk, meshVisibleFaces } from 'voxel/meshing';
 
+import { ARROW_KEY, SPARK_KEY, arrowGeometry, sparkGeometry } from './aoeVoxelProjectileGeometry';
 import { resolveShadowLevels } from './aoeVoxelCastShadows';
 import { LAND_FACET_KEY, landFacetGeometry } from './aoeVoxelTerrainFacets';
 import {
@@ -23,7 +24,7 @@ import {
 
 export const CUBE_GEOMETRY_KEY = 'aoe2:geometry:centered-cube';
 
-// Match each part to a cube, terrain facet or projected shadow.
+// Each surface shares a mesh and material across its instances.
 const GEOMETRY_KEYS = {
   matte: CUBE_GEOMETRY_KEY,
   facet: LAND_FACET_KEY,
@@ -31,6 +32,8 @@ const GEOMETRY_KEYS = {
   shadow: SHADOW_WEDGE_GEOMETRY_KEY,
   memory: CUBE_GEOMETRY_KEY,
   ui: CUBE_GEOMETRY_KEY,
+  arrow: ARROW_KEY,
+  spark: SPARK_KEY,
 } as const satisfies Record<VoxelSurface, string>;
 
 const MATERIAL_KEYS = {
@@ -40,6 +43,8 @@ const MATERIAL_KEYS = {
   shadow: 'aoe2:material:shadow',
   memory: 'aoe2:material:memory',
   ui: 'aoe2:material:ui',
+  arrow: 'aoe2:material:arrow',
+  spark: 'aoe2:material:ui',
 } as const satisfies Record<VoxelSurface, string>;
 
 const SURFACES = [
@@ -49,6 +54,8 @@ const SURFACES = [
   'shadow',
   'memory',
   'ui',
+  'arrow',
+  'spark',
 ] as const satisfies readonly VoxelSurface[];
 
 function material(
@@ -85,6 +92,7 @@ const MATERIALS: readonly MaterialResourceV1[] = [
     transparent: true,
     opacity: 0.5,
   }),
+  material(MATERIAL_KEYS.arrow, { shading: 'unlit', vertexColors: true, doubleSided: true }),
   material(MATERIAL_KEYS.ui, {
     shading: 'unlit',
   }),
@@ -119,6 +127,8 @@ function centeredCubeGeometry(): GeometryResourceV1 {
 
 const CUBE_GEOMETRY = centeredCubeGeometry();
 const LAND_FACET_GEOMETRY = landFacetGeometry();
+const ARROW = arrowGeometry();
+const SPARK = sparkGeometry();
 
 function copyMaterial(resource: MaterialResourceV1): MaterialResourceV1 {
   return { ...resource, color: { ...resource.color } };
@@ -129,6 +139,7 @@ function copyGeometry(source: GeometryResourceV1): GeometryResourceV1 {
     ...source,
     positions: source.positions.slice(),
     normals: source.normals.slice(),
+    ...(source.colors ? { colors: source.colors.slice() } : {}),
     indices: source.indices.slice() as Uint16Array | Uint32Array,
     groups: source.groups.map((group) => ({ ...group })),
     bounds: { min: { ...source.bounds.min }, max: { ...source.bounds.max } },
@@ -145,6 +156,8 @@ export function copyAoeVoxelResources(): readonly (
     copyGeometry(CUBE_GEOMETRY),
     shadowWedgeGeometry(),
     copyGeometry(LAND_FACET_GEOMETRY),
+    copyGeometry(ARROW),
+    copyGeometry(SPARK),
   ];
 }
 

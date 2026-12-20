@@ -47,6 +47,9 @@ const STANDING_LANES: readonly string[] = [
   'terrain-facet',
   'still-matte', 'still-metal',
   'moving-matte', 'moving-matte-animated', 'moving-metal', 'moving-metal-animated', 'moving-ui',
+  // Keep the batch identities alive between volleys. Removing a batch
+  // retires its incarnation, so a second shot would be rejected.
+  'moving-arrow', 'moving-spark',
 ];
 
 const SHADOW_BATCH_KEY = 'aoe2:batch:shadow-parts';

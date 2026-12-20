@@ -274,12 +274,17 @@ function hitParts(
     if (!active.has(identity) || entity.isMemory) return [];
     const x = entity.x + (entity.kind === 'building' ? entity.footprintWidth / 2 : 0.5);
     const z = entity.y + (entity.kind === 'building' ? entity.footprintHeight / 2 : 0.5);
-    const y = visualTop + 0.18;
-    const prefix = `ui:hit:${identity}`;
+    // Splay the three glints in the camera plane, clear of the
+    // health bar. Like the arrows, they are tapered geometry.
+    const spark = (name: string, color: number, offset: number, rise: number, length: number, roll: number) => ({
+      ...part('ui:hit:' + identity + ':' + name, 'spark', color,
+        x + offset, visualTop + rise, z - offset, .034, length, .034, Math.PI / 4),
+      roll,
+    });
     return [
-      part(`${prefix}:spark-a`, 'ui', 0xffe6a1, x - 0.25, y + 0.2, z, 0.12, 0.12, 0.12),
-      part(`${prefix}:spark-b`, 'ui', 0xff8a4c, x + 0.23, y, z - 0.16, 0.1, 0.1, 0.1),
-      part(`${prefix}:spark-c`, 'ui', 0xfff3cf, x + 0.05, y + 0.32, z + 0.18, 0.08, 0.08, 0.08),
+      spark('spark-a', 0xffcd7a, -.104, .303, .161, .83),
+      spark('spark-b', 0xfa9e48, .1, .282, .137, -1.01),
+      spark('spark-c', 0xfff4cb, .009, .37, .193, -.09),
     ];
   });
 }

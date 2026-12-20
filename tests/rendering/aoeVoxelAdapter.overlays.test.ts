@@ -131,7 +131,15 @@ describe('AoeVoxelAdapter world feedback projection', () => {
     const hit = adapter.createSnapshot([{ ...unit, currentHp: 30 }], 100);
     const expired = adapter.createSnapshot([{ ...unit, currentHp: 30 }], 500);
 
-    expect(allInstanceKeys(hit)).toContain('ui:hit:7:3:spark-a');
+    for (const name of ['spark-a', 'spark-b', 'spark-c']) {
+      const key = 'ui:hit:7:3:' + name;
+      const matrix = partMatrix(hit, key);
+      const width = Math.hypot(...matrix.slice(0, 3));
+      const length = Math.hypot(...matrix.slice(4, 7));
+      expect(length).toBeGreaterThan(2 * width);
+      const batch = hit.batches.find(b => b.instanceKeys.includes(key))!;
+      expect(batch.geometryKey).not.toContain('cube');
+    }
     expect(allInstanceKeys(expired)).not.toContain('ui:hit:7:3:spark-a');
   });
 

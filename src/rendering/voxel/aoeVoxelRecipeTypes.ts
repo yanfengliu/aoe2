@@ -1,6 +1,6 @@
 import type { ProjectedEntityView } from '../../game/simulation/types';
 
-export type VoxelSurface = 'matte' | 'facet' | 'metal' | 'shadow' | 'memory' | 'ui';
+export type VoxelSurface = 'matte' | 'facet' | 'metal' | 'shadow' | 'memory' | 'ui' | 'arrow' | 'spark';
 
 export interface VoxelPartAnimation {
   readonly periodMs: number;

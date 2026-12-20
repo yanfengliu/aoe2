@@ -60,6 +60,10 @@ The construction coverage test reached the Stable with all twelve builders stand
 
 The combat budget change revealed a different queue. In 20,000 ticks on aoe2-prototype with both computer players, workers 2489 and 2503 waited at (50, 23) and (51, 23) until tick 11,890. Every trip from the north ended at the Town Center wall at (49, 23). The next trip turned back through (49, 22). The same three cells kept admitting workers from the north while the entrance on the east never got a vote. Reproduced both call orders in movementTrafficCorner. Waiters enter the same election as the main line after more than 750 ticks of continuous requests. Workers farther back still have to wait. The longest sampled wait fell from 2,559 to 789 ticks.
 
+At close zoom the first Town Center arrow still had rectangular ends. The rendered snapshot used ten boxes per arrow and three cubes for damage. The first change gave arrows and sparks their own geometry. A 16-frame capture caught a redraw failure at the next shot. With another live Town Center the snapshot reducer rejected the second volley at tick 26 and the second flash at tick 28. The renderer had retired both batch identities on the first quiet frame. Keep the two empty batches across frames and check their admission through repeated attacks.
+
+In town-center-defense-fixture, releasing the only Villager the moment the arrow launched at tick 14 drew the Scout from (11, 7) to (12, 7) before impact. The miss left it at 45 HP in both live and on-read modes. Release one tick later and the Scout stays at (11, 7). The arrow deals three damage. The browser test checks the hit and the absence of later launches. The saved ranged encounter puts the target four tiles from the wall to keep the real-time attack warning off the minimap during pixel comparisons.
+
 ## Verification
 
 The first pass used the animalStrike simulation and rendering suites, shared-gathering browser checks, the render store comparison and paired frames of one worker, a crew and a deer. See the [work record](../work/161_villager-work/plan.md) for the integrated checks.

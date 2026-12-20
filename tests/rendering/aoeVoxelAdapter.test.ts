@@ -129,7 +129,7 @@ describe('AoeVoxelAdapter instance projection', () => {
       'aoe2:batch:still-matte-parts', 'aoe2:batch:still-metal-parts',
       'aoe2:batch:moving-matte-parts', 'aoe2:batch:moving-matte-animated-parts',
       'aoe2:batch:moving-metal-parts', 'aoe2:batch:moving-metal-animated-parts',
-      'aoe2:batch:moving-ui-parts',
+      'aoe2:batch:moving-ui-parts', 'aoe2:batch:moving-arrow-parts', 'aoe2:batch:moving-spark-parts',
       'aoe2:batch:shadow-parts',
       'aoe2:batch:memory-parts',
     ]);

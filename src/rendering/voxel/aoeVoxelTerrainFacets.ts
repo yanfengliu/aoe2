@@ -17,7 +17,7 @@ export function landFacetGeometry(): GeometryResourceV1 {
 }
 
 // flat normals even under non-uniform instance scaling.
-function facetedGeometry(
+export function facetedGeometry(
   key: string,
   vertices: readonly Triple[],
   faces: readonly Triple[],

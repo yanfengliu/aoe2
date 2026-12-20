@@ -8,6 +8,7 @@ import {
   voxelPartWorldCorners,
   voxelPartWorldCornersAtTime,
 } from '../../src/rendering/voxel/aoeVoxelGeometry';
+import { STANDING_BATCH_COUNT } from '../../src/rendering/voxel/aoeVoxelLaneBatches';
 import { matrixForPart } from '../../src/rendering/voxel/aoeVoxelRecipeTypes';
 import { copyAoeVoxelResources, makePartBatches } from '../../src/rendering/voxel/aoeVoxelResources';
 import { createTerrainDetailParts } from '../../src/rendering/voxel/aoeVoxelTerrain';
@@ -71,7 +72,8 @@ describe('AoE voxel terrain surface detail', () => {
     const batch = snapshot.batches.find(b => b.instanceKeys.some(k => k.includes('grass-tuft')))!;
     expect(batch.instanceKeys.length).toBeGreaterThan(500);
     expect(batch.instanceKeys.slice().sort()).toEqual(details.map(part => part.key).sort());
-    expect(snapshot.batches).toHaveLength(10);
+    expect(snapshot.batches).toHaveLength(STANDING_BATCH_COUNT);
+    expect(snapshot.batches.filter(b => b.instanceKeys.length > 0)).toEqual([batch]);
     expect(batch.animation).toBeUndefined();
     expect(batch.materialKey).toBe('aoe2:material:matte');
     const mesh = snapshot.resources.find(r => r.kind === 'geometry' && r.key === batch.geometryKey);
