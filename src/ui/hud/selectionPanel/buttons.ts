@@ -5,6 +5,7 @@
 // Every button keeps the `data-command="<kind>-<id>"` hook and the text label:
 // the click handler and the browser reachability suite both key on them.
 
+import { technologyPicture } from '../icons/technologyPicture';
 import { portrait } from '../icons/portrait';
 import { ownerTint } from '../../../game/simulation/playerColors';
 import { tintToCss } from '../minimapLayers';
@@ -31,7 +32,7 @@ import {
   withRefusal,
 } from '../tooltips';
 import { escapeHtml } from '../../utils/escapeHtml';
-import { actionGlyph, marketActionGlyph, researchGlyph, resourceGlyph } from '../icons/glyphs';
+import { actionGlyph, marketActionGlyph, resourceGlyph } from '../icons/glyphs';
 import { unitGlyphRole, unitRoleGlyph } from '../icons/unitGlyphs';
 import { TRIBUTE_AMOUNT, tributeCost } from '../../../game/simulation/tributeRules';
 
@@ -67,13 +68,7 @@ function commandMarkup(name: string, reason: string | undefined, tooltip: string
   return `aria-label="${escapeHtml(label)}" data-tooltip="${escapeHtml(tooltip)}"${hook}`;
 }
 
-// M7 UI-icons (v0.1.74): the command-card "Research <Name>" buttons get the
-// generic procedural RESEARCH glyph before the label. Augment-not-replace:
-// the `data-command="research-<tech>"` hook, the "Research <Name>" text, and
-// the visible-but-locked disabled state (a tech shown greyed until its
-// prerequisites are met) are all preserved. `visibleResearchOptions` is the
-// full set of buttons to draw; `availableResearchOptions` is the subset that
-// is researchable right now (the rest render locked).
+// Keep locked studies visible so the player can inspect their prerequisites.
 export function renderResearchButtons(
   visibleResearchOptions: ResearchableTechnologyType[],
   availableResearchOptions: ResearchableTechnologyType[],
@@ -88,13 +83,13 @@ export function renderResearchButtons(
       const tooltip = formatResearchTooltip(technologyType, costs.get(`research-${technologyType}`), reason);
       return `
           <button
-            class="hud-command-button"
+            class="hud-command-button hud-command-button--icon"
             data-command="research-${technologyType}"
             ${commandMarkup(`Research ${name}`, reason, tooltip)}
             type="button"
             ${isAvailable ? '' : 'disabled aria-disabled="true" data-command-locked="true"'}
           >
-            ${researchGlyph()}<span class="hud-command-label"><span class="hud-command-verb">Research </span>${name}</span>
+            ${technologyPicture(technologyType)}<span class="hud-command-label"><span class="hud-command-verb">Research </span>${name}</span>
           </button>
         `;
     })
@@ -132,10 +127,6 @@ function marketTooltip(actionType: MarketActionType, reason: string | undefined)
   return reason ? `${base} ${reason}` : base;
 }
 
-// M7 UI-icons (v0.1.75): the command-card Buy/Sell "market" buttons get the
-// traded COMMODITY glyph (food/wood/stone) before the label, reusing the
-// top-bar `resourceGlyph` art at the command size. Augment-not-replace: the
-// `data-command="market-<action>"` hook + "Buy/Sell <Name>" text are preserved.
 export function renderMarketButtons(
   marketOptions: MarketActionType[],
   reasons: CommandReasons = NO_REASONS,
@@ -146,7 +137,7 @@ export function renderMarketButtons(
       const reason = reasons.get(`market-${actionType}`);
       return `
           <button
-            class="hud-command-button"
+            class="hud-command-button hud-command-button--icon"
             data-command="market-${actionType}"
             ${commandMarkup(name, reason, marketTooltip(actionType, reason))}
             type="button"
@@ -177,7 +168,7 @@ export function renderTrainButtons(
         const tooltip = withRefusal(formatTrainTooltip(unitType, costs.get(`train-${unitType}`)), reason);
         return `
           <button
-            class="hud-command-button"
+            class="hud-command-button hud-command-button--icon"
             data-command="train-${unitType}"
             ${commandMarkup(`Train ${name}`, reason, tooltip)}
             type="button"
@@ -205,7 +196,7 @@ export function renderTributeButtons(targets: readonly number[], feeRate: number
       const action = `Send ${TRIBUTE_AMOUNT} ${resource} to Player ${owner}`;
       return `
         <button
-          class="hud-command-button"
+          class="hud-command-button hud-command-button--icon"
           data-command="tribute-${owner}-${resource}"
           aria-label="${action}"
           data-tooltip="${action} — ${feeLabel}."
@@ -220,7 +211,7 @@ export function renderTributeButtons(targets: readonly number[], feeRate: number
     const tint = tintToCss(ownerTint({ human: 0x6eb8ff, enemy: 0xff8069 }, owner));
     return `
       <div class="hud-tribute-row" role="group" aria-label="Player ${owner}">
-        <strong style="color: ${tint}" aria-hidden="true">P${owner}</strong>
+        <svg width="22" height="22" viewBox="0 0 24 24" style="color: ${tint}" aria-hidden="true" data-tooltip="Player ${owner}"><path fill="currentColor" d="M4 2h2v1q4-2 8 0t7 0v11q-3 2-7 0t-8 0v8H4z"/></svg>
         ${buttons}
       </div>
     `;

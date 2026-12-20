@@ -49,14 +49,7 @@ const VIEWPORTS = [
   { width: 800, height: 600 },
 ];
 
-// The Build heading's `@container` steps, in CONTAINER pixels — the group's
-// content box, which is what a container query measures. Above the first, the
-// title, the page toggle, the placement pill and the count all share the row;
-// between the two, the title and count step aside; below the second, the
-// pill's hint is dropped WHOLE as well rather than cut mid-word. The numbers
-// are the measured requirement for the longest name ("Placing: Siege
-// Workshop"): 438 / 379 / 266 container pixels.
-const HEADING_FULL_ROW_MIN_WIDTH = 440;
+// The build page buttons stay visible when the placement hint drops away.
 const HEADING_HINT_MIN_WIDTH = 380;
 
 function intersects(a: Rect, b: Rect): boolean {
@@ -94,21 +87,6 @@ async function rectOf(page: Page, selector: string): Promise<Rect> {
   }, selector);
   expect(rect, `${selector} should be in the DOM`).not.toBeNull();
   return rect!;
-}
-
-/** Several elements' rects in one round trip, read at one moment (work 123:
- *  the tooltip sweep read three a card, one call each). */
-async function rectsOf(page: Page, selectors: readonly string[]): Promise<Rect[]> {
-  const rects = await page.evaluate((list) => list.map((sel) => {
-    const element = document.querySelector(sel);
-    if (!element) return null;
-    const box = element.getBoundingClientRect();
-    return { x: box.left, y: box.top, width: box.width, height: box.height };
-  }), [...selectors]);
-  return rects.map((rect, index) => {
-    expect(rect, `${selectors[index]!} should be in the DOM`).not.toBeNull();
-    return rect!;
-  });
 }
 
 /** Whether an element's content runs past its box — a truncated hint or a
@@ -153,12 +131,21 @@ async function selectVillagerWithPalette(page: Page): Promise<number> {
 }
 
 async function expectTooltipClearOfMinimap(page: Page, context: string): Promise<Rect> {
-  const tooltip = page.locator('[data-hud="tooltip"][data-hud-tooltip-active="true"]');
-  await expect(tooltip, `${context}: the tooltip should be showing`).toHaveCount(1);
-  const [tooltipRect, minimapPanel, minimap] = await rectsOf(
-    page,
-    ['[data-hud="tooltip"]', '.hud-panel--map', '[data-hud="minimap"]'],
-  );
+  // Pointerover sets the active attribute synchronously. Measure activation
+  // and all three bounds in the same frame, including on the rightmost tile.
+  const [tooltipRect, minimapPanel, minimap] = await page.evaluate(() => {
+    const box = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (!element) throw Error('Missing ' + selector);
+      const {x, y, width, height} = element.getBoundingClientRect();
+      return {x, y, width, height};
+    };
+    return [
+      box('[data-hud="tooltip"][data-hud-tooltip-active="true"]'),
+      box('.hud-panel--map'),
+      box('[data-hud="minimap"]'),
+    ] as const;
+  });
   expect(
     intersects(tooltipRect, minimapPanel),
     `${context}: tooltip (${describeRect(tooltipRect)}) overlaps the minimap panel `
@@ -213,13 +200,9 @@ for (const viewport of VIEWPORTS) {
       const title = page.locator('[data-command-group="build"] .hud-command-group__title');
       const count = page.locator('[data-command-group="build"] .hud-command-group__count');
       const hint = page.locator('.hud-placement-status__hint');
-      if (container >= HEADING_FULL_ROW_MIN_WIDTH) {
-        await expect(title, `title shown at ${container}px`).toBeVisible();
-        await expect(count, `count shown at ${container}px`).toBeVisible();
-      } else {
-        await expect(title, `title steps aside at ${container}px`).toBeHidden();
-        await expect(count, `count steps aside at ${container}px`).toBeHidden();
-      }
+      await expect(title).toBeHidden();
+      await expect(count).toBeHidden();
+      await expect(page.locator('[data-command-group="build"]')).toHaveAccessibleName('Build');
       if (container >= HEADING_HINT_MIN_WIDTH) {
         await expect(hint, `hint shown at ${container}px`).toBeVisible();
       } else {

@@ -33,11 +33,7 @@ export function restoreHudFocus(trigger: HTMLElement): void {
   }
 }
 
-// Slice 11: lightweight tooltip mechanism. Any descendant of `root` with a
-// `data-tooltip` attribute surfaces its copy in `tooltipElement` on
-// pointerenter or keyboard focus and hides it on pointerleave/focusout.
-// Event delegation on the root keeps us cheap even when the selection
-// panel re-renders.
+// Delegate hover and focus to the root so they survive panel redraws.
 export function createTooltipController(
   root: HTMLElement,
   tooltipElement: HTMLElement | null,
@@ -210,10 +206,7 @@ export function createTooltipController(
     tooltip.style.top = `${Math.round(top)}px`;
   }
 
-  // A command's help text (work 148 M2) is DE's: a title line, the verb, the
-  // name and the price, drawn bold as DE draws the name (string 26121's
-  // "Create <b>Villager<b> (<cost>)"), then what it does, one line each. The
-  // text stays the copy whole, so a reader of textContent reads the copy.
+  // Keep shortcut badges separate from the command description.
   function writeCopy(tooltip: HTMLElement, text: string): void {
     const breakAt = text.indexOf('\n');
     if (breakAt < 0) {
@@ -234,6 +227,12 @@ export function createTooltipController(
     }
     describeTooltipFor(target);
     writeCopy(tooltip, text);
+    const key = target.getAttribute('data-key');
+    if (key) {
+      const badge = document.createElement('kbd');
+      badge.dataset.key = key;
+      tooltip.prepend(badge);
+    }
     tooltip.dataset.hudTooltipActive = 'true';
     tooltip.setAttribute('aria-hidden', 'false');
     positionTooltip(target);

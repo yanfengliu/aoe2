@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { researchGlyph } from '../../src/ui/hud/icons/glyphs';
+import { technologyPicture } from '../../src/ui/hud/icons/technologyPicture';
 import { renderResearchButtons } from '../../src/ui/hud/selectionPanel';
-
-// M7 UI-icons (v0.1.74): the command-card "Research X" buttons — previously
-// text-only — get an original procedural RESEARCH glyph (an open book with an
-// upgrade chevron) before the label, matching the Build/Train buttons. Icons
-// AUGMENT: the `data-command="research-<tech>"` hook, the "Research <Name>"
-// text, and the locked/disabled state the click handler + browser tests rely
-// on are preserved. The glyph carries the 17px `hud-command-glyph` class so it
-// matches the neighbouring command icons (the v0.1.73 sizing lesson).
 
 describe('renderResearchButtons — command-card research icons', () => {
   it('prepends the research glyph and preserves the hook, label, and locked state', () => {
@@ -25,9 +17,8 @@ describe('renderResearchButtons — command-card research icons', () => {
     expect(html).toContain('Research Fletching');
     expect(html).toContain('Research Loom');
 
-    // The research glyph is present and carries the 17px command-glyph class
-    // (matching Build/Train), NOT a chip/selection sizing class.
-    expect(html).toContain(researchGlyph());
+    expect(html).toContain(technologyPicture('loom'));
+    expect(html).toContain(technologyPicture('fletching'));
     expect(html).toContain('class="hud-command-glyph"');
     expect(html).not.toContain('hud-chip-glyph');
     expect(html).not.toContain('hud-selection-unit-glyph');

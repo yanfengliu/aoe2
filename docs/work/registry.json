@@ -2993,6 +2993,10 @@
     {
       "id": 159,
       "theme": "village-food"
+    },
+    {
+      "id": 160,
+      "theme": "command-icons"
     }
   ]
 }

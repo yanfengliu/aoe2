@@ -115,7 +115,9 @@ test.describe('DE military card and unit cards (work 142 M2b-1)', () => {
       await page.keyboard.press(key);
       expect(await armedGroundOrder(page), `${key.toUpperCase()} armed an order on a Fishing Ship`).toBeNull();
     }
-    // VILLAGER_BUILD_FISH_TRAP is Q with no build page: a Fishing Ship builds it at once.
+    // A fishing ship has a direct shortcut, without a page prefix.
+    await page.locator('[data-command="build-fish-trap"]').hover();
+    await expect(page.locator('[data-hud="tooltip"] kbd')).toHaveAttribute('data-key', 'Q');
     await page.keyboard.press('q');
     await expect(page.locator('[data-placement-mode]')).toHaveText('Placing: Fish Trap');
     await page.keyboard.press('Escape');

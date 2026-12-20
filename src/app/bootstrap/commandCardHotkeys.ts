@@ -28,6 +28,7 @@ import {
   GRID_KEYS,
   MILITARY_ORDER_KEYS,
   unitCardKeyOf,
+  usesBuildPageKeys,
   VILLAGER_BUILD_SLOTS,
   type GridKey,
   type MilitaryOrder,
@@ -151,11 +152,7 @@ export function registerCommandCardHotkeys(deps: {
       syncSelectionPanel();
       const state = bridgeRef().getSelectionState();
       const panel = hudRoot.querySelector(SELECTION_PANEL);
-      // A villager's card: villagers, alone or with their sheep (no shared
-      // type then). A Fishing Ship's palette is a unit's card, below.
-      const villagerCard = state.buildOptions.length > 0
-        && (state.selectedEntityType === 'villager' || state.selectedEntityType === null);
-      if (villagerCard) {
+      if (usesBuildPageKeys(state)) {
         if (panel) pressVillagerKey(panel, key);
         return;
       }

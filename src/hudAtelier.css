@@ -93,7 +93,7 @@
      Empty slots count too, so a page switch leaves the tabs in place. */
   .hud-panel--selection > .hud-command-deck:has(.hud-build-menu > :nth-child(11)) {
     padding-block: 5px;
-    & .hud-command-group__heading { padding-bottom: 3px; }
+    & .hud-command-group__heading { padding-bottom: 0; }
     & .hud-build-menu { row-gap: 3px; }
   }
 
@@ -163,22 +163,6 @@
   .hud-command-group__heading {
     padding: 0 0 7px;
     border: 0;
-  }
-
-  .hud-command-group__title {
-    font-size: 12px;
-    font-weight: 500;
-    text-transform: none;
-    letter-spacing: normal;
-  }
-
-  .hud-command-group:not(.hud-command-group--build) .hud-command-group__count {
-    display: none;
-  }
-
-  .hud-panel--selection .hud-command-button:not(.hud-command-button--icon):not(.hud-build-card) {
-    font-size: 12px;
-    font-weight: 500;
   }
 
   .hud-panel--selection > .hud-queue-list {
@@ -390,8 +374,6 @@
       /* Leave the full order name next to both page tabs, even when
          placing a Siege Workshop. The tiles keep their five columns. */
       & .hud-build-pages { margin-right: 5px; }
-      & .hud-build-page-tab { padding-inline: 4px; letter-spacing: normal; }
-      & .hud-build-page-glyph { display: none; }
       & .hud-placement-status { padding-inline: 3px; font-size: 10px; }
     }
 

@@ -8,6 +8,8 @@
 
 **2026-12-20 · [Work 159](../../../work/159_village-food/plan.md).** A gather point now marks the destination of recruits. Checked a six-person crew around a fallen sheep, food on the way home and the shot of a sheltered Villager. Fixed the flag offset on a letterboxed canvas and kept the capacity line visible when the building arms. Contact on other crowded sites and shoreline detail remain open.
 
+**2026-12-20 · [Work 160](../../../work/160_command-icons/plan.md).** The bottom commands and build page buttons now show pictures. Checked distinct technology tiers, directional Market arrows and hover help at play size. Crowded routes to food and shoreline detail remain open.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.

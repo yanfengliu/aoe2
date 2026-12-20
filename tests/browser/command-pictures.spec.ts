@@ -1,0 +1,65 @@
+import { expect, test, type Page } from '@playwright/test';
+import * as game from './helpers/gameTestHelpers';
+
+async function checkPictures(page: Page) {
+  const problems = await page.locator('[data-command-deck]').evaluate(deck => {
+    const issues: string[] = [];
+    const visible = (node: Element) => {
+      const r = node.getBoundingClientRect();
+      return r.width > 2 && r.height > 2 && getComputedStyle(node).visibility !== 'hidden';
+    };
+    for (const label of deck.querySelectorAll('.hud-command-label,.hud-command-group__title,.hud-command-group__count,.hud-build-page-tab__label')) {
+      if (visible(label)) issues.push('visible label ' + label.textContent);
+    }
+    for (const button of deck.querySelectorAll('button')) {
+      const name = button.getAttribute('aria-label');
+      const {width, height} = button.getBoundingClientRect();
+      if (!name || !button.getAttribute('data-tooltip')?.trim()) issues.push('missing name or help');
+      if (!Array.from(button.querySelectorAll('svg,.hud-portrait')).some(visible)) issues.push('no picture ' + name);
+      if (Math.abs(width - height) > 1) issues.push('not square ' + name);
+    }
+    return issues;
+  });
+  expect(problems).toEqual([]);
+}
+
+test('Town Center shows pictures with hover help and keyboard hints, including locked advances', async ({ page }) => {
+  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+  expect(await game.selectOwnedBuildingDirect(page, 1, 'town-center')).toBe(true);
+  const card = page.locator('[data-command="train-villager"]');
+  await expect(card).toBeVisible();
+  await checkPictures(page);
+  const tip = page.locator('[data-hud="tooltip"]');
+  await card.hover();
+  await expect(tip).toContainText('Villager');
+  await expect(tip).toContainText('50 food');
+  await expect(tip.locator('kbd')).toHaveAttribute('data-key', 'Q');
+  await page.locator('[data-command="research-feudal-age"]').hover();
+  await expect(tip).toContainText('Feudal Age');
+  await expect(tip).toContainText('Dark Age buildings');
+  await page.mouse.move(350, 230);
+  await expect(tip).toHaveAttribute('aria-hidden', 'true');
+  await page.keyboard.press('Tab');
+  await page.locator('[data-command="research-loom"]').focus();
+  await expect(tip).toContainText('Loom');
+  await expect(tip.locator('kbd')).toHaveAttribute('data-key', 'A');
+});
+
+for (const [seed, type] of [
+  ['imperial-blacksmith-fixture', 'blacksmith'], ['trade-route-fixture', 'market'],
+  ['aoe2-prototype', 'villager'], ['imperial-castle-fixture', 'castle'],
+] as const) {
+  test(type + ' has picture commands at both desktop widths', async ({ page }) => {
+    await game.waitForPausedBootWithSeed(page, seed);
+    expect(type === 'villager' ? await game.selectOwnedUnitDirect(page, 1, type) : await game.selectOwnedBuildingDirect(page, 1, type)).toBe(true);
+    await expect(page.locator('[data-command-deck]')).toBeVisible();
+    if (type === 'villager') {
+      await page.locator('[data-command="build-house"]').hover();
+      await expect(page.locator('[data-hud="tooltip"] kbd')).toHaveAttribute('data-key', 'Q Q');
+    }
+    for (const width of [640, 1280]) {
+      await page.setViewportSize({width, height: width === 640 ? 560 : 720});
+      await checkPictures(page);
+    }
+  });
+}

@@ -64,7 +64,7 @@ import {
   renderTrainButtons,
   renderTributeButtons,
 } from './selectionPanel/buttons';
-import { commandReasons, renderCommandGroup } from './selectionPanel/commandGroup';
+import { labelCommandKeys, commandReasons, renderCommandGroup } from './selectionPanel/commandGroup';
 import { cardBuildingTypeOf, inBuildingCardSlotOrder } from './buildingCardKeys';
 import {
   groupPanelGesture,
@@ -277,7 +277,8 @@ export function createSelectionPanel(
     // the status visible if that ever stops being true.
     const placementOutsideDeck = buildButtons ? '' : placementMarkup;
     // A building's buttons are drawn in DE's slot order (work 142 M2b-2).
-    const card = inBuildingCardSlotOrder(selectionState, cardBuildingTypeOf(selectionState, economyState.buildings));
+    const building = cardBuildingTypeOf(selectionState, economyState.buildings);
+    const card = inBuildingCardSlotOrder(selectionState, building);
     const actionButtons = renderActionButtons(card.actionOptions);
     const trainButtons = renderTrainButtons(card.trainOptions, reasons, costs);
     const marketButtons = renderMarketButtons(card.marketOptions, reasons);
@@ -353,6 +354,7 @@ export function createSelectionPanel(
       ${productionQueue}
     `;
     paintPortraits(selectionState);
+    labelCommandKeys(el, building, selectionState);
 
     el.querySelectorAll<HTMLButtonElement>('[data-command^="train-"]').forEach((button) => {
       const unitType = button.dataset.command?.replace('train-', '') as TrainableUnitType | undefined;

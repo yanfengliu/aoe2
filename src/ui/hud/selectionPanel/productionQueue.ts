@@ -24,7 +24,7 @@
 import { portrait } from '../icons/portrait';
 import type { PopulationState, ProductionQueueEntry } from '../../../game/simulation/types';
 import { formatEntityName, formatTechnologyName } from '../displayNames';
-import { researchGlyph } from '../icons/glyphs';
+import { technologyPicture } from '../icons/technologyPicture';
 import { selectionGlyph } from '../icons/unitGlyphs';
 import { POP_HARD_CAP } from '../../../game/simulation/bridge/bridgeConstants';
 import { escapeHtml } from '../../utils/escapeHtml';
@@ -128,7 +128,7 @@ function stackTooltip(stack: QueueStack, percent: number, population: Population
 function renderStack(stack: QueueStack, percent: number, population: PopulationState | null): string {
   const glyph = stack.kind === 'unit'
     ? portrait(stack.type) + selectionGlyph(stack.type as Parameters<typeof selectionGlyph>[0])
-    : researchGlyph('hud-queue-icon__glyph');
+    : technologyPicture(stack.type, 'hud-queue-icon__glyph');
   // A saved game keeps each entry's label, the fallback name: text, never markup.
   const tooltip = escapeHtml(stackTooltip(stack, percent, population));
   const count = stack.count > 1

@@ -429,11 +429,7 @@ export function researchGlyph(cls: string = 'hud-command-glyph'): string {
   return svg(cls, RESEARCH_GLYPH_BODY);
 }
 
-// Market Buy/Sell command buttons reuse the top-bar COMMODITY glyphs (the
-// resource being traded). Keyed on the commodity only — buy-food and sell-food
-// share the food glyph; the button label carries the buy-vs-sell direction. A
-// directional (buy/sell arrow) overlay is a later polish slice. Defaults to the
-// 17px command class so it matches the neighbouring Build/Train/Research glyphs.
+// The arrow points into the stockpile on a purchase and out on a sale.
 const MARKET_ACTION_RESOURCE: Record<MarketActionType, ResourceGlyphKind> = {
   'buy-food': 'food',
   'sell-food': 'food',
@@ -447,7 +443,11 @@ export function marketActionGlyph(
   actionType: MarketActionType,
   cls: string = 'hud-command-glyph',
 ): string {
-  return resourceGlyph(MARKET_ACTION_RESOURCE[actionType], cls);
+  const direction = actionType.startsWith('buy-') ? 'M16 14h3V4h3v10h2l-4 6z' : 'M16 10h3v10h3V10h2l-4-6z';
+  return svg(cls,
+    '<g transform="translate(-1 3) scale(.74)">' + RESOURCE_GLYPH_BODY[MARKET_ACTION_RESOURCE[actionType]] + '</g>'
+    + '<path stroke="none" fill="var(--hud-gold)" d="' + direction + '"/>',
+  );
 }
 
 // Per-action glyphs for the "action" command buttons. Ungarrison = units

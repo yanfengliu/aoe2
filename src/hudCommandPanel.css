@@ -562,20 +562,7 @@
   opacity: 1;
 }
 
-/* The groups that keep a text label — Train, Research, Trade, Tribute, whose
-   options are told apart by their NAMES and would be indistinguishable as one
-   shared glyph — are sized to the same row height as a tile, so a card of them
-   costs the bar one row rather than two. */
-.hud-panel--selection .hud-command-button:not(.hud-command-button--icon):not(.hud-build-card) {
-  min-height: var(--hud-command-tile);
-  max-width: 172px;
-  padding: 4px 9px;
-  font-size: 11px;
-  line-height: 1.15;
-  text-align: left;
-}
-
-/* Square icon buttons for the rest of the deck — Orders, Stance, Formation. */
+/* Every command is a square button. */
 .hud-command-button--icon {
   position: relative;
   display: grid;
@@ -690,33 +677,16 @@
   font-size: 10px;
 }
 
-/* Where the build group is too narrow for title, pill and count together — a
-   1280px window gives it 261px; the three need about 285 for "House" and
-   about 350 for the longest names ("Siege Workshop", "Archery Range") — the
-   pill IS the heading while placing: the title and the count step aside,
-   rather than the hint being cut mid-word. 380 leaves the longest name ~30px
-   of slack for font differences. The group is its own inline-size container,
-   so the rule follows the group's width and not the window's. */
+/* Reserve the start of the row for both page pictures at all widths. */
 .hud-command-group--build {
   container-type: inline-size;
 }
 
-/* Measured (2026-09-02, `--hud-command-tile: 44px`): the heading needs 438
-   container pixels for title + page toggle + the longest "Placing: Siege
-   Workshop" pill with its hint + count; 379 without the title and count; 266
-   with the hint dropped as well. The steps below sit just above each. */
-@container (max-width: 439px) {
-  .hud-command-group__heading:has(.hud-placement-status) > .hud-command-group__title,
-  .hud-command-group__heading:has(.hud-placement-status) > .hud-command-group__count {
-    display: none;
-  }
-
-  .hud-command-group__heading:has(.hud-placement-status) > .hud-placement-status {
-    margin-left: 0;
-  }
+.hud-command-group__heading:has(.hud-placement-status) > .hud-placement-status {
+  margin-left: 0;
 }
 
-/* Narrower still and the page toggle plus the mode's own name is all the row
+/* At narrow widths and the page toggle plus the mode's own name is all the row
    can hold: the hint is dropped WHOLE rather than cut mid-word. The toggle
    never steps aside — a page you cannot reach is a palette you cannot use. */
 @container (max-width: 379px) {

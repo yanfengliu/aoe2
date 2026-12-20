@@ -2,7 +2,32 @@
 // markup, and the refusal sentence routed to each of its buttons. Split by
 // role from selectionPanel.ts, which owns the panel's state and render loop.
 
-import type { SelectionState } from '../../../game/simulation/types';
+import type { BuildableBuildingType, SelectionState } from '../../../game/simulation/types';
+import { buildingCardKeyOf } from '../buildingCardKeys';
+import { BUILD_PAGE_KEYS, unitCardKeyOf, usesBuildPageKeys, VILLAGER_BUILD_SLOTS } from '../commandCardKeys';
+
+// Read the same key tables as the input handler. Show build sequences in full
+// because the first key opens the page and the second chooses a building.
+export function labelCommandKeys(panel: Element, building: string | null, selection: SelectionState): void {
+  const paged = usesBuildPageKeys(selection);
+  const seen = new Set<string>();
+  panel.querySelectorAll<HTMLButtonElement>('button[data-command],button[data-build-page]').forEach(button => {
+    if (button.disabled) return;
+    const command = button.dataset.command ?? '';
+    const page = button.dataset.buildPage as keyof typeof BUILD_PAGE_KEYS | undefined;
+    if (!paged && page) return;
+    if (paged && command.startsWith('build-')) {
+      const slot = VILLAGER_BUILD_SLOTS[command.slice(6) as BuildableBuildingType];
+      if (slot) button.dataset.key = (BUILD_PAGE_KEYS[slot.page] + ' ' + slot.key).toUpperCase();
+      return;
+    }
+    const key = page ? BUILD_PAGE_KEYS[page] : building ? buildingCardKeyOf(building, command) : unitCardKeyOf(command);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    button.dataset.key = key.toUpperCase();
+    button.setAttribute('aria-keyshortcuts', key.toUpperCase());
+  });
+}
 
 /**
  * The bridge's per-command "what is missing", indexed by the same
@@ -28,14 +53,8 @@ export type CommandGroupKind =
   | 'research'
   | 'build';
 
-// `headingControls` is optional markup that LEADS the heading row — the Build
-// group's page toggle — and `headingStatus` sits between the title and the
-// count: the Build group's "Placing: …" pill. Both live in the heading so a
-// mode or a page can be offered without adding a section to the bar (a sibling
-// of the bar takes its width out of the palette; a row of its own takes its
-// height). The toggle leads because the title and the count step aside for the
-// pill on a narrow group, and a control that moves when a mode starts is the
-// defect the pill itself was moved here to avoid.
+// The heading names the section for assistive technology. Only the build
+// group needs a visible header row for its page buttons and placement status.
 export function renderCommandGroup(
   kind: CommandGroupKind,
   label: string,

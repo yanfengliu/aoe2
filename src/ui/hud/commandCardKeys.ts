@@ -11,8 +11,14 @@
 // the villager's card and the units' cards (M2a and M2b-1); the buildings'
 // cards are in `buildingCardKeys.ts` (M2a and M2b-2).
 
-import type { BuildableBuildingType } from '../../game/simulation/types';
+import type { BuildableBuildingType, SelectionState } from '../../game/simulation/types';
 import type { BuildPageId } from './selectionPanel/buildPages';
+
+/** Only villagers use a page key before the command. A Fishing Ship
+ * builds its Fish Trap on the first key. A mixed group has no shared type. */
+export function usesBuildPageKeys(state: Pick<SelectionState, 'buildOptions' | 'selectedEntityType'>): boolean {
+  return state.buildOptions.length > 0 && (state.selectedEntityType === 'villager' || state.selectedEntityType === null);
+}
 
 export const GRID_KEYS = ['q', 'w', 'e', 'r', 't', 'a', 's', 'd', 'f', 'g', 'z', 'x', 'c', 'v', 'b'] as const;
 export type GridKey = (typeof GRID_KEYS)[number];
