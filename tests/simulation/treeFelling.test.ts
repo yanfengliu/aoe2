@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import type { GathererComponent } from '../../src/game/simulation/types';
 import { researchedTechnologiesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { gathererOf, stepUntil, villagerIdsOf, type Bridge } from './postConstructionAutoGatherTestKit';
 import { worldStateOf } from './saveBlobTestUtils';
@@ -53,6 +54,31 @@ describe('felling a tree before collecting wood', () => {
     expect(game.getSelectionState().activity?.verb).toBe('gathering');
     expect(stepUntil(game, () => gathererOf(game, first).carriedAmount > 0, 30)).toBe(true);
     expect(view(game, id).treeFall?.tick).toBe(last);
+  });
+
+  it.each([5.4, 10, 11, 18, 20.4, 25])('resumes an old first wood cycle at %s without skipping a swing', progress => {
+    const { game, id, first, intact } = approach();
+    const savedGame = game.saveGame();
+    const rows = savedGame.worldSnapshot.components.gatherer!;
+    const job = rows.find(([worker]) => worker === first)![1] as GathererComponent;
+    job.gatherProgressTicks = progress;
+    const loaded = createSimulationBridge(seed, { savedGame });
+    const hit = loaded.world.tick + 11 - (progress > 10 ? 0 : Math.floor(progress));
+    expect(view(loaded, first).strikeTick).toBe(hit);
+    while (loaded.world.tick < hit) {
+      expect(loaded.world.getComponent(id, 'resource')).not.toHaveProperty('notched');
+      loaded.step(100);
+    }
+    expect(loaded.world.getComponent(id, 'resource')).toHaveProperty('notched', true);
+    const resumed = createSimulationBridge(seed, { savedGame: loaded.saveGame() });
+    while (resumed.world.tick < hit + 20) {
+      intact(resumed);
+      expect(view(resumed, id).treeFall).toBeUndefined();
+      expect(view(resumed, first).strikeTick).toBe(hit + 20);
+      resumed.step(100);
+    }
+    expect(view(resumed, id).treeFall?.tick).toBe(hit + 20);
+    intact(resumed);
   });
 
   it('keeps the first cut through a stop and reload but cancels the next swing', () => {

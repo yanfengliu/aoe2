@@ -46,6 +46,8 @@ Neither seat trained siege in the high-resource lab. The first player's army gre
 
 In the full frame at the second hit, the status had changed to Gathering wood while the tree still stood upright. Use the same nine-tick test for both the label and the first work tick.
 
+Older saves record gather progress without a cut. On the tree at (14, 16), loading progress 18 at tick 64 put the two hits at 77 and 78. The same fault appeared with 11, 20.4 and 25. Treat already elapsed work beyond the first hit on an uncut tree as a new swing. Keep a recorded notch and the time the next axe still needs. Before the change, replaying a historical first trip took 65 working ticks for one wood and left a sheep with a permanent impact stamp. Verify that recordings from before pending human commands still take 26 work ticks for the first wood and 24 for the first Briton sheep food.
+
 ## Verification
 
 The first pass used the animalStrike simulation and rendering suites, shared-gathering browser checks, the render store comparison and paired frames of one worker, a crew and a deer. See the [work record](../work/161_villager-work/plan.md) for the integrated checks.

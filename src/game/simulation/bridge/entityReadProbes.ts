@@ -10,7 +10,7 @@ import type {
   UnitComponent,
   ProjectedWork,
 } from '../types';
-import { nextChop, standingTree } from '../treeFelling';
+import { axeProgress, nextChop, standingTree } from '../treeFelling';
 import { ANIMAL_STRIKE_TICKS } from '../animalStrike';
 import type { Position } from 'civ-engine';
 import { buildingFootprint, distanceFromBuildingFootprint, type GameWorld } from './pureHelpers';
@@ -103,7 +103,7 @@ export function createEntityReadProbes(deps: {
     if (!resource) return undefined;
     const workTarget = world.getEntityRef(gatherer.targetResourceId) ?? undefined;
     if (resource.resourceType === 'tree') {
-      const progress = gatherer.gatherProgressTicks;
+      const progress = axeProgress(resource, gatherer.gatherProgressTicks);
       const strikeTick = standingTree(resource) ? world.tick + 1 + nextChop(progress) - progress
         : resource.treeFall?.tick;
       return { activeVerb: 'chopping', workTarget, strikeTick };

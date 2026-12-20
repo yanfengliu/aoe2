@@ -56,6 +56,7 @@ const GATHER_UNREACHABLE_TIMEOUT_TICKS = 600;
 
 export interface ToResourceStepDeps {
   legacyReplay?: boolean;
+  pinSheepOnArrival?: (id: number) => void;
   /** v0.3.141: drops the explicit-gather flag when a shift-queued chain
    *  waits and the walked-to target turns out to be dead (a co-gatherer
    *  landed the last swing while this villager was still walking). */
@@ -250,6 +251,9 @@ export function runToResourceStep(deps: ToResourceStepDeps): void {
           }
           gatherer.task = 'gathering';
           gatherer.gatherProgressTicks = 0;
+          if (targetResource.resourceType === 'sheep' && gatherer.targetResourceId !== null) {
+            deps.pinSheepOnArrival?.(gatherer.targetResourceId);
+          }
         } else {
           // Approach timer (reuses gatherProgressTicks, which is otherwise
           // 0 during to-resource). Redistribute ONLY when this target is

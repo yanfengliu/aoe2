@@ -8,7 +8,7 @@
 
 import type { Position } from 'civ-engine';
 import { ANIMAL_STRIKE_TICKS } from '../../animalStrike';
-import { nextChop, standingTree, treeIsFalling } from '../../treeFelling';
+import { axeProgress, nextChop, standingTree, treeIsFalling } from '../../treeFelling';
 import { MEAT_DECAY_TICKS } from '../carcassDecay';
 
 import type {
@@ -50,6 +50,7 @@ import { carryOnFromEndedNode } from '../gatherCarryOn';
 const NO_RESEARCHED_TECHS: ReadonlySet<ResearchableTechnologyType> = new Set();
 
 export interface GatheringStepContext {
+  legacyReplay?: boolean;
   activeWorld: GameWorld;
   accessor: BridgeStateAccessor;
   id: number;
@@ -137,7 +138,8 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
   // The windup is part of the first work cycle. Recheck range and orders
   // above on every tick, including impact. No deferred hit can follow a
   // moving sheep or a worker who has been called away.
-  if (!targetResource.carcass && (targetResource.resourceType === 'sheep' || targetResource.resourceType === 'deer')) {
+  if (!ctx.legacyReplay && !targetResource.carcass
+    && (targetResource.resourceType === 'sheep' || targetResource.resourceType === 'deer')) {
     if (gatherer.task !== 'striking') {
       gatherer.task = 'striking';
       gatherer.gatherProgressTicks = 0;
@@ -160,10 +162,11 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
   }
 
   const ownerTechs = researchedTechnologies.get(unit.owner) ?? NO_RESEARCHED_TECHS;
-  if (standingTree(targetResource)) {
+  if (!ctx.legacyReplay && standingTree(targetResource)) {
     // Windups belong to the worker. A landed cut belongs to the tree.
     // A second worker can finish it, even after a stop, save or handoff.
-    const elapsed = gatherer.gatherProgressTicks++;
+    const elapsed = axeProgress(targetResource, gatherer.gatherProgressTicks);
+    gatherer.gatherProgressTicks = elapsed + 1;
     if (elapsed < nextChop(elapsed)) return 'continue';
     if (targetResource.notched || ownerTechs.has('sappers')) {
       const foot = activeWorld.getComponent<Position>(id, 'position')!;

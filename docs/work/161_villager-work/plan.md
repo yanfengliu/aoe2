@@ -51,4 +51,6 @@ The installed Promisory escrow.per (1102–1144) informed when an established vi
 
 In the high-resource 45,000-tick match both seats advanced to Imperial Age and all recorded producers stayed active. The census changed from 15 buildings, 16 units and 31 technologies to 14, 20 and 34. The second player built a Castle instead of a Watch Tower. A tower appeared in the combat match. The union added Battering Ram, Cavalier, Mangonel and Throwing Axeman, plus Cavalier, Double-Bit Axe and Plate Mail Armor research. Both players gained research at their Lumber Camp and the second gained Castle research, Castle training and siege training. The second lost Two-Handed Swordsman and its upgrade. Hoardings and Sappers moved from the first to the second player. No previously observed unit or technology disappeared from the union.
 
+The compatibility pass covered the first gathering cycle in older saves, including fractional progress, then a second save between axe hits. Old recordings without an input slot keep the original harvest rules. Live matches use the new work sequence.
+
 Automatic approval review previously denied the external CLI review because sending private source could expose it. Keep the review local and inspect the exact changes and fixture results before landing.

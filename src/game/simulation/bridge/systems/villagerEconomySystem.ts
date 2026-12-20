@@ -41,6 +41,7 @@ import {
   gathererDropOffStuckSinceTickCodec,
   playerCivilizationsCodec,
   researchedTechnologiesCodec,
+  sheepMoveOrdersCodec,
   unitCommandsCodec,
 } from '../bridgeStateSerialize';
 import type { UnitMovementPlan } from '../movementTypes';
@@ -138,6 +139,10 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
     ensurePlayerScoreCounters,
   } = deps;
 
+  // Only historical replays pinned a sheep as soon as the worker arrived.
+  const pinSheepOnArrival = deps.legacyReplay
+    ? (id: number) => accessor.mutate(sheepMoveOrdersCodec, orders => orders.delete(id))
+    : undefined;
   const deliveryPass: DropOffPass = new Map();
   const findDropOffWalkField: GatherAssignmentDeps['findDropOffWalkField'] = (activeWorld, owner, kind, unitId) =>
     deps.findDropOffWalkField(activeWorld, owner, kind, unitId, deliveryPass);
@@ -300,6 +305,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
           runToResourceStep({
             activeWorld,
             legacyReplay: deps.legacyReplay,
+            pinSheepOnArrival,
             id,
             unit,
             gatherer,
@@ -318,7 +324,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
         }
 
         if ((gatherer.task === 'gathering' || gatherer.task === 'striking') && runGatheringStep({
-          activeWorld, accessor, id, unit, gatherer, playerTasked, gatherTargetCounts,
+          activeWorld, accessor, id, unit, gatherer, playerTasked, gatherTargetCounts, legacyReplay: deps.legacyReplay,
           spreadCap: IDLE_ASSIGN_SPREAD_CAP, researchedTechnologies, playerCivilizations, creditDeps,
           carryOnDeps: assignmentDeps, enemyStaticDefences, assignResource,
           findResourceApproachPlan, isHarvestableResource, isUnitAtTarget,
