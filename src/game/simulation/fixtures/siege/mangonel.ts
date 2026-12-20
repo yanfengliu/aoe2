@@ -195,7 +195,7 @@ export function createMangonelMinRangeBlockedFixture(seed: string): PrototypeSce
     spawns: [
       ownedSpawn('town-center', 1, 8, 8, { vision: 7 }),
       // Slice 12 moved this off (10,10) (inside the TC footprint); now at
-      // y=20 so the empty-TC base arrow (spec §10.8) can't reach the enemy.
+      // y=20 so the garrisoned Town Center can't reach the enemy.
       ownedSpawn('mangonel', 1, 10, 20, { vision: 9 }),
       ownedSpawn('town-center', 2, 24, 8, { vision: 7 }),
       // Spearman at distance 2 from the Mangonel — inside the min-range 3
@@ -248,7 +248,7 @@ export function createMangonelOutsideMinRangeFixture(seed: string): PrototypeSce
     spawns: [
       ownedSpawn('town-center', 1, 8, 8, { vision: 7 }),
       // Slice 12 moved this off (10,10) (inside the TC footprint); now at
-      // y=20 so the empty-TC base arrow (spec §10.8) can't reach the enemy.
+      // y=20 so the garrisoned Town Center can't reach the enemy.
       ownedSpawn('mangonel', 1, 10, 20, { vision: 9 }),
       ownedSpawn('town-center', 2, 24, 8, { vision: 7 }),
       ownedSpawn('spearman', 2, 15, 20, { vision: 3 }),
@@ -280,7 +280,7 @@ export function createOnagerMinRangeBlockedFixture(seed: string): PrototypeScena
     spawns: [
       ownedSpawn('town-center', 1, 8, 8, { vision: 7 }),
       // Slice 12 moved this off (10,10) (inside the TC footprint); now at
-      // y=20 so the empty-TC base arrow (spec §10.8) can't reach the enemy.
+      // y=20 so the garrisoned Town Center can't reach the enemy.
       ownedSpawn('onager', 1, 10, 20, { vision: 10 }),
       ownedSpawn('town-center', 2, 24, 8, { vision: 7 }),
       // Spearman at distance 2 — inside the Onager's min range of 3.

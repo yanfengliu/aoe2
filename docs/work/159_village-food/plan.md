@@ -26,7 +26,7 @@ Use the existing recorded rally and automatic gather orders. Compare live moveme
 
 ## Implementation steps
 
-- [ ] Test admission, consequences and presentation, then review the changes against the owner reports.
+- [x] Test admission, consequences and presentation, then review the changes against the owner reports.
 
 ## Outcome
 
@@ -37,3 +37,7 @@ The opening trace put six workers on one side of a sheep. Their simulation posit
 The trained worker on selection-controls-fixture had a new ID at tick 250 even though the population had returned to its initial value. A starting worker died on tick 97. Follow the recruit and the remaining food at recruitment. Seven mouse and layout checks passed. The standalone haul recipe and the shipped mesh matched. The full catalog builder could not find the sibling free-assets catalog.
 
 On aoe2-prototype the deterministic players played to the 20000-tick score limit, ending in defeat at tick 20001. The oracles identified no high-severity findings, 49 movement warnings and nine timing outliers. A moving crew that earns food on its supply trips can also trigger that movement rule. Keep the separate test of stationary feet.
+
+The original tree passed the patrol and economy tests. Isolating the Town Center rule reproduced the scout trapped outside its patrol area. Isolating the food changes moved ram production from player one to player two. Both players still reached Imperial Age. The coverage test retains its 45000 ticks, two-way comparison and builder requirements.
+
+The 17 focused browser cases passed, including the warning from an enemy Town Center, a Villager entering shelter and six shepherds moving to the next sheep. Automatic approval review refused the independent CLI review because of possible transmission of private source to external models. Review stayed local.

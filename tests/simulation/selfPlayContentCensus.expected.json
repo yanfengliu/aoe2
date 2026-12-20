@@ -23,10 +23,7 @@
       ],
       "units": [
         "archer",
-        "battering-ram",
-        "capped-ram",
         "crossbowman",
-        "halberdier",
         "knight",
         "light-cavalry",
         "long-swordsman",
@@ -50,11 +47,9 @@
         "chain-mail-armor",
         "conscription",
         "crossbowman-upgrade",
-        "elite-skirmisher-upgrade",
         "feudal-age",
         "fletching",
         "forging",
-        "halberdier-upgrade",
         "husbandry",
         "imperial-age",
         "iron-casting",
@@ -64,6 +59,8 @@
         "man-at-arms-upgrade",
         "padded-archer-armor",
         "pikeman-upgrade",
+        "plate-barding",
+        "plate-mail-armor",
         "scale-barding-armor",
         "scale-mail-armor",
         "squires",
@@ -84,7 +81,6 @@
         "castle",
         "market",
         "monastery",
-        "siege-workshop",
         "stable",
         "town-center"
       ]
@@ -104,10 +100,13 @@
         "monastery",
         "siege-workshop",
         "stable",
-        "town-center"
+        "town-center",
+        "watch-tower"
       ],
       "units": [
         "archer",
+        "battering-ram",
+        "capped-ram",
         "crossbowman",
         "knight",
         "light-cavalry",
@@ -118,7 +117,6 @@
         "pikeman",
         "scout",
         "spearman",
-        "throwing-axeman",
         "trade-cart",
         "villager"
       ],
@@ -135,6 +133,7 @@
         "fletching",
         "forging",
         "heavy-plow",
+        "hoardings",
         "horse-collar",
         "husbandry",
         "imperial-age",
@@ -145,6 +144,7 @@
         "man-at-arms-upgrade",
         "padded-archer-armor",
         "pikeman-upgrade",
+        "sappers",
         "scale-barding-armor",
         "scale-mail-armor",
         "squires"
@@ -162,9 +162,9 @@
       "trainProducers": [
         "archery-range",
         "barracks",
-        "castle",
         "market",
         "monastery",
+        "siege-workshop",
         "stable",
         "town-center"
       ]
@@ -184,14 +184,14 @@
     "monastery",
     "siege-workshop",
     "stable",
-    "town-center"
+    "town-center",
+    "watch-tower"
   ],
   "units": [
     "archer",
     "battering-ram",
     "capped-ram",
     "crossbowman",
-    "halberdier",
     "knight",
     "light-cavalry",
     "long-swordsman",
@@ -202,7 +202,6 @@
     "pikeman",
     "scout",
     "spearman",
-    "throwing-axeman",
     "trade-cart",
     "two-handed-swordsman",
     "villager"
@@ -217,12 +216,11 @@
     "conscription",
     "crop-rotation",
     "crossbowman-upgrade",
-    "elite-skirmisher-upgrade",
     "feudal-age",
     "fletching",
     "forging",
-    "halberdier-upgrade",
     "heavy-plow",
+    "hoardings",
     "horse-collar",
     "husbandry",
     "imperial-age",
@@ -233,6 +231,9 @@
     "man-at-arms-upgrade",
     "padded-archer-armor",
     "pikeman-upgrade",
+    "plate-barding",
+    "plate-mail-armor",
+    "sappers",
     "scale-barding-armor",
     "scale-mail-armor",
     "squires",

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { canGathererHarvest } from '../../src/game/simulation/gatherDomain';
+import { terrainPassableForDomain } from '../../src/game/simulation/unitDomain';
+import { isShoreFish } from '../../src/game/simulation/shoreFishing';
+import type { TerrainComponent } from '../../src/game/simulation/types';
 import { stepBridgeUntil } from './createSimulationBridge.helpers';
 
 type Bridge = ReturnType<typeof createSimulationBridge>;
@@ -68,9 +71,15 @@ describe('an AI economy on a map with water', () => {
     expect(stepBridgeUntil(bridge, () => bridge.getDebugSnapshot().tick >= 7000,
       { maxSteps: 7100 })).toBe(true);
 
-    const world = bridge.world as unknown as {
-      getComponent<T>(id: number, kind: string): T | null;
-    };
+    // A fish on the shore is legal. Check the actual terrain, including
+    // unexplored cells, so an offshore destination still fails the test.
+    const { world } = bridge;
+    const land = new Set<number>();
+    for (const tile of world.query('position', 'terrain')) {
+      const at = world.getComponent(tile, 'position')!;
+      const terrain = world.getComponent<TerrainComponent>(tile, 'terrain')!;
+      if (terrainPassableForDomain(terrain.kind, 'land')) land.add(at.y * world.grid.width + at.x);
+    }
     for (const unit of bridge.getEconomyState().units) {
       if (unit.unitType !== 'villager') continue;
       const gatherer = world.getComponent<{ targetResourceId: number | null }>(
@@ -81,7 +90,10 @@ describe('an AI economy on a map with water', () => {
       const target = bridge.getEconomyState().resources.find((r) => r.id === targetId);
       if (!target) continue;
       expect(
-        canGathererHarvest('villager', target.resourceType),
+        canGathererHarvest('villager', target.resourceType, {
+          onShore: target.resourceType === 'fish' && isShoreFish(target, (x, y) =>
+            x >= 0 && x < world.grid.width && land.has(y * world.grid.width + x)),
+        }),
         `villager ${String(unit.id)} was sent to a ${target.resourceType}`,
       ).toBe(true);
     }

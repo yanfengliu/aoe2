@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { garrisonedUnitToBuildingCodec, unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
@@ -81,7 +81,17 @@ describe('computer villagers working far from town', () => {
     expect(b.getEconomyState().units.find(v => v.id === worker)).toMatchObject(retreat!.target);
     expect(orders).toHaveLength(0);
     expect(step(8).has(worker)).toBe(false);
+    // The militia followed the worker home. Only a sheltered Villager
+    // lets the Town Center fire, so the worker must survive that stay
+    // and be available to build again after the all-clear.
+    const generation = b.world.getEntityGeneration(worker);
+    step(80);
+    const inside = () => new Map(codecSlotValue(b.saveGame(), garrisonedUnitToBuildingCodec)).has(worker);
+    expect(inside()).toBe(true);
+    expect(orders).toHaveLength(0);
     step(240);
+    expect(inside()).toBe(false);
+    expect(b.world.getEntityGeneration(worker)).toBe(generation);
     expect(orders.length).toBeGreaterThan(0);
   });
 

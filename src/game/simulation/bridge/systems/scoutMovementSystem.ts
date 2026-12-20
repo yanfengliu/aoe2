@@ -235,6 +235,25 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
             candidateTransform,
             mapSizeOf(activeWorld),
           );
+          // After a chase the first cell back inside the patrol rectangle
+          // can be water. Follow that bank to an opening at normal speed.
+          // Turning back on each refusal trapped a scout in two cells.
+          if (!insideBox && !staysInCell(nextGridPosition)
+              && !isCellPassableForUnit(id, nextGridPosition.x, nextGridPosition.y, activeWorld)) {
+            const outsideY = position.y < bounds.minY || position.y > bounds.maxY;
+            const outsideX = position.x < bounds.minX || position.x > bounds.maxX;
+            const along = {
+              ...candidateTransform,
+              fineX: outsideX ? currentFineX : candidateTransform.fineX,
+              fineY: outsideY ? currentFineY : candidateTransform.fineY,
+            };
+            const cell = gridPositionFromUnitTransform(along, mapSizeOf(activeWorld));
+            if (outsideX !== outsideY && (along.fineX !== currentFineX || along.fineY !== currentFineY)
+                && (staysInCell(cell) || isCellPassableForUnit(id, cell.x, cell.y, activeWorld))) {
+              candidateTransform = along;
+              nextGridPosition = cell;
+            }
+          }
           // Whether the FULL step was refused. A shortened step can still make
           // progress, but the heading must be re-picked either way: publishing
           // a sub-cell wiggle and calling it movement is what lets a hemmed-in

@@ -6,7 +6,7 @@
 // intentions for its units (removePendingUnitCommands, full-review M3);
 // agent/AI intention pushes land after the auto-order in FIFO so their
 // handlers write last; and the autoGather validator refuses any unit that is
-// no longer idle-from-build at its own submit time. No mine in radius ->
+// no longer idle-from-build at its own submit time. No eligible resource in range ->
 // nothing is queued and the builders go idle exactly as before.
 
 import type { Position } from 'civ-engine';

@@ -19,6 +19,7 @@ import {
   playerCivilizationsCodec,
   playerTeamsCodec,
   garrisonedByBuildingCodec,
+  garrisonedUnitToBuildingCodec,
   populationCodec,
   projectilesCodec,
   researchedTechnologiesCodec,
@@ -245,6 +246,12 @@ describe("visibility mutation batching", () => {
     const { target, spotter } = seeded.runMaintenance(() => {
       seeded.setPosition(castle!.id, { x: 31, y: 16 });
       seeded.setPosition(townCenter!.id, { x: 20, y: 20 });
+      // The second shooter needs a Villager inside. It has no position
+      // or independent vision, so the spotter is still indispensable.
+      const archer = seeded.createEntity();
+      seeded.addComponent(archer, "unit", { owner: 2, unitType: "villager" });
+      seeded.setState(garrisonedByBuildingCodec.slot, [[townCenter!.id, [archer]]]);
+      seeded.setState(garrisonedUnitToBuildingCodec.slot, [[archer, townCenter!.id]]);
       const createUnit = (
         owner: number,
         position: { x: number; y: number },

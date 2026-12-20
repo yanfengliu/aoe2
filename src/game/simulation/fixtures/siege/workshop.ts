@@ -70,7 +70,7 @@ export function createTowerVsSiegePriorityFixture(seed: string): PrototypeScenar
       // Slice 12 moved this off (10,10) (inside the TC footprint at
       // 8..11, 8..11). Now at (12,19): still within tower range 7 of both
       // enemy units below (priority test unchanged), and clear of the human
-      // TC's range so the empty-TC base arrow (spec §10.8) doesn't confound it.
+      // TC's range so the garrisoned Town Center doesn't confound it.
       ownedSpawn('watch-tower', 1, 12, 19, { vision: 8 }),
       ownedSpawn('town-center', 2, 24, 8, { vision: 7 }),
       // Both enemies sit inside the tower's range 7. Militia is CLOSER than
