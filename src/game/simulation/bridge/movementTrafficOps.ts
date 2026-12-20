@@ -412,20 +412,28 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
       return { kind: 'proceed', laneAxis };
     }
 
-    const moverProjection = projection(mover, direction);
-    // This bucket always contains the mover itself. Never yield to a
-    // crossing peer which is itself blocked by a wall or a queue.
-    for (const peer of lanes.get(originKey)!) {
-      if (peer.id === mover.id || !participating(peer)) continue;
-      const flow = directionFor(peer);
-      if (flow && (flow.x !== direction.x || flow.y !== direction.y)) {
+    // Only the front of a line can leave this cell. A lower-id follower
+    // cannot take the turn from a crossing leader while it waits for its
+    // own leader. Otherwise those three form a cycle even with both exits free.
+    const occupants = lanes.get(originKey)!;
+    if (occupants.length > 1) {
+      const leaders = new Map<string, TrafficUnitSnapshot>();
+      for (const peer of occupants) {
+        if (!participating(peer)) continue;
+        const flow = directionFor(peer);
+        if (!flow) continue;
+        const key = flow.x + ',' + flow.y;
+        const front = leaders.get(key);
+        const lead = front ? projection(peer, flow) - projection(front, flow) : 0;
+        if (!front || lead > 0 || (lead === 0 && peer.id < front.id)) leaders.set(key, peer);
+      }
+      if (leaders.get(direction.x + ',' + direction.y) !== mover) return { kind: 'wait' };
+      for (const peer of leaders.values()) {
         if (peer.id >= mover.id) continue;
+        const flow = directionFor(peer)!;
         const ahead = { x: peer.position.x + flow.x, y: peer.position.y + flow.y };
         if (!isCellPassableForUnit(peer.id, ahead.x, ahead.y, activeWorld)) continue;
         if (!lanes.get(laneKey(mover.owner, ahead))?.some(participating)) return { kind: 'wait' };
-      } else {
-        const distance = projection(peer, direction) - moverProjection;
-        if (distance > 0 || (distance === 0 && peer.id < mover.id)) return { kind: 'wait' };
       }
     }
     originReservations.set(originKey, mover.id);

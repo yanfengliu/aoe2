@@ -168,6 +168,26 @@ describe('a unit whose own path is clear', () => {
     expect(ask(clearMover, { x: 2, y: 3 })).toBe('proceed');
   });
 
+  // At (51,28) on the boot map the lowest id faced east behind another
+  // eastbound worker. The westbound leader yielded to that rear worker
+  // and the eastern leader yielded to the western leader. Both exits were free.
+  it.each([false, true])('lets a leader leave a mixed queue with two clear exits (reverse %s)', reverse => {
+    const world = createTrafficWorld();
+    const line = [1, 0, 3].map(offset => {
+      const id = addUnit(world, { x: 3, y: 3 });
+      world.setComponent(id, 'unitTransform', { fineX: 12 + offset, fineY: 12 });
+      return id;
+    });
+    const moves = line.map((id, i) => [id, {x: i === 1 ? 2 : 4, y: 3}] as const);
+    const ask = resolverFor(world, moves);
+    if (reverse) moves.reverse();
+    for (let tick = 0; tick < 14; tick++) {
+      const admitted = moves.filter(([id, step]) => ask(id, step) === 'proceed');
+      expect(admitted.map(([id]) => id)).toEqual([line[1]]);
+      world.step();
+    }
+  });
+
   it('still yields to a co-located peer that can move', () => {
     const world = createTrafficWorld();
     const movingPeer = addUnit(world, { x: 3, y: 3 });

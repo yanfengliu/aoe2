@@ -212,6 +212,16 @@ The second 2026-09-26 rollover, of "Three parts of the verification plumbing sai
 
 **2026-12-15.** The development log cleanup moved the closed building armor entry here unchanged.
 
+## 2026-11-06 — A click held on the selection panel while it redrew was lost, so Train Villager missed human-speed clicks while a villager trained (found reproducing work 146 M2; FIXED and gated)
+
+**Symptom.** In a lobby-default match on main 99667e70 (v0.3.272) at 1280x720, with the Town Center selected and a villager training, a click on Train Villager held 60 ms or 120 ms between press and release queued nothing, and one pressed and released at once queued a villager (`tmp/probes/repro-slow-click.mjs` in work 146 M2's worktree, real mouse).
+
+**Investigation.** The panel's children were replaced 30 times in 2 s while the villager trained: the panel redraws whenever the selection state's signature changes, and a production queue's remaining ticks are in it. A press on one drawing of a button and a release on the next are no click on either, since the pressed element left the page. Every browser test clicked with Playwright's press and release in one frame, so none could see it.
+
+**Root cause.** The panel rebuilds its whole markup on any change of the selection's state and had nothing to keep a pressed control alive.
+
+**Class and check.** From a press of the main button inside the panel to its release, the panel keeps its drawing unless what is selected, its build page or its placement changed (`src/ui/hud/selectionPanel/pressHold.ts`), for every button of the panel and the group panel's icons; the group panel's hit-point bars are written in place every frame and are not in the signature, so a change of hit points alone redraws nothing. `tests/browser/de-selection-group-panel.spec.ts` holds Train Villager down until the villager in training has moved on and wants a second villager queued, red on the old code; `tests/ui/selectionGroupPanelDom.test.ts` holds the hold and its exception, each red on a mutant.
+
 ## 2026-11-05 — A unit test used 96% of its time limit on a Windows runner, because it timed npm and tsx starting its script rather than the script's work (CI's per-test headroom step, run 42105898172; FIXED)
 
 **Symptom.** Main's tip 7cd95a07, a comment-and-records commit, went red in CI run 42105898172: `windows-latest — typecheck + lint + test 2/3 + build` failed "Headroom under each test's time limit" because `tests/playtest/playtestSelfImproveScript.test.ts` › "writes a standardized ledger and captures replay-self-check errors as evidence" took 28.9 s of its 30 s limit (96%), the only test of 1,658 past two thirds. The file's second case took about 2.5 s. A re-run of the job on the same commit passed, the file taking 3.86 s for both cases.
