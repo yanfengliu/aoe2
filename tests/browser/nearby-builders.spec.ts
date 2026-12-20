@@ -60,7 +60,7 @@ for (const [type, seed, x, y, verb] of [
   });
 }
 
-test('a right-click on a berry bush redirects a Villager in training to that bush', async ({ page }) => {
+test('a House frees space for the ninth Villager at a crowded Town Center', async ({ page }) => {
   const original = await open(page, 'shared-gathering-berry-bush-fixture');
   // The eight starting workers need another House before a ninth can train.
   await game.clickUnit(page, original[0]!.id);
@@ -69,14 +69,27 @@ test('a right-click on a berry bush redirects a Villager in training to that bus
   await game.advanceUntilBuildingComplete(page, 1, 'house', 600);
   await page.keyboard.press('h');
   await expect(page.locator('[data-selection-name]')).toHaveText('Town Center');
-  // H centered the Town Center. Pan the bushes clear of the panel.
-  await page.evaluate(() => window.__AOE2_TEST__!.centerCameraOnWorldPosition(13, 14));
-  await game.waitForRenderedFrames(page, 2);
-  const label = page.locator('[data-selection-detail-value="rally"]');
-  await game.clickWorldPosition(page, 12.5, 14.5, 'right');
-  await expect(label).toHaveText('12, 14');
   await page.locator('[data-command="train-villager"]').click();
-  const bush = (await game.getEconomyState(page)).resources.find(r => r.x === 14 && r.y === 16)!;
+  await step(page, 250);
+  const crew = (await game.getEconomyState(page)).units.filter(u => u.owner === 1 && u.unitType === 'villager');
+  expect(original).toHaveLength(8);
+  expect(crew).toHaveLength(9);
+});
+
+test('a right-click on a berry bush redirects a Villager in training to that bush', async ({ page }) => {
+  // The normal opening has a free place. Both targets are visible after H.
+  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+  const start = await game.getEconomyState(page);
+  const original = start.units.filter(u => u.owner === 1 && u.unitType === 'villager');
+  await page.keyboard.press('h');
+  await expect(page.locator('[data-selection-name]')).toHaveText('Town Center');
+  const label = page.locator('[data-selection-detail-value="rally"]');
+  await game.clickWorldPosition(page, 7.5, 11.5, 'right');
+  await expect(label).toHaveText('7, 11');
+  await page.locator('[data-command="train-villager"]').click();
+  const bush = start.resources.find(r => r.resourceType === 'berry-bush' && r.x === 5 && r.y === 10)!;
+  await step(page, 25);
+  expect((await game.getSelectionState(page)).queue).toHaveLength(1);
   await game.clickUnit(page, bush.id, 'right');
   await expect(label).toHaveText('Berry Bush');
   await expect(page.locator('[data-rally-point]')).toBeVisible();
@@ -86,7 +99,7 @@ test('a right-click on a berry bush redirects a Villager in training to that bus
   // left on that bush and the two stockpile readings need cross to Node.
   const result = await page.evaluate(({ workers, target, amount }) => {
     const api = window.__AOE2_TEST__!;
-    api.stepTicks(250, 100);
+    api.stepTicks(225, 100);
     const berries = () => api.getEconomyState().resources.find(r => r.id === target)!.amount;
     for (let i = 0; i < 40 && berries() === amount; i++) api.stepTicks(10, 100);
     const economy = api.getEconomyState();
@@ -94,7 +107,7 @@ test('a right-click on a berry bush redirects a Villager in training to that bus
     const job = api.getRenderState().entities.find(e => e.id === recruit?.id);
     const left = berries();
     const before = economy.playerResources[1]!.food;
-    api.stepTicks(600, 100);
+    api.stepTicks(400, 100);
     return { job, left, before, after: api.getEconomyState().playerResources[1]!.food };
   }, { workers: original.map(v => v.id), target: bush.id, amount: bush.amount });
   expect(result.job).toMatchObject({ activeVerb: 'foraging', workTarget: { id: bush.id } });

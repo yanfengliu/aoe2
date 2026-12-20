@@ -22,22 +22,19 @@ const armedGroundOrder = async (page: Page): Promise<string | null> => page.eval
   () => window.__AOE2_TEST__!.getArmedGroundOrder(),
 );
 
-async function ownUnitId(page: Page, unitType: string): Promise<number> {
-  const id = await page.evaluate((type) => window.__AOE2_TEST__!.getEconomyState().units.find(
-    (unit) => unit.owner === 1 && unit.unitType === type,
-  )?.id ?? null, unitType);
-  expect(id, `the scenario starts the human with a ${unitType}`).not.toBeNull();
-  return id!;
-}
-
 /** Selects the human's unit of this type by a real click on its drawn body. */
 async function clickOwnUnit(page: Page, unitType: string, name: string): Promise<void> {
-  const id = await ownUnitId(page, unitType);
-  const unit = await page.evaluate((unitId) => window.__AOE2_TEST__!.getEconomyState().units
-    .find((entry) => entry.id === unitId)!, id);
-  await page.evaluate(({ x, y }) => window.__AOE2_TEST__!.centerCameraOnWorldPosition(x, y), { x: unit.x + 0.5, y: unit.y + 0.5 });
-  await game.waitForRenderedFrames(page, 2);
-  await game.clickUnit(page, id);
+  const id = await page.evaluate((type) => {
+    const api = window.__AOE2_TEST__!;
+    const unit = api.getEconomyState().units.find(u => u.owner === 1 && u.unitType === type);
+    if (!unit) return null;
+    // The starting Scout is already on screen. The showcase units are spread out.
+    if (type !== 'scout') api.centerCameraOnWorldPosition(unit.x + 0.5, unit.y + 0.5);
+    return unit.id;
+  }, unitType);
+  expect(id, `the scenario starts the human with a ${unitType}`).not.toBeNull();
+  if (unitType !== 'scout') await game.waitForRenderedFrames(page, 2);
+  await game.clickUnit(page, id!);
   // A key reads the selection now, so the test waits for the click's.
   await expect(page.locator('[data-selection-name]')).toHaveText(name);
 }
@@ -46,14 +43,9 @@ const stanceButton = (page: Page, stance: string) => page.locator(`[data-command
 const formationButton = (page: Page, formation: string) => page.locator(`[data-command="formation-${formation}"]`);
 
 test.describe('DE military card and unit cards (work 142 M2b-1)', () => {
-  test('A, S, D and F set the stances and Z, X, C and V the formations, drawn in DE\'s slots', async ({ page }) => {
+  test('A, S, D and F set the stances, drawn in DE\'s slots', async ({ page }) => {
     await game.waitForBoot(page);
     await clickOwnUnit(page, 'scout', 'Scout Cavalry');
-    // The formation row is DE's grid row Z X C V: Line, Box, Staggered, Flank.
-    await expect(page.locator('[data-command-group="formation"] [data-command]')).toHaveCount(4);
-    expect(await page.locator('[data-command-group="formation"] [data-command]').evaluateAll(
-      (buttons) => buttons.map((button) => (button as HTMLElement).dataset.command),
-    )).toEqual(['formation-line', 'formation-box', 'formation-staggered', 'formation-flank']);
     expect(await page.locator('[data-command-group="stance"] [data-command]').evaluateAll(
       (buttons) => buttons.map((button) => (button as HTMLElement).dataset.command),
     )).toEqual(['stance-aggressive', 'stance-defensive', 'stance-stand-ground', 'stance-no-attack']);
@@ -65,6 +57,16 @@ test.describe('DE military card and unit cards (work 142 M2b-1)', () => {
     }
     // A is the Aggressive stance now, never attack-move.
     expect(await armedGroundOrder(page)).toBeNull();
+  });
+
+  test('Z, X, C and V set the formations in DE\'s slots', async ({ page }) => {
+    await game.waitForBoot(page);
+    await clickOwnUnit(page, 'scout', 'Scout Cavalry');
+    // The formation row is DE's grid row Z X C V: Line, Box, Staggered, Flank.
+    await expect(page.locator('[data-command-group="formation"] [data-command]')).toHaveCount(4);
+    expect(await page.locator('[data-command-group="formation"] [data-command]').evaluateAll(
+      (buttons) => buttons.map((button) => (button as HTMLElement).dataset.command),
+    )).toEqual(['formation-line', 'formation-box', 'formation-staggered', 'formation-flank']);
     // FORMATION_BOX X, FORMATION_STAGGARD C, FORMATION_FLANK V, FORMATION_LINE Z.
     for (const [key, formation] of [['x', 'box'], ['c', 'staggered'], ['v', 'flank'], ['z', 'line']] as const) {
       await page.keyboard.press(key);

@@ -110,17 +110,19 @@ for (const size of [
   });
 }
 
-test('a hovered queue icon, and Train Villager, keep their tooltips while the panel redraws them', async ({ page }) => {
-  // The panel draws itself again on every tick a building trains; a tooltip
-  // tied to the replaced element showed for one frame in twenty (work 148 M1).
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
-  await selectTownCenter(page);
-  await clickCommand(page, 'train-villager');
-  await clickCommand(page, 'train-villager');
-  await runTicks(page, 10);
-  const tooltip = page.locator('[data-hud="tooltip"]');
-  for (const selector of ['[data-queue-state="active"]', '[data-command="train-villager"]']) {
+// A tooltip tied to the replaced element showed for one frame in twenty
+// (work 148 M1). Check both controls across two consecutive redraws each.
+for (const [control, selector] of [
+  ['queue icon', '[data-queue-state="active"]'],
+  ['Train Villager button', '[data-command="train-villager"]'],
+] as const) {
+  test(`a hovered ${control} keeps its tooltip while the panel redraws it`, async ({ page }) => {
+    await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+    await selectTownCenter(page);
+    await clickCommand(page, 'train-villager');
+    await clickCommand(page, 'train-villager');
+    await runTicks(page, 10);
+    const tooltip = page.locator('[data-hud="tooltip"]');
     const box = await page.locator(selector).boundingBox();
     expect(box, `${selector} is drawn`).not.toBeNull();
     await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
@@ -151,8 +153,8 @@ test('a hovered queue icon, and Train Villager, keep their tooltips while the pa
     }
     await page.mouse.move(5, 300);
     await expect(tooltip).toHaveAttribute('data-hud-tooltip-active', 'false');
-  }
-});
+  });
+}
 
 test('the selected building\'s work line holds one line whatever its label, with the label in its tooltip', async ({ page }) => {
   // v0.3.276: "Creating Villager" drew 100.2px in its 102px column on Windows

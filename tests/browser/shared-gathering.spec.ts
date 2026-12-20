@@ -83,7 +83,7 @@ test('six villagers eat one sheep under the Town Center together, and all six go
 test('a right click on a live sheep shows the stroke, then the carcass, then food', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await game.waitForPausedBootWithSeed(page, 'shared-gathering-sheep-fixture');
-  await page.evaluate(() => window.__AOE2_TEST__!.centerCameraOnWorldPosition(14, 16));
+  await page.evaluate(() => window.__AOE2_TEST__!.centerCameraOnWorldPosition(14, 14));
   const start = await game.getEconomyState(page);
   const villager = start.units.find(u => u.owner === 1 && u.unitType === 'villager')!.id;
   const sheep = start.resources.find(r => r.resourceType === 'sheep' && r.x === 14 && r.y === 16)!;
@@ -115,7 +115,7 @@ test('a right click on a live sheep shows the stroke, then the carcass, then foo
 });
 
 test('right-click a standing tree and continue gathering at its own stump', async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
+  // Fit both drawn targets and the two workers above the HUD in the default viewport.
   await game.waitForPausedBootWithSeed(page, 'shared-gathering-tree-fixture');
   await page.evaluate(() => window.__AOE2_TEST__!.centerCameraOnWorldPosition(14, 16));
   await game.waitForRenderedFrames(page, 2);
@@ -141,7 +141,7 @@ test('right-click a standing tree and continue gathering at its own stump', asyn
   await expect(page.locator('[data-selection-activity]')).toHaveText('Gathering wood');
   await step(page, 34);
   expect(await read()).toEqual({ logs: 3, workers: [villagers[0]!.id] });
-  await game.waitForRenderedFrames(page, 3);
+  await game.waitForRenderedFrames(page, 1);
   await game.clickUnit(page, villagers[1]!.id);
   await game.clickUnit(page, tree.id, 'right');
   await step(page, 105);
