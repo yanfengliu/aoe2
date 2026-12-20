@@ -1,11 +1,7 @@
-import { createHash } from 'node:crypto';
+import { measureFrame } from './helpers/measureFrame';
 import { expect, test } from '@playwright/test';
 
 import * as game from './helpers/gameTestHelpers';
-
-function sha256(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
 
 test.describe('voxel terrain and water presentation', () => {
 
@@ -82,20 +78,22 @@ test.describe('voxel terrain and water presentation', () => {
         return api.getRenderState().tick === t && metrics.presentedRevision !== null
           && metrics.presentedEpoch === metrics.acceptedEpoch && metrics.presentedRevision === metrics.acceptedRevision;
       }, tick);
-      return sha256(await page.evaluate(() => window.__AOE2_TEST__!.captureWorldFrame().dataUrl));
+      return (await page.evaluate(measureFrame)).digest;
     };
     await slider.press('Home');
     const first = await capture(0);
     await page.getByTestId('timeline-play-toggle').click();
     await page.waitForFunction(() => window.__AOE2_TEST__!.replay.getReplayCurrentTick() >= 5);
     await slider.press('Home');
-    expect(await capture(0)).toBe(first);
+    expect(await capture(0)).toEqual(first);
   });
 
   test('animates reflective wave cues only with displayed simulation time', async ({ page }) => {
     await game.waitForPausedBootWithSeed(page, 'terrain-water-motion-fixture');
-    const snapshot = await game.getSnapshot(page);
-    const frame = snapshot.renderState.frame!;
+    const frame = await page.evaluate(() => {
+      const {mapWidth, mapHeight} = window.__AOE2_TEST__!.getRenderState().frame!;
+      return {mapWidth, mapHeight};
+    });
     const terrainCenter = await game.getMinimapPoint(
       page,
       12 / frame.mapWidth,
@@ -107,21 +105,12 @@ test.describe('voxel terrain and water presentation', () => {
       return metrics.presentedRevision === metrics.acceptedRevision;
     })).toBe(true);
 
-    const before = await page.evaluate(() => ({
-      projected: window.__AOE2_TEST__!.getWorldRendererState().projectedShadowTriangles,
-      tick: window.__AOE2_TEST__!.getRenderState().tick,
-      capture: window.__AOE2_TEST__!.captureWorldFrame().dataUrl,
-      metrics: window.__AOE2_TEST__!.getWorldRendererState().metrics,
-    }));
+    const before = await page.evaluate(measureFrame);
     await page.waitForTimeout(150);
-    const sameTime = await page.evaluate(() => ({
-      tick: window.__AOE2_TEST__!.getRenderState().tick,
-      capture: window.__AOE2_TEST__!.captureWorldFrame().dataUrl,
-      metrics: window.__AOE2_TEST__!.getWorldRendererState().metrics,
-    }));
+    const sameTime = await page.evaluate(measureFrame);
 
     expect(sameTime.tick).toBe(before.tick);
-    expect(sha256(sameTime.capture)).toBe(sha256(before.capture));
+    expect(sameTime.digest).toEqual(before.digest);
     expect(before.metrics).toMatchObject({
       // The continuous wave field occupies no instance lanes.
       materialResources: 5,
@@ -140,22 +129,16 @@ test.describe('voxel terrain and water presentation', () => {
       const metrics = window.__AOE2_TEST__!.getWorldRendererState().metrics;
       return metrics.presentedRevision === metrics.acceptedRevision;
     })).toBe(true);
-    const advanced = await page.evaluate(() => ({
-      tick: window.__AOE2_TEST__!.getRenderState().tick,
-      capture: window.__AOE2_TEST__!.captureWorldFrame().dataUrl,
-    }));
+    const advanced = await page.evaluate(measureFrame);
     // The browser host may consume one already-scheduled frame while the
     // atomic unpause/step/repause helper runs; the contract is forward display
     // progress, not a renderer-owned exact tick count.
     expect(advanced.tick).toBeGreaterThan(before.tick);
-    expect(sha256(advanced.capture)).not.toBe(sha256(before.capture));
+    expect(advanced.digest).not.toEqual(before.digest);
 
     await page.waitForTimeout(150);
-    const refrozen = await page.evaluate(() => ({
-      tick: window.__AOE2_TEST__!.getRenderState().tick,
-      capture: window.__AOE2_TEST__!.captureWorldFrame().dataUrl,
-    }));
+    const refrozen = await page.evaluate(measureFrame);
     expect(refrozen.tick).toBe(advanced.tick);
-    expect(sha256(refrozen.capture)).toBe(sha256(advanced.capture));
+    expect(refrozen.digest).toEqual(advanced.digest);
   });
 });

@@ -1,3 +1,4 @@
+import { measureFrame } from './helpers/measureFrame';
 import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import * as game from './helpers/gameTestHelpers';
@@ -206,45 +207,38 @@ test.describe('voxel world renderer', () => {
   });
 
   test('keeps commanded roots smooth and freezes speed-matched gait across pause redraws', async ({ page }) => {
-    await page.addInitScript(() => {
-      const timer = window.setInterval(() => {
-        if (!window.__AOE2_TEST__) return;
-        window.__AOE2_TEST__.setPaused(true);
-        window.clearInterval(timer);
-      }, 0);
+    await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+    const id = await page.evaluate(() => {
+      const api = window.__AOE2_TEST__!;
+      if (!api.selectEntityAtCell(6, 8)) throw Error('No villager at 6,8');
+      const selected = api.getSelectionState().selectedEntityIds[0];
+      const entity = api.getRenderState().entities.find(unit => unit.id === selected);
+      if (!entity) throw Error('Missing selected entity');
+      return { id: entity.id, identity: String(entity.id) + ':' + String(entity.generation ?? 0) };
     });
-    await page.goto('/?seed=aoe2-prototype');
-    await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true);
-    await page.evaluate(() => window.__AOE2_TEST__!.setPaused(true));
-    expect(await page.evaluate(() => window.__AOE2_TEST__!.selectEntityAtCell(6, 8))).toBe(true);
-    const selected = await page.evaluate(() => {
-      const id = window.__AOE2_TEST__!.getSelectionState().selectedEntityIds[0];
-      return window.__AOE2_TEST__!.getRenderState().entities.find((entity) => entity.id === id);
-    });
-    expect(selected).toBeDefined();
-    const identity = `${String(selected!.id)}:${String(selected!.generation ?? 0)}`;
-    const before = await page.evaluate(() => ({
-      capture: window.__AOE2_TEST__!.captureWorldFrame()!.dataUrl,
-      metrics: window.__AOE2_TEST__!.getWorldRendererState().metrics!,
-    }));
-    expect(await page.evaluate(() => window.__AOE2_TEST__!.issueMoveCommand(15, 15))).toBe(true);
-    await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(1, 100); });
-    const admitted = await page.evaluate((key) => ({
-      motion: window.__AOE2_TEST__!.inspectVoxelUnitMotion(key),
-      displayed: window.__AOE2_TEST__!.getDisplayedEntities(),
-    }), identity);
-    // §12.4.2 (v0.3.160): a villager's first fine step lands on movement tick
-    // 4 (the carry banks 32 hundredths a tick) — walk ticks 2-3 first so the
-    // sampled 150 ms tick is the one that steps.
-    await page.evaluate(() => { window.__AOE2_TEST__!.advanceTicks(2, 100); });
-    const partial = await page.evaluate(() => window.__AOE2_TEST__!.advanceTicks(1, 150));
-    const moving = await page.evaluate((key) => ({
-      motion: window.__AOE2_TEST__!.inspectVoxelUnitMotion(key),
-      displayed: window.__AOE2_TEST__!.getDisplayedEntities(),
-    }), identity);
-    const admittedRoot = admitted.displayed.find((entity) => entity.id === selected!.id)!;
-    const movingRoot = moving.displayed.find((entity) => entity.id === selected!.id)!;
-    const projectedRoot = partial.renderState.entities.find((entity) => entity.id === selected!.id)!;
+    const identity = id.identity;
+    const before = await page.evaluate(measureFrame);
+    // Only the selected villager crosses the protocol. In particular the
+    // fourth tick's sample used to send the entire terrain through the trace.
+    const { admitted, moving, projectedRoot } = await page.evaluate(({id, identity}) => {
+      const api = window.__AOE2_TEST__!;
+      const sample = () => ({
+        motion: api.inspectVoxelUnitMotion(identity),
+        root: api.getDisplayedEntities().find(entity => entity.id === id)!,
+      });
+      if (!api.issueMoveCommand(15, 15)) throw Error('Move refused');
+      api.advanceTicks(1, 100);
+      const admitted = sample();
+      // Movement tick 4 is the first fine step at 32 hundredths per tick.
+      api.advanceTicks(2, 100);
+      const partial = api.advanceTicks(1, 150);
+      return {
+        admitted, moving: sample(),
+        projectedRoot: partial.renderState.entities.find(entity => entity.id === id)!,
+      };
+    }, id);
+    const admittedRoot = admitted.root;
+    const movingRoot = moving.root;
     expect(Math.hypot(movingRoot.x - admittedRoot.x, movingRoot.y - admittedRoot.y)).toBeGreaterThan(0);
     expect(movingRoot).not.toMatchObject({ x: projectedRoot.x, y: projectedRoot.y });
     expect(moving.motion?.gaitPhaseRadians).not.toBe(admitted.motion?.gaitPhaseRadians);
@@ -263,17 +257,14 @@ test.describe('voxel world renderer', () => {
       const metrics = window.__AOE2_TEST__!.getWorldRendererState().metrics!;
       return metrics.presentedRevision === metrics.acceptedRevision;
     })).toBe(true);
-    const after = await page.evaluate(() => ({
-      capture: window.__AOE2_TEST__!.captureWorldFrame()!.dataUrl,
-      metrics: window.__AOE2_TEST__!.getWorldRendererState().metrics!,
-    }));
+    const after = await page.evaluate(measureFrame);
     expect(after.metrics.acceptedRevision).toBeGreaterThan(before.metrics.acceptedRevision!);
     // Movement can reveal fog-shaded terrain detail and activate one existing
     // material batch; resource/draw growth must stay within the scene budget.
     expect(after.metrics.drawCalls).toBeGreaterThan(0);
     expect(after.metrics.drawCalls).toBeLessThanOrEqual(20);
     expect(Math.abs(after.metrics.instances - before.metrics.instances)).toBeLessThan(200);
-    expect(sha256(after.capture)).not.toBe(sha256(before.capture));
+    expect(after.digest).not.toEqual(before.digest);
   });
 
   test('starts a fresh renderer epoch when save/load replaces the bridge', async ({ page }) => {
@@ -294,15 +285,14 @@ test.describe('voxel world renderer', () => {
   });
 
   test('rebuilds visible Three resources when a replay scrub changes epoch at revision one', async ({ page }) => {
-    await page.goto('/?seed=aoe2-prototype');
-    await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true);
-    expect(await page.evaluate(() => window.__AOE2_TEST__!.selectEntityAtCell(6, 8))).toBe(true);
-    expect(await page.evaluate(() => window.__AOE2_TEST__!.issueMoveCommand(15, 15))).toBe(true);
-    await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(120, 100); });
-    await page.evaluate(() => window.__AOE2_TEST__!.replay.seedPriorSession());
-
-    await page.locator('[data-hud="menu-button"]').click();
-    await page.locator('[data-hud="replay-load-button"]').click();
+    await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+    await page.evaluate(async () => {
+      const api = window.__AOE2_TEST__!;
+      if (!api.selectEntityAtCell(6, 8) || !api.issueMoveCommand(15, 15)) throw Error('Move refused');
+      api.stepTicks(120, 100);
+      await api.replay.seedPriorSession();
+      api.replay.openReplayLoadDialog();
+    });
     await page.locator('[data-testid="replay-load-tab-prior"]').click();
     await page.locator('[data-testid="replay-load-prior-row"]').first().click();
     await expect.poll(() => page.evaluate(
@@ -322,9 +312,7 @@ test.describe('voxel world renderer', () => {
         .filter((entity) => entity.kind === 'unit')
         .map((entity) => [entity.id, entity.x, entity.y]),
     ));
-    const startCanvas = await page.evaluate(
-      () => window.__AOE2_TEST__!.captureWorldFrame()!.dataUrl,
-    );
+    const startCanvas = await page.evaluate(measureFrame);
 
     const timeline = page.locator('[data-testid="timeline-range"]');
     const maxTick = Number(await timeline.getAttribute('max'));
@@ -350,11 +338,9 @@ test.describe('voxel world renderer', () => {
         .filter((entity) => entity.kind === 'unit')
         .map((entity) => [entity.id, entity.x, entity.y]),
     ));
-    const endCanvas = await page.evaluate(
-      () => window.__AOE2_TEST__!.captureWorldFrame()!.dataUrl,
-    );
+    const endCanvas = await page.evaluate(measureFrame);
     expect(endUnits).not.toBe(startUnits);
-    expect(sha256(endCanvas)).not.toBe(sha256(startCanvas));
+    expect(endCanvas.digest).not.toEqual(startCanvas.digest);
   });
 
   test('fences presentation during context loss and catches up after restoration', async ({ page }) => {

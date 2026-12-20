@@ -87,7 +87,7 @@ test('keeps a thin foot mark and readable horizontal meter from overview to clos
 
 for (const [zoom, left, top, right, bottom] of [[1.52, 427, 244, 739, 452], [2.4, 858, 476, 362, 202]] as const) {
   test(`shows the whole drag boundary above the hall at ${zoom}x without hiding roof detail`, async ({ page }) => {
-    // Full 1280x800 CSS screenshots over close-zoom hero meshes measured 20.5-25.9s on CI SwiftShader (run 49389545753).
+    // Keep the full-size view. Read back the rectangle with a margin around all four edges.
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 1280, height: 800 });
     await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
@@ -96,14 +96,19 @@ for (const [zoom, left, top, right, bottom] of [[1.52, 427, 244, 739, 452], [2.4
       window.__AOE2_TEST__!.setCameraZoom(z);
     }, zoom);
     await game.waitForRenderedFrames(page, 2);
-    const still = PNG.sync.read(await page.screenshot({ scale: 'css' }));
+    const clip = {
+      x: Math.min(left, right) - 12, y: Math.min(top, bottom) - 12,
+      width: Math.abs(right - left) + 24, height: Math.abs(bottom - top) + 24,
+    };
+    const capture = async () => PNG.sync.read(await page.screenshot({ scale: 'css', clip }));
+    const still = await capture();
     await page.mouse.move(left, top);
     await page.mouse.down();
-    await page.mouse.move(right, bottom, { steps: 2 });
+    await page.mouse.move(right, bottom);
     await game.waitForRenderedFrames(page, 2);
-    const drag = PNG.sync.read(await page.screenshot({ scale: 'css' }));
+    const drag = await capture();
     const diff = (x: number, y: number) => {
-      const i = (x + drag.width * y) * 4;
+      const i = (x - clip.x + drag.width * (y - clip.y)) * 4;
       return Math.max(...[0, 1, 2].map(n => Math.abs(drag.data[i + n]! - still.data[i + n]!)));
     };
     const cx = (left + right) / 2, cy = (top + bottom) / 2;
