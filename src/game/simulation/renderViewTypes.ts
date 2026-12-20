@@ -10,6 +10,8 @@ import type {
 /** Local presentation data only. Use a reference, never a hidden position. */
 export interface ProjectedWork {
   activeVerb: UnitActiveVerb;
+  /** Simulation time of the single blow, shared by the worker and falling animal. */
+  strikeTick?: number;
   workTarget?: { id: number; generation: number };
 }
 

@@ -19,7 +19,7 @@ export type {
 export type ActionType = 'ungarrison' | 'ring-town-bell' | 'back-to-work';
 // The work a unit is visibly doing (spec §14.5): drives the renderer's swing
 // arc. 'gathering' survives as the legacy alias no new code emits.
-export type UnitActiveVerb = 'building' | 'gathering' | 'chopping' | 'mining' | 'foraging' | 'butchering' | 'fishing' | 'farming';
+export type UnitActiveVerb = 'building' | 'gathering' | 'chopping' | 'mining' | 'foraging' | 'striking' | 'butchering' | 'fishing' | 'farming';
 export type MarketActionType =
   | 'buy-food'
   | 'sell-food'
@@ -94,6 +94,7 @@ export type EconomyResourceKind = 'food' | 'wood' | 'gold' | 'stone';
 export type GatherTaskState =
   | 'idle'
   | 'to-resource'
+  | 'striking'
   | 'gathering'
   | 'to-dropoff';
 export type RenderVisualVariant = 'default' | 'construction' | 'complete' | 'damaged';
@@ -127,7 +128,9 @@ export interface BuildingComponent {
 }
 
 export interface ResourceComponent {
-  /** Sheep and deer are killed at contact. Combat wildlife has its own life state. */
+  /** First frame after a villager strikes. Already fallen in older saves. */
+  strikeTick?: number;
+  /** Sheep and deer. Combat wildlife has its own life state. */
   carcass?: true;
   /** Absolute simulation tick of the next lost food. Older bodies start on load. */
   nextDecayTick?: number;

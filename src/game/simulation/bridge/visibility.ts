@@ -207,6 +207,7 @@ export function createProjector(
       // Only a local worker can link to a site in the displayed frame.
       const localWorker = unit?.owner === playerId && unit.unitType === 'villager';
       const site = localWorker ? work?.workTarget : undefined;
+      const strikeTick = work?.strikeTick ?? resource?.strikeTick;
       const carrier = localWorker && !work ? world.getComponent<GathererComponent>(ref.id, 'gatherer') : undefined;
       const haul = carrier?.task === 'to-dropoff' && carrier.carriedAmount > 0 ? carrier.carriedResource : undefined;
 
@@ -271,6 +272,7 @@ export function createProjector(
         ...(woodPile ? { woodPile } : {}),
         ...(cut === 1 || cut === 2 || cut === 3 ? { oreCut: cut } : {}),
         ...(work ? { activeVerb: work.activeVerb } : {}),
+        ...(strikeTick !== undefined ? { strikeTick } : {}),
         ...(haul ? { haul } : {}),
         ...(site ? { workTarget: { id: site.id, generation: site.generation } } : {}),
         isMemory: false,

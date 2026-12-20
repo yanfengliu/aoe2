@@ -7,6 +7,7 @@
 // node, what every gatherer of the node does next.
 
 import type { Position } from 'civ-engine';
+import { ANIMAL_STRIKE_TICKS } from '../../animalStrike';
 import { MEAT_DECAY_TICKS } from '../carcassDecay';
 
 import type {
@@ -132,11 +133,22 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
     return 'continue';
   }
 
-  // Only the first worker in reach kills the animal. Keep the entity and
-  // its food intact for the whole crew, including orders still on the way.
+  // The windup is part of the first work cycle. Recheck range and orders
+  // above on every tick, including impact. No deferred hit can follow a
+  // moving sheep or a worker who has been called away.
   if (!targetResource.carcass && (targetResource.resourceType === 'sheep' || targetResource.resourceType === 'deer')) {
+    if (gatherer.task !== 'striking') {
+      gatherer.task = 'striking';
+      gatherer.gatherProgressTicks = 0;
+    }
+    if (gatherer.gatherProgressTicks < ANIMAL_STRIKE_TICKS) {
+      gatherer.gatherProgressTicks++;
+      return 'continue';
+    }
     const animal = gatherer.targetResourceId;
     targetResource.carcass = true;
+    // The world advances after systems finish. The next frame owns impact.
+    targetResource.strikeTick = activeWorld.tick + 1;
     targetResource.nextDecayTick = activeWorld.tick + MEAT_DECAY_TICKS;
     targetResource.owner = null;
     activeWorld.setComponent(animal, 'resource', targetResource);
@@ -144,7 +156,6 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
       accessor.mutate(sheepMoveOrdersCodec, orders => orders.delete(animal));
       syncSheepVisionSource(activeWorld, animal, null);
     }
-    gatherer.gatherProgressTicks = 0;
   }
 
   // Rate accumulation: add the owner's gather-rate multiplier each tick and
@@ -155,7 +166,7 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
   // Tech gather-rate × civ gather bonus (Britons shepherds +25% on sheep).
   // Both DERIVED from persisted per-owner state; a non-bonus civ multiplies
   // by 1 so every other owner is byte-identical.
-  gatherer.gatherProgressTicks += gatherRateMultiplierForKind(
+  const rate = gatherRateMultiplierForKind(
     ownerTechs,
     targetResource.resourceType,
   ) * civGatherRateMultiplier(
@@ -166,6 +177,13 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
     unit.unitType,
     accessor.get(playerAgesCodec).get(unit.owner) ?? 'dark-age',
   );
+  if (gatherer.task === 'striking') {
+    // The first finisher kills once. Every other worker joins the butcher
+    // with only the time that worker has actually spent at this animal.
+    gatherer.task = 'gathering';
+    gatherer.gatherProgressTicks *= rate;
+  }
+  gatherer.gatherProgressTicks += rate;
   const cycleGatherTicks = gatherTicksFor(targetResource.resourceType);
   if (gatherer.gatherProgressTicks < cycleGatherTicks) return 'continue';
   gatherer.gatherProgressTicks -= cycleGatherTicks;

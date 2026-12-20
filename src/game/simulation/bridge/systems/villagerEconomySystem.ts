@@ -317,7 +317,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
           });
         }
 
-        if (gatherer.task === 'gathering' && runGatheringStep({
+        if ((gatherer.task === 'gathering' || gatherer.task === 'striking') && runGatheringStep({
           activeWorld, accessor, id, unit, gatherer, playerTasked, gatherTargetCounts,
           spreadCap: IDLE_ASSIGN_SPREAD_CAP, researchedTechnologies, playerCivilizations, creditDeps,
           carryOnDeps: assignmentDeps, enemyStaticDefences, assignResource,

@@ -9,6 +9,8 @@ export const activityPriority = {
   building: 1,
   repairing: 1,
   gathering: 1,
+  slaughtering: 1,
+  hunting: 1,
   'dropping off': 1,
   trading: 1,
   'under construction': 2,

@@ -26,7 +26,7 @@ const VIEW_FIELDS = [
   'id', 'generation', 'kind', 'layer', 'entityType', 'owner', 'x', 'y', 'elevation', 'tint', 'size',
   'footprintWidth', 'footprintHeight', 'visualVariant', 'architecture', 'selected', 'currentHp', 'maxHp',
   'buildProgress', 'contactFacing', 'attackAnimation', 'wildlifeAlive', 'berriesPerBunch', 'cropRows', 'oreCut',
-  'woodPile', 'haul', 'activeVerb', 'workTarget', 'isMemory',
+  'woodPile', 'haul', 'activeVerb', 'workTarget', 'strikeTick', 'isMemory',
 ] as const;
 const seenFields = new Set<string>();
 const applyToStore = RenderStore.prototype.apply;
@@ -362,6 +362,17 @@ describe('the game\'s render projection', () => {
     fresh.apply({ type: 'renderSnapshot', data: { render: { tick: 2, entities: [3, 9].map((id) => ({ ref: { id, generation: 0 }, view: view(id) })), frame: null }, debug: null } });
     expect(kept.getEntities().map((entity) => entity.id)).toEqual(fresh.getEntities().map((entity) => entity.id));
     expect(fresh.getEntities().map((entity) => entity.id)).toEqual([3, 9]);
+  });
+
+  it('keeps the strike, fall and settled animal in step with a full projection', () => {
+    const pair = openPair('shared-gathering-sheep-fixture', {});
+    for (const game of [pair.game, pair.full]) {
+      const villager = game.getEconomyState().units.find(u => u.unitType === 'villager' && u.owner === 1)!;
+      game.selectUnitsByIds([villager.id]);
+      expect(game.issueContextCommand(14, 16)).toBe(true);
+    }
+    expect(playCompared(pair, 84).problems).toEqual([]);
+    expect(pair.gameStore.getEntities().find(e => e.entityType === 'sheep')).toMatchObject({ wildlifeAlive: false });
   });
 
   it('checks cut rows on a farm before the first tick', () => {

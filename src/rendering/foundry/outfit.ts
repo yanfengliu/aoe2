@@ -47,7 +47,7 @@ function worn(model: ArtworkId, joint: Socket = 'head'): Piece {
 function equipment(left: boolean): Partial<Record<ArtworkId, Piece>> {
   return {
     // A short blade in the reaching hand, with the grip at the wrist.
-    sidearm: { model: 'sidearm', joint: 'hand', y: -0.08, z: 0.12, pitch: 1.85, scale: 0.48 },
+    sidearm: { model: 'sidearm', joint: left ? 'left' : 'hand', y: -0.08, z: 0.12, pitch: 1.85, scale: 0.48 },
     fruitBasket: {
       model: 'fruitBasket',
       joint: 'hand',

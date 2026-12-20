@@ -2997,6 +2997,10 @@
     {
       "id": 160,
       "theme": "command-icons"
+    },
+    {
+      "id": 161,
+      "theme": "villager-work"
     }
   ]
 }

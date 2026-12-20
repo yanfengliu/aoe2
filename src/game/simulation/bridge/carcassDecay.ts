@@ -1,5 +1,6 @@
 import type { Position } from 'civ-engine';
 
+import { ANIMAL_FALL_TICKS } from '../animalStrike';
 import type { ResourceComponent } from '../types';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import { wildlifeStatesCodec } from './bridgeStateSerialize';
@@ -20,6 +21,12 @@ export function decayCarcasses(
   for (const id of world.query('position', 'resource')) {
     const node = world.getComponent<ResourceComponent>(id, 'resource');
     if (!node) continue;
+    // Publish the end of the roll once. A stationary carcass otherwise
+    // sends no render change until the first food loss four seconds later.
+    if (node.strikeTick !== undefined && world.tick + 1 >= node.strikeTick + ANIMAL_FALL_TICKS) {
+      delete node.strikeTick;
+      world.setComponent(id, 'resource', node);
+    }
     const { resourceType, nextDecayTick } = node;
     if (nextDecayTick === undefined) {
       // A save made before spoilage has life state but no deadline.

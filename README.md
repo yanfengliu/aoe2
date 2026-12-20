@@ -79,7 +79,7 @@ Selection:
 Orders:
 
 - Right click to issue a context-sensitive order to the current selection
-- Mill builders look for nearby berries, carcasses, free farms and shore fish. To hunt a live sheep or deer, send a Villager to it. The first Villager to reach it kills it and the group gathers meat there.
+- Mill builders look for nearby berries, carcasses, free farms and shore fish. To hunt a live sheep or deer, send a Villager to it. The Villager raises a knife and strikes. A move order before impact spares the animal. After it falls, the group gathers meat there.
 - Right-click a resource with a villager to gather, or a damaged building you own to repair it. `Alt`+right-click an eligible Town Center, Watch Tower or Castle to take shelter even when it needs repair.
 - Hover or focus a building to see its purpose, price and availability. Choose a card, then a clear map tile.
 - DE's default command keys: with a villager selected, `Q` opens the Economic buildings and `W` the Military ones, and the next key builds (`Q` `Q` a House, `W` `Q` a Barracks); with the Town Center selected, `Q` trains a Villager, `A` researches Loom and `B` rings the Town Bell; with soldiers selected, `R` arms attack-move, `Q` patrol and `T` attack-ground (siege that throws stones), `A` `S` `D` `F` set the stance and `Z` `X` `C` `V` the formation; a Fishing Ship builds a Fish Trap on `Q`

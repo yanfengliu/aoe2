@@ -149,10 +149,16 @@ export function computeUnitActivity(
   if (unit.unitType === 'villager' || unit.unitType === 'fishing-ship') {
     const gatherer = sources.world.getComponent<GathererComponent>(id, 'gatherer');
     if (gatherer) {
-      if (gatherer.task === 'to-resource' || gatherer.task === 'gathering') {
+      if (gatherer.task === 'to-resource' || gatherer.task === 'striking' || gatherer.task === 'gathering') {
         if (gatherer.targetResourceId !== null) {
           const r = sources.world.getComponent<ResourceComponent>(gatherer.targetResourceId, 'resource');
           if (r) {
+            if (gatherer.task === 'striking' && !r.carcass) {
+              return {
+                verb: r.resourceType === 'sheep' ? 'slaughtering' : 'hunting',
+                target: { kind: 'resource', type: r.resourceType },
+              };
+            }
             const econ = resourceKindToEconomyResource(r.resourceType);
             if (econ) return { verb: 'gathering', target: { kind: 'economy-resource', type: econ } };
           }

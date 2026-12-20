@@ -285,7 +285,10 @@ function resolveMotion(
   // teleport reset, the stationary-strike arbitration); the WINDOW only
   // decides locomotion mode and speed, bridging the carry's zero-step ticks.
   const frameMoving = distance > MOVEMENT_EPSILON;
-  const moving = windowDistance > MOVEMENT_EPSILON;
+  // The movement window bridges gaps between steps. Once the displayed
+  // feet stop at a visible work site, that history can hide a whole swing.
+  const planted = !frameMoving && !!entity.activeVerb && !!workDirection;
+  const moving = !planted && windowDistance > MOVEMENT_EPSILON;
   const elapsedMs = Math.max(0, sampleTimeMs - previous.sampleTimeMs);
   if (elapsedMs === 0) {
     if (!frameMoving) {
@@ -316,7 +319,7 @@ function resolveMotion(
     MAX_SMOOTHING_DELTA_MS,
     elapsedMs,
   );
-  const speed = windowElapsedMs > 0
+  const speed = !planted && windowElapsedMs > 0
     ? Math.min(MAX_SPEED_WORLD_UNITS_PER_SECOND, windowDistance * 1_000 / windowElapsedMs)
     : 0;
   const attackSample = sampleUnitAttack(
@@ -338,7 +341,7 @@ function resolveMotion(
   const targetWeight = clamp01(speed / fullLocomotionSpeedFor(entity));
   const responseMs = targetWeight > previous.locomotionWeight
     ? START_RESPONSE_MS
-    : STOP_RESPONSE_MS;
+    : planted ? 45 : STOP_RESPONSE_MS;
   const blend = smoothingDeltaMs > 0
     ? 1 - Math.exp(-smoothingDeltaMs / responseMs)
     : 0;

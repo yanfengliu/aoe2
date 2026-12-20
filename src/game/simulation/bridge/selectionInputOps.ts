@@ -293,26 +293,11 @@ export function createSelectionInputOps(deps: SelectionInputOpsDeps): SelectionI
   // VALIDATES via world.isCurrent and THROWS MarkerValidationError on
   // stale refs (NOT filters). If a unit dies between selection and the
   // next Alt+M, exposing the stale ref would crash the marker emission.
-  // Mirror the same prune-on-read behavior as getSelectedEntityIds
-  // (selectionInputOps.ts:346-365) so the contract is symmetric.
+  // Use the same pruning as selection and render queries, including
+  // livestock lost from a group. Keep the generation for markers.
   function getSelectedEntityRefs(): readonly EntityRef[] {
-    const survivingRefs: EntityRef[] = [];
-    const seenIds = new Set<number>();
-    for (const ref of selection.refs) {
-      const id = getCurrentEntityId(ref);
-      if (id === null || seenIds.has(id)) continue;
-      seenIds.add(id);
-      survivingRefs.push(ref);
-    }
-    if (survivingRefs.length !== selection.refs.length) {
-      selection.refs = survivingRefs;
-      if (selection.refs.length === 0) {
-        selection.focusCell = null;
-        placementMode.current = null;
-      }
-    }
-    // Defensive copy so callers can't mutate selection.refs.
-    return survivingRefs.slice();
+    getSelectedEntityIds();
+    return selection.refs.slice();
   }
 
   function filterSelectableUnitIds(ids: number[]): number[] {
@@ -417,6 +402,9 @@ export function createSelectionInputOps(deps: SelectionInputOpsDeps): SelectionI
     for (const ref of selection.refs) {
       const id = getCurrentEntityId(ref);
       if (id === null || ids.includes(id)) continue;
+      // A carcass keeps its entity id, but no longer belongs to the
+      // group. Selecting it on its own still inspects the remaining food.
+      if (selection.refs.length > 1 && world.getComponent<ResourceComponent>(id, 'resource')?.carcass) continue;
       ids.push(id);
       nextRefs.push(ref);
     }

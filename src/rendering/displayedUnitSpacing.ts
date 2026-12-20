@@ -234,7 +234,9 @@ export function spaceDisplayedUnits(
   }
   for (const root of units) {
     // Remember the destination, so a new arrival can still ease into place.
-    if (root.site?.verb === 'butchering') root.site.stance ??= { x: root.x, y: root.y };
+    if (root.site?.verb === 'butchering' || root.site?.verb === 'striking') {
+      root.site.stance ??= { x: root.x, y: root.y };
+    }
     smoothShift(root, 0.32);
   }
 

@@ -10,6 +10,7 @@ import type {
   UnitComponent,
   ProjectedWork,
 } from '../types';
+import { ANIMAL_STRIKE_TICKS } from '../animalStrike';
 import type { Position } from 'civ-engine';
 import { buildingFootprint, distanceFromBuildingFootprint, type GameWorld } from './pureHelpers';
 import { isHiddenUnstartedFoundation } from './unstartedFoundations';
@@ -96,7 +97,7 @@ export function createEntityReadProbes(deps: {
       return { activeVerb: 'building', workTarget };
     }
     const gatherer = world.getComponent<GathererComponent>(id, 'gatherer');
-    if (gatherer?.task !== 'gathering' || gatherer.targetResourceId === null) return undefined;
+    if ((gatherer?.task !== 'gathering' && gatherer?.task !== 'striking') || gatherer.targetResourceId === null) return undefined;
     const resource = world.getComponent<ResourceComponent>(gatherer.targetResourceId, 'resource');
     if (!resource) return undefined;
     const workTarget = world.getEntityRef(gatherer.targetResourceId) ?? undefined;
@@ -105,7 +106,12 @@ export function createEntityReadProbes(deps: {
       return { activeVerb: 'mining', workTarget };
     }
     if (resource.resourceType === 'sheep' || resource.resourceType === 'boar' || resource.resourceType === 'deer') {
-      return { activeVerb: 'butchering', workTarget };
+      if (gatherer.task === 'striking' && !resource.carcass) {
+        const strikeTick = world.tick + ANIMAL_STRIKE_TICKS + 1 - gatherer.gatherProgressTicks;
+        return { activeVerb: 'striking', workTarget, strikeTick };
+      }
+      const strikeTick = resource.strikeTick;
+      return { activeVerb: 'butchering', workTarget, strikeTick };
     }
     if (resource.resourceType === 'farm') return { activeVerb: 'farming', workTarget };
     if (resource.resourceType === 'fish') return { activeVerb: 'fishing', workTarget };

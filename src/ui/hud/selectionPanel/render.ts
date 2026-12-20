@@ -130,6 +130,8 @@ function renderSelectionDetail(
 
 const verbDisplay: Readonly<Record<NonNullable<SelectionState['activity']>['verb'], string>> = {
   'gathering': 'Gathering',
+  'slaughtering': 'Slaughtering',
+  'hunting': 'Hunting',
   'dropping off': 'Dropping off',
   'moving': 'Moving',
   'trading': 'Trading with',

@@ -79,3 +79,37 @@ test('six villagers eat one sheep under the Town Center together, and all six go
   expect(afterA.c, 'a shepherd went to a third sheep instead of the next one').toBe(100);
   expect(togetherOnB, 'the six never ate the next sheep together').toBe(6);
 });
+
+test('a right click on a live sheep shows the stroke, then the carcass, then food', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await game.waitForPausedBootWithSeed(page, 'shared-gathering-sheep-fixture');
+  await page.evaluate(() => window.__AOE2_TEST__!.centerCameraOnWorldPosition(14, 16));
+  const start = await game.getEconomyState(page);
+  const villager = start.units.find(u => u.owner === 1 && u.unitType === 'villager')!.id;
+  const sheep = start.resources.find(r => r.resourceType === 'sheep' && r.x === 14 && r.y === 16)!;
+  await game.clickUnit(page, villager);
+  await game.clickUnit(page, sheep.id, 'right');
+  const read = () => page.evaluate(({ actor, target }) => {
+    const state = window.__AOE2_TEST__!.getRenderState();
+    const worker = state.entities.find(e => e.id === actor);
+    return {
+      verb: worker?.activeVerb,
+      alive: state.entities.find(e => e.id === target)?.wildlifeAlive,
+      tick: state.tick,
+      hit: worker?.strikeTick,
+    };
+  }, { actor: villager, target: sheep.id });
+  await step(page, 64);
+  const windup = await read();
+  expect(windup).toMatchObject({ alive: true, verb: 'striking' });
+  await expect(page.locator('[data-selection-activity]')).toHaveText('Slaughtering Sheep');
+  await step(page, windup.hit! - windup.tick - 1);
+  expect((await read()).alive).toBe(true);
+  await step(page, 1);
+  expect(await read()).toMatchObject({ alive: false, verb: 'butchering' });
+  await expect(page.locator('[data-selection-activity]')).toHaveText('Gathering food');
+  const food = async () => (await game.getEconomyState(page)).resources.find(r => r.id === sheep.id)!.amount;
+  expect(await food()).toBe(sheep.amount);
+  await step(page, 30);
+  expect(await food()).toBeLessThan(sheep.amount);
+});

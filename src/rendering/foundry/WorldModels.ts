@@ -1,5 +1,6 @@
 import { FLANK_RISE, HORSE_SCALE, METRE } from './worldScale';
 import { axleModel, cartOffsets, horseDrawn, rollAxle, setStandard } from './rolling';
+import { fallProgress, knifePhase } from './animalStrike';
 import { swingRam } from './ramStroke';
 import { drawWorkpiece } from './workpiece';
 import { fitSaddle } from './saddle';
@@ -193,7 +194,9 @@ export class WorldModels {
     const finishing = profile.role === 'villager' && !attacking && !loss ? finishingStroke(e) : undefined;
     const verb = attacking ? undefined : e.activeVerb ?? finishing;
     const work = verb && verb !== 'building' ? 1 - moving : (a?.workWeight ?? 0);
-    const action = attacking ? a.attackPhase : a && (a.workWeight || finishing) ? a.workPhase : time / 928 + shift;
+    const hit = verb === 'striking' || verb === 'butchering' ? e.strikeTick : undefined;
+    const action = attacking ? a.attackPhase : hit !== undefined ? knifePhase(time, hit)
+      : a && (a.workWeight || finishing) ? a.workPhase : time / 928 + shift;
     const acting = attacking ? strike : work;
     const lunge = profile.weapon === 'ram' ? 0 : strike * Math.sin(action * Math.PI) * 0.098;
     const px = x + Math.sin(yaw) * lunge, pz = z + Math.cos(yaw) * lunge;
@@ -277,9 +280,11 @@ export class WorldModels {
     if (!carrier && loss) m.premultiply(loss.pivot);
     const rig = this.actors.put(key, m, dye, light, this.actorDetail(key))!;
     const mine = verb === 'mining';
-    const harvest = verb === 'foraging' || verb === 'gathering' || verb === 'butchering' || verb === 'farming' || verb === 'fishing';
+    const harvest = verb === 'foraging' || verb === 'gathering' || verb === 'farming' || verb === 'fishing';
     const clip = mine ? rig.mine : harvest ? rig.harvest : rig.action;
-    this.atlas.write(this.actors.count - 1, rig, ambient, step, moving, mine ? 2 * action : action, acting, riding, clip);
+    // Cut low with the same hand after the first stroke.
+    const cut = verb === 'butchering' && hit === undefined ? .92 + .08 * Math.cos(turn * action) : action;
+    this.atlas.write(this.actors.count - 1, rig, ambient, step, moving, mine ? 2 * action : cut, acting, riding, clip);
     this.cue(key, e.owner === null ? dye : occlusionSilhouetteTint(e.owner), e.selected);
     if (!loss) {
       if (!moving && (mine || verb === 'chopping')) drawWorkpiece(this.scenery, this.contacts, e, ground);
@@ -322,10 +327,11 @@ export class WorldModels {
     const step = animal?.step ?? 0;
     const moving = animal?.moving ?? 0;
     const dead = e.wildlifeAlive === false;
+    const fall = dead ? fallProgress(time, e.strikeTick) : 0;
     const shove = strike ? strike.poseWeight * recovery(strike.phase) * 0.145 : 0;
     const m = place(
       x + shove * Math.sin(heading),
-      ground + (dead ? FLANK_RISE : 0),
+      ground + fall * FLANK_RISE,
       z + shove * Math.cos(heading),
       heading,
       sx,
@@ -335,22 +341,14 @@ export class WorldModels {
     if (!dead && !e.isMemory) {
       this.contacts.put(m.elements[12], ground, m.elements[14], heading, 0.65 * sy * model.size[1] + 0.62 * METRE, sz * model.size[2]);
     }
-    if (dead) m.multiply(extra.makeRotationZ(Math.PI * 0.51));
+    if (dead) m.multiply(extra.makeRotationZ(Math.PI * 0.51 * fall));
     else if (strike) m.multiply(extra.makeRotationX(shove * 1.3));
     const rig = this.actors.put(
-      key, m, key === 'sheep' ? teamColor(e) : white, dead ? 0.585 : e.isMemory ? 0.27 : 1, this.actorDetail(key),
+      key, m, key === 'sheep' ? teamColor(e) : white, e.isMemory ? 0.27 : 1 - .415 * fall, this.actorDetail(key),
     )!;
     const stopped = dead || e.isMemory;
-    this.atlas.write(
-      this.actors.count - 1,
-      rig,
-      stopped ? 0 : time / 5900 + e.id * 0.29,
-      step,
-      stopped ? 0 : moving,
-      0,
-      0,
-      false,
-    );
+    this.atlas.write(this.actors.count - 1, rig, stopped ? 0 : time / 5900 + e.id * 0.29,
+      step, stopped ? 0 : moving, 0, 0, false);
     this.cue(key, e.owner === null ? 0xf8d698 : teamColor(e), e.selected);
   }
 

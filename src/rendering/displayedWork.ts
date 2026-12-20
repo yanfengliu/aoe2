@@ -1,3 +1,4 @@
+import { villagerModel } from '../game/content/villagerAppearance';
 import { aimWorkpiece } from './workpieceAim';
 import type { ProjectedEntityView, UnitActiveVerb } from '../game/simulation/types';
 
@@ -58,21 +59,23 @@ export function workSite(
   if (worker.workTarget?.id !== target.id || worker.workTarget.generation !== target.generation) return;
   // Once a butcher has a place, later arrivals fit around it. Changing
   // target, generation or either position releases the place immediately.
-  if (worker.activeVerb === 'butchering' && previous?.stance && target.id === previous.id
+  if ((worker.activeVerb === 'butchering' || worker.activeVerb === 'striking')
+      && previous?.stance && target.id === previous.id
       && target.generation === previous.generation && x === previous.x && y === previous.y
       && worker.x === previous.workerX && worker.y === previous.workerY) {
-    return { ...previous, deliveryTick: Math.floor(time) + 1 };
+    return { ...previous, verb: worker.activeVerb, deliveryTick: Math.floor(time) + 1 };
   }
   const dx = x - worker.x, dy = y - worker.y;
   const distance = Math.hypot(dx, dy);
   // A distant job can be queued while still walking. A field can have
   // its worker standing inside it. Neither needs help reaching a surface.
-  if (distance < 0.001 || distance > 2.05) return;
+  const carving = worker.activeVerb === 'butchering' || worker.activeVerb === 'striking';
+  if ((distance < 0.001 && !carving) || distance > 2.05) return;
   const reach = worker.activeVerb === 'building' ? 0.97
     : worker.activeVerb === 'mining' ? 0.86
-    : target.wildlifeAlive === false ? 0.55
+    : carving ? (worker.activeVerb === 'striking' ? .36 : .52)
     : 0.74;
-  const step = 1 - reach / distance;
+  const step = distance > 0 ? 1 - reach / distance : 0;
   return {
     id: target.id, generation: target.generation, workerX: worker.x, workerY: worker.y,
     verb: worker.activeVerb,
@@ -121,6 +124,45 @@ function placeWorker(worker: Worker, crew: Worker[], limit: number): void {
   }
 }
 
+// Pick a free place at the animal for each new arrival. A worker who
+// already has a foothold keeps it, even when the crew or order changes.
+function standAtAnimal(crew: Worker[]): void {
+  const taken = crew.filter(w => w.site!.stance);
+  for (const worker of crew) {
+    const site = worker.site!;
+    if (site.stance) continue;
+    const { view } = worker;
+    const start = Math.atan2(view.x - site.x, view.y - site.y);
+    let best = Infinity;
+    for (let ring = 0; ring <= Math.min(2, taken.length); ring++) {
+      const radius = site.reach + ring * .18;
+      // Prefer a short step and a clear view across the work. Try every
+      // bearing before using the wider ring for a crowded animal.
+      for (let i = -12; i < 12; i++) {
+        const angle = start + i * Math.PI / 12;
+        const dx = radius * Math.sin(angle), dy = radius * Math.cos(angle);
+        const x = site.x + dx, y = site.y + dy;
+        let cost = .009 * i * i + ring * .34 + 3 * Math.max(0, .32 - Math.abs(dx - dy)) ** 2;
+        if (dx + dy > 0) cost += 7 * Math.max(0, .5 - Math.abs(dx - dy)) ** 2;
+        if (cost >= best) continue;
+        for (const peer of taken) {
+          const u = x - peer.x, v = y - peer.y;
+          const across = u - v, down = (u + v) * .5;
+          cost += 21 * Math.max(0, .53 - Math.hypot(across, down)) ** 2
+            + 4 * Math.max(0, .32 - Math.abs(across)) ** 2;
+        }
+        if (cost < best) {
+          worker.x = x;
+          worker.y = y;
+          best = cost;
+        }
+      }
+    }
+    site.stance = { x: worker.x, y: worker.y };
+    taken.push(worker);
+  }
+}
+
 export function spaceWorkCrews(units: Worker[], limit: number): Map<number, Worker[]> {
   const groups = new Map<number, Worker[]>();
   for (const worker of units) {
@@ -131,10 +173,13 @@ export function spaceWorkCrews(units: Worker[], limit: number): Map<number, Work
     else groups.set(id, [worker]);
   }
   for (const crew of groups.values()) {
-    // Larger gatherings already use the general crowd layout.
-    if (crew.length < 2) continue;
-    // Loose pieces need the same tie break for every crew size.
     crew.sort((a, b) => a.view.id - b.view.id);
+    const verb = crew[0]!.site!.verb;
+    if (crew.length <= 8 && (verb === 'striking' || verb === 'butchering')) {
+      standAtAnimal(crew);
+      continue;
+    }
+    if (crew.length < 2) continue;
     if (crew.length > 8) continue;
     for (let pass = 0; pass < 2; pass++) {
       for (const worker of crew) if (!worker.site?.stance) placeWorker(worker, crew, limit);
@@ -166,6 +211,13 @@ export function faceWorkCrews(
       const dx = site.x - shown.x, dy = site.y - shown.y;
       const length = Math.hypot(dx, dy);
       if (length <= .001) continue;
+      if (site.verb === 'striking' || site.verb === 'butchering') {
+        // Turn the leading hand toward the middle of the body. The left
+        // and right blades reach different points in the action clip.
+        const yaw = Math.atan2(dx, dy) + (villagerModel(shown.id) === 'matron' ? -.285 : .38);
+        headings.set(shown, [Math.sin(yaw), Math.cos(yaw)]);
+        continue;
+      }
       const piece = aimWorkpiece(shown, site.verb, target, dx / length, dy / length, length, crew, cut);
       headings.set(shown, piece ? [piece.dx, piece.dy] : [dx / length, dy / length]);
     }
