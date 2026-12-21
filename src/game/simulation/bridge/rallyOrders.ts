@@ -3,8 +3,19 @@ import type { Position } from 'civ-engine';
 import { canWorkNode } from '../gatherDomain';
 import { resourceKindToEconomyResource } from '../prototypeEconomyRules';
 import { setResourceOccupation } from '../resourceWorkerCounts';
-import type { EconomyResourceKind, GathererComponent, ResourceComponent, UnitType } from '../types';
+import type { BuildingComponent, EconomyResourceKind, GathererComponent, ResourceComponent, UnitType } from '../types';
+import { buildingFootprint } from './pureHelpers';
 import type { GameWorld } from './pureHelpers';
+
+// A point on a producer's footprint means keep recruits inside. The
+// position already persists in the ordinary rally-point slot.
+export function rallyInside(
+  point: Position | undefined, at: Position, type: BuildingComponent['buildingType'],
+): boolean {
+  if (!point || point.x < at.x || point.y < at.y) return false;
+  const { width, height } = buildingFootprint(type);
+  return point.x < at.x + width && point.y < at.y + height;
+}
 
 export interface RallyOrders {
   world: GameWorld;

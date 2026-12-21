@@ -1,11 +1,9 @@
+import { shipGroupTargets } from './shipBerths';
 import { visibleResourceSelection } from './selectionEntityDetails';
 import { currentEntityId } from './pureHelpers';
 import { defaultStanceFor } from '../unitStance';
 import { DEFAULT_FORMATION } from '../unitFormation';
-import {
-  unitFormationsCodec,
-  unitStancesCodec,
-} from './bridgeStateSerialize';
+import { unitFormationsCodec, unitStancesCodec } from './bridgeStateSerialize';
 import type { UnitTaskState } from '../types';
 import { bootScenarioOrLoad } from './bootScenarioOrLoad';
 import { createControlGroupOps } from './controlGroupOps';
@@ -311,7 +309,9 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     matchEndOps,
     gameLength: deps.gameLength, disableAiAttacks: deps.disableAiAttacks, // harness knobs
     findBuildPlacementNear,
-    allocateGroupMoveTargets: worldOccupancy.allocateGroupMoveTargets.bind(worldOccupancy),
+    allocateGroupMoveTargets: (ids, target, preferred) =>
+      (!legacyReplay ? shipGroupTargets(world, worldOccupancy, isCellPassableForUnit, ids, target, preferred) : null)
+      ?? worldOccupancy.allocateGroupMoveTargets(ids, target, preferred),
     getTrainOptions,
     getResearchOptions,
     // Phase 1B/1C — AI intention pushers + the pending-command queue by

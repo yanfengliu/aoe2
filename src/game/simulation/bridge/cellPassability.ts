@@ -22,7 +22,7 @@ import {
   type UnitDomain,
 } from '../unitDomain';
 import { hasShelteringWorkers } from './shelterWork';
-import { buildingGarrisonCapacity } from '../prototypeBuildingRules';
+import { productionCapacity } from '../prototypeBuildingRules';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
   constructionStatesCodec,
@@ -414,7 +414,7 @@ export function createCellPassability(deps: CellPassabilityDeps): CellPassabilit
     const options: ActionType[] = [];
     if (
       owner === humanPlayerId
-      && buildingGarrisonCapacity(buildingType, accessor.get(playerCivilizationsCodec).get(owner)) > 0
+      && productionCapacity(buildingType, accessor.get(playerCivilizationsCodec).get(owner)) > 0
       && (accessor.get(garrisonedByBuildingCodec).get(buildingId)?.length ?? 0) > 0
     ) {
       options.push('ungarrison');

@@ -16,9 +16,11 @@ import type {
 } from '../../types';
 import type { GameWorld } from '../pureHelpers';
 import { unitVisionRadius } from '../../prototypeUnitRules';
-import { followRallyPoint } from '../rallyOrders';
+import { productionCapacity } from '../../prototypeBuildingRules';
+import { followRallyPoint, rallyInside } from '../rallyOrders';
 import type { BridgeStateAccessor } from '../bridgeStateAccessor';
 import { playerCivilizationsCodec, playerTeamsCodec,
+  garrisonedByBuildingCodec,
   inFlightTechByOwnerCodec,
   playerResourcesCodec,
   populationCodec,
@@ -39,7 +41,9 @@ export interface ProductionQueueSystemDeps {
     unitType: TrainableUnitType,
     spawnPosition: Position,
     visionSource: VisionSourceComponent,
+    inside?: boolean,
   ) => number;
+  garrisonUnit: import('../garrisonOps').GarrisonOps['garrisonUnit'];
   issueUnitMoveCommand: (unitId: number, target: Position) => boolean;
   isHarvestableResource: (resourceId: number, resource: ResourceComponent) => boolean;
   isLandCell: (x: number, y: number) => boolean;
@@ -141,15 +145,15 @@ export function registerProductionQueueSystem(deps: ProductionQueueSystemDeps): 
         }
 
         if (entry.kind === 'unit' && entry.unitType) {
-          // M5 naval: a ship must appear on WATER. A Dock stands on the
-          // shore, so its perimeter includes both, and the domain picks the
-          // right half of it.
-          const spawnPosition = findBuildingSpawnPosition(
-            position,
-            building.buildingType,
-            { domain: unitDomain(entry.unitType) },
-          );
-          if (!spawnPosition) {
+          const rallyPoint = accessor.get(rallyPointsCodec).get(buildingId);
+          const inside = !deps.legacyReplay && rallyInside(rallyPoint, position, building.buildingType);
+          // A full garrison, like a blocked gate, leaves the paid unit ready
+          // at 100%. Releasing the occupants or moving the flag opens it.
+          const room = !inside || (accessor.get(garrisonedByBuildingCodec).get(buildingId)?.length ?? 0)
+            < productionCapacity(building.buildingType, accessor.get(playerCivilizationsCodec).get(building.owner));
+          const spawnPosition = inside ? position
+            : findBuildingSpawnPosition(position, building.buildingType, { domain: unitDomain(entry.unitType), rally: rallyPoint });
+          if (!room || !spawnPosition) {
             entry.isBlocked = true;
             entry.remainingTicks = 0;
             continue;
@@ -165,9 +169,10 @@ export function registerProductionQueueSystem(deps: ProductionQueueSystemDeps): 
                 entry.unitType,
                 unitVisionRadius(entry.unitType),
               ),
-          });
-          const rallyPoint = accessor.get(rallyPointsCodec).get(buildingId);
-          if (rallyPoint) {
+          }, inside);
+          if (inside) {
+            if (!deps.garrisonUnit(unitId, buildingId, true)) throw new Error('Reserved production space unavailable');
+          } else if (rallyPoint) {
             followRallyPoint(deps, unitId, building.owner, entry.unitType, rallyPoint);
           }
         }

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BridgeStateAccessor } from '../../src/game/simulation/bridge/bridgeStateAccessor';
 import {
   garrisonedByBuildingCodec,
+  rallyPointsCodec,
   garrisonedUnitToBuildingCodec,
   garrisonedUnitVisionSourcesCodec,
 } from '../../src/game/simulation/bridge/bridgeStateSerialize';
@@ -30,6 +31,7 @@ describe('trainingMarketOps ungarrison placement', () => {
     const garrisonedVisionSources = new Map([[villagerId, storedVision]]);
     const states = new Map<string, unknown>([
       [garrisonedByBuildingCodec.slot, garrisonedByBuilding],
+      [rallyPointsCodec.slot, new Map()],
       [garrisonedUnitToBuildingCodec.slot, garrisonedUnitToBuilding],
       [garrisonedUnitVisionSourcesCodec.slot, garrisonedVisionSources],
     ]);

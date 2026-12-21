@@ -125,12 +125,12 @@ function stackTooltip(stack: QueueStack, percent: number, population: Population
   return stack.count > 1 ? `${stack.name}: ${stack.count} in the queue` : `${stack.name}: in the queue`;
 }
 
-function renderStack(stack: QueueStack, percent: number, population: PopulationState | null): string {
+function renderStack(stack: QueueStack, percent: number, population: PopulationState | null, hold?: string): string {
   const glyph = stack.kind === 'unit'
     ? portrait(stack.type) + selectionGlyph(stack.type as Parameters<typeof selectionGlyph>[0])
     : technologyPicture(stack.type, 'hud-queue-icon__glyph');
   // A saved game keeps each entry's label, the fallback name: text, never markup.
-  const tooltip = escapeHtml(stackTooltip(stack, percent, population));
+  const tooltip = escapeHtml(hold && stack.firstIndex === 0 ? stack.name + '. ' + hold : stackTooltip(stack, percent, population));
   const count = stack.count > 1
     ? `<span class="hud-queue-icon__count" data-queue-count="${stack.count}" aria-hidden="true">${stack.count}</span>`
     : '';
@@ -145,6 +145,7 @@ function renderStack(stack: QueueStack, percent: number, population: PopulationS
 export function renderProductionQueue(
   queue: readonly ProductionQueueEntry[],
   population: PopulationState | null,
+  inside = false,
 ): string {
   if (queue.length === 0) return '';
   const activeIndex = progressingEntryIndex(queue, population);
@@ -153,11 +154,16 @@ export function renderProductionQueue(
   const waiting = headWaitsForHousing(queue, population) && population
     ? `<div class="hud-queue-status__housing" data-queue-housing>${housingMessage(population)}</div>`
     : '';
+  const held = active?.kind === 'unit' && active.isBlocked && active.remainingTicks === 0;
+  const hold = !held ? undefined : inside
+    ? 'Garrison full. Ungarrison units or change the gather point.'
+    : 'Exit blocked. Clear a path beside the building.';
+  const status = held ? (inside ? 'Garrison full' : 'Exit blocked') : active?.kind === 'unit' ? 'Creating' : 'Researching';
   const progress = active
-    ? `<div class="hud-queue-status__label" data-queue-status-label>${active.kind === 'unit' ? 'Creating' : 'Researching'} ${escapeHtml(nameOf(active))}</div>
+    ? `<div class="hud-queue-status__label" data-queue-status-label>${held ? status : status + ' ' + escapeHtml(nameOf(active))}</div>
       <div class="hud-queue-status__line"><div class="hud-queue-progress" data-queue-progress="${percent}" aria-hidden="true"><div class="hud-queue-progress-fill" style="width: ${percent}%"></div></div><span class="hud-queue-status__percent" data-queue-percent>${percent}%</span></div>`
     : '';
-  const icons = queueStacks(queue, population).map((stack) => renderStack(stack, percent, population)).join('');
+  const icons = queueStacks(queue, population).map((stack) => renderStack(stack, percent, population, hold)).join('');
   return `<div class="hud-queue-list" data-selection-queue-list role="group" aria-label="Production queue">
       <div class="hud-queue-status" data-queue-status>${waiting}${progress}</div>
       <div class="hud-queue-icons" data-queue-icons>${icons}</div>

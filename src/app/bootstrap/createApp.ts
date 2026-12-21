@@ -396,6 +396,18 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     if (hudController.isGameMenuOpen() || replayLoadDialog.isOpen() || stack?.form.isOpen()) return;
     stack?.markerListPanel.toggleVisibility();
   });
+  // Set Gather Point on Self (19161). Use the same recorded order as a
+  // click on the producer. A pending T cursor must not outlive this order.
+  hotkeyRegistry.register({ key: 't', alt: true }, () => {
+    if (replayController.mode === 'replay' || hudController.isGameMenuOpen()
+        || replayLoadDialog.isOpen() || stack?.form.isOpen()) return;
+    const game = bridgeRef();
+    const selection = game.getSelectionState();
+    if (selection.rallyPoint === undefined || selection.selectedEntityId === null) return;
+    view.cancelGroundOrder();
+    game.issueContextCommandAtEntity(selection.selectedEntityId);
+    hudController.refreshSelectionPanel();
+  });
   // DE's command-card keys, and A, P and G's ground orders where a card has none yet (work 142).
   cleanupCallbacks.push(registerCommandCardHotkeys({ hotkeyRegistry, view, bridgeRef, hudRoot, syncSelectionPanel: () => hudController.refreshSelectionPanel() }));
   const selectNextIdleVillagerAndCenter = registerSelectionRecallHotkeys(hotkeyRegistry, bridgeRef, view);

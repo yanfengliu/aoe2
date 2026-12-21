@@ -126,7 +126,7 @@ export interface TrainingMarketOps {
   executeMarketActionDirect(playerId: number, actionType: MarketActionType): boolean;
   // Validator helper — re-checked at handler time too (B2 fix).
   playerOwnsCompletedMarket(playerId: number): boolean;
-  garrisonUnit(unitId: number, buildingId: number): boolean;
+  garrisonUnit: GarrisonOps['garrisonUnit'];
   /** Load a land unit onto a Transport Ship. */
   boardTransport(unitId: number, transportId: number): boolean;
   /** Put a Transport Ship's cargo ashore near `target`. */

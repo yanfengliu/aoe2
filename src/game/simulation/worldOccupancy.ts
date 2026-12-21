@@ -56,6 +56,7 @@ export interface WorldOccupancy {
   allocateGroupMoveTargets(
     unitIds: ReadonlyArray<EntityId>,
     targetCenter: Position,
+    preferredCells?: ReadonlyArray<Position> | null,
   ): Position[];
   release(entity: EntityId): void;
   /** Bumped on every building/resource/terrain change. Unit churn does not

@@ -112,6 +112,7 @@ export interface EntityCreateOps {
     unitType: UnitType,
     position: Position,
     vision?: VisionSourceComponent,
+    inside?: boolean,
   ): number;
   addBuildingEntity(
     owner: number,
@@ -152,6 +153,7 @@ export function createEntityCreateOps(deps: EntityCreateOpsDeps): EntityCreateOp
     unitType: UnitType,
     position: Position,
     vision?: VisionSourceComponent,
+    inside?: boolean,
   ): number {
     const entity = world.createEntity();
     world.setPosition(entity, position);
@@ -239,7 +241,8 @@ export function createEntityCreateOps(deps: EntityCreateOpsDeps): EntityCreateOp
       world.addComponent(entity, 'visionSource', vision);
     }
 
-    syncSpawnedEntityOccupancy(entity);
+    // A recruit born indoors must never need or claim a walkable tile.
+    if (!inside) syncSpawnedEntityOccupancy(entity);
     return entity;
   }
 

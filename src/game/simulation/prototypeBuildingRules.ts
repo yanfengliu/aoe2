@@ -316,6 +316,16 @@ export function buildingGarrisonCapacity(buildingType: BuildingType, civilizatio
     + civGarrisonCapacityBonus(civilization, buildingType);
 }
 
+// Trained units can stay inside their own producer. These spaces are
+// never shelter destinations for a Villager or a passing soldier.
+const CREATED_ONLY = new Set<BuildingType>([
+  'barracks', 'archery-range', 'stable', 'monastery', 'market', 'siege-workshop',
+]);
+
+export function productionCapacity(type: BuildingType, civ?: string): number {
+  return CREATED_ONLY.has(type) ? 10 : buildingGarrisonCapacity(type, civ);
+}
+
 // AoE2 DE garrison rules: villagers shelter anywhere that garrisons; foot
 // soldiers (infantry, foot ranged units, monks) also fit Town Centers, towers,
 // and Castles; a Castle additionally takes mounted units. Siege, ships, and

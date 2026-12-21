@@ -4,7 +4,6 @@
 // then ticks the construction counter. Trebuchets get pack / unpack
 // transitions woven through the attack and move branches.
 
-import { isWaterUnit } from '../../unitDomain';
 import { runAttackCommandStep } from './attackCommandStep';
 import { isMonasticUnit } from '../../monasticUnits';
 import { advanceQueuedBuildCommand, runBuilderWorkStep } from './builderWorkStep';
@@ -214,10 +213,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
             // Spec §12.7 lazy redirect: an overflowed arrival rewrites the
             // move target to the nearest free-slot cell (never cleared) and
             // walks there next tick; nothing re-aims at the full cell.
-            // Water blocks the land slot grid. A ship arriving on open
-            // water has no land slot by design, even in an empty bay.
-            const redirectTarget = !deps.legacyReplay && isWaterUnit(unit.unitType)
-              ? null : resolveArrivalRedirect(id, movePlan.destination);
+            const redirectTarget = resolveArrivalRedirect(id, movePlan.destination);
             if (redirectTarget) {
               command.target = redirectTarget;
               accessor.markDirty(unitCommandsCodec);

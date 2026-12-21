@@ -3,6 +3,8 @@
 // helpers wire them together so movement systems, scenario seeding, and
 // the destroy/garrison paths share one occupancy-sync definition.
 
+import { shipArrival } from './shipBerths';
+import { isWaterUnit } from '../unitDomain';
 import type { Position, SubcellSlotOffset } from 'civ-engine';
 import type { SyncUnitResult, WorldOccupancy } from '../worldOccupancy';
 import type {
@@ -24,7 +26,7 @@ import {
 } from './pureHelpers';
 import { structureClaimKind } from '../passableStructures';
 import { isConstructionStarted } from './unstartedFoundations';
-import { constructionStatesCodec, monkCarriedRelicCodec, playerAgesCodec, playerCivilizationsCodec, researchedTechnologiesCodec } from './bridgeStateSerialize';
+import { unitCommandsCodec, constructionStatesCodec, monkCarriedRelicCodec, playerAgesCodec, playerCivilizationsCodec, researchedTechnologiesCodec } from './bridgeStateSerialize';
 import {
   movementEntitlement,
   movementSpeedPercent,
@@ -43,6 +45,7 @@ type CivWorld = GameWorld;
 // the engine-allocated visual slot. Paths without live occupancy use the
 // pureHelpers.
 export interface TransformOpsDeps {
+  water?: (x: number, y: number) => boolean;
   world: GameWorld;
   mapWidth: number;
   mapHeight: number;
@@ -249,7 +252,12 @@ export function createTransformOps(deps: TransformOpsDeps): TransformOps {
     entity: number,
     position: Position,
   ): Position | null {
-    const placement = worldOccupancy.placeUnitForSpawn(entity, position);
+    // The Dock has already found open water with an exit. Use the same
+    // claim as a freshly trained ship. The land fallback beaches it.
+    const unit = world.getComponent<UnitComponent>(entity, 'unit');
+    const placement = unit && isWaterUnit(unit.unitType)
+      ? worldOccupancy.syncUnit(entity, position)
+      : worldOccupancy.placeUnitForSpawn(entity, position);
     if (!placement) return null;
     world.setPosition(entity, placement.placedAt);
     recordUnitPlacement(entity, placement, world);
@@ -404,6 +412,13 @@ export function createTransformOps(deps: TransformOpsDeps): TransformOps {
   }
 
   function resolveArrivalRedirect(unitId: number, arrivalCell: Position): Position | null {
+    if (deps.water) {
+      const unit = world.getComponent<UnitComponent>(unitId, 'unit');
+      if (unit && isWaterUnit(unit.unitType)) {
+        const orders = accessor.get(unitCommandsCodec);
+        return shipArrival(world, worldOccupancy, deps.water, unitId, arrivalCell, orders);
+      }
+    }
     // No redirect when the unit holds a slot at the arrival cell.
     if (worldOccupancy.getUnitSlotOffset(unitId) !== null) {
       return null;

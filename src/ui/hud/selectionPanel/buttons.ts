@@ -102,7 +102,7 @@ export function renderGatherPointButton(active: boolean, hasPoint: boolean): str
   const name = remove ? formatActionName('remove-gather-point') : active ? 'Cancel Gather Point' : 'Set Gather Point';
   const help = remove ? formatActionTooltip('remove-gather-point') : active
     ? 'Left-click the destination. Press Escape or right-click to cancel.'
-    : 'Choose where new units go. Click here, then left-click the map or a resource. You can also right-click it directly.';
+    : 'Choose where new units go. Right-click a destination or use this flag, then left-click. Alt+T keeps new units inside.';
   return `<button type="button" class="hud-command-button hud-command-button--icon"
     data-command="set-gather-point" aria-pressed="${active}" ${commandMarkup(name, undefined, name + '\n' + help)}>
     ${remove ? actionGlyph('remove-gather-point') : gatherPointGlyph()}</button>`;

@@ -3,6 +3,8 @@
 // few collaborator functions; ownership of the side maps still lives in
 // createBridgeState — these helpers are pure operations on top.
 
+import { rallyInside } from './rallyOrders';
+import { launchShip } from './shipBerths';
 import { shoreCorners } from '../shoreFishing';
 import type { EntityRef, Position } from 'civ-engine';
 import { setResourceOccupation } from '../resourceWorkerCounts';
@@ -209,7 +211,7 @@ export function createBridgeHelpers(deps: BridgeHelpersDeps): BridgeHelpers {
 export type FindBuildingSpawnPosition = (
   anchor: Position,
   buildingType: import('../types').BuildingType,
-  options?: { releasedUnitId?: number; domain?: import('../unitDomain').UnitDomain },
+  options?: { releasedUnitId?: number; rally?: Position; domain?: import('../unitDomain').UnitDomain },
 ) => Position | null;
 
 // Spawn-finder helpers. Live here because their three callers
@@ -218,6 +220,7 @@ export type FindBuildingSpawnPosition = (
 // arguments since each pre-existing factory provides a different combo.
 export function createSpawnFinders(deps: {
   legacyReplay?: boolean;
+  shipAt?: (x: number, y: number) => boolean;
   workExits?: ReturnType<typeof import('./aiTownExit').createWorkExits>;
   uniquePositions: (positions: Position[]) => Position[];
   getApproachCellsForFootprint: (
@@ -269,7 +272,7 @@ export function createSpawnFinders(deps: {
   }
 
   const findBuildingSpawnPosition: FindBuildingSpawnPosition = (
-    anchor, buildingType, { releasedUnitId, domain = 'land' } = {},
+    anchor, buildingType, { releasedUnitId, rally, domain = 'land' } = {},
   ) => {
     const footprint = buildingFootprint(buildingType);
     const perimeter = getApproachCellsForFootprint(
@@ -285,10 +288,23 @@ export function createSpawnFinders(deps: {
         (right.x + right.y) - (left.x + left.y) || right.y - left.y || right.x - left.x,
       );
     }
-    const front = findSafeSpawnPosition(perimeter, domain);
-    if (!front && !deps.legacyReplay && buildingType === 'dock' && domain === 'water') {
-      return findSafeSpawnPosition(shoreCorners(anchor, footprint.width, footprint.height), domain);
+    // Keep the existing tie order. A flag outside the building favours
+    // the door nearest the requested spot, subject to the usual egress check.
+    const exits = (cells: Position[]) => {
+      if (rally && !deps.legacyReplay && !rallyInside(rally, anchor, buildingType)) {
+        const distance = (p: Position) => (p.x - rally.x) ** 2 + (p.y - rally.y) ** 2;
+        cells.sort((a, b) => distance(a) - distance(b));
+      }
+      return cells;
+    };
+    if (deps.shipAt && buildingType === 'dock' && domain === 'water') {
+      const water = (x: number, y: number) => isCellPassableForSpawnInDomain(x, y, domain);
+      const occupied = deps.shipAt;
+      const launch = (cells: Position[]) =>
+        launchShip(exits(cells), water, occupied, candidates => findSafeSpawnPosition(candidates, domain));
+      return launch(perimeter) ?? launch(shoreCorners(anchor, footprint.width, footprint.height));
     }
+    const front = findSafeSpawnPosition(exits(perimeter), domain);
     if (front && releasedUnitId !== undefined && buildingType === 'town-center') {
       const near = deps.workExits?.(releasedUnitId, anchor, front, perimeter);
       if (near?.length) return findSafeSpawnPosition(near, domain) ?? front;

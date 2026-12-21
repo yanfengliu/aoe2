@@ -5,7 +5,7 @@
 
 import type { Position } from 'civ-engine';
 
-import { followRallyPoint, type RallyOrders } from './rallyOrders';
+import { rallyInside, followRallyPoint, type RallyOrders } from './rallyOrders';
 import { hasShelteringWorkers, returnToWork } from './shelterWork';
 import type { UnitCommandOps } from './unitCommandOps';
 import type { MovementPlanOps } from './movementPlanOps';
@@ -109,6 +109,9 @@ export function createTownBellOps(deps: RallyOrders & {
   function ungarrison(buildingId: number): boolean {
     const point = accessor.get(rallyPointsCodec).get(buildingId);
     if (!point || deps.legacyReplay) return ungarrisonBuilding(buildingId);
+    const building = world.getComponent<BuildingComponent>(buildingId, 'building');
+    const at = world.getComponent<Position>(buildingId, 'position');
+    if (building && at && rallyInside(point, at, building.buildingType)) return ungarrisonBuilding(buildingId);
     return ungarrisonBuilding(buildingId, undefined, id => {
       const unit = world.getComponent<UnitComponent>(id, 'unit');
       if (unit) followRallyPoint(deps, id, unit.owner, unit.unitType, point);

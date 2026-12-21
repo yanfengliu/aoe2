@@ -9,12 +9,14 @@
 import type { Position } from 'civ-engine';
 
 import type { BuildingComponent, GathererComponent, ShelterWork, UnitComponent, VisionSourceComponent } from '../types';
-import { buildingGarrisonCapacity, canGarrisonAt } from '../prototypeBuildingRules';
+import { unitDomain } from '../unitDomain';
+import { productionCapacity, canGarrisonAt } from '../prototypeBuildingRules';
 import { canBoardTransport, transportCapacity } from '../transportShip';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
   garrisonedByBuildingCodec,
   playerCivilizationsCodec,
+  rallyPointsCodec,
   researchedTechnologiesCodec,
   garrisonedUnitToBuildingCodec,
   garrisonedUnitVisionSourcesCodec,
@@ -77,7 +79,7 @@ type OnExit = (unitId: number, work?: ShelterWork) => void;
 
 export interface GarrisonOps {
   /** Put a unit inside a building. */
-  garrisonUnit(unitId: number, buildingId: number): boolean;
+  garrisonUnit(unitId: number, buildingId: number, trainedHere?: boolean): boolean;
   /** Turn a building's whole garrison out onto its perimeter. */
   ungarrisonBuilding(buildingId: number, onlyUnitType?: string, onExit?: OnExit): boolean;
   /** Load a land unit onto a Transport Ship. */
@@ -185,7 +187,7 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
     return landed > 0;
   }
 
-  function garrisonUnit(unitId: number, buildingId: number): boolean {
+  function garrisonUnit(unitId: number, buildingId: number, trainedHere = false): boolean {
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
     const building = world.getComponent<BuildingComponent>(buildingId, 'building');
     // Teutons shelter ten more in a Town Center and five more in a Watch or
@@ -196,13 +198,13 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
       ? accessor.get(playerCivilizationsCodec).get(building.owner)
       : undefined;
     const capacity = building
-      ? buildingGarrisonCapacity(building.buildingType, buildingCivilization)
+      ? productionCapacity(building.buildingType, buildingCivilization)
       : 0;
     if (
       !unit
       || !building
       || unit.owner !== building.owner
-      || !canGarrisonAt(building.buildingType, unit.unitType, buildingCivilization)
+      || (!trainedHere && !canGarrisonAt(building.buildingType, unit.unitType, buildingCivilization))
     ) {
       return false;
     }
@@ -241,8 +243,10 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
     // unconditional clearSelection() wiped the HUMAN's selection every time
     // an AI unit garrisoned anywhere on the map — invisible until v0.3.89
     // widened garrison eligibility and AI archers started sheltering.
-    removeSelectedEntity(unitId);
-    placementMode.current = null;
+    if (!trainedHere) {
+      removeSelectedEntity(unitId);
+      placementMode.current = null;
+    }
     markOutOfBandRenderChange();
     return true;
   }
@@ -271,7 +275,7 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
       const spawnPosition = findBuildingSpawnPosition(
         buildingPosition,
         building.buildingType,
-        { releasedUnitId: unitId },
+        { releasedUnitId: unitId, domain: unitDomain(unit.unitType), rally: accessor.get(rallyPointsCodec).get(buildingId) },
       );
       if (!spawnPosition) {
         remainingGarrisonedUnits.push(unitId);

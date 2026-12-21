@@ -296,6 +296,7 @@ export interface RegisterAllSystemsDeps {
     unitType: TrainableUnitType,
     spawnPosition: Position,
     visionSource: VisionSourceComponent,
+    inside?: boolean,
   ) => number;
   applyTechnology: (owner: number, technologyType: ResearchableTechnologyType) => void;
   isCellPassableForUnit: (
@@ -355,7 +356,7 @@ export interface RegisterAllSystemsDeps {
   isGarrisonedUnit: (id: number) => boolean;
   // Arrival half of the garrison command: the walk is the command, this is the
   // step that puts the unit inside once it gets there.
-  garrisonUnit: (unitId: number, buildingId: number) => boolean;
+  garrisonUnit: import('./garrisonOps').GarrisonOps['garrisonUnit'];
   isMatchRunning: () => boolean;
   getOrCreateMemoryMap: (owner: number) => Map<number, MemoryEntry>;
   noteMemoryChanged: () => void;

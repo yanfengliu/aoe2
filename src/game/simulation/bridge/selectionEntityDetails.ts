@@ -18,7 +18,7 @@ import {
   inventoryResourceName,
   type GameWorld,
 } from './pureHelpers';
-import { buildingGarrisonCapacity } from '../prototypeBuildingRules';
+import { buildingGarrisonCapacity, productionCapacity } from '../prototypeBuildingRules';
 import {
   garrisonedByBuildingCodec,
   playerCivilizationsCodec,
@@ -97,13 +97,12 @@ export function selectionInventory(
   }
 
   if (building) {
-    const capacity = buildingGarrisonCapacity(
-      building.buildingType, accessor.get(playerCivilizationsCodec).get(building.owner),
-    );
-    if (capacity <= 0) {
-      return null;
-    }
-    return `${accessor.get(garrisonedByBuildingCodec).get(id)?.length ?? 0} / ${capacity} garrisoned`;
+    const civ = accessor.get(playerCivilizationsCodec).get(building.owner);
+    const count = accessor.get(garrisonedByBuildingCodec).get(id)?.length ?? 0;
+    const capacity = count
+      ? productionCapacity(building.buildingType, civ)
+      : buildingGarrisonCapacity(building.buildingType, civ);
+    return capacity ? `${count} / ${capacity} garrisoned` : null;
   }
 
   return null;

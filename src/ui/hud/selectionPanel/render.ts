@@ -228,8 +228,9 @@ export function renderSelectionDetails(selectionState: SelectionState): string {
   const point = selectionState.rallyPoint;
   if (point !== undefined) {
     const cell = point ? point.x + ', ' + point.y : 'Right-click';
-    const label = point?.resourceType ? formatEntityName(point.resourceType) : cell;
-    const detail = point ? 'Gather point at ' + cell + '. ' : '';
+    const label = point?.inside ? 'Inside' : point?.resourceType ? formatEntityName(point.resourceType) : cell;
+    const detail = point?.inside ? 'New units stay inside. Press G to release them. '
+      : point ? 'Gather point at ' + cell + '. ' : '';
     details.push(renderSelectionDetail('rally', 'Gather point', label, detail + SELECTION_DETAIL_TOOLTIPS.rally));
   }
   if (selectionState.inventory) {

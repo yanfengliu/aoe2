@@ -90,10 +90,7 @@ export interface RegisterBridgeSystemsDeps {
   findBuildPlacementNear: RegisterAllSystemsArg['findBuildPlacementNear'];
   // Spec §12.7 group pre-reservation: pass through worldOccupancy's group
   // allocator so humanInputOps' issueMoveCommand can spiral-fill targets.
-  allocateGroupMoveTargets: (
-    unitIds: ReadonlyArray<number>,
-    targetCenter: Position,
-  ) => Position[];
+  allocateGroupMoveTargets: import('../worldOccupancy').WorldOccupancy['allocateGroupMoveTargets'];
   pushQueueResearchIntention: RegisterAllSystemsArg['pushQueueResearchIntention'];
   pushQueueTrainIntention: RegisterAllSystemsArg['pushQueueTrainIntention'];
   pushMarketActionIntention: RegisterAllSystemsArg['pushMarketActionIntention'];
@@ -148,7 +145,7 @@ export interface RegisterBridgeSystemsDeps {
     owner: number,
     unitType: import('../types').UnitType,
   ) => readonly import('../types').BuildableBuildingType[];
-  garrisonUnit: (unitId: number, buildingId: number) => boolean;
+  garrisonUnit: import('./garrisonOps').GarrisonOps['garrisonUnit'];
 }
 
 export interface RegisterBridgeSystemsResult {

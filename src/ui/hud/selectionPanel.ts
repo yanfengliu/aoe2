@@ -236,7 +236,7 @@ export function createSelectionPanel(
     // already names "a queue filling up": nothing ahead of the deck may grow on
     // a simulation event. DE draws the queue as icons with one bar, the item in
     // production's (work 148 M1, `selectionPanel/productionQueue.ts`).
-    const productionQueue = renderProductionQueue(selectionState.queue, queuePopulation);
+    const productionQueue = renderProductionQueue(selectionState.queue, queuePopulation, selectionState.rallyPoint?.inside);
     // Placement mode is announced INSIDE the Build group's heading, never as a
     // sibling section of the bar. As a third flex sibling between the summary
     // and the deck it took its width out of the build palette — the only thing

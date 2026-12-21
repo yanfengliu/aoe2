@@ -86,6 +86,12 @@ Use naval-fixture and click the farther fish at (17,10) with a Fishing Ship. The
 
 A corner-only shoreline passed placement and shore fishing tests but both the launch and work searches used only side cells. Cover the corner in a saved coastal scenario. Two Villagers delivering berries and shore fish on the same tick need separate sets of food depots. A nearby House crew even helped a trap and either right-click path let a Villager resume it. Test the land and water builders together.
 
+## New recruits and exits
+
+On the prototype map train indoors, move the flag to the bush at (5,10) and release the recruit. The front exit put the worker on the far side and took 244 ticks to the first berry. Choosing the near exit put the worker at (7,10) and took 70 ticks. The existing egress test still runs.
+
+At the showcase Dock, G first chose water at (8,24) and then the land slot fallback moved the boat to (7,24). Reusing the ordinary ship spawn fixed the terrain. Five ships leaving together then exposed two hulls at exactly (8,24.5). Compare the whole crew after release and after both individual and group orders. Avoid choosing a spot that another friendly ship has already been sent to occupy.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

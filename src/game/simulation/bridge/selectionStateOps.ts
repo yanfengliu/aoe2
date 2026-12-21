@@ -26,6 +26,7 @@ import type {
   UnitComponent,
   UnitType,
 } from '../types';
+import { rallyInside } from './rallyOrders';
 import { cloneQueue, type GameWorld } from './pureHelpers';
 import {
   rallyPointsCodec,
@@ -153,7 +154,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     id: number,
   ) => selectionPierceArmor(accessor, unit, building, resource, id);
 
-  function rallyFor(id: number): SelectionState['rallyPoint'] {
+  function rallyFor(id: number, at: Position, type: BuildingComponent['buildingType']): SelectionState['rallyPoint'] {
     // Admission is immediate even when paused. The last accepted click wins
     // until the next tick drains it into the building's recorded position.
     const pending = world.getState(TIER_3_SLOTS.pendingHumanCommands);
@@ -171,6 +172,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     }
     if (!point) return null;
     const { x, y } = point;
+    if (rallyInside(point, at, type)) return { x, y, inside: true };
     for (const candidate of getSelectableEntitiesAtCell(x, y)) {
       const node = world.getComponent<ResourceComponent>(candidate.id, 'resource');
       if (node && node.amount > 0 && node.resourceType !== 'relic') return { x, y, resourceType: node.resourceType };
@@ -308,7 +310,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       ...(selectedEntityIds.length === 1 && building?.owner === humanPlayerId
         && (building.buildingType === 'town-center' || trainOptions.length > 0)
         && activitySources.constructionStates.get(selectedEntityId)?.isComplete !== false
-        ? { rallyPoint: rallyFor(selectedEntityId) } : {}),
+        ? { rallyPoint: rallyFor(selectedEntityId, position, building.buildingType) } : {}),
       selectedKind,
       selectedEntityType:
         selectedEntityIds.length > 1 && !allSelectedUnitsShareType

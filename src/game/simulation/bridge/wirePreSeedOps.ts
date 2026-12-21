@@ -129,8 +129,33 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   });
   const { getHumanWonderCountdownTicks, getHumanRelicCountdownTicks } = matchEndOps;
 
+  const placementOccupancy = createCellPassability({
+    world,
+    humanPlayerId: HUMAN_PLAYER_ID,
+    mapWidth: world.grid.width,
+    mapHeight: world.grid.height,
+    worldOccupancy,
+    tiles,
+    accessor,
+  });
+  const {
+    buildingOccupiesCell,
+    isTerrainPassableForUnit,
+    isTerrainPassableForUnitId,
+    isCellBlockedByBuilding,
+    isCellBlockedByResource,
+    isCellPassableForSpawn,
+    isCellPassableForSpawnInDomain,
+    isCellPassableForUnit,
+    isCellPassableForWildlife,
+    isHarvestableResource,
+    isGarrisonedUnit,
+    getActionOptions,
+  } = placementOccupancy;
+
   const transformOps = createTransformOps({
     world,
+    water: deps.legacyReplay ? undefined : (x, y) => isCellPassableForSpawnInDomain(x, y, 'water'),
     mapWidth: world.grid.width,
     mapHeight: world.grid.height,
     worldOccupancy,
@@ -229,30 +254,6 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
     getEntityRef,
   });
   const { addUnitEntity, addBuildingEntity, addResourceEntity } = entityCreateOps;
-
-  const placementOccupancy = createCellPassability({
-    world,
-    humanPlayerId: HUMAN_PLAYER_ID,
-    mapWidth: world.grid.width,
-    mapHeight: world.grid.height,
-    worldOccupancy,
-    tiles,
-    accessor,
-  });
-  const {
-    buildingOccupiesCell,
-    isTerrainPassableForUnit,
-    isTerrainPassableForUnitId,
-    isCellBlockedByBuilding,
-    isCellBlockedByResource,
-    isCellPassableForSpawn,
-    isCellPassableForSpawnInDomain,
-    isCellPassableForUnit,
-    isCellPassableForWildlife,
-    isHarvestableResource,
-    isGarrisonedUnit,
-    getActionOptions,
-  } = placementOccupancy;
 
   const { getDebugSnapshot } = createDebugSnapshotOps({
     world,
@@ -403,6 +404,7 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
 
   const { findScenarioSpawnPosition, findBuildingSpawnPosition } = createSpawnFinders({
     legacyReplay: deps.legacyReplay,
+    shipAt: deps.legacyReplay ? undefined : (x, y) => worldOccupancy.getCellStatus(x, y).crowdedBy.length > 0,
     workExits: gatherDangerFor && createWorkExits({
       world, accessor, isHarvestableResource, isCellPassableForUnit, enemyStaticDefences, gatherDangerFor,
       isVisible: (owner, id) => playerKnowledge.isEntityDrawnFor(owner, id),

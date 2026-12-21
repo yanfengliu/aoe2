@@ -146,6 +146,18 @@ describe('the production queue as DE draws it (work 148 M1)', () => {
     expect(text(housed.host, '[data-queue-housing]')).toBe('You need to build more houses.');
   });
 
+  it('explains a full garrison or a blocked doorway at 100 percent', () => {
+    const { host, panel } = mount({ current: 15, cap: 20, rawSupply: 20 });
+    const ready = townCenter([unitEntry('villager', 0, true)]);
+    panel.update({ ...ready, rallyPoint: { x: 7, y: 8, inside: true } }, RESOURCES);
+    expect(text(host, '[data-queue-status-label]')).toContain('Garrison full');
+    expect(text(host, '[data-queue-percent]')).toBe('100%');
+    expect(host.querySelector('[data-queue-entry]')?.getAttribute('data-tooltip')).toContain('Ungarrison');
+    panel.update({ ...ready, rallyPoint: { x: 5, y: 11 } }, RESOURCES);
+    expect(text(host, '[data-queue-status-label]')).toContain('Exit blocked');
+    expect(host.querySelector('[data-queue-housing]')).toBeNull();
+  });
+
   it('a unit held for another reason is not said to want houses', () => {
     // isBlocked is also set while a unit has nowhere to appear (productionQueueSystem).
     const { host, panel } = mount({ current: 4, cap: 5, rawSupply: 5 });

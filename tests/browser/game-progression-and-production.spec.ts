@@ -298,7 +298,8 @@ test.describe('browser gameplay smoke tests - progression and production', () =>
 
     expect(await game.selectOwnedBuildingDirect(page, 1, 'archery-range')).toBe(true);
     await expect(page.locator('[data-selection-name]')).toHaveText('Archery Range');
-    expect(await page.evaluate(() => window.__AOE2_TEST__!.issueContextCommand(15, 10))).toBe(true);
+    // The range covers (13, 8) through (15, 10). Choose open ground five steps beyond its door.
+    expect(await page.evaluate(() => window.__AOE2_TEST__!.issueContextCommand(13, 16))).toBe(true);
     await page.locator('[data-command="train-skirmisher"]').click();
 
     const postRallySnapshot = await page.evaluate(() => {
@@ -310,7 +311,7 @@ test.describe('browser gameplay smoke tests - progression and production', () =>
           (unit) =>
             unit.owner === 1
             && unit.unitType === 'skirmisher'
-            && Math.abs(unit.x - 15) + Math.abs(unit.y - 10) <= 1,
+            && unit.x === 13 && unit.y === 16,
         );
         if (ralliedUnit) {
           break;
@@ -324,7 +325,7 @@ test.describe('browser gameplay smoke tests - progression and production', () =>
         (unit) =>
           unit.owner === 1
           && unit.unitType === 'skirmisher'
-          && Math.abs(unit.x - 15) + Math.abs(unit.y - 10) <= 1,
+          && unit.x === 13 && unit.y === 16,
       ),
     ).toBe(true);
   });

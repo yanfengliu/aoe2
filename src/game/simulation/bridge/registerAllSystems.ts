@@ -356,7 +356,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   registerFreeTechnologySystem({ world, accessor, getResearchOptions, applyTechnology });
 
   registerProductionQueueSystem({
-    world, legacyReplay: deps.legacyReplay,
+    world, garrisonUnit, legacyReplay: deps.legacyReplay,
     accessor,
     findBuildingSpawnPosition,
     addUnitEntity,
