@@ -102,8 +102,7 @@ export function createMonkContextOps(deps: MonkContextOpsDeps): MonkContextOps {
     if (
       targetResource
       && targetResource.resourceType === 'relic'
-      // The horse says no: only the Monk carries relics (units.csv on the
-      // Missionary), so a mounted monastic right-clicking one just rides over.
+      // Both the Monk and the mounted Missionary can carry one relic.
       && canCarryRelics(monkUnit.unitType)
       && accessor.get(monkCarriedRelicCodec).get(monkId) === undefined
       // A relic in another Monk's hands is not on the ground (relicGround.ts):

@@ -72,6 +72,7 @@ export type WireBridgeOpsResult = Omit<
   | 'getPopulationState'
   | 'getPlayerResources'
   | 'getSharedVisionOwners'
+  | 'getCarriedRelics'
   | 'isFoundationHiddenFrom'
   | 'getPlayerCivilization'
   | 'getResearchedTechnologies'

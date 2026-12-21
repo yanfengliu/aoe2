@@ -138,6 +138,7 @@ describe('a swing or a death an ally witnessed animates for the human', () => {
         getFogMemoryEntities: () => [],
         getRecentUnitAttacks: () => [SWING],
         getRenderStoreVersion: () => 0,
+        getCarriedRelics: () => new Map(),
         isFoundationHidden: () => false,
       });
       const entities = renderState.getRenderState().entities;

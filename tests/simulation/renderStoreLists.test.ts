@@ -263,6 +263,7 @@ describe('the render state remembers a list\'s halves only when the terrain half
       getFogMemoryEntities: () => [],
       getRecentUnitAttacks: () => [],
       getRenderStoreVersion: () => version,
+      getCarriedRelics: () => new Map(),
       isFoundationHidden: () => false,
     });
     return { read: () => { version += 1; return ops.getRenderState().entities; } };

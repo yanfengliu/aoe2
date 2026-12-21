@@ -38,6 +38,7 @@ export interface CreateWorldResult {
   getPlayerResources: (playerId: number) => PlayerResources;
   /** Owners whose vision this player also sees — Cartography's allies. */
   getSharedVisionOwners: (playerId: number) => number[];
+  getCarriedRelics: () => ReadonlyMap<number, number>;
   /** Whether `viewer` is kept from knowing this building exists: an enemy's
    *  foundation nobody has started building (unstartedFoundations.ts). */
   isFoundationHiddenFrom: (buildingId: number, viewer: number) => boolean;

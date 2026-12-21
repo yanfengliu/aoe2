@@ -19,7 +19,7 @@ export interface ProjectedEntityView extends Partial<ProjectedWork> {
   treeFall?: ResourceComponent['treeFall'];
   woodPile?: 1 | 3; // Visible logs beside the stump of a partly harvested tree.
   oreCut?: 1 | 2 | 3; // Quarters taken from a visible mine. Omit for full or remembered deposits.
-  haul?: EconomyResourceKind; // Only a local villager returning with a load.
+  haul?: EconomyResourceKind | 'relic'; // A local delivery or a visible carrier's relic.
   cropRows?: number; // Cut farms show 0–6 standing rows. Omitted for full fields and in fog memory.
   berriesPerBunch?: 1 | 2; // A visible, partly harvested bush. Omitted for full or remembered plants.
   id: number;

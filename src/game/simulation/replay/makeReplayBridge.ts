@@ -128,6 +128,7 @@ export function makeReplayBridge(
     getRecentUnitAttacks: api.getRecentUnitAttacks,
     getRenderStoreVersion: () => renderStoreVersion,
     // The recorded perspective never saw an enemy's unstarted foundation.
+    getCarriedRelics: api.getCarriedRelics,
     isFoundationHidden: (id) => api.isFoundationHiddenFrom(id, fogOwner),
   });
 

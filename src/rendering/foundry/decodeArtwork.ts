@@ -4,6 +4,7 @@ import { excavate, type QuarryDetail } from './quarry';
 import type { ConstructionStage } from './constructionStage';
 import type { CropDetail } from './cropPlots';
 import type { ArtworkId } from './artwork';
+import { liftRelic } from './reliquary';
 import { Finish, surfaceType } from './surfaceTypes';
 import { unzlibSync } from 'three/addons/libs/fflate.module.js';
 
@@ -33,7 +34,7 @@ interface PackedFrames {
   readonly ride?: string;
 }
 
-export type ArtworkDetail = number | 'close' | 'field' | 'oneBerry' | 'twoBerries' | CropDetail | QuarryDetail | ConstructionStage;
+export type ArtworkDetail = number | 'inHand' | 'close' | 'field' | 'oneBerry' | 'twoBerries' | CropDetail | QuarryDetail | ConstructionStage;
 
 interface PackedSurface {
   readonly points: string;
@@ -227,6 +228,7 @@ export function decodeArtwork(
   geometry.setAttribute('heraldry', new BufferAttribute(marks, 1, true));
   if (finish) geometry.setAttribute('finish', new BufferAttribute(finish, 1));
   if (skin) geometry.setAttribute('joints', new BufferAttribute(skin, 3));
+  if (detail === 'inHand') liftRelic(geometry);
   if (!source.rig || !skin) return { geometry };
   const rig = decodeRig(source.rig);
   if (!source.sole) return { geometry, rig };

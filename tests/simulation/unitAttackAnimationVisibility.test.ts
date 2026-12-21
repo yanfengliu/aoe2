@@ -131,6 +131,7 @@ describe('unit attack animation visibility lifetime', () => {
       getFogMemoryEntities: () => [],
       getRecentUnitAttacks: () => attacks,
       getRenderStoreVersion: () => version,
+      getCarriedRelics: () => new Map(),
       isFoundationHidden: () => false,
     });
 
@@ -175,6 +176,7 @@ describe('unit attack animation visibility lifetime', () => {
       getFogMemoryEntities: () => [],
       getRecentUnitAttacks: () => [],
       getRenderStoreVersion: () => 0,
+      getCarriedRelics: () => new Map(),
       isFoundationHidden: () => false,
     });
 

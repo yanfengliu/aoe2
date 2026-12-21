@@ -54,6 +54,7 @@ import {
   CARRIED_SECOND_MONK_CELL,
   CROSS_COMPUTER_MONK_CELL,
   CROSS_PLAYER_MONK_CELL,
+  MISSIONARY_CARRIED_RELIC_SEED,
   MONK_CARRIED_RELIC_SEED,
   MONK_RELIC_CROSS_OWNER_SEED,
 } from '../../src/game/simulation/fixtures/monkRelics';
@@ -194,6 +195,44 @@ function recordAndSelfCheck(bridge: Bridge, play: () => void) {
 }
 
 describe('a relic in a Monk\'s hands stands on no ground (work 128)', () => {
+  it.each([
+    [MONK_CARRIED_RELIC_SEED, 'monk', 'every-tick'],
+    [MISSIONARY_CARRIED_RELIC_SEED, 'missionary', 'on-read'],
+  ] as const)('shows the relic exactly once through pickup, loading, deposit or loss (%s)', (seed, type, renderProjection) => {
+    const game = createSimulationBridge(seed, { renderProjection });
+    const relic = theRelic(game);
+    const monk = ownUnitAt(game, type, CARRIED_MONK_CELL);
+    const other = ownUnitAt(game, 'monk', CARRIED_SECOND_MONK_CELL);
+    const shown = (b: Bridge, id: number) => b.getRenderState().entities.find(e => e.id === id);
+    const ground = shown(game, relic.id);
+    expect(ground?.entityType).toBe('relic');
+    const empty = shown(game, monk.id);
+    expect(empty?.haul).toBeUndefined();
+    pickUpWith(game, monk.id, relic.id);
+    expect(shown(game, relic.id)).toBeUndefined();
+    expect(shown(game, monk.id)?.haul).toBe('relic');
+    expect(shown(game, other.id)?.haul).toBeUndefined();
+    expect(empty?.haul).toBeUndefined(); // earlier frames stay unchanged
+
+    const b = createSimulationBridge(seed, { savedGame: game.saveGame(), renderProjection });
+    expect(shown(b, relic.id)).toBeUndefined();
+    const loaded = shown(b, monk.id);
+    expect(loaded?.haul).toBe('relic');
+    expect(walkTo(b, monk.id, WALK_TARGET, false)).toBe(true);
+    expect(shown(b, monk.id)?.haul).toBe('relic');
+    expect(shown(b, relic.id)).toBeUndefined();
+    const landing = carrierDies(b, monk.id, relic.id);
+    expect(shown(b, relic.id)).toMatchObject({ entityType: 'relic', ...landing });
+    expect(shown(b, monk.id)).toBeUndefined();
+    expect(loaded?.haul).toBe('relic');
+
+    const home = game.getEconomyState().buildings.find(b => b.owner === OWNER && b.buildingType === 'monastery')!;
+    expect(game.issueContextCommandAtEntity(home.id)).toBe(true);
+    expect(stepBridgeUntil(game, () => storedRelics(game).get(home.id) === 1, { maxSteps: 900 })).toBe(true);
+    expect(shown(game, monk.id)?.haul).toBeUndefined();
+    expect(shown(game, relic.id)).toBeUndefined();
+  });
+
   it('picks up the relic before walking to a Shift point and replays the chain', () => {
     const game = createSimulationBridge(MONK_CARRIED_RELIC_SEED, { renderProjection: 'on-read' });
     const monk = ownUnitAt(game, 'monk', CARRIED_MONK_CELL);

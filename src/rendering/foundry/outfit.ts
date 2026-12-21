@@ -4,6 +4,7 @@ import type { UnitVisualProfile } from '../voxel/aoeVoxelUnitVisualProfiles';
 import { artwork, type ArtworkId } from './artwork';
 import type { AnimationFrames, Socket } from './decodeArtwork';
 import type { ModelBatch } from './ModelBatch';
+import { supportRelic } from './reliquary';
 import { workTool } from './modelSelection';
 import type { PoseAtlas } from './poseAtlas';
 
@@ -165,7 +166,7 @@ export function addOutfit(
   tint: number,
   verb?: UnitActiveVerb,
   field = false,
-  haul?: EconomyResourceKind,
+  haul?: EconomyResourceKind | 'relic',
   lowered = false,
 ): void {
   function attach(piece: Piece, joint = piece.joint): void {
@@ -197,11 +198,15 @@ export function addOutfit(
     const tool = lowered && item === 'pick' && key !== 'matron' ? lowStonePick
       : item && (key === 'matron' ? leftTools : tools)[item];
     if (tool) attach(tool);
-    else if (haul) {
+    else if (haul && haul !== 'relic') {
       const short = key === 'matron';
       attach({ model: cargo[haul], joint: 'back', y: short ? -.17 : -.23, z: short ? -.305 : -.282 });
     }
     return;
+  }
+  if (haul === 'relic' && (key === 'friar' || key === 'monk')) {
+    supportRelic(atlas, slot, rig, key === 'monk', transform);
+    batch.put('relic', transform.premultiply(body), tint, 1, 'inHand');
   }
   const outfit = costume[profile.signature];
   if (outfit) attach(outfit);

@@ -240,6 +240,10 @@ The last gatherer asks about queued work just before removing the resource. At t
 
 A separate check accepted the first ground waypoint after gathering, building or repair. With a garrison, targeted attack, attack-move or Monk task underway it replaced the task. Put these waypoints in the existing mixed queue. Ordinary movement still uses its own legs. Trade and repeated fire at a fixed position have no completion signal.
 
+## A moving relic with a stone base
+
+The mixed-order capture at tick 161 showed a pedestal travelling beside the Monk. The simulation correctly tracks the resource in the same integer cell as the carrier and allows movement over it. That cell is too coarse for the display. Filter the display list after applying sight, attach only the brass assembly at the palm, and leave the item and its single owner in the simulation. Check the empty, loaded, lost and deposited states on both rigs. The first forearm position left less than 0.4 metres between the top and the centreline during one step. Turning the forearm slightly out gives the sphere room while keeping the base within six centimetres of the palm.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

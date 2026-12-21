@@ -103,7 +103,7 @@ export function createSimulationBridge(
     getPlayerAge,
     getPlayerResources, getBuildingLosses,
     getSharedVisionOwners,
-    isFoundationHiddenFrom,
+    isFoundationHiddenFrom, getCarriedRelics,
     getPlayerCivilization,
     getResearchedTechnologies,
     getConstructionCost,
@@ -247,6 +247,7 @@ export function createSimulationBridge(
     getFogMemoryEntities,
     getRecentUnitAttacks,
     getRenderStoreVersion: () => renderStoreVersion,
+    getCarriedRelics,
     isFoundationHidden: (id) => isFoundationHiddenFrom(id, HUMAN_PLAYER_ID),
   });
 

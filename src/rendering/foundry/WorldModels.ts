@@ -285,11 +285,11 @@ export class WorldModels {
     // Cut low with the same hand after the first stroke.
     const cut = verb === 'butchering' && hit === undefined ? .92 + .08 * Math.cos(turn * action) : action;
     this.atlas.write(this.actors.count - 1, rig, ambient, step, moving, mine ? 2 * action : cut, acting, riding, clip);
-    this.cue(key, e.owner === null ? dye : occlusionSilhouetteTint(e.owner), e.selected);
     if (!loss) {
       const haul = !e.isMemory && !attacking && !verb ? e.haul : undefined;
       addOutfit(this.rigid, this.atlas, this.actors.count - 1, m, rig, profile, key, dye, verb, this.field, haul, lowPick(e));
     }
+    this.cue(key, e.owner === null ? dye : occlusionSilhouetteTint(e.owner), e.selected);
   }
 
   private resource(item: PreparedVoxelEntity, key: ArtworkId, time: number): void {

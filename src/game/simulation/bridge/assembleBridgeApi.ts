@@ -19,6 +19,7 @@ import { playerCivilizationsCodec,
   researchedTechnologiesCodec,
   populationCodec,
   projectilesCodec,
+  monkCarriedRelicCodec,
 } from './bridgeStateSerialize';
 import {
   getUnitAttackFeedEntries,
@@ -35,6 +36,7 @@ export interface AssembleBridgeApiDeps
     | 'getPopulationState'
     | 'getPlayerResources'
     | 'getSharedVisionOwners'
+    | 'getCarriedRelics'
     | 'isFoundationHiddenFrom'
     | 'getPlayerCivilization'
     | 'getResearchedTechnologies'
@@ -103,6 +105,7 @@ export function assembleBridgeApi(deps: AssembleBridgeApiDeps): CreateWorldResul
     getSharedVisionOwners(playerId: number) {
       return readSharedVisionOwners(accessor, playerId);
     },
+    getCarriedRelics: () => accessor.get(monkCarriedRelicCodec),
     isFoundationHiddenFrom(buildingId: number, viewer: number) {
       return isBuildingHiddenFrom(rest.world, accessor, buildingId, viewer);
     },

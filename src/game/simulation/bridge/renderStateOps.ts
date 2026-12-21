@@ -24,6 +24,7 @@ export interface RenderStateOpsDeps {
   /** The perspective's sight: `humanPlayerId` plus every owner it shares
    *  vision with (`humanSight.ts`). Read once per rebuild. */
   getSightOwners: () => readonly number[];
+  getCarriedRelics: () => ReadonlyMap<number, number>;
   renderStore: RenderStore;
   getHumanFogMemorySize: () => number;
   getFogMemoryEntities: (liveIds: EntityIdLookup) => ProjectedEntityView[];
@@ -128,6 +129,17 @@ export function createRenderStateOps(deps: RenderStateOpsDeps): {
     // ticks — named in that module's header), so nothing about the prior
     // tick leaves this function any more.
     const liveOthers = lists.others.filter(isCurrentlyVisible);
+    // A carried relic still exists for delivery and drops. Draw it only
+    // on a visible carrier, never at its whole-cell position on the map.
+    const carried = deps.getCarriedRelics();
+    if (carried.size) {
+      const held = new Set(carried.values());
+      for (let i = liveOthers.length - 1; i >= 0; i--) {
+        const e = liveOthers[i];
+        if (e.entityType === 'relic' && held.has(e.id)) liveOthers.splice(i, 1);
+        else if (e.kind === 'unit' && carried.has(e.id)) liveOthers[i] = { ...e, haul: 'relic' };
+      }
+    }
 
     // Fog-memory ghosts are merged in only when there are any; with none
     // (the common case, and always when fogMemorySize is 0) the live set is
