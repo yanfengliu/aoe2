@@ -465,11 +465,11 @@ const ACTION_GLYPH_BODY: Record<ActionType, string> = {
   'ring-town-bell':
     '<path d="M12 4a5 5 0 0 1 5 5v4l1.5 2.5H5.5L7 13V9a5 5 0 0 1 5-5z"/>' +
     '<circle cx="12" cy="18.5" r="1.4"/>',
-  // A pick over a sheaf: down tools, back out the door.
+  // A curved pick on a long handle, with the return arrow below it.
   'back-to-work':
-    '<path d="M6 18l6-6"/>' +
-    '<path d="M10 6c2.5-1.5 6-1 8 2-3 .5-5 .5-8-2z"/>' +
-    '<path d="M14 14l4 4"/>',
+    '<path d="M4 20 15.7 7.3" stroke-width="2.6"/>' +
+    '<path d="M5.3 3.5Q18.8 3 20.5 17 16 7.8 5.3 3.5Z" fill="currentColor"/>' +
+    '<path d="M14.5 13.6c4.7 0 5.3 6.1.4 6.1h-4.1m2.3-2.5-2.6 2.5 2.6 2.1"/>',
 };
 
 export function actionGlyph(

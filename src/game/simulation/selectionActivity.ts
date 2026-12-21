@@ -182,6 +182,7 @@ export function computeUnitActivity(
 export function getBuildingActivity(
   sources: SelectionActivitySources,
   id: number,
+  firing = false,
 ): ActivityPayload {
   const construction = sources.constructionStates.get(id);
   if (construction && !construction.isComplete) {
@@ -199,7 +200,9 @@ export function getBuildingActivity(
     }
   }
 
-  return { verb: 'idle', target: null };
+  // The reload starts on launch. Show it when there is no production
+  // to report, without exposing a target that might have left sight.
+  return { verb: firing ? 'attacking' : 'idle', target: null };
 }
 
 export function getSelectionActivityBreakdown(

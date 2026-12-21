@@ -45,7 +45,7 @@ Shift+right-click on the ground also adds a move after an attack, an attack-move
 
 To keep new units inside, right-click the selected building itself or press Alt+T. The panel shows Inside. Press G to release them. Set a different gather point before releasing them to send them out on that side.
 
-Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. A Villager deposits any load as soon as it enters your Town Center. A tower or Castle keeps the goods with the Villager. Each sheltered Villager adds one arrow, up to ten. Watch the arrows leave the side facing the target and converge on the same point. A flash marks a hit.
+Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. A Villager deposits any load as soon as it enters your Town Center. A tower or Castle keeps the goods with the Villager. Each sheltered Villager adds one arrow, up to ten. The selection panel shows Attacking during each volley unless the building is producing a unit or researching an upgrade. Watch the arrows leave the side facing the target and converge on the same point. A flash marks a hit.
 
 Villagers carry their load until they deposit it or collect a different resource. Right-click an appropriate drop-off to deliver a partial load there before switching jobs. To deliver nearby and resume work, click the crate or press A with a Villager or Fishing Ship selected. Finishing a Town Center, Mill, Farm, Lumber Camp or Mining Camp deposits what its builders are holding at the site.
 

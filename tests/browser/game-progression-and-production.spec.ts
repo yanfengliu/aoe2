@@ -199,6 +199,18 @@ test.describe('browser gameplay smoke tests - progression and production', () =>
     }
     await game.expectSelectionDetail(page, 'inventory', '1 / 15 garrisoned');
     await game.expectSelectionDetail(page, 'attack', '5');
+    const status = page.locator('[data-selection-activity]');
+    await expect(status).toHaveText('Attacking');
+    const resume = page.locator('[data-command="action-back-to-work"]');
+    await expect(resume).toHaveAccessibleName('Back to Work');
+    // Preserve the label for assistive technology. Only the picture is drawn.
+    await expect(resume.locator('.hud-command-label')).toHaveCSS('width', '1px');
+    await expect(resume.locator('svg')).toBeVisible();
+    await resume.hover();
+    const tip = page.locator('[data-hud="tooltip"]');
+    await expect(tip.locator('strong')).toHaveText('Back to Work');
+    await expect(tip.locator('kbd')).toHaveAttribute('data-key', 'F');
+    await expect(tip).toContainText('last jobs');
     expect(step.shots).toMatchObject([{ visual: 'arrow', fromBuilding: true }]);
     const shot = step.shots[0]!;
     const initialHp = step.scout!;
@@ -209,6 +221,7 @@ test.describe('browser gameplay smoke tests - progression and production', () =>
     const inFlight = await advance();
     await game.expectSelectionDetail(page, 'inventory', '0 / 15 garrisoned');
     await game.expectSelectionDetailAbsent(page, 'attack');
+    await expect(status).toHaveText('Idle');
     expect(inFlight.shots.map(s => s.id)).toEqual([shot.id]);
     for (let i = 0; i < 28; i++) {
       step = await advance();

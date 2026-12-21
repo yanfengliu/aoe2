@@ -30,6 +30,7 @@ import type {
 import { rallyInside, setRallyPoint } from './rallyOrders';
 import { cloneQueue, type GameWorld } from './pureHelpers';
 import {
+  buildingCombatStatesCodec,
   rallyPointsCodec,
   TIER_3_SLOTS,
   constructionStatesCodec,
@@ -309,6 +310,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       getCurrentEntityId,
     };
 
+    const attack = selectedEntityIds.length === 1 ? getSelectionAttack(selectedEntityId, unit, building, resource) : null;
     return {
       selectedEntityId,
       selectedEntityIds,
@@ -324,7 +326,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       selectedEntityTypes,
       owner,
       health: selectedEntityIds.length === 1 ? getSelectionHealth(selectedEntityId) : null,
-      attack: selectedEntityIds.length === 1 ? getSelectionAttack(selectedEntityId, unit, building, resource) : null,
+      attack,
       armor: selectedEntityIds.length === 1 ? getSelectionArmor(unit, building, resource, selectedEntityId) : null,
       pierceArmor:
         selectedEntityIds.length === 1
@@ -344,7 +346,8 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
         selectedEntityIds.length === 1 && unit && unit.owner === humanPlayerId
           ? computeUnitActivity(activitySources, selectedEntityId, unit)
           : selectedEntityIds.length === 1 && building && building.owner === humanPlayerId
-          ? getBuildingActivity(activitySources, selectedEntityId)
+          ? getBuildingActivity(activitySources, selectedEntityId,
+            attack !== null && attack > 0 && (accessor.get(buildingCombatStatesCodec).get(selectedEntityId)?.cooldownTicks ?? 0) > 0)
           : null,
       activityBreakdown:
         selectedEntityIds.length > 1 ? getSelectionActivityBreakdown(activitySources, selectedEntityIds) : null,

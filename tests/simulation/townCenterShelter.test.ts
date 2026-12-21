@@ -30,6 +30,7 @@ describe('Town Center shelter', () => {
     const bridge = createSimulationBridge('town-center-defense-fixture');
     expect(bridge.selectEntityAtCell(8, 8)).toBe(true);
     expect(bridge.getSelectionState().attack).toBeNull();
+    expect(bridge.getSelectionState().activity?.verb).toBe('idle');
     expect(bridge.issueAction('ring-town-bell')).toBe(true);
     for (let tick = 0; tick < 80; tick++) {
       bridge.step(100);
@@ -40,9 +41,19 @@ describe('Town Center shelter', () => {
     const shots = bridge.getInFlightProjectiles();
     expect(shots).toHaveLength(1);
     const last = shots[0]!.id;
+    const firing = { verb: 'attacking', target: null };
+    expect.soft(bridge.getSelectionState().activity).toEqual(firing);
+    const savedGame = bridge.saveGame();
+    const resumed = createSimulationBridge(savedGame.seed, { savedGame });
+    expect(resumed.selectEntityAtCell(8, 8)).toBe(true);
+    expect.soft(resumed.getSelectionState().activity).toEqual(firing);
+    expect(resumed.queueTrainUnit('villager')).toBe(true);
+    resumed.step(100);
+    expect(resumed.getSelectionState().activity).toEqual({ verb: 'training', target: { kind: 'unit', type: 'villager' } });
     expect(bridge.issueAction('ungarrison')).toBe(true);
     for (let tick = 0; tick < 50; tick++) {
       bridge.step(100);
+      expect(bridge.getSelectionState().activity?.verb).toBe('idle');
       expect(bridge.getSelectionState().attack).toBeNull();
       expect(bridge.getInFlightProjectiles().every(shot => shot.id === last)).toBe(true);
     }
