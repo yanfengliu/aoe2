@@ -228,7 +228,7 @@ function observe(track: Track, entity: ProjectedEntityView, tick: number): void 
   // this: the leaving-rest rule below re-times it to `tick - delayTicks`,
   // which is a render time and not an observation.
   const gapTicks = Math.max(1, Math.min(tick - track.lastSeenTick, MAX_COALESCED_TICKS));
-  if (workingAfterSeek(entity, tick - track.lastSeenTick) || jump > track.maxTilesPerTick * gapTicks) {
+  if (jump > track.maxTilesPerTick * gapTicks) {
     track.head = 0;
     track.spacing = undefined;
     track.count = 0;
@@ -292,7 +292,10 @@ export function createDisplayedPositionSmoother(
   function displayedEntity(entity: ProjectedEntityView, tick: number, alpha: number): ProjectedEntityView {
     const key = trackKey(entity);
     let track = tracks.get(key);
-    if (track === undefined || track.entityType !== entity.entityType) {
+    // A working seek resets the whole crew before observing motion.
+    // Even a worker on the same tile can be partway into a free spot.
+    if (track === undefined || track.entityType !== entity.entityType
+        || workingAfterSeek(entity, tick - track.lastSeenTick)) {
       track = createTrack(entity, tick, Math.max(1, Math.floor(delayTicksFor(entity))));
       tracks.set(key, track);
     } else {
@@ -327,8 +330,8 @@ export function createDisplayedPositionSmoother(
       // A REWIND (replay scrub, rollback): the samples ahead of the new render
       // time belong to a timeline that is being left, so every track starts
       // over at the sim position. A forward gap is NOT a rewind and does not
-      // reset a walk. See the distance guard and work transition in
-      // `observe` like any other move.
+      // reset a walk. The work transition and the distance guard
+      // handle individual discontinuities.
       if (lastProcessedTick >= 0 && tick < lastProcessedTick) {
         reset();
       }

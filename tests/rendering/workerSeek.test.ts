@@ -58,3 +58,38 @@ it('keeps the last walking step smooth through a normal frame and a builder stil
     expect(moving!.x).toBeLessThan(at.x);
   }
 });
+
+it.each([6, 20])('seeks past the final steps into a shared cutting spot by %i ticks', gap => {
+  // The third Villager has reached the same simulation position on
+  // either side of the seek, but is still walking into a free space.
+  const workTarget = { id: 2170, generation: 1 };
+  const sheep = unit({
+    ...workTarget, entityType: 'sheep', kind: 'resource', layer: 'resource',
+    x: 14, y: 16.5, wildlifeAlive: false,
+  });
+  const work = { workTarget, activeVerb: 'butchering' as const };
+  const arriving = unit({ id: 2167, x: 14.75, y: 15 });
+  const others = [unit({ ...work, id: 2168, x: 14, y: 15.5 }), unit({ ...work, id: 2169, x: 15.25, y: 16.5 })];
+  const crew = [sheep, { ...arriving, y: 15.25, ...work }, ...others];
+  function renderer() {
+    const smoother = createDisplayedPositionSmoother();
+    const adapter = new AoeVoxelAdapter({ models: true });
+    return (tick: number, alpha: number, views = crew) => {
+      const shown = smoother.apply(views, tick, alpha);
+      adapter.createSnapshot(shown, (tick + alpha) * 100);
+      return adapter.modelFrame()!.entities.filter(e => e.entity.kind === 'unit')
+        .map(({ entity: { id, x, y }, animationState }) => ({ id, x, y, pose: animationState }));
+    };
+  }
+  const replay = renderer(), fresh = renderer();
+  replay(81, 0, [sheep, arriving, ...others]);
+  replay(83, 0);
+  const start = replay(86, 0);
+  expect(start.find(u => u.id === arriving.id)!.pose?.mode).toBe('moving');
+  for (const alpha of [0, 0, 1 / 6, 2 / 6]) {
+    const expected = fresh(86 + gap, alpha);
+    expect(expected).toHaveLength(3);
+    for (const u of expected) expect(u.pose).toMatchObject({ workWeight: 1, locomotionWeight: 0 });
+    expect(replay(86 + gap, alpha)).toEqual(expected);
+  }
+});

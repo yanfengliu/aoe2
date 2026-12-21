@@ -204,6 +204,10 @@ The eight-person check originally changed a one-person group to eight at the sam
 
 Two trees and the newly finished House leave one way out through the next House. The helper chose the closest edge. Building from there would seal the worker in, so the exit check sent them to the opposite side without considering the tower. At tower x=14 the worker abandoned the job at tick 282 and died at 339. At x=13 the worker crossed back and forth every three or four ticks with no progress. Check for a working side with a way out before volunteering. Reuse that walk for the final crossing, including for a second builder checking whether to wait. Compare the direct order, which still permits exposure.
 
+## Seeking past the last step
+
+With workers ordered 22 ticks apart, jump from 86 to 92 on the last approach. At both ticks the same three workers are on the same simulation cells. The worker joining the group was still stepping round the body when the clock jumped. The animation forgot the step but the spacing check returned early because the raw coordinates matched. The knife came out and the worker resumed walking a frame later. With a twenty tick jump the workers ended up in different places from a fresh draw. Apply the same fresh sighting rule to every gathering member of the crew before testing for movement. Measure all three poses after the jump, paused, and as playback resumes.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.
