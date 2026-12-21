@@ -302,7 +302,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
         }
 
         if (gatherer.task === 'to-resource') {
-          runToResourceStep({
+          if (runToResourceStep({
             activeWorld,
             legacyReplay: deps.legacyReplay,
             pinSheepOnArrival,
@@ -310,6 +310,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
             unit,
             gatherer,
             endExplicitOrderIfChained,
+            popQueuedEntityOrder,
             gatherTargetCounts,
             findResourceApproachPlan,
             isHarvestableResource,
@@ -323,7 +324,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
               ? from => (deps.legacyReplay || !hasQueuedEntityOrders(id))
                 && carryOnFromUnworkable(assignmentDeps, activeWorld, id, unit.owner, gatherer, from, gatherTargetCounts)
               : null,
-          });
+          }) === 'started-order') continue;
         }
 
         if ((gatherer.task === 'gathering' || gatherer.task === 'striking') && runGatheringStep({

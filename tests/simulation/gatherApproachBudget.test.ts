@@ -80,7 +80,7 @@ describe('villagers queued for fish through the same passage', () => {
         gatherProgressTicks: ticks - 1, carriedAmount: 0, carryCapacity: 10, carriedResource: null, dropOffBuildingId: null,
       },
       gatherTargetCounts: new Map([[10, 7]]),
-      enemyStaticDefences: () => [], playerCarryOn: null, endExplicitOrderIfChained: () => {},
+      enemyStaticDefences: () => [], playerCarryOn: null, endExplicitOrderIfChained: () => {}, popQueuedEntityOrder: () => false,
       isUnitAtTarget: () => false, isHarvestableResource: () => true,
       findResourceApproachPlan: (_, target) => ({
         nextStep: { x: target === 10 ? 1 : step, y: 0 }, destination: { x: target, y: 0 },

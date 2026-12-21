@@ -220,6 +220,10 @@ CI 50748048367 completed every assertion on the seventh browser shard. One case 
 
 On the skirmish map, click the feet of the sheep at (6,10) with a Town Center or the Villager at (6,8) selected. The drawn body and the ground directly under the sheep identified 2161. The right-click's wider area around Villager 2206 accepted the same ground point and made the worker walk or set the flag to (6,9). Reproduced both misses at 800, 1280 and 1920. Look at the exact ground hit before using that extra room for a friendly unit on a resource order. Keep the body hit first and try the neighbouring worker's own feet too.
 
+## Deleted orders and the last step in line
+
+The review of Shift orders found two more ways to get stuck. Queue another mine in the same direction after 599 attempts in one cell. The worker got the new mine but missed the movement request on the last tick, losing its place in line. Start the order on the changeover tick if there is no delivery outstanding. Repeat the first step only when still approaching a resource through the same passage. In a second example a deleted target behind an occupied Farm kept the worker from trying a free one. Check the generation before counting a waiting job for automatic work or for the eight-order limit. Keep a later move in either case.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

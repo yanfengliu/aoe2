@@ -47,6 +47,7 @@ export interface QueuedEntityOrderOps {
 }
 
 export function createQueuedEntityOrderOps(deps: {
+  legacyReplay: boolean;
   world: GameWorld;
   accessor: BridgeStateAccessor;
   setUnitMoveCommandDirect: (id: number, point: Position) => boolean;
@@ -67,8 +68,14 @@ export function createQueuedEntityOrderOps(deps: {
     return gatherer !== undefined && gatherer.task !== 'idle';
   }
 
+  function survives(next: QueuedOrder): boolean {
+    return deps.legacyReplay || 'move' in next || world.isCurrent(next.target);
+  }
+
+  // A deleted target cannot take the next turn, suppress work nearby
+  // or use up a space when another order is appended.
   function hasQueuedEntityOrders(unitId: number): boolean {
-    return (accessor.get(queuedEntityOrdersCodec).get(unitId)?.length ?? 0) > 0;
+    return accessor.get(queuedEntityOrdersCodec).get(unitId)?.some(survives) ?? false;
   }
 
   function appendQueuedEntityOrder(
@@ -94,7 +101,7 @@ export function createQueuedEntityOrderOps(deps: {
 
   function append(unitId: number, next: QueuedOrder): void {
     accessor.mutate(queuedEntityOrdersCodec, (map) => {
-      const chain = map.get(unitId) ?? [];
+      const chain = map.get(unitId)?.filter(survives) ?? [];
       if (chain.length >= QUEUED_ENTITY_ORDER_CAP) return;
       chain.push(next);
       map.set(unitId, chain);

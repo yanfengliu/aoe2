@@ -13,7 +13,7 @@ import { worldStateOf } from './saveBlobTestUtils';
 
 const seed = 'naval-fixture';
 
-function longWalk(boat: boolean, anotherMine = false, queued = false) {
+function longWalk(boat: boolean, anotherMine = false, queued?: 'move' | 'mine') {
   const base = createNavalFixture(seed);
   const terrain = createGrassFixtureTerrain();
   if (anotherMine) {
@@ -49,7 +49,14 @@ function longWalk(boat: boolean, anotherMine = false, queued = false) {
   const target = resources.find(r => r.x === 57)!.id;
   game.selectEntityById(worker);
   expect(game.issueContextCommand(57, 16)).toBe(true);
-  if (queued) expect(game.issueMoveCommand(47, 16, { queue: true })).toBe(true);
+  if (queued === 'mine') {
+    const next = resources.find(r => r.x === 58)!.id;
+    expect(game.issueContextCommandAtEntity(next, { queue: true })).toBe(true);
+  }
+  if (queued === 'move') {
+    expect(game.issueMoveCommand(47, 16, { queue: true })).toBe(true);
+    expect(game.issueMoveCommand(47, 18, { queue: true })).toBe(true);
+  }
   for (let i = 0; i < 599; i++) game.step(100);
   return { game, worker, target };
 }
@@ -80,8 +87,9 @@ it('replays a long order and keeps the old time limit in historical recordings',
   expect(old.getComponent<GathererComponent>(worker, 'gatherer')?.task).toBe('idle');
 });
 
-it.each(['alone', 'another mine', 'queued move'])('resolves a full minute stuck in one cell (%s)', scenario => {
-  const { game, worker } = longWalk(false, scenario !== 'alone', scenario === 'queued move');
+it.each(['alone', 'another mine', 'queued move', 'queued mine'])('resolves a full minute stuck in one cell (%s)', scenario => {
+  const queue = scenario === 'queued mine' ? 'mine' : scenario === 'queued move' ? 'move' : undefined;
+  const { game, worker } = longWalk(false, scenario !== 'alone', queue);
   const { world } = game;
   world.runMaintenance(() => {
     const transform = world.getComponent<UnitTransformComponent>(worker, 'unitTransform')!;
@@ -95,8 +103,11 @@ it.each(['alone', 'another mine', 'queued move'])('resolves a full minute stuck 
   b.step(100);
   const order = b.world.getComponent<GathererComponent>(worker, 'gatherer')!;
   if (scenario === 'queued move') {
-    for (let t = 0; t < 90; t++) b.step(100);
-    expect(b.world.getComponent(worker, 'position')).toEqual({ x: 47, y: 16 });
+    expect(b.getDebugSnapshot().unitPaths.find(p => p.id === worker)).toMatchObject({
+      commandType: 'move', toX: 47, toY: 16,
+    });
+    for (let t = 0; t < 115; t++) b.step(100);
+    expect(b.world.getComponent(worker, 'position')).toEqual({ x: 47, y: 18 });
     expect(b.world.getComponent(worker, 'gatherer')).toMatchObject({ task: 'idle', targetResourceId: null });
     return;
   }
@@ -106,7 +117,12 @@ it.each(['alone', 'another mine', 'queued move'])('resolves a full minute stuck 
   }
   const next = b.getEconomyState().resources.find(r => r.x === 58)!.id;
   expect(order).toMatchObject({ task: 'to-resource', targetResourceId: next });
+  if (scenario === 'queued mine') expect(order.hasExplicitGatherOrder).toBe(true);
   expect(b.world.getComponent(worker, 'unitTransform')).toMatchObject({
     trafficProgressTick: 0, trafficAttemptTick: 599, trafficDirectionX: 1, trafficDirectionY: 0,
+  });
+  b.step(100);
+  expect(b.world.getComponent(worker, 'unitTransform')).toMatchObject({
+    trafficProgressTick: 0, trafficAttemptTick: 600,
   });
 });

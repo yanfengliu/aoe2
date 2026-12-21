@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex
 Created: 2026-12-20
-Updated: 2026-12-20
+Updated: 2026-12-21
 
 ## Problem and outcome
 
@@ -244,3 +244,7 @@ The full gate at 92c7f296 passed 8,265 tests and 533 browser checks with two ski
 0.4.109 lets a click at a sheep’s feet reach the animal even when a friendly Villager's extra click area overlaps the spot. Kept direct hits on units and the existing priorities for other orders. The opening at (6,10) previously sent the Villager and flag to (6,9). Six pairs at 1920 × 1080 change the flag, worker, sheep, selection, occupation, idle count and drop-off button. At tick 118 the worker has four food.
 
 Passed 244 focused, 173 architecture and 32 browser tests, typecheck, lint and build. The first architecture process ended without a report. It passed on its own. Reset the order between all 54 real clicks on bodies and feet at three zoom levels and three sizes, using Villagers, Town Centers and T. All passed. The permanent tests start a fresh match for each point.
+
+0.4.110 skips removed targets in the queue and keeps the worker's place in a passage when a queued mine needs the same step. Three examples failed on the previous version. The final tests include a live replacement with the exact number of the removed unit. Passed 326 focused checks, then 28 on the tightened assertions, 173 architecture checks, typecheck, lint and build.
+
+Four of the six mouse cases originally left a Villager idle at (14,15). In all six at 1920 and 1280, the worker now harvests three food on the free Farm or walks to the requested point. Eight invalid orders leave room for a new one. Five full-size pairs are identical before the choice and then differ at the worker, Farm, activity, idle count, selection and minimap.

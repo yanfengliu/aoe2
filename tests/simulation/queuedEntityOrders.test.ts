@@ -229,6 +229,44 @@ describe('Shift orders before automatic replacements', () => {
     }
   });
 
+  it.each(['alone', 'then move', 'full queue'])('skips a deleted target at a taken Farm (%s)', plan => {
+    const game = createSimulationBridge(SHARED_FARM_SEED, { renderProjection: 'on-read' });
+    const [leaving, farmer, worker] = villagers(game);
+    const taken = findResource(game, 14, 16);
+    const other = findResource(game, 16, 16);
+    game.selectEntityById(farmer.id);
+    expect(game.issueContextCommandAtEntity(taken.id)).toBe(true);
+    run(game, 55);
+    expect(game.world.getComponent(farmer.id, 'gatherer')).toMatchObject({ task: 'gathering' });
+    game.selectEntityById(worker.id);
+    expect(game.issueContextCommandAtEntity(taken.id)).toBe(true);
+    for (let n = 0; n < (plan === 'full queue' ? 8 : 1); n++) {
+      expect(game.issueContextCommandAtEntity(leaving.id, { queue: true })).toBe(true);
+    }
+    if (plan === 'then move') expect(game.issueMoveCommand(12, 13, { queue: true })).toBe(true);
+    run(game, 1);
+    const target = game.world.getEntityRef(leaving.id)!;
+    game.selectEntityById(leaving.id);
+    expect(game.deleteSelectedEntity()).toBe(true);
+    run(game, 1);
+    // A fresh entity can acquire the exact number the player clicked.
+    const replacement = game.world.runMaintenance(() => game.world.createEntity());
+    expect(replacement).toBe(leaving.id);
+    expect(game.world.isCurrent(target)).toBe(false);
+    if (plan === 'full queue') {
+      game.selectEntityById(worker.id);
+      expect(game.issueMoveCommand(12, 13, { queue: true })).toBe(true);
+    }
+    run(game, 184);
+    if (plan !== 'alone') {
+      expect(game.world.getComponent(worker.id, 'position')).toEqual({ x: 12, y: 13 });
+      expect(resourceAmount(game, other.id)).toBe(other.amount);
+    } else {
+      expect(game.world.getComponent(worker.id, 'gatherer')).toMatchObject({ targetResourceId: other.id });
+      expect(resourceAmount(game, other.id)).toBeLessThan(other.amount);
+    }
+  });
+
   it('works the tree the player picked next if the first tree is enclosed', () => {
     const game = createSimulationBridge(SHARED_PILE_SEED, { renderProjection: 'on-read' });
     const { units, resources } = game.getEconomyState();

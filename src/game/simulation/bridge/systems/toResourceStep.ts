@@ -59,6 +59,7 @@ export interface ToResourceStepDeps {
    *  waits and the walked-to target turns out to be dead (a co-gatherer
    *  landed the last swing while this villager was still walking). */
   endExplicitOrderIfChained: (id: number, gatherer: GathererComponent) => void;
+  popQueuedEntityOrder: (id: number) => boolean;
   activeWorld: GameWorld;
   id: number;
   unit: UnitComponent;
@@ -122,7 +123,7 @@ function continueQueuedStep(deps: ToResourceStepDeps, previous: number | null, s
   deps.moveUnitOneSubgridStep(id, step, activeWorld);
 }
 
-export function runToResourceStep(deps: ToResourceStepDeps): void {
+export function runToResourceStep(deps: ToResourceStepDeps): 'started-order' | void {
   const {
     activeWorld,
     id,
@@ -281,13 +282,16 @@ export function runToResourceStep(deps: ToResourceStepDeps): void {
             }
             gatherer.gatherProgressTicks = 0;
             if (playerCarryOn) {
-              // The player's villager: the same kind near the node, or nothing.
-              if (abandoned === null || !playerCarryOn(abandoned)) {
-                endGatherOrder(gatherer);
-              } else {
+              // A queued mine can be through the same passage too.
+              // Start at most one order and never before a loaded trip.
+              if (abandoned !== null && playerCarryOn(abandoned)) {
                 continueQueuedStep(deps, abandoned, resourceApproachPlan.nextStep);
+                return;
               }
-              return;
+              endGatherOrder(gatherer);
+              if (deps.legacyReplay || gatherer.carriedAmount > 0 || !deps.popQueuedEntityOrder(id)) return;
+              continueQueuedStep(deps, abandoned, resourceApproachPlan.nextStep);
+              return 'started-order';
             }
             const avoidStep = stalledStep(deps, resourceApproachPlan.nextStep);
             // Same safe-first walk as the unreachable-target branch above: a
