@@ -298,7 +298,10 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
         // Trying all four kinds twice is costly with a large idle crew.
         const stillIdle = gatherer.task === 'idle';
         if (stillIdle) {
-          popQueuedEntityOrder(id);
+          // A coworker may have emptied our node earlier in this pass.
+          // A queued walk or build leaves the gatherer idle but owns the
+          // unit now. Do not dispatch the order behind it on this tick.
+          if (popQueuedEntityOrder(id) && !deps.legacyReplay && gatherer.task === 'idle') continue;
         }
 
         if (gatherer.task === 'to-resource') {

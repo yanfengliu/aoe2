@@ -81,6 +81,45 @@ describe('shift-queued gather chain', () => {
     expect(resourceAmount(b, untouched.id)).toBe(untouched.amount);
   });
 
+  it.each([false, true])('keeps the first Shift waypoint when a coworker takes the last berry (reverse %s)', reverse => {
+    const seed = 'queued-orders-fixture';
+    const game = createSimulationBridge(seed, { renderProjection: 'on-read' });
+    const crew = villagers(game);
+    const [first, next] = reverse ? crew.reverse() : crew;
+    const bush = findResource(game, 13, 12);
+    const other = findResource(game, 15, 12);
+    expect(game.selectEntityById(first.id)).toBe(true);
+    expect(game.issueContextCommandAtEntity(bush.id)).toBe(true);
+    for (let t = 0; t < 1000 && resourceAmount(game, bush.id) > 1; t++) game.step(100);
+    // Join near the end of the last gathering cycle. The second worker
+    // has no load to deliver when the first takes the final berry.
+    run(game, 24);
+    expect(resourceAmount(game, bush.id)).toBe(1);
+    const id = next.id;
+    expect(game.selectEntityById(id)).toBe(true);
+    expect(game.issueContextCommandAtEntity(bush.id)).toBe(true);
+    expect(game.issueMoveCommand(11, 16, { queue: true })).toBe(true);
+    expect(game.issueContextCommandAtEntity(other.id, { queue: true })).toBe(true);
+    game.step(100);
+    const read = (b: Bridge) => b.world.getComponent<GathererComponent>(id, 'gatherer')!;
+    expect(read(game).targetResourceId).toBe(bush.id);
+    const loaded = createSimulationBridge(seed, { savedGame: game.saveGame(), renderProjection: 'on-read' });
+    for (const b of [game, loaded]) {
+      let visited = false;
+      for (let t = 0; t < 400; t++) {
+        b.step(100);
+        const p = b.world.getComponent<{ x: number; y: number }>(id, 'position')!;
+        if (p.x === 11 && p.y === 16) visited = true;
+        if (read(b).targetResourceId === other.id) break;
+      }
+      expect.soft(visited, 'the worker skipped the queued walk').toBe(true);
+      expect(resourceAmount(b, bush.id)).toBe(0);
+      expect(read(b).targetResourceId).toBe(other.id);
+      for (let t = 0; t < 400 && !read(b).carriedAmount; t++) b.step(100);
+      expect(read(b).carriedAmount).toBeGreaterThan(0);
+    }
+  });
+
   it('a plain order wipes the queued chain', () => {
     const bridge = createSimulationBridge('queued-orders-fixture');
     const smallBush = findResource(bridge, 13, 12);

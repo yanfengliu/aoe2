@@ -244,6 +244,10 @@ A separate check accepted the first ground waypoint after gathering, building or
 
 The mixed-order capture at tick 161 showed a pedestal travelling beside the Monk. The simulation correctly tracks the resource in the same integer cell as the carrier and allows movement over it. That cell is too coarse for the display. Filter the display list after applying sight, attach only the brass assembly at the palm, and leave the item and its single owner in the simulation. Check the empty, loaded, lost and deposited states on both rigs. The first forearm position left less than 0.4 metres between the top and the centreline during one step. Turning the forearm slightly out gives the sphere room while keeping the base within six centimetres of the palm.
 
+## Skipping a waypoint when a coworker finishes first
+
+One worker takes the last berry while another approaches with empty hands. The second Villager becomes idle part way through the economy pass. When processed later in that pass it takes a queued walk. Walking uses the unit command and leaves the gathering task idle, so the same worker immediately took another job. Reversing the workers hid the bug. Once the first dispatch starts a non-gathering order, let that order finish. Verify both directions in the original queued orders fixture, with and without a reload. The worker must reach (11,16) before working on the second bush.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.
