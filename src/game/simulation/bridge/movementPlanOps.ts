@@ -75,7 +75,7 @@ export interface MovementPlanOps {
     probe?: 'automatic',
   ): UnitMovementPlan | null;
   findBuildingApproachPlan(
-    unitId: number, buildingId: number, range?: number, activeWorld?: CivWorld, approach?: boolean | 'shelter' | 'alarm',
+    unitId: number, buildingId: number, range?: number, activeWorld?: CivWorld, approach?: boolean | 'shelter' | 'alarm' | 'help',
   ): UnitMovementPlan | null;
   findUnitRangePlan(
     unitId: number,
@@ -257,12 +257,10 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
       }
     }
 
-    // A boxed sheep once triggered 1,756 to 2,731 failed searches per
-    // tick (work 123). On the first failure flood the four-way passable
-    // region once. Skip only goals known to be outside it. Keep A* for
-    // everything else, including unindexable candidates, so its 10,000
-    // iteration cap, path and tie order still decide the walk. See
-    // movementPlanCandidateReach.test.ts and builderReachability.ts.
+    // On the first failure, flood the passable region once and skip
+    // goals known to lie outside it. A* still decides all other walks,
+    // including its iteration limit (movementPlanCandidateReach.test.ts).
+    // Without the flood a boxed sheep caused 2,731 searches per tick.
     // The unit's own cell counts as open (work 145): a sheep that stops on a
     // villager's cell blocked it, and A* refuses a blocked start, so every
     // order from there failed. A unit can always walk off the cell it is on.
@@ -386,7 +384,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     buildingId: number,
     range = 1,
     activeWorld: CivWorld = world,
-    approach: boolean | 'shelter' | 'alarm' = true,
+    approach: boolean | 'shelter' | 'alarm' | 'help' = true,
   ): UnitMovementPlan | null {
     const position = activeWorld.getComponent<Position>(unitId, 'position');
     const buildingPosition = activeWorld.getComponent<Position>(buildingId, 'position');
@@ -395,7 +393,8 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
 
     const { actor, revision } = routeIdentity(unitId, activeWorld, deps.legacyReplay);
     const mode = deps.legacyReplay && approach ? true : approach;
-    const danger = mode === 'shelter' ? deps.gatherDangerFor?.(activeWorld, unitId, mode)
+    const danger = mode === 'shelter' || mode === 'help'
+      ? deps.gatherDangerFor?.(activeWorld, unitId, mode === 'help' ? 'automatic' : mode)
       : building.buildingType === 'monastery' && activeWorld.getComponent<UnitComponent>(unitId, 'unit')?.owner === building.owner
         ? deps.relicDangerFor?.(activeWorld, unitId) : undefined;
     const cacheKey = `b${actor}:${buildingId}:${range}:${mode}:${danger?.revision ?? 0}`;
@@ -411,7 +410,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     // For player workers compare actual walks around obstructions.
     const worker = mode === true && !deps.legacyReplay && range === 1
       && activeWorld.getComponent<UnitComponent>(unitId, 'unit');
-    const shortest = mode === 'shelter' || (!!worker && worker.owner === building.owner && deps.playerGatherer?.(worker) === true);
+    const shortest = mode === 'shelter' || mode === 'help' || (!!worker && worker.owner === building.owner && deps.playerGatherer?.(worker) === true);
     let plan = findMovementPlan(unitId, position, goals, true, activeWorld, passable, shortest);
     if (!plan && mode === 'shelter' && danger) {
       // A surrounded worker can still reach safety through enemy fire.

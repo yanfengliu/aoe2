@@ -147,7 +147,7 @@ export interface ResourceComponent {
 }
 
 export type InterruptedSite =
-  | { kind: 'build'; sites: EntityRef[] }
+  | { kind: 'build'; sites: EntityRef[]; helpSite?: EntityRef }
   | { kind: 'repair'; target: EntityRef };
 
 export type ShelterJob =

@@ -250,6 +250,7 @@ export function advanceQueuedBuildCommand(
     command.type = 'build';
     command.target = { x: position.x, y: position.y };
     command.buildingRef = nextRef;
+    if (command.helpSite && command.helpSite.id !== nextId) delete command.helpSite;
     command.queuedBuildRefs = queued;
     accessor.markDirty(unitCommandsCodec);
     markRender();

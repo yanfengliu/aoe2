@@ -39,6 +39,9 @@ export interface UnitCommand {
   queuedTargets?: Position[];
   // Shift-queued construction (v0.3.126): sites to build after this one.
   queuedBuildRefs?: EntityRef[];
+  // Only this link was chosen by a free builder. Later Shift orders
+  // remain ordinary player jobs, even across a save or interruption.
+  helpSite?: EntityRef;
   buildingRef?: EntityRef;
   targetEntityRef?: EntityRef;
   targetEntityKind?: 'unit' | 'building' | 'resource';

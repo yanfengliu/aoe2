@@ -126,7 +126,7 @@ function nearbySites(params: Completion, anchor: Position) {
   const defences = sites.length ? createEnemyDefenceLookup(accessor)(world, owner) : [];
   return (worker: number) => {
     for (const site of sites) {
-      const plan = params.findBuildingApproachPlan(worker, site.id, 1, world, true);
+      const plan = params.findBuildingApproachPlan(worker, site.id, 1, world, 'help');
       if (plan && !isInsideDefenceReach(plan.destination, defences)) return world.getEntityRef(site.id);
     }
     return null;
@@ -186,6 +186,7 @@ export function continueAfterConstruction(params: Completion): void {
       // already worked this tick advances on its next turn. Both use the
       // normal generation check, skip a site that finished and save safely.
       command.queuedBuildRefs = [next];
+      command.helpSite = next;
       accessor.markDirty(unitCommandsCodec);
     }
   }

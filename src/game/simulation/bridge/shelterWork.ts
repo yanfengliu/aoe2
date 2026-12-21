@@ -12,7 +12,10 @@ export function activeJob(world: GameWorld, accessor: BridgeStateAccessor, id: n
   const order = accessor.get(unitCommandsCodec).get(id);
   if (order?.type === 'garrison') return worker.shelter?.job;
   if (order?.type === 'build' && order.buildingRef) {
-    return { kind: 'build', sites: [order.buildingRef, ...(order.queuedBuildRefs ?? [])] };
+    return {
+      kind: 'build', sites: [order.buildingRef, ...(order.queuedBuildRefs ?? [])],
+      ...(order.helpSite ? { helpSite: order.helpSite } : {}),
+    };
   }
   if (order?.type === 'repair') {
     const target = order.buildingRef ?? order.targetEntityRef;
@@ -57,9 +60,14 @@ export function returnToWork(
     for (const [index, site] of job.sites.entries()) {
       if (!world.isCurrent(site) || !commands.setUnitBuildCommandDirect(id, site.id)) continue;
       const rest = job.sites.slice(index + 1);
-      if (rest.length) accessor.mutate(unitCommandsCodec, orders => {
+      const help = job.helpSite;
+      if (rest.length || help) accessor.mutate(unitCommandsCodec, orders => {
         const order = orders.get(id);
-        if (order?.type === 'build') order.queuedBuildRefs = rest;
+        if (order?.type !== 'build') return;
+        if (rest.length) order.queuedBuildRefs = rest;
+        if (help && world.isCurrent(help) && (site.id === help.id || rest.some(next => next.id === help.id))) {
+          order.helpSite = help;
+        }
       });
       break;
     }

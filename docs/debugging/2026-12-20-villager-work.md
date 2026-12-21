@@ -184,6 +184,10 @@ The bush was safe. The worker walked through (18,15) inside the Watch Tower's ra
 
 The shelter check still lost five health. The worker was already wounded inside the Town Center, before resuming work. Find a way in outside known enemy fire when possible. Compare all safe approaches before considering the shortest exposed one for the bell. The nearer shelter across a ford cost five health while a tower in the other direction had a safe entrance.
 
+## Joining an exposed crew
+
+A House builder joined a Barracks crew from the other side of the new House. The work spot at (19,16) was safe but the Villager took the northern walk and lost five health crossing (17,15). Check the whole walk before accepting a site and on each new step. Only the site picked for automatic help needs that rule. Remember which site it was across a save, shelter and Back to Work. A staffed site across an exposed ford should lose to an unattended foundation the worker can reach safely.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

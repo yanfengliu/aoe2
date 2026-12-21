@@ -202,3 +202,7 @@ Passed 83 focused tests, 173 architecture checks, typecheck, lint and production
 0.4.101 checks the walk as well as the work tile on an automatic trip. A Mill builder walked past an enemy Watch Tower to berries and dropped from 25 to 20 health, then to 10 on the return. The same worker now keeps all 25 on both legs, after shelter and after loading. A direct click still takes the short way. When a ford is covered, a free worker picks reachable berries on this side. The Bell favours the longer sheltered walk when possible.
 
 Passed 235 focused tests, 173 architecture checks, typecheck, lint, build and eight browser checks including B and F. Fourteen full-size pairs match before the orders and change along the two routes, including sight, health, fire alerts, selected orders and the minimap.
+
+0.4.102 checks the walk to join a crew and keeps that choice attached to one site. The helper reaches the same Barracks with 25 health instead of 20, including through a save or shelter. A direct right-click still goes north. Across an exposed ford an unattended site on this bank takes priority. A later Shift order can still send the worker into danger.
+
+Passed 162 focused tests, 173 architecture checks, typecheck, lint, build and four mouse checks. Five full-size pairs start on the same frame. Differences follow the worker, the tower leaving sight, the change in health, the earlier start on the direct route and the associated HUD.

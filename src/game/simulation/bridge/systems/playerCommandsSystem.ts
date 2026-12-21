@@ -263,10 +263,12 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
         // town boundary that admitted an automatic shelter order.
         const alarm = command.type === 'garrison' && unit.unitType === 'villager'
           && building?.buildingType === 'town-center' && accessor.get(aiStatesCodec).has(unit.owner);
-        const buildingApproachPlan = findBuildingApproachPlan(
-          id, buildingId, 1, activeWorld, alarm ? 'alarm' : command.type === 'garrison' ? 'shelter' : true,
-        );
+        const helping = command.type === 'build' && command.helpSite?.id === buildingId && activeWorld.isCurrent(command.helpSite);
+        const approach = alarm ? 'alarm' : command.type === 'garrison' ? 'shelter' : helping ? 'help' : true;
+        const buildingApproachPlan = findBuildingApproachPlan(id, buildingId, 1, activeWorld, approach);
         if (!building || !buildingApproachPlan) {
+          // A new obstacle can cut off automatic help. Keep a later Shift order.
+          if (helping && advanceQueuedBuildCommand(activeWorld, accessor, command, markOutOfBandRenderChange)) continue;
           clearUnitCommand(id);
           continue;
         }

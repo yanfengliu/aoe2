@@ -64,6 +64,7 @@ export interface SerializedUnitCommand {
   queuedTargets?: { x: number; y: number }[];
   // v0.3.126 build chains: sites queued behind the active construction.
   queuedBuildRefs?: { id: number; generation: number }[];
+  helpSite?: SerializedEntityRef;
   buildingRef?: SerializedEntityRef;
   targetEntityRef?: SerializedEntityRef;
   targetEntityKind?: 'unit' | 'building' | 'resource';
