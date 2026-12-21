@@ -286,6 +286,10 @@ The carrier kept the relic and began healing on the way home. A second relic cou
 
 The mounted unit picked up the original relic and set it down, but a right-click on the new base went to its horse. Pull the exact hit through the selected carrier only. The six first width checks then showed a stance moving under the new button. Put the command last. At 640 the two separators alone used more than the remaining width. A finer sweep also caught the change at 721 through 731 before the ordinary layout fit at 734. Keep compact spacing through 740, checking both sides.
 
+## A passing rider and the Watch Tower
+
+The full test at 8bf920f4 found the first tower order missing in `aiBuilderWalk.test.ts`. The rider at (44,16) is seven cells from the corrected Town Center centre. It no longer qualified as the distant sighting this test used before 0.4.115. A passing Scout should stay out of the alarm record. That filter also hid a visible rider from the Watch Tower planner. Keep that rider available to the builder on the current decision while the workers stay outside. Leave the original fixture and expected builder, site and timing intact. Both cases failed before the fix and 56 scouting and building checks passed after it.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

@@ -170,11 +170,13 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
         const stockpile = accessor.get(playerResourcesCodec).get(owner);
 
         let baseAttackers = 0;
+        let passingScout: Position | null = null;
         if (ownerTownCenterId !== null && ownerTownCenterPosition) {
-          const { sighting, attackers } = scanBase(
+          const { sighting, attackers, scout } = scanBase(
             activeWorld, visibility, owner, ownerTownCenterId, ownerTownCenterPosition, teams, deps.legacyReplay,
           );
           baseAttackers = attackers;
+          passingScout = scout ?? null;
           if (sighting) {
             rememberBaseSighting(state, ownerTownCenterPosition, sighting, currentTick, interval, deps.legacyReplay);
           }
@@ -205,7 +207,7 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
           currentTick,
           ownerTownCenterId,
           ownerTownCenterPosition,
-          baseAttackers,
+          baseAttackers, passingScout,
           targetOwner,
           targetTownCenterId,
           targetTownCenterPosition,
@@ -304,7 +306,7 @@ function scanBase(
   townCenterPosition: Position,
   teams: ReadonlyMap<number, number> = new Map(),
   legacyReplay = false,
-): { sighting: Position | null; attackers: number } {
+): { sighting: Position | null; attackers: number; scout?: Position | null } {
   const building = world.getComponent<BuildingComponent>(townCenterId, 'building');
   if (!building) return { sighting: null, attackers: 0 };
   const scan = footprintVisionSources(
@@ -341,7 +343,7 @@ function scanBase(
     }
     outer ??= { x: position.x, y: position.y };
   }
-  return { sighting: raid ?? outer, attackers };
+  return { sighting: raid ?? outer, attackers, scout: passingScout };
 }
 
 /**

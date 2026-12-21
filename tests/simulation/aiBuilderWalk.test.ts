@@ -58,6 +58,7 @@ import { createSimulationBridge } from '../../src/game/simulation/createSimulati
 import {
   BUILDER_WALK_LAST_GATHERER,
   BUILDER_WALK_SEEDS,
+  BUILDER_WALK_SIGHTED_SCOUT,
   BUILDER_WALK_SITE,
   BUILDER_WALK_VILLAGERS,
   type BuilderWalkVariant,
@@ -130,6 +131,15 @@ describe('the villager the computer sends to a building site (work 152 M1d)', ()
       ));
       expect(straight).toEqual(variant === 'lastGatherer' ? [2, 4, 2] : [2, 3, 3]);
     }
+  });
+
+  it('sees a passing Scout for the Watch Tower without calling the builders indoors', () => {
+    const { bridge, orders } = boot('tower');
+    const { x, y } = BUILDER_WALK_SIGHTED_SCOUT;
+    expect(bridge.isCellVisibleForOwner(AI_OWNER, x, y)).toBe(true);
+    bridge.step(100);
+    expect(bridge.pendingCommands.some(command => (command.data as { garrison?: boolean }).garrison)).toBe(false);
+    expect(orders.map(order => order.buildingType)).toEqual(['watch-tower']);
   });
 
   // One decision, one placement: the building, where the site search puts it

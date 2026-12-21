@@ -189,6 +189,8 @@ export interface AiOwnerContext {
   lastResortTargetPosition: Position | null | undefined;
   /** Armed non-villagers in sight around our own town this decision. */
   baseAttackers: number;
+  /** A lone rider still in view can guide a tower without setting off the bell. */
+  passingScout: Position | null;
   currentAge: AgeType;
   stockpile: PlayerResources | undefined;
   populationBlocked: boolean;

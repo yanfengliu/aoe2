@@ -111,11 +111,13 @@ export function runBuildingPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, housing
   }
 
   if (ownerTownCenterPosition) {
-    const sighting = state.lastEnemySightingPosition;
     const sightingFresh =
       state.lastEnemySightingTick >= 0
       && currentTick - state.lastEnemySightingTick <= interval * 2;
-    if (!housingOnly && sightingFresh && sighting && !findOwnedBuilding(owner, 'watch-tower')) {
+    // Keep the scout out of the alarm record. It can guide a tower only
+    // while visible and only if no fresher threat has priority.
+    const sighting = sightingFresh ? state.lastEnemySightingPosition : ctx.passingScout;
+    if (!housingOnly && sighting && !findOwnedBuilding(owner, 'watch-tower')) {
       tryPlace('watch-tower', (first) => pickWatchTowerPlacement(ownerTownCenterPosition, sighting, [first]));
     }
 
