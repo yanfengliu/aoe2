@@ -230,6 +230,10 @@ At tick 132 the first forager has two food. B brings it inside at 208 and all ei
 
 Extending the automatic delivery to computer raids too made both sides skip the Crossbowman. No living collector remained for the last two relics. In the separate high-resource game the Halberdier appeared, but Elite Throwing Axeman and two technologies were lost. Treat depositing as part of player orders, using the existing distinction between player jobs and computer assignments. The computer's automatic defence keeps goods for normal delivery. On a full computer Town Center, fifteen workers kept three stone each while the three outside contributed nine stone.
 
+## Looking up the House card during a change of work
+
+The CI screenshot at 800 by 600 showed a ready House. In the trace the snapshot before call 59 has Slaughtering, the locator finds an enabled button at 11815 ms, and the snapshot after call 61 draws a new House button under Gathering food at 11871 ms. A separate mouse check paused each size at the windup and advanced through contact. The old button was disconnected at (0,0), and the new one was reachable at the original point. Holding the mouse down kept the original button connected and placement opened on release. Perform the lookup and measurement in the same task in the browser.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

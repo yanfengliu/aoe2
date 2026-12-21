@@ -35,10 +35,13 @@ async function nearSheep(page: Page, from: play.MouseTarget) {
   return game.getUnitClickPoint(page, id!);
 }
 
-// The House card is fixed in place on both clicks. Check the hit target
-// in the frame we read instead of waiting for two more animation frames.
+// Read the current button and its hit target in the same browser task.
+// When Slaughtering changes to Gathering, the HUD replaces the button
+// between a locator's lookup and its measurement (CI 50755226593).
 async function clickHouse(page: Page) {
-  const point = await page.locator('[data-command="build-house"]').evaluate(button => {
+  const point = await page.evaluate(() => {
+    const button = document.querySelector('[data-command="build-house"]');
+    if (!button) return null;
     const rect = button.getBoundingClientRect();
     const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
     if (button.matches(':disabled') || !button.contains(document.elementFromPoint(x, y))) return null;
