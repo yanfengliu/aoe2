@@ -225,6 +225,38 @@ describe('voxel selection controller', () => {
     expect(bridge.getSelectionState().selectedEntityType).toBe('militia');
   });
 
+  it.each(['Villager', 'Town Center'])('a %s order reaches a sheep beside another worker', source => {
+    const bridge = createSimulationBridge('aoe2-prototype', { renderProjection: 'on-read' });
+    const { units, buildings, resources } = bridge.getEconomyState();
+    const worker = units.find(u => u.x === 6 && u.y === 8)!;
+    const town = buildings.find(b => b.owner === 1 && b.buildingType === 'town-center')!;
+    const nearby = units.find(u => u.x === 6 && u.y === 9)!;
+    const sheep = resources.find(r => r.resourceType === 'sheep' && r.x === 6 && r.y === 10)!;
+    const displayed = bridge.getRenderState().entities;
+    const animal = displayed.find(e => e.id === sheep.id)!;
+    const other = displayed.find(e => e.id === nearby.id)!;
+    const controller = createVoxelSelectionController({
+      isActive: () => true, getBridge: () => bridge, getDisplayedEntities: () => displayed,
+      getVoxelHitEntities: () => [], getViewIsoBounds: () => WHOLE_FIXTURE_ON_SCREEN,
+      getDrawnPolygons: stillPolygons(displayed),
+    });
+    const x = animal.x + 0.5, y = animal.y + 0.5;
+    expect(controller.entitiesAtWorldPosition(x, y).map(e => e.id)).toEqual([sheep.id]);
+    expect(bridge.selectEntityById(source === 'Villager' ? worker.id : town.id)).toBe(true);
+    const route = vi.spyOn(bridge, 'issueContextCommandAtEntity');
+    // At the neighbouring worker's feet the ordinary unit order still wins.
+    expect(controller.issueContextCommandAtWorldPosition(other.x + 0.5, other.y + 0.5)).toBe(true);
+    expect(route.mock.calls.at(-1)?.[0]).toBe(nearby.id);
+    expect(controller.issueContextCommandAtWorldPosition(x, y)).toBe(true);
+    expect(route.mock.calls.at(-1)?.[0]).toBe(sheep.id);
+    bridge.step(100);
+    if (source === 'Villager') {
+      expect(bridge.world.getComponent(worker.id, 'gatherer')).toMatchObject({ targetResourceId: sheep.id });
+    } else {
+      expect(bridge.getSelectionState().rallyPoint).toMatchObject({ x: sheep.x, y: sheep.y, resourceType: 'sheep' });
+    }
+  });
+
   it('adds ground and resource stops to the flag when Shift is held', () => {
     const bridge = createSimulationBridge('rally-gather-eligibility-fixture');
     const displayed = bridge.getRenderState().entities;

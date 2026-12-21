@@ -216,6 +216,10 @@ Right-click an interior tree at (21,21) and Shift+right-click the tree at (20,25
 
 CI 50748048367 completed every assertion on the seventh browser shard. One case at 1920 by 1080 took 40.9 seconds of a 60 second limit. In a local run the longest part after loading the lobby was waiting for a Villager to reach the first sheep in draw order. The opening walk and strike took 47 ticks on the bridge. The same worker took 22 ticks to reach the nearby sheep and hit it. Use the visible body of the nearer sheep and check the worker starts gathering. Click both House cards at their enabled and uncovered centres and use the same point for the long walk and placement. Keep the lobby, eight-cell distance, both activity readings during the walk, the House order, all three viewports and the time limits. A separate check of the new sheep's ground point exposed a click hitting a nearby worker.
 
+## An opening sheep at a Villager's feet
+
+On the skirmish map, click the feet of the sheep at (6,10) with a Town Center or the Villager at (6,8) selected. The drawn body and the ground directly under the sheep identified 2161. The right-click's wider area around Villager 2206 accepted the same ground point and made the worker walk or set the flag to (6,9). Reproduced both misses at 800, 1280 and 1920. Look at the exact ground hit before using that extra room for a friendly unit on a resource order. Keep the body hit first and try the neighbouring worker's own feet too.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

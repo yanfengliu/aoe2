@@ -351,3 +351,40 @@ test.describe('selection and targeting as in DE (work 142)', () => {
     }
   });
 });
+
+for (const part of ['body', 'feet']) {
+  test(`clicking the opening sheep at its ${part} sets the flag and orders work`, async ({ page }) => {
+    await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+    const sheep = await sheepAt(page, { x: 6, y: 10 });
+    const [worker] = await unitIdAt(page, 1, 'villager', { x: 6, y: 8 });
+    await page.keyboard.press('h');
+    await game.waitForRenderedFrames(page, 2);
+    const feet = await page.evaluate(id => {
+      const api = window.__AOE2_TEST__!;
+      const animal = api.getDisplayedEntities().find(e => e.id === id)!;
+      const stack = api.getClickStackAtWorldPosition(animal.x + 0.5, animal.y + 0.5);
+      return { ...api.worldToScreen(animal.x, animal.y), top: stack[0]?.id };
+    }, sheep);
+    expect(feet.top).toBe(sheep);
+    const body = await game.getUnitClickPoint(page, sheep);
+    expect(body.onTop).toBe(true);
+    expect(body.y).toBeLessThan(feet.y);
+    const point = part === 'feet' ? feet : body;
+    await page.mouse.click(point.x, point.y, { button: 'right' });
+    const flag = await page.evaluate(() => {
+      const api = window.__AOE2_TEST__!;
+      api.stepTicks(1, 100);
+      return api.getSelectionState().rallyPoint;
+    });
+    expect(flag).toMatchObject({ x: 6, y: 10, resourceType: 'sheep' });
+    await game.clickUnit(page, worker!);
+    await page.mouse.click(point.x, point.y, { button: 'right' });
+    const task = await page.evaluate(id => {
+      const api = window.__AOE2_TEST__!;
+      api.stepTicks(1, 100);
+      return api.getEconomyState().units.find(u => u.id === id)?.task;
+    }, worker!);
+    expect(task).toBe('to-resource');
+    expect(await stepUntil(page, 200, async () => (await sheepFood(page, sheep)) < 100)).toBe(true);
+  });
+}

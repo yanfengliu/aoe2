@@ -37,7 +37,7 @@ To advance an age, finish two different qualifying buildings. Hover over the age
 
 In Feudal Age you can build a Blacksmith, Watch Tower, Stone Wall or Stone Gate without a Barracks. Finish a Barracks for an Archery Range or Stable, a Mill for a Market and a Blacksmith for a Siege Workshop. You keep these unlocks if the building falls. Khmer skip the prerequisite buildings. Age and civilization limits still apply.
 
-Select a Town Center and right-click the map to set its gather point. The flag and the selection panel show where new Villagers will go. Choose a bush, sheep or other harvestable resource to put them to work. You can also click the flag or press T and then left-click the target. T twice removes a gather point. Escape cancels aiming. You can set the flag as soon as you place the foundation, including on military buildings and Docks.
+Select a Town Center and right-click the map to set its gather point. The flag and the selection panel show where new Villagers will go. Choose a bush, sheep or other harvestable resource to put them to work. You can click a sheep at its feet as well as on its body, even beside a Villager. You can also click the flag or press T and then left-click the target. T twice removes a gather point. Escape cancels aiming. You can set the flag as soon as you place the foundation, including on military buildings and Docks.
 
 Hold Shift and right-click to add up to eight more stops, including on the minimap. Follow the numbers to the flag. Each unit takes a copy when it leaves. To send a worker somewhere after the current job, select the worker and Shift+right-click the destination. If the first resource is out of reach or a Farm or Fish Trap is taken, the worker delivers any load and follows your next order.
 

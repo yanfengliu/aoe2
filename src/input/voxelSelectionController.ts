@@ -13,6 +13,7 @@ import type {
 } from '../game/simulation/types';
 import {
   findCommandTargetEntityAtWorldPointInEntities,
+  findEntityAtWorldPointInEntities,
   findEntitiesAtWorldPointInEntities,
 } from './entityHitTest';
 import type { VoxelHitPurpose } from '../rendering/voxel/aoeVoxelHitProxy';
@@ -306,23 +307,19 @@ export function createVoxelSelectionController(
       ? []
       : deps.getVoxelHitEntities(isoX, isoY, 'command');
     const selection = getBridge().getSelectionState();
-    const displayedTargetEntity = (
-      chooseVillagerContextTarget(voxelTargets, selection, displayed)
-    ) ?? findCommandTargetEntityAtWorldPointInEntities(
-      displayed,
-      worldX * CELL_SIZE,
-      worldY * CELL_SIZE,
-      CELL_SIZE,
-    );
-    const projectedTargetEntity = displayedTargetEntity
-      ? null
-      : findCommandTargetEntityAtWorldPointInEntities(
-        getBridge().getRenderState().entities,
-        worldX * CELL_SIZE,
-        worldY * CELL_SIZE,
-        CELL_SIZE,
-      );
-    const targetEntity = displayedTargetEntity ?? projectedTargetEntity;
+    const x = worldX * CELL_SIZE, y = worldY * CELL_SIZE;
+    const groundTarget = (entities: ProjectedEntityView[]) => {
+      const hit = findCommandTargetEntityAtWorldPointInEntities(entities, x, y, CELL_SIZE);
+      if (hit?.kind !== 'unit' || hit.owner !== HUMAN_PLAYER_ID) return hit;
+      // The extra click area around a friendly unit can cover the feet
+      // of a sheep. Respect the exact ground hit when assigning work.
+      const exact = findEntityAtWorldPointInEntities(entities, x, y, CELL_SIZE);
+      if (exact?.kind !== 'resource' && exact?.entityType !== 'farm') return hit;
+      return selection.rallyPoint !== undefined || isVillagerGroup(selection.selectedEntityIds, displayed)
+        || (selection.selectedEntityType === 'fishing-ship' && exact.entityType === 'fish') ? exact : hit;
+    };
+    const targetEntity = chooseVillagerContextTarget(voxelTargets, selection, displayed)
+      ?? groundTarget(displayed) ?? groundTarget(getBridge().getRenderState().entities);
 
     if (
       targetEntity
@@ -469,7 +466,8 @@ function chooseVillagerContextTarget(
   selectionState: SelectionState,
   displayed: readonly ProjectedEntityView[],
 ): ProjectedEntityView | null {
-  const firstHit = rawHits[0] ?? null;
+  const firstHit = rawHits[0];
+  if (!firstHit) return null;
   if (selectionState.rallyPoint !== undefined && firstHit?.kind === 'unit' && firstHit.owner === HUMAN_PLAYER_ID) {
     return rawHits.find(hit => hit.kind === 'resource' || hit.entityType === 'farm') ?? firstHit;
   }
