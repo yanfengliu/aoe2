@@ -4,14 +4,15 @@
 import type { Position } from 'civ-engine';
 
 import type { BuildingComponent } from '../../types';
-import { orderApproachCandidates } from '../approachOrdering';
+import { builderWorkingEdges, orderApproachCandidates } from '../approachOrdering';
 import { unitCommandsCodec } from '../bridgeStateSerialize';
 import { openFootprintBorder } from '../placementSearch';
 import { buildingFootprint, distanceFromBuildingFootprint, manhattanDistance, type GameWorld } from '../pureHelpers';
 import type { PlayerCommandsSystemDeps } from './playerCommandsSystem';
 
 type ExitDeps = Pick<PlayerCommandsSystemDeps,
-  'accessor' | 'currentEntityId' | 'isCellPassableForUnit' | 'findMovementPlan' | 'moveUnitOneSubgridStep'
+  'accessor' | 'currentEntityId' | 'isCellPassableForUnit' | 'findMovementPlan'
+  | 'findBuildingApproachPlan' | 'moveUnitOneSubgridStep'
 >;
 
 export function clearBuilderExit(
@@ -23,8 +24,6 @@ export function clearBuilderExit(
   building: BuildingComponent,
 ): boolean {
   const type = building.buildingType;
-  if (type === 'farm' || type === 'stone-wall' || type === 'palisade-wall'
-    || type === 'stone-gate' || type === 'palisade-gate') return false;
   const anchor = world.getComponent<Position>(buildingId, 'position');
   if (!anchor) return false;
   const size = buildingFootprint(type);
@@ -32,17 +31,22 @@ export function clearBuilderExit(
 
   const free = (x: number, y: number) => deps.isCellPassableForUnit(id, x, y, world);
   const edges = openFootprintBorder({ ...anchor, ...size }, world.grid.width, world.grid.height, free);
-  const exit = (x: number, y: number) =>
-    distanceFromBuildingFootprint(anchor, size, { x, y }) > 0 && free(x, y);
-  const open = edges.filter(({ x, y }) => exit(x + 1, y) || exit(x - 1, y) || exit(x, y + 1) || exit(x, y - 1));
+  const open = builderWorkingEdges(type, anchor, edges, free);
   if (!open.length || open.length === edges.length) return false;
 
   // Only divert someone inside the footprint or on an edge it would
   // seal. Use normal routes and speed. If there is no route, keep
   // the ordinary construction and foundation checks.
+  const orders = deps.accessor.get(unitCommandsCodec);
   const wayOut = (worker: number, at: Position) => {
     if (distanceFromBuildingFootprint(anchor, size, at) > 1
       || open.some(p => p.x === at.x && p.y === at.y)) return null;
+    const help = orders.get(worker)?.helpSite;
+    if (help?.id === buildingId && world.isCurrent(help)) {
+      // The help route already leads to an open edge. Do not take a
+      // shorter last step through fire or wait on a blocked helper.
+      return deps.findBuildingApproachPlan(worker, buildingId, 1, world, 'help')?.nextStep;
+    }
     // Split ties on the last step across the available sides. The
     // choice survives a save even if the crew order changes.
     const adjacent = open.filter(edge => manhattanDistance(at, edge) === 1);
@@ -57,7 +61,7 @@ export function clearBuilderExit(
 
   // A builder already on the open side waits only for members of
   // this crew that can get out. Ignore a bystander or a stale order.
-  for (const [peer, order] of deps.accessor.get(unitCommandsCodec)) {
+  for (const [peer, order] of orders) {
     if (peer === id || order.type !== 'build' || deps.currentEntityId(world, order.buildingRef) !== buildingId) continue;
     const at = world.getComponent<Position>(peer, 'position');
     if (at && wayOut(peer, at)) return true;

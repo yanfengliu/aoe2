@@ -34,7 +34,22 @@
 
 import type { Position } from 'civ-engine';
 import { manhattanDistanceToFootprint } from './footprintDistance';
-import { buildingFootprint } from './pureHelpers';
+import { buildingFootprint, distanceFromBuildingFootprint } from './pureHelpers';
+import type { BuildingType } from '../types';
+
+// An empty plot is walkable. Plan all the way to a side where the
+// first hammer blow will not box the builder in. Keep the chosen side
+// of a wall or gate. Workers can still cross a completed farm.
+export function builderWorkingEdges(
+  type: BuildingType, anchor: Position, edges: Position[], free: (x: number, y: number) => boolean,
+): Position[] {
+  if (type === 'farm' || type === 'stone-wall' || type === 'palisade-wall'
+    || type === 'stone-gate' || type === 'palisade-gate') return edges;
+  const size = buildingFootprint(type);
+  const exit = (x: number, y: number) =>
+    distanceFromBuildingFootprint(anchor, size, { x, y }) > 0 && free(x, y);
+  return edges.filter(({ x, y }) => exit(x + 1, y) || exit(x - 1, y) || exit(x, y + 1) || exit(x, y - 1));
+}
 
 export const SHELTER_RADIUS = 10;
 const town = buildingFootprint('town-center');

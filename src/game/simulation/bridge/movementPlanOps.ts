@@ -7,7 +7,7 @@ import { shoreCorners } from '../shoreFishing';
 import { findGridPath, type Position } from 'civ-engine';
 
 import { avoidOnApproach, type GatherDanger, type GatherDangerLookup } from './gatherRouteSafety';
-import { orderApproachCandidates, orderGatheringApproach, withinTown } from './approachOrdering';
+import { builderWorkingEdges, orderApproachCandidates, orderGatheringApproach, withinTown } from './approachOrdering';
 import { buildingFootprint, clonePosition, type GameWorld } from './pureHelpers';
 import type { BuildingComponent, ResourceComponent, UnitComponent } from '../types';
 import type { UnitMovementPlan } from './movementTypes';
@@ -402,7 +402,9 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     if (reused) return copyPlan(reused.plan);
     // Build cells only after a cache miss (7.8% of calls over 20,000 ticks).
     const { width, height } = buildingFootprint(building.buildingType);
-    const cells = getApproachCellsForFootprint(buildingPosition, width, height, range);
+    let cells = getApproachCellsForFootprint(buildingPosition, width, height, range);
+    if (mode === 'help') cells = builderWorkingEdges(building.buildingType, buildingPosition, cells,
+      (x, y) => isCellPassableForUnit(unitId, x, y, activeWorld));
     const goals = mode ? orderApproachCandidates(position, cells) : cells;
     const passable: IsPassable | undefined = mode === 'alarm'
       ? (id, x, y, w) => withinTown(x, y, buildingPosition) && isCellPassableForUnit(id, x, y, w)

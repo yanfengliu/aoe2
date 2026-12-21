@@ -200,6 +200,10 @@ In the Barracks walk at tick 311 the near ladder crossed the helper at (19.37,16
 
 The eight-person check originally changed a one-person group to eight at the same display time, with a fresh spacing history and a reused pose. That left a stale direction. Isolate independent frames. Test real staggered arrivals separately. With three sent 22 ticks apart, at six frames per tick, the last Villager moved another 54 pixels at normal zoom after the legs had stopped walking. The true path was finished but the final shift to the free cutting position was still under way. Count that distance for the gait and keep the hands off the work cycle until the feet stop. Check the first strike, the feet already planted, a paused redraw and the first settled cutting stroke.
 
+## A safe approach can end on the wrong edge
+
+Two trees and the newly finished House leave one way out through the next House. The helper chose the closest edge. Building from there would seal the worker in, so the exit check sent them to the opposite side without considering the tower. At tower x=14 the worker abandoned the job at tick 282 and died at 339. At x=13 the worker crossed back and forth every three or four ticks with no progress. Check for a working side with a way out before volunteering. Reuse that walk for the final crossing, including for a second builder checking whether to wait. Compare the direct order, which still permits exposure.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.
