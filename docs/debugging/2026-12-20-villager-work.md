@@ -170,6 +170,10 @@ Behind the shelter test wall, A delivered one wood on tick 51. Right-clicking th
 
 A miner had ten gold and no way back to the Town Center. Another Villager walking past stopped on (11,10) for the whole 400-tick observation. The delivery order reserved (12,10) even though there was no path and the miner could make no step. During the wait between path checks let others pass. Open the wall after the walk and check that the stockpile receives the ten gold once. Repeat through a reload. The first change hid the miner during the retry tick too. Local review caught that both it and an oncoming walker could advance in opposite directions on the same tick. Count the miner when it can next ask to walk.
 
+## Standing at the edge of a gap
+
+On the last substep a Villager could still be to one side of the lane. It waited there for ten ticks, then used its first admittance to line up. One already centred also wasted the turn, with no step credit. Let the worker finish lining up on its own side while waiting. On the test lane all three starting offsets crossed on the first open tick, including on reload. Expanding this to all units moved three self-play checks. The army peaked at six, no relic collector survived and the second Castle did no research. Keep this change to player workers. Recheck the original 750-tick priority, crossing counts, wood actually delivered and the longer games.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

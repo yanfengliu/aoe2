@@ -12,9 +12,10 @@ import type { Position } from 'civ-engine';
 
 import type { GathererComponent, UnitComponent, UnitTransformComponent } from '../types';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
-import { gathererDropOffStuckSinceTickCodec, monkTasksCodec, unitCommandsCodec } from './bridgeStateSerialize';
+import { aiStatesCodec, gathererDropOffStuckSinceTickCodec, monkTasksCodec, unitCommandsCodec } from './bridgeStateSerialize';
 import { UNIT_SUBGRID_RESOLUTION, type GameWorld } from './pureHelpers';
 import { waitingForDropOffRetry } from './villagerDropOffAssignment';
+import { isPlayerTaskedVillager, playerFishing } from './gatherCarryOn';
 import { stationaryMonk, stationaryOrder } from './movementTrafficTarget';
 import { closedTrafficGroup } from './movementTrafficClosure';
 import { TRAFFIC_STARVATION_TICKS, electTrafficWinnerDetailed, trafficProgressClock } from './movementTrafficElection';
@@ -431,7 +432,14 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
           const offset = { x: laneOffset(d.x), y: laneOffset(d.y) };
           const limit = ((mover.position.x + offset.x) * d.x + (mover.position.y + offset.y) * d.y)
             * UNIT_SUBGRID_RESOLUTION;
-          if (projection(mover, d) < limit) {
+          // Player workers can still be off centre at the edge. Use
+          // their waiting time to line up and hold the normal bounded
+          // movement credit. Keep computer and military pacing intact.
+          const distance = limit - projection(mover, d);
+          const worker = distance === 0 && activeWorld.getComponent<UnitComponent>(unitId, 'unit');
+          const ai = !!worker && accessor.get(aiStatesCodec).has(worker.owner);
+          if (distance > 0 || (worker && (isPlayerTaskedVillager(worker.owner, worker.unitType, ai)
+            || playerFishing(worker.owner, worker.unitType, ai)))) {
             return { kind: 'wait', lineUp: { cell: mover.position, axis: laneAxis, offset } };
           }
         }
