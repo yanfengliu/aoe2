@@ -5,7 +5,7 @@ import type { SimulationBridge } from '../../game/simulation/simulationBridgeTyp
 import type { UnitStance } from '../../game/simulation/unitStance';
 import type { UnitFormation } from '../../game/simulation/unitFormation';
 import type {
-  ActionType,
+  ActionType, GarrisonRelease,
   BuildableBuildingType,
   EconomyState,
   HudState,
@@ -68,7 +68,7 @@ interface HudBridge {
   issueContextCommand(cellX: number, cellY: number, queue?: boolean): boolean;
   gatherPoint: SelectionPanelDeps['gatherPoint'];
   issueDropOffResources(): boolean;
-  issueAction(actionType: ActionType): boolean;
+  issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
   queueTrainUnit(unitType: TrainableUnitType): boolean;
@@ -170,7 +170,7 @@ export function selectionPanelDepsFor(bridge: SelectionPanelBridge, gatherPoint:
     getEconomyState: () => bridge.getEconomyState(),
     gatherPoint,
     issueDropOffResources: () => bridge.issueDropOffResources(),
-    issueAction: (actionType) => bridge.issueAction(actionType),
+    issueAction: (actionType, release) => bridge.issueAction(actionType, release),
     setSelectionStance: (stance) => bridge.setSelectionStance(stance),
     setSelectionFormation: (formation) => bridge.setSelectionFormation(formation),
     queueTrainUnit: (unitType) => bridge.queueTrainUnit(unitType),

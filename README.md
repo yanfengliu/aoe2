@@ -47,6 +47,8 @@ To keep new units inside, right-click the selected building itself or press Alt+
 
 Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. A Villager deposits any load as soon as it enters your Town Center. A tower or Castle keeps the goods with the Villager. Each sheltered Villager adds one arrow, up to ten. The selection panel shows Attacking during each volley unless the building is producing a unit or researching an upgrade. Watch the arrows leave the side facing the target and converge on the same point. A flash marks a hit.
 
+Select your building and click a portrait above the command bar to release one occupant. Shift+click sends all of that type out, Ctrl+click sends everyone but that unit, and Ctrl+Shift+click sends the other types. Use G to release everyone or F at the Town Center to send Villagers back to work.
+
 Villagers carry their load until they deposit it or collect a different resource. Right-click an appropriate drop-off to deliver a partial load there before switching jobs. To deliver nearby and resume work, click the crate or press A with a Villager or Fishing Ship selected. Finishing a Town Center, Mill, Farm, Lumber Camp or Mining Camp deposits what its builders are holding at the site.
 
 Right-click fish with a Dock selected to send new Fishing Ships there. The boats return to that spot after unloading at a Dock. A Fishing Ship can resume a Fish Trap and starts fishing when it finishes. Villagers can fish from shore and take their catch to a Dock, Mill or Town Center.

@@ -7,7 +7,7 @@
 
 import { type EntityRef, type Position, type VisibilityMap } from 'civ-engine';
 import type {
-  AgeType,
+  AgeType, GarrisonRelease,
   BuildingType,
   PlayerResources,
   ResearchableTechnologyType,
@@ -149,7 +149,7 @@ export interface AiPhaseDeps {
     targetEntityId: number,
     garrison: boolean,
   ) => void;
-  pushBuildingActionIntention: (buildingId: number, actionType: 'ungarrison') => void;
+  pushBuildingActionIntention: (buildingId: number, actionType: 'ungarrison', release?: GarrisonRelease) => void;
 }
 
 // Per-owner, per-decision-tick context threaded into each decision phase. Bundles

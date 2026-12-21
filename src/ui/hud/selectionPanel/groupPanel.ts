@@ -127,15 +127,15 @@ const memberLabel = (kind: GroupMemberKind, health: GroupMemberHealth | null): s
   health ? `${formatEntityName(kind)}, ${health.current} of ${health.max} hit points` : formatEntityName(kind)
 );
 
-function renderMember(member: GroupMember, kinds: number, health: GroupMemberHealth | null): string {
+export function renderMember(member: GroupMember, tooltip: string, health: GroupMemberHealth | null, prefix = ''): string {
   return `
     <button
       type="button"
       class="hud-selection-member"
       data-selection-member="${member.id}"
       data-selection-member-type="${member.kind}"
-      data-tooltip="${groupMemberTooltip(member.kind, kinds)}"
-      aria-label="${memberLabel(member.kind, health)}"
+      data-tooltip="${tooltip}"
+      aria-label="${prefix}${memberLabel(member.kind, health)}"
       style="--unit-icon-accent: ${formatEntityIconAccent(member.kind)}"
     ><span class="hud-selection-member__portrait">${portrait(member.kind, member.id)}${selectionGlyph(member.kind)}</span><span
       class="hud-selection-member__hp"
@@ -150,7 +150,7 @@ function renderMember(member: GroupMember, kinds: number, health: GroupMemberHea
 export function renderGroupPanel(members: readonly GroupMember[], health: GroupHealthReader): string {
   const kinds = new Set(members.map((member) => member.kind)).size;
   const icons = inGroupPanelOrder(members)
-    .map((member) => renderMember(member, kinds, groupMemberHealth(health(member.id))))
+    .map((member) => renderMember(member, groupMemberTooltip(member.kind, kinds), groupMemberHealth(health(member.id))))
     .join('');
   // In 200px the four portrait sizes in hudCommandPanel.css fit 4, 6,
   // 7 or 10 across. Share the portraits evenly between the required rows.
@@ -163,7 +163,7 @@ export function renderGroupPanel(members: readonly GroupMember[], health: GroupH
 
 /** Brings every drawn icon's bar to its unit's hit points now, writing only
  *  what changed, so the panel follows a fight without drawing its icons again. */
-export function refreshGroupPanelHealth(root: ParentNode, health: GroupHealthReader): void {
+export function refreshGroupPanelHealth(root: ParentNode, health: GroupHealthReader, prefix = ''): void {
   for (const icon of root.querySelectorAll<HTMLElement>('[data-selection-member]')) {
     const view = groupMemberHealth(health(Number(icon.dataset.selectionMember)));
     const track = icon.querySelector<HTMLElement>('[data-selection-member-hp]');
@@ -173,6 +173,6 @@ export function refreshGroupPanelHealth(root: ParentNode, health: GroupHealthRea
     writeData(track, 'selectionMemberHpTone', view?.tone ?? 'none');
     const width = `${view?.percent ?? 0}%`;
     if (fill.style.width !== width) fill.style.width = width;
-    writeAttribute(icon, 'aria-label', memberLabel(icon.dataset.selectionMemberType as GroupMemberKind, view));
+    writeAttribute(icon, 'aria-label', prefix + memberLabel(icon.dataset.selectionMemberType as GroupMemberKind, view));
   }
 }

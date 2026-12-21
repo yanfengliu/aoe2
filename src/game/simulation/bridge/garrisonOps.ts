@@ -86,8 +86,8 @@ type OnExit = (unitId: number, work?: ShelterWork) => void;
 export interface GarrisonOps {
   /** Put a unit inside a building. */
   garrisonUnit(unitId: number, buildingId: number, trainedHere?: boolean): boolean;
-  /** Turn a building's whole garrison out onto its perimeter. */
-  ungarrisonBuilding(buildingId: number, onlyUnitType?: string, onExit?: OnExit): boolean;
+  /** Let the requested occupants out onto the perimeter, or everyone by default. */
+  ungarrisonBuilding(buildingId: number, onlyUnitType?: string, onExit?: OnExit, requested?: ReadonlySet<number>): boolean;
   /** Load a land unit onto a Transport Ship. */
   boardTransport(unitId: number, transportId: number): boolean;
   /** Put a Transport Ship's cargo ashore near `target`. */
@@ -264,7 +264,7 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
     return true;
   }
 
-  function ungarrisonBuilding(buildingId: number, onlyUnitType?: string, onExit?: OnExit): boolean {
+  function ungarrisonBuilding(buildingId: number, onlyUnitType?: string, onExit?: OnExit, requested?: ReadonlySet<number>): boolean {
     const building = world.getComponent<BuildingComponent>(buildingId, 'building');
     const buildingPosition = world.getComponent<Position>(buildingId, 'position');
     const garrisonedUnits = accessor.get(garrisonedByBuildingCodec).get(buildingId) ?? [];
@@ -280,7 +280,7 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
       if (!unit) continue;
       // Town bell's Back to Work (v0.3.115) releases villagers only; a
       // deliberately-garrisoned soldier stays on the wall.
-      if (onlyUnitType !== undefined && unit.unitType !== onlyUnitType) {
+      if ((requested && !requested.has(unitId)) || (onlyUnitType !== undefined && unit.unitType !== onlyUnitType)) {
         remainingGarrisonedUnits.push(unitId);
         continue;
       }

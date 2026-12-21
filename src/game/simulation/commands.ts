@@ -17,10 +17,10 @@ import type {
   MarketActionType,
   ResearchableTechnologyType,
   TrainableUnitType,
-  ActionType,
+  ActionType, GarrisonRelease,
 } from './types';
 
-// Building-scoped actions. Today this is just `'ungarrison'`. Extensible.
+// Building-scoped actions include the bell, selective release and flag.
 // Renamed from `ActionType` per DESIGN v15 NIT — `ActionType` is currently a
 // type alias in types.ts; v0.1.6 keeps the alias for back-compat and adds
 // `BuildingActionType` as the canonical name used by the command surface.
@@ -96,5 +96,5 @@ export type GameCommands = {
   // --- Construction + building actions ---
   'building.placeConfirm': { builderId: number; buildingType: BuildableBuildingType; position: Position; additionalBuilderIds?: number[]; queue?: boolean };
   'building.setRallyPoint': { buildingId: number; target: Position; queue?: boolean };
-  'building.action': { buildingId: number; actionType: BuildingActionType };
+  'building.action': { buildingId: number; actionType: BuildingActionType; release?: GarrisonRelease };
 };

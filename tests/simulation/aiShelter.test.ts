@@ -20,7 +20,7 @@ const near = { x: 26, y: 14 };
 
 // More workers than places, most several cells away. A second decision
 // comes while the first group is still walking across open grass.
-function village(visitors = [near], detour = false, civilization = 'Britons', boar = false) {
+function village(visitors = [near], detour = false, civilization = 'Britons', boar = false, archer = false) {
   const seed = 'shelter';
   const scenario: PrototypeScenario = {
     seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(),
@@ -32,6 +32,7 @@ function village(visitors = [near], detour = false, civilization = 'Britons', bo
     spawns: [
       ownedSpawn('town-center', 1, 48, 28, { vision: 4 }),
       ownedSpawn('town-center', 2, home.x, home.y, { vision: 9 }),
+      ...(archer ? [ownedSpawn('archer', 1, 47, 24, { vision: 9 })] : []),
       ...(boar ? [gaiaSpawn('boar', 22, 19, { amount: 340 })] : []),
       ...visitors.map(v => ownedSpawn('villager', 1, v.x, v.y, { vision: 4 })),
       ...(detour ? [
@@ -67,6 +68,64 @@ function village(visitors = [near], detour = false, civilization = 'Britons', bo
 }
 
 describe('computer shelter orders', () => {
+  it.each([false, true])('releases a full shelter after a raid even if an outside worker takes one hit (hit=%s)', hit => {
+    const { bridge, advance, endRaid } = village([near], false, 'Britons', false, true);
+    expect(advance(2).total).toBe(15);
+    endRaid();
+    const full = advance(98);
+    expect(full.inside).toHaveLength(15);
+    const units = bridge.getEconomyState().units;
+    const exposed = units.find(u => u.owner === 2 && u.x === 25 && u.y === 10)!;
+    const shooter = units.find(u => u.unitType === 'archer')!;
+    if (hit) {
+      bridge.world.runMaintenance(() => bridge.world.setPosition(shooter.id, { x: 29, y: 10 }));
+      advance(1);
+      expect(bridge.selectEntityById(shooter.id)).toBe(true);
+      expect(bridge.issueContextCommandAtEntity(exposed.id)).toBe(true);
+      for (let i = 0; i < 37 && bridge.getEntityHealth(exposed.id)?.currentHp === 25; i++) bridge.step(100);
+      expect(bridge.getEntityHealth(exposed.id)?.currentHp).toBeLessThan(25);
+      expect(bridge.getRecentPlayerHits().filter(h => h.targetId === exposed.id)).toHaveLength(1);
+      expect(bridge.deleteSelectedEntity()).toBe(true);
+      const after = advance(1);
+      expect(after.inside).toEqual(full.inside);
+      expect(after.inside).not.toContain(exposed.id);
+    }
+    const clear = advance(152 - bridge.world.tick);
+    expect(clear.state.lastEnemySightingTick).toBe(0);
+    expect.soft(clear.total).toBe(0);
+    expect(advance(120).total).toBe(0);
+  });
+
+  it('keeps the injured responder inside while releasing the earlier raid occupants', () => {
+    const { bridge, advance, endRaid } = village([near], false, 'Teutons', false, true);
+    const units = bridge.getEconomyState().units;
+    const exposed = units.find(u => u.owner === 2 && u.x === 25 && u.y === 10)!;
+    const shooter = units.find(u => u.unitType === 'archer')!;
+    bridge.world.runMaintenance(() => bridge.world.setPosition(exposed.id, { x: 34, y: 10 }));
+    expect(advance(2).total).toBe(17);
+    endRaid();
+    // The original alarm no longer recruits anyone at the next decision.
+    expect(advance(68).total).toBe(17);
+    bridge.world.runMaintenance(() => {
+      bridge.world.setPosition(exposed.id, { x: 25, y: 10 });
+      bridge.world.setPosition(shooter.id, { x: 29, y: 10 });
+    });
+    advance(1);
+    expect(bridge.selectEntityById(shooter.id)).toBe(true);
+    expect(bridge.issueContextCommandAtEntity(exposed.id)).toBe(true);
+    for (let i = 0; i < 18 && bridge.getEntityHealth(exposed.id)?.currentHp === 25; i++) bridge.step(100);
+    expect(bridge.getEntityHealth(exposed.id)?.currentHp).toBeLessThan(25);
+    expect(bridge.getRecentPlayerHits().filter(h => h.targetId === exposed.id)).toHaveLength(1);
+    expect(bridge.deleteSelectedEntity()).toBe(true);
+    const before = advance(150 - bridge.world.tick);
+    expect(before.inside).toHaveLength(18);
+    expect(before.inside).toContain(exposed.id);
+    const clear = advance(2);
+    expect(clear.state.lastEnemySightingTick).toBe(0);
+    expect.soft(clear.inside).toEqual([exposed.id]);
+    expect(advance(90).total).toBe(0);
+  });
+
   it('keeps loads through automatic raid cover until a normal delivery', () => {
     const { bridge, advance } = village();
     const workers = bridge.getEconomyState().units.filter(u => u.unitType === 'villager' && u.owner === 2);

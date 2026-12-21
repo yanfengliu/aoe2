@@ -24,6 +24,7 @@
 //  - `{ executed: true, code: 'executed', ... }`: handler ran without throwing.
 //  - `{ executed: false, code: 'missing_handler' | ... }`: handler failed.
 
+import type { GameCommands } from '../commands';
 import { registerDropOff } from '../handlers/unit/unitDropOff';
 import type { Position } from 'civ-engine';
 import {
@@ -206,7 +207,7 @@ export interface CommandHandlerDeps {
   buildingSetRallyPointValidatorDeps: BuildingSetRallyPointValidatorDeps;
   // Phase 1B (building.action): action-specific direct helpers. Each
   // BuildingActionType maps to its own helper; today only 'ungarrison'.
-  ungarrisonBuildingDirect: (buildingId: number) => boolean;
+  ungarrisonBuildingDirect: (buildingId: number, release?: GameCommands['building.action']['release']) => boolean;
   ringTownBellDirect: (owner: number) => boolean;
   backToWorkDirect: (owner: number) => boolean;
   buildingActionValidatorDeps: BuildingActionValidatorDeps;

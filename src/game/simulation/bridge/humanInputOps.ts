@@ -10,7 +10,7 @@ import type { UnitFormation } from '../unitFormation';
 import { createFormationPlanner } from './formationPlanning';
 import { unitFormationsCodec } from './bridgeStateSerialize';
 import type {
-  ActionType,
+  ActionType, GarrisonRelease,
   BuildingComponent,
   MarketActionType,
   ResearchableTechnologyType,
@@ -71,7 +71,7 @@ export interface HumanInputOps {
   queueTrainUnit(unitType: TrainableUnitType): boolean;
   queueResearch(technologyType: ResearchableTechnologyType): boolean;
   issueDropOffResources(): boolean;
-  issueAction(actionType: ActionType): boolean;
+  issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
   issueAttackMoveCommand(x: number, y: number): boolean;
@@ -406,7 +406,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
   }
 
   // The validator has no humanPlayerId, so enforce ownership here.
-  function issueAction(actionType: ActionType): boolean {
+  function issueAction(actionType: ActionType, release?: GarrisonRelease): boolean {
     if (!isMatchRunning()) return false;
 
     const selectedEntityId = getSelectedEntityId();
@@ -419,7 +419,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     if (actionType === 'remove-gather-point' && !TRAINABLE_UNITS_BY_BUILDING.has(building.buildingType)) return false;
     return admitHumanCommand(world, 'building.action', {
       buildingId: selectedEntityId,
-      actionType,
+      actionType, ...(release === undefined ? {} : { release }),
     }).accepted;
   }
 

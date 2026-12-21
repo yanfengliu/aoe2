@@ -92,7 +92,9 @@ export function createQueuedEntityOrderOps(deps: {
   }
 
   function appendAfterWork(unitId: number, point: Position): boolean {
-    if (!hasQueuedEntityOrders(unitId)) {
+    // From a shared edge the previous order can put the unit inside
+    // immediately. Its first Shift stop must still wait for release.
+    if (!hasQueuedEntityOrders(unitId) && !accessor.get(garrisonedUnitToBuildingCodec).has(unitId)) {
       const command = accessor.get(unitCommandsCodec).get(unitId);
       const job = world.getComponent<GathererComponent>(unitId, 'gatherer');
       // A move behind any finishing task waits for that task. A pure

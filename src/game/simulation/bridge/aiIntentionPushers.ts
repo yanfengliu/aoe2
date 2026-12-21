@@ -8,7 +8,7 @@ import type { Position } from 'civ-engine';
 import { hasPendingUnitCommand } from './pendingCommandQuery';
 import type { BridgeState } from './bridgeState';
 import type {
-  BuildableBuildingType,
+  BuildableBuildingType, GarrisonRelease,
   MarketActionType,
   ResearchableTechnologyType,
   TrainableUnitType,
@@ -88,10 +88,10 @@ export function createAiIntentionPushers({ state }: AiIntentionPushersDeps) {
       });
     },
     // Empties a building of everyone sheltering in it — the AI's "all clear".
-    pushBuildingActionIntention: (buildingId: number, actionType: 'ungarrison') => {
+    pushBuildingActionIntention: (buildingId: number, actionType: 'ungarrison', release?: GarrisonRelease) => {
       state.pendingCommands.push({
         type: 'building.action',
-        data: { buildingId, actionType },
+        data: { buildingId, actionType, ...(release ? { release } : {}) },
       });
     },
     pushMonkContextAtEntityIntention: (

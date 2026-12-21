@@ -1,7 +1,7 @@
 import type { EntityRef } from 'civ-engine';
 
 import type {
-  ActionType,
+  ActionType, GarrisonRelease,
   AgeType,
   BuildableBuildingType,
   EconomyState,
@@ -109,7 +109,7 @@ export interface CreateWorldResult {
   recallControlGroup: (group: number) => boolean;
   selectNextIdleVillager: () => boolean;
   issueMoveCommand: (x: number, y: number, options?: { queue?: boolean }) => boolean;
-  issueAction: (actionType: ActionType) => boolean;
+  issueAction: (actionType: ActionType, release?: GarrisonRelease) => boolean;
   setSelectionStance: (stance: import('../unitStance').UnitStance) => boolean;
   issueDropOffResources: () => boolean;
   setSelectionFormation: (

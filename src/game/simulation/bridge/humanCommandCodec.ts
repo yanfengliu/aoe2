@@ -1,6 +1,7 @@
 // Save schema 3. Loading must check the shape of an admitted order, without
 // asking a gameplay validator whether it could still execute in the new world.
 // A stale but well-formed order gets its one submission attempt on the next tick.
+import { isGarrisonRelease } from './garrisonRoster';
 import type { GameCommands } from '../commands';
 import type { PendingCommand } from '../dispatcher';
 import { isBuildableBuildingType } from '../prototypeEconomyRules';
@@ -75,7 +76,10 @@ const shapes = {
     additionalBuilderIds: (value) => missing(value) || ids(value),
   },
   'building.setRallyPoint': { buildingId: id, target: position, queue: flag },
-  'building.action': { buildingId: id, actionType: oneOf(['ungarrison', 'ring-town-bell', 'back-to-work', 'remove-gather-point']) },
+  'building.action': {
+    buildingId: id, actionType: oneOf(['ungarrison', 'ring-town-bell', 'back-to-work', 'remove-gather-point']),
+    release: value => missing(value) || (isGarrisonRelease(value) && value.owner === HUMAN_PLAYER_ID),
+  },
 } satisfies CommandShapes;
 
 export type HumanCommand = Extract<PendingCommand, { type: HumanCommandType }>;

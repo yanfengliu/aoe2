@@ -30,7 +30,7 @@ import type { CreateSimulationBridgeOptions } from './createSimulationBridgeOpti
 // re-export keeps every existing `from './createSimulationBridge'` import.
 export type { SimulationBridge, StepRefusal, StepReport } from './simulationBridgeTypes';
 import type { SimulationBridge, StepReport } from './simulationBridgeTypes';
-import type { ActionType } from './types';
+import type { ActionType, GarrisonRelease } from './types';
 export type { MemoryEntry } from './bridge/memoryTypes';
 
 // agent-affordances B: payload types for getAgentBuildingOptions,
@@ -461,8 +461,8 @@ export function createSimulationBridge(
     }),
     issueContextCommandAtEntity: gesture(issueContextCommandAtEntity),
     issueMoveCommand: gesture((x: number, y: number, options?: { queue?: boolean }) => ack(issueMoveCommand(x, y, options))),
-    issueAction: gesture((actionType: ActionType) => {
-      const didIssue = issueAction(actionType);
+    issueAction: gesture((actionType: ActionType, release?: GarrisonRelease) => {
+      const didIssue = issueAction(actionType, release);
       if (didIssue && actionType === 'ring-town-bell') townBellRings += 1;
       flushOutOfBandRenderChange();
       return didIssue;

@@ -14,7 +14,7 @@ import {
 } from '../../src/game/simulation/bridge/trainingMarketOps';
 
 describe('trainingMarketOps ungarrison placement', () => {
-  it('keeps a villager contained when fresh placement fails, then releases it on retry', () => {
+  it.each(['all', 'portrait'])('keeps a villager inside when placement fails, then releases it on retry via %s', via => {
     const buildingId = 1;
     const villagerId = 2;
     const exit = { x: 12, y: 11 };
@@ -66,7 +66,11 @@ describe('trainingMarketOps ungarrison placement', () => {
       markOutOfBandRenderChange,
     } as unknown as TrainingMarketOpsDeps);
 
-    expect(ops.ungarrisonBuilding(buildingId)).toBe(false);
+    const selected = via === 'portrait' ? new Set([villagerId]) : undefined;
+    const onExit = vi.fn();
+    expect(ops.ungarrisonBuilding(buildingId, undefined, onExit, selected)).toBe(false);
+    expect(onExit).not.toHaveBeenCalled();
+    expect(clearGathererOrder).not.toHaveBeenCalled();
     expect(garrisonedByBuilding.get(buildingId)).toEqual([villagerId]);
     expect(garrisonedUnitToBuilding.get(villagerId)).toBe(buildingId);
     expect(garrisonedVisionSources.get(villagerId)).toEqual(storedVision);
@@ -76,7 +80,8 @@ describe('trainingMarketOps ungarrison placement', () => {
     expect(markOutOfBandRenderChange).not.toHaveBeenCalled();
 
     placementAvailable = true;
-    expect(ops.ungarrisonBuilding(buildingId)).toBe(true);
+    expect(ops.ungarrisonBuilding(buildingId, undefined, onExit, selected)).toBe(true);
+    expect(onExit).toHaveBeenCalledOnce();
     expect(garrisonedByBuilding.has(buildingId)).toBe(false);
     expect(garrisonedUnitToBuilding.has(villagerId)).toBe(false);
     expect(garrisonedVisionSources.has(villagerId)).toBe(false);

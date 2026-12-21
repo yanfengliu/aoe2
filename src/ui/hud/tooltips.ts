@@ -172,7 +172,8 @@ export function createTooltipController(
       // heading row, and a tooltip above a first-row card covered that row —
       // including the "Placing: …" status the click had just revealed.
       const commandBar = target.closest('.hud-panel--selection');
-      const above = commandBar ? commandBar.getBoundingClientRect() : rect;
+      const garrison = target.closest('.hud-garrison') ?? commandBar?.parentElement?.querySelector('.hud-garrison');
+      const above = (garrison ?? commandBar)?.getBoundingClientRect() ?? rect;
       top = above.top - tooltipRect.height - margin;
       if (top < margin) {
         top = rect.bottom + margin;

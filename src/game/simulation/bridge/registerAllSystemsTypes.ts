@@ -5,7 +5,7 @@ import type { Position, EntityRef } from 'civ-engine';
 import { VisibilityMap } from 'civ-engine';
 
 import type {
-  AgeType,
+  AgeType, GarrisonRelease,
   BuildableBuildingType,
   BuildingComponent,
   GathererComponent,
@@ -136,7 +136,7 @@ export interface RegisterAllSystemsDeps {
     targetEntityId: number,
     garrison: boolean,
   ) => void;
-  pushBuildingActionIntention: (buildingId: number, actionType: 'ungarrison') => void;
+  pushBuildingActionIntention: (buildingId: number, actionType: 'ungarrison', release?: GarrisonRelease) => void;
   pushAiMonkTaskIntentions: (
     owner: number,
     pushMonkContextAtEntityIntention: (

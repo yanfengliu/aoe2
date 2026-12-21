@@ -1,4 +1,5 @@
 import type { EntityRef } from 'civ-engine';
+export type { GarrisonRelease } from './bridge/garrisonRoster';
 import type { ActivityPayload } from './activityTypes';
 import type { UnitMovementPersistence } from './movementPersistenceTypes';
 
@@ -340,6 +341,7 @@ export interface SelectionState {
   resourceAmount: number | null;
   resourceMaxAmount: number | null;
   actionOptions: UnitOrBuildingActionType[];
+  garrison?: import('./bridge/garrisonRoster').GarrisonRoster;
   dropOff?: 'loaded' | 'empty' | 'unavailable';
   // M6 control: the stances offerable for this selection (empty unless the
   // player has their OWN units selected), and the one they currently share —

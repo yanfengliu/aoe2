@@ -1,0 +1,31 @@
+import { expect, test } from '@playwright/test';
+import * as game from './helpers/gameTestHelpers';
+
+test('click an occupant to send only that Villager out and G to empty the shelter', async ({ page }) => {
+  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+  await page.keyboard.press('h');
+  await page.keyboard.press('b');
+  await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(150, 100); });
+  const row = page.getByRole('group', { name: 'Garrisoned units' });
+  const icons = row.getByRole('button');
+  await expect(icons).toHaveCount(3);
+  await expect(icons.first()).toHaveAccessibleName(/Ungarrison Villager/);
+  await expect(icons.first().locator('.hud-portrait')).toBeVisible();
+  await expect(icons.first().locator('[data-selection-member-hp]')).toBeVisible();
+  await icons.first().hover();
+  const tooltip = page.locator('[data-hud="tooltip"]');
+  await expect(tooltip).toContainText('Ungarrison Villager');
+  await expect(tooltip).toContainText('Shift');
+  const id = Number(await icons.first().getAttribute('data-selection-member'));
+  await icons.first().click();
+  await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(1, 100); });
+  await expect(icons).toHaveCount(2);
+  await expect(row.locator(`[data-selection-member="${id}"]`)).toHaveCount(0);
+  await game.expectSelectionDetail(page, 'inventory', '2 / 15 garrisoned');
+  await game.expectSelectionDetail(page, 'attack', '5');
+  await page.keyboard.press('g');
+  await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(1, 100); });
+  await expect(icons).toHaveCount(0);
+  await game.expectSelectionDetail(page, 'inventory', '0 / 15 garrisoned');
+  await game.expectSelectionDetailAbsent(page, 'attack');
+});

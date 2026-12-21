@@ -32,6 +32,24 @@ function compareFoldedTick(bridge: Bridge, bundle: ReplayBundle) {
 }
 
 describe('folding tick diffs after parked human orders', () => {
+  it('replays a parked portrait click without sending the other villagers out', () => {
+    const bridge = createSimulationBridge('aoe2-prototype');
+    const home = bridge.getEconomyState().buildings.find(b => b.owner === 1 && b.buildingType === 'town-center')!;
+    expect(bridge.selectEntityById(home.id)).toBe(true);
+    expect(bridge.issueAction('ring-town-bell')).toBe(true);
+    for (let i = 0; i < 150; i++) bridge.step(100);
+    const list = bridge.getSelectionState().garrison!;
+    expect(list.occupants.length).toBeGreaterThan(1);
+    const anchor = list.occupants[0]!.ref;
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    expect(bridge.issueAction('ungarrison', { owner: 1, building: list.building, anchor, units: [anchor] })).toBe(true);
+    recorder.connect();
+    bridge.step(100);
+    recorder.disconnect();
+    expect(bridge.getSelectionState().garrison!.occupants.length).toBe(list.occupants.length - 1);
+    compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
+  });
+
   it.each(['initial', 'intermediate'])('retires a move captured in the %s checkpoint', (kind) => {
     const bridge = setup();
     const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });

@@ -4,6 +4,7 @@
 // Both flow through `building.action`, so replays reproduce the alarm.
 
 import type { Position } from 'civ-engine';
+import { currentRelease, type GarrisonRelease } from './garrisonRoster';
 import { buildingFootprint, distanceFromBuildingFootprint } from './pureHelpers';
 
 import { rallyInside, followRallyPoint, type RallyOrders } from './rallyOrders';
@@ -113,9 +114,11 @@ export function createTownBellOps(deps: RallyOrders & {
     return released;
   }
 
-  function ungarrison(buildingId: number): boolean {
+  function ungarrison(buildingId: number, release?: GarrisonRelease): boolean {
+    if (release !== undefined && !currentRelease(world, accessor, buildingId, release)) return false;
+    const requested = release && new Set(release.units.map(unit => unit.id));
     const point = accessor.get(rallyPointsCodec).get(buildingId);
-    if (deps.legacyReplay) return ungarrisonBuilding(buildingId);
+    if (deps.legacyReplay) return ungarrisonBuilding(buildingId, undefined, undefined, requested);
     const building = world.getComponent<BuildingComponent>(buildingId, 'building');
     const at = world.getComponent<Position>(buildingId, 'position');
     return ungarrisonBuilding(buildingId, undefined, id => {
@@ -125,7 +128,7 @@ export function createTownBellOps(deps: RallyOrders & {
       if (!point || (building && at && rallyInside(point, at, building.buildingType))) return;
       const unit = world.getComponent<UnitComponent>(id, 'unit');
       if (unit) followRallyPoint(deps, id, unit.owner, unit.unitType, point);
-    });
+    }, requested);
   }
 
   return { ringTownBell, backToWork, ungarrison };

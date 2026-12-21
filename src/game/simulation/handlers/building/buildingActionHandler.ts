@@ -7,7 +7,7 @@ import type { GameCommands, GameEvents, GameComponents } from '../../bridge/pure
 
 export interface BuildingActionHandlerDeps {
   removeGatherPoint: (id: number) => void;
-  ungarrisonBuildingDirect: (buildingId: number) => boolean;
+  ungarrisonBuildingDirect: (buildingId: number, release?: GameCommands['building.action']['release']) => boolean;
   // The town bell (v0.3.115): both act on the OWNER of the rung building.
   ringTownBellDirect: (owner: number) => boolean;
   backToWorkDirect: (owner: number) => boolean;
@@ -27,7 +27,7 @@ export function makeBuildingActionHandler(
         deps.removeGatherPoint(data.buildingId);
         return;
       case 'ungarrison':
-        deps.ungarrisonBuildingDirect(data.buildingId);
+        deps.ungarrisonBuildingDirect(data.buildingId, data.release);
         return;
       case 'ring-town-bell': {
         const building = world.getComponent<{ owner: number }>(data.buildingId, 'building');

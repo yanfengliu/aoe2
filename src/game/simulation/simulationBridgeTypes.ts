@@ -12,7 +12,7 @@ import type { MapSize } from './mapGeneration/constants';
 import type { AgentBuildingOptions } from './bridge/buildingOptionsOps';
 import type { SaveBlob } from './saveSchema';
 import type {
-  ActionType,
+  ActionType, GarrisonRelease,
   BuildingType,
   BuildableBuildingType,
   EconomyState,
@@ -190,7 +190,7 @@ export interface SimulationBridge {
   issueContextCommandAtEntity(entityId: number, options?: { garrison?: boolean; forceAttack?: boolean; queue?: boolean }): boolean;
   issueMoveCommand(x: number, y: number, options?: { queue?: boolean }): boolean;
   issueDropOffResources(): boolean;
-  issueAction(actionType: ActionType): boolean;
+  issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   queueTrainUnit(unitType: TrainableUnitType): boolean;
   queueResearch(technologyType: ResearchableTechnologyType): boolean;
   issueMarketAction(actionType: MarketActionType): boolean;

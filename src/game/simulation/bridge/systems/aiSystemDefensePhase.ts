@@ -92,7 +92,8 @@ export function runDefensePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     if (hits.length) state.workerHits = hits;
     else delete state.workerHits;
   }
-  const allClear = !hits.length && (sinceSighting > interval * ALL_CLEAR_INTERVALS || (!deps.legacyReplay && !nearby));
+  const allClear = sinceSighting > interval * ALL_CLEAR_INTERVALS || (!deps.legacyReplay && !nearby);
+  const needsCover = (id: number) => hits.some(hit => hit.id === id);
 
   const sheltering = accessor.get(garrisonedByBuildingCodec).get(ownerTownCenterId) ?? [];
 
@@ -115,12 +116,21 @@ export function runDefensePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
       // Claims last one decision. Renew during grace and for the
       // return order too, so later phases cannot issue a second order.
       ctx.claimedVillagers.add(id);
-      if (allClear) deps.submitUnitMoveIntention(id, position);
+      if (allClear && !needsCover(id)) deps.submitUnitMoveIntention(id, position);
     }
   }
-  if (allClear) {
-    if (sheltering.length > 0) pushBuildingActionIntention(ownerTownCenterId, 'ungarrison');
-    return;
+  if (allClear && sheltering.length > 0) {
+    // A hit outside a full shelter cannot hold everyone else inside.
+    // An earlier general alarm can also end during one worker's grace.
+    const leaving = sheltering.filter(id => !needsCover(id));
+    if (leaving.length === sheltering.length) {
+      pushBuildingActionIntention(ownerTownCenterId, 'ungarrison');
+    } else if (leaving.length) {
+      const units = leaving.map(id => activeWorld.getEntityRef(id)!);
+      pushBuildingActionIntention(ownerTownCenterId, 'ungarrison', {
+        owner, building: activeWorld.getEntityRef(ownerTownCenterId)!, anchor: units[0]!, units,
+      });
+    }
   }
   if (room <= 0 || (!raidOnTheBase && !hits.length)) return;
 

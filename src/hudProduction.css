@@ -162,3 +162,45 @@
     top: 0;
   }
 }
+
+/* The garrison belongs to the selected building. Keep the shortcut column
+   clear and size the portraits to fit a full Teuton Town Center. */
+.hud-bottom:has(> .hud-garrison) { position: relative; }
+.hud-garrison {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 66px;
+  z-index: 2;
+  display: flex;
+  gap: 3px;
+  padding: 5px;
+  --member-face: min(34px, round(down, calc((100vw - 106px) / var(--capacity) - 3px), 1px));
+  --hud-member-hp: 3px;
+  border: 1px solid var(--hud-hairline);
+  border-radius: 7px;
+  background: var(--hud-surface);
+  pointer-events: auto;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .hud-garrison { background: var(--hud-solid); }
+}
+
+/* Keep a centred rally target clear. The 204px compact bar leaves
+   72px above its 176px-wide minimap, enough for three rows. */
+@media (max-width: 1120px) {
+  .hud-garrison {
+    top: 0;
+    bottom: auto;
+    left: calc(100% - 176px);
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 176px;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 3px;
+    --columns: clamp(5, round(up, var(--capacity) / 2, 1), 9);
+    --member-face: min(27px, round(down, 170px / var(--columns) - 2px, 1px));
+    --hud-member-hp: 2px;
+  }
+  .hud-garrison > button { flex: none; }
+}

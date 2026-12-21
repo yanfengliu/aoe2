@@ -3,6 +3,7 @@
 // building-scoped actions land. Validator does structural checks; handler
 // delegates to the action-specific direct helper.
 
+import { currentRelease } from '../../bridge/garrisonRoster';
 import type { World } from 'civ-engine';
 
 import { TRAINABLE_UNITS_BY_BUILDING } from '../../buildingProductionTables';
@@ -45,6 +46,10 @@ export function makeBuildingActionValidator(
     const building = world.getComponent<BuildingComponent>(data.buildingId, 'building');
     if (!building) {
       return { code: 'not_a_building', message: 'Entity is not a building.' };
+    }
+    if (data.release !== undefined && (data.actionType !== 'ungarrison'
+      || !currentRelease(world, deps.accessor, data.buildingId, data.release))) {
+      return { code: 'missing_occupant', message: 'That unit is no longer inside this building.' };
     }
     const construction = deps.accessor.get(constructionStatesCodec).get(data.buildingId);
     if (construction && !construction.isComplete

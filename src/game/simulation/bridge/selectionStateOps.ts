@@ -12,6 +12,7 @@ import {
   getSelectionPierceArmor as selectionPierceArmor,
 } from './selectionCombatStats';
 import type { Position } from 'civ-engine';
+import { garrisonRoster } from './garrisonRoster';
 import { dropOffStatus } from './dropOffBuildings';
 import { TRAINABLE_UNITS_BY_BUILDING } from '../buildingProductionTables';
 import { areAllied } from '../alliances';
@@ -310,6 +311,8 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       getCurrentEntityId,
     };
 
+    const garrison = readyBuilding && selectedEntityIds.length === 1
+      ? garrisonRoster(world, accessor, selectedEntityId, humanPlayerId) : undefined;
     const attack = selectedEntityIds.length === 1 ? getSelectionAttack(selectedEntityId, unit, building, resource) : null;
     return {
       selectedEntityId,
@@ -360,6 +363,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       resourceAmount: resource?.amount ?? null,
       resourceMaxAmount: resource?.maxAmount ?? null,
       actionOptions,
+      ...(garrison ? { garrison } : {}),
       ...(carriers ? { dropOff: dropOffStatus(world, accessor, humanPlayerId, selectedEntityIds) } : {}),
       stanceOptions,
       formationOptions,

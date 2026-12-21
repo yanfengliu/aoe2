@@ -5,7 +5,7 @@
 import type { UnitStance } from '../../game/simulation/unitStance';
 import type { UnitFormation } from '../../game/simulation/unitFormation';
 import type {
-  ActionType,
+  ActionType, GarrisonRelease,
   BuildableBuildingType,
   EconomyResourceKind,
   EconomyState,
@@ -73,6 +73,7 @@ import {
   selectionGroupMembers,
   type GroupMember,
 } from './selectionPanel/groupPanel';
+import { createGarrisonPanel } from './selectionPanel/garrisonPanel';
 import { trackPanelPress } from './selectionPanel/pressHold';
 import { listenForGroupPanelClicks } from './selectionPanel/groupPanelInput';
 import { renderProductionQueue } from './selectionPanel/productionQueue';
@@ -82,7 +83,7 @@ export interface SelectionPanelDeps {
   getRenderState?(): import('../../game/simulation/types').RenderState;
   gatherPoint: { active(selection: SelectionState): boolean; press(id: number): void };
   issueDropOffResources(): boolean;
-  issueAction(actionType: ActionType): boolean;
+  issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
   queueTrainUnit(unitType: TrainableUnitType): boolean;
@@ -131,6 +132,7 @@ export function createSelectionPanel(
   // its clicks act on (work 146 M2).
   let lastMembers: GroupMember[] = [];
   const health = (id: number) => deps.getEntityHealth(id);
+  const garrison = createGarrisonPanel(selectionPanel, health, order => deps.issueAction('ungarrison', order));
   // Delegate to the panel so icons can be redrawn during a click.
   const stopGroupClicks = listenForGroupPanelClicks(selectionPanel, (icon, event) => {
     const next = selectionAfterGroupPanelClick(lastMembers, Number(icon.dataset.selectionMember), groupPanelGesture(event));
@@ -159,6 +161,7 @@ export function createSelectionPanel(
     if (!el) {
       return;
     }
+    garrison.update(selectionState.garrison);
     lastSelectionState = selectionState;
     lastPlayerResources = playerResources;
 
@@ -485,6 +488,7 @@ export function createSelectionPanel(
   return {
     update,
     destroy() {
+      garrison.destroy();
       press.dispose();
       stopGroupClicks();
     },

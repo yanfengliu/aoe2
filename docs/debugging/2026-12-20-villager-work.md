@@ -272,6 +272,14 @@ In the small example the first shot misses a moving woodcutter. The worker reach
 
 The two volley captures at 0 and 5 show Train Villager changing height. At 1920 the top of Train Villager and the two research buttons jumps from y=1011 to y=961. An unmoved click misses. At 640 the train button stays in place but the bell and flag move from 413 to 451. Keep existing buttons on the edge the deck grows from. Check the rectangles on approach, inside and on release. Click the original screen point and require a new Villager in the queue at six widths.
 
+## An outside hit holds a full garrison
+
+End a raid after the worker orders. At tick 100 fifteen people have taken the fifteen places. A distant Archer shoots an excluded worker once and leaves. At 152 the town held all fifteen, even though the same raid without that hit let everyone out. With room for an eighteenth Villager an individual hit held seventeen others too. Test both through the actual damage and shelter systems. Release unaffected workers after a raid using the same order as a group of clicked portraits.
+
+An adjacent worker could enter immediately and then lose the first Shift move issued in the same pause. The queue saw neither a walking order nor an active job. Check for a garrison as well and follow the saved orders through Back to Work and a selective release. Revalidate the portrait clicked even when it is the one person staying inside. Ctrl on a stale icon must never release the rest.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.
+
+At 800 × 600 the new row took the right-click on the next berry bush in both the F and G tests. Keep the original clicks. Put compact portraits in the spare 72 pixels above the minimap. In a mixed shelter the remaining Villagers changed places with the Archers on the first release. Keep a fixed type order and size by capacity. Confirmed all 25 centres are clickable at 640 × 560 and 1280 × 720.
