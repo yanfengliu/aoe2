@@ -33,9 +33,9 @@ import {
   buildAvailabilitySignature,
   renderBuildButtons,
   renderBuildPageTabs,
-  renderBuildSlots,
 } from './selectionPanel/buildPalette';
 import {
+  buildGrid,
   isBuildPageId,
   partitionBuildOptions,
   resolveActiveBuildPage,
@@ -254,21 +254,15 @@ export function createSelectionPanel(
     // reaches the other page.
     const reasons = commandReasons(selectionState);
     const activePageOptions = buildPages[activeBuildPage];
-    // Both pages fill the same number of slots, so the palette keeps its height
-    // and the page toggle above it does not move when the player switches.
-    const widestPage = Math.max(
-      buildPages.economic.length,
-      buildPages.military.length,
-    );
     const buildButtons = activePageOptions.length > 0
       ? renderBuildButtons(
-        activePageOptions,
+        buildGrid(activePageOptions),
         playerResources,
         selectionState.placementMode,
         costOf,
         reasons,
         selectionState.civ,
-      ) + renderBuildSlots(widestPage - activePageOptions.length)
+      )
       : '';
     const dropOff = selectionState.dropOff && !selectionState.placementMode
       ? renderDropOffButton(selectionState.dropOff, !!buildButtons) : '';

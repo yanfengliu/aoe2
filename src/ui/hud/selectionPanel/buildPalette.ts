@@ -96,7 +96,7 @@ export function buildAvailabilitySignature(
 }
 
 export function renderBuildButtons(
-  buildOptions: readonly BuildableBuildingType[],
+  buildOptions: readonly (BuildableBuildingType | null)[],
   resources: PlayerResources,
   placementMode: BuildableBuildingType | null,
   costOf: BuildCostOf,
@@ -105,6 +105,7 @@ export function renderBuildButtons(
 ): string {
   return buildOptions
     .map((buildingType) => {
+      if (buildingType === null) return '<span class="hud-build-slot" aria-hidden="true"></span>';
       const displayName = formatEntityName(buildingType);
       // The OWNER's price (Franks castles, Mayan walls…): display = charge.
       // Unpriced, the card claims nothing: no figure, and not Short.
@@ -151,20 +152,6 @@ export function renderBuildButtons(
         `;
     })
     .join('');
-}
-
-/**
- * DE's command card is a fixed grid of slots, and a page with fewer buildings
- * on it simply leaves the rest of the slots empty. We do the same, for a
- * concrete reason: both pages then occupy the same number of rows, so the
- * palette — and the page toggle sitting above it — do not move when the player
- * switches pages. The slots are inert spacers: no `data-command`, no tooltip,
- * nothing for a pointer or a screen reader.
- */
-export function renderBuildSlots(count: number): string {
-  return count > 0
-    ? `<span class="hud-build-slot" aria-hidden="true"></span>`.repeat(count)
-    : '';
 }
 
 /**

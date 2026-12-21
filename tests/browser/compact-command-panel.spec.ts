@@ -58,7 +58,8 @@ for (const viewport of [{ width: 800, height: 600 }, { width: 1056, height: 720 
 
 test('a long placement title stays inside the card and leaves the tabs reachable', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
-  await game.waitForPausedBootWithSeed(page, 'castle-town-center-fixture');
+  // This base has the Blacksmith needed to place another Siege Workshop.
+  await game.waitForPausedBootWithSeed(page, 'siege-workshop-fixture');
   expect(await game.selectOwnedUnitDirect(page, 1, 'villager')).toBe(true);
   const military = page.locator('button[data-build-page="military"]');
   await military.click();

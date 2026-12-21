@@ -317,8 +317,8 @@
       max-width: min(100%, 660px);
     }
 
-    /* Orders beside a single unit or a group. In Imperial Age
-       both build pages need three rows. Keep their shared origin even
+    /* Orders beside a single unit or a group. Both Villager pages
+       keep three rows in every age. Keep their shared origin even
        when the group fills the selection limit. */
     &:has([data-selection-unit-icon]):has(> .hud-command-deck),
     &:has(> .hud-selection-summary--group) {
@@ -369,6 +369,13 @@
       & > .hud-command-deck {
         min-width: 212px;
         gap: 10px;
+
+        /* Leave the map live above three rows without shrinking a tile. */
+        &:has(.hud-build-menu > :nth-child(11)) {
+          padding-block: 4px;
+          & .hud-command-group__heading { padding-bottom: 0; }
+          & .hud-build-menu { row-gap: 3px; }
+        }
       }
 
       /* Leave the full order name next to both page tabs, even when

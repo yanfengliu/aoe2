@@ -11,7 +11,7 @@
 // build that skipped the typechecker.
 
 import type { BuildableBuildingType } from '../../../game/simulation/types';
-import { gridSlotOf, VILLAGER_BUILD_SLOTS } from '../commandCardKeys';
+import { GRID_KEYS, gridSlotOf, VILLAGER_BUILD_SLOTS } from '../commandCardKeys';
 
 export type BuildPageId = 'economic' | 'military';
 
@@ -44,6 +44,18 @@ export function isBuildPageId(value: unknown): value is BuildPageId {
 }
 
 export type BuildPageBuckets = Record<BuildPageId, BuildableBuildingType[]>;
+
+/** A Villager learns one location for each building. Only the card draws
+ *  these gaps. Counts and keyboard commands still use the available options.
+ *  A Fishing Ship has a single direct command and no Villager pages. */
+export function buildGrid(
+  options: readonly BuildableBuildingType[],
+): readonly (BuildableBuildingType | null)[] {
+  if (!options.length || options[0] === 'fish-trap') return options;
+  const slots = Array<BuildableBuildingType | null>(GRID_KEYS.length).fill(null);
+  for (const type of options) slots[gridSlotOf(VILLAGER_BUILD_SLOTS[type].key)] = type;
+  return slots;
+}
 
 /** Split a palette across the two pages, each page in DE's grid order: a
  *  building's slot is its key, Q W E R T, A S D F G, Z X C V B. */

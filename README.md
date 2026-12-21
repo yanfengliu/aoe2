@@ -31,7 +31,7 @@ Natural combines textured terrain, daylight and animated low-poly models on one 
 
 Once an animal dies, its remaining meat loses one food every four game seconds. Villagers keep everything they have already collected. Shepherds and hunters finish nearby meat before starting another animal.
 
-The bottom command buttons show pictures. Hover or focus one for its name, shortcut where available, and help. A gold chevron marks a unit upgrade. Market arrows point down for buying and up for selling. Hover or focus a trade to see what you pay and receive at the current rate.
+The bottom command buttons show pictures. Hover or focus one for its name, shortcut where available, and help. On either Villager build page each picture stays under its key. The rows are Q W E R T, A S D F G and Z X C V B. Empty spaces are inactive. A gold chevron marks a unit upgrade. Market arrows point down for buying and up for selling. Hover or focus a trade to see what you pay and receive at the current rate.
 
 To advance an age, finish two different qualifying buildings. Hover over the age icon at the Town Center to see which ones count. One Castle is enough for Imperial. Khmer can advance without buildings.
 

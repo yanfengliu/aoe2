@@ -130,6 +130,10 @@ With no Barracks the build menu hid the Blacksmith, Watch Tower and both stone d
 
 Two Mills, two Blacksmiths or two Monasteries each opened the next age. Count distinct completed types for age research and the refusal text. A second foundation cannot contribute early. The same bases with a different completed type advance, even after saving. One Castle and the Khmer exception still work.
 
+## Build icon positions
+
+The early Military page let a click on the second slot place an Outpost. The key for that slot, W, is for an Archery Range. The buttons were sorted by key, then all empty positions were removed. Use the same key table to lay out the Villager pages with gaps. Keep the original counts for tooltips and the Fishing Ship card small. At three desktop sizes compare real mouse positions with keys, including a Dark Age gap and an Imperial Range.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

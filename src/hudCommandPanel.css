@@ -473,14 +473,12 @@
 
 .hud-build-menu {
   display: grid;
-  /* DE's command card is five tiles across, at every resolution. Fixed rather
-     than auto-fill because the empty-slot padding that keeps both pages the
-     same height is counted in whole rows. */
+  /* The five columns correspond to Q W E R T, A S D F G and Z X C V B. */
   grid-template-columns: repeat(5, var(--hud-command-tile));
   gap: var(--hud-command-gap);
 }
 
-/* An empty slot on the shorter page. Inert: it exists to hold a row open. */
+/* Inert space for an unavailable command. Keep later icons on their keys. */
 .hud-build-slot {
   width: var(--hud-command-tile);
   height: var(--hud-command-tile);
