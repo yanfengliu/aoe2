@@ -114,6 +114,33 @@ test('a right click on a live sheep shows the stroke, then the carcass, then foo
   expect(await food()).toBeLessThan(sheep.amount);
 });
 
+test('a player can still click the carcass between eight working villagers', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await game.waitForPausedBootWithSeed(page, 'shared-gathering-sheep-fixture');
+  await page.evaluate(() => window.__AOE2_TEST__!.centerCameraOnWorldPosition(14, 14));
+  await game.waitForRenderedFrames(page, 2);
+  const start = await game.getEconomyState(page);
+  const villager = start.units.find(u => u.owner === 1 && u.unitType === 'villager')!.id;
+  const sheep = start.resources.find(r => r.resourceType === 'sheep' && r.x === 14 && r.y === 16)!;
+  const first = await game.getUnitClickPoint(page, villager);
+  await page.mouse.dblclick(first.x, first.y);
+  await expect(page.locator('[data-selection-name]')).toHaveText('8 Villagers Selected');
+  await game.clickUnit(page, sheep.id, 'right');
+  await step(page, 87);
+  await game.waitForRenderedFrames(page, 2);
+  expect(eating(await game.getEconomyState(page))).toBe(8);
+
+  // Click the middle of the actual body. The sheep stands off the tile
+  // centre and a search for uncovered pixels could miss an obstruction.
+  const point = await page.evaluate(id => {
+    const api = window.__AOE2_TEST__!;
+    const body = api.getDisplayedEntities().find(e => e.id === id)!;
+    return api.worldToScreen(body.x, body.y);
+  }, sheep.id);
+  await page.mouse.click(point.x, point.y - 4);
+  await expect(page.locator('[data-selection-name]')).toHaveText('Sheep');
+});
+
 test('right-click a standing tree and continue gathering at its own stump', async ({ page }) => {
   // Fit both drawn targets and the two workers above the HUD in the default viewport.
   await game.waitForPausedBootWithSeed(page, 'shared-gathering-tree-fixture');

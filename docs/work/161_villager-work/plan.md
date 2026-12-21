@@ -24,7 +24,7 @@ The longer match exposed a missed production building. Check the computer's wood
 - [x] A villager visibly strikes before the animal falls. No meat comes from a live animal.
 - [x] Tools strike the assigned resource. No substitute trunk appears.
 - [x] A free builder helps nearby after completion without displacing a queued order or normal gathering.
-- [ ] Check the surrounding work transitions, including replays, save and restore and real inputs.
+- [x] Check the surrounding work transitions, including replays, save and restore and real inputs.
 
 ## Implementation steps
 
@@ -176,3 +176,7 @@ Passed 303 focused tests, 173 architecture checks, typecheck, lint, build and 24
 0.4.95 follows up on seven Villager deaths near a Castle in the 45,000-tick combat check. Automatic shelter routes now stay within ten cells of the Town Center footprint. Local workers can wind around a fence. B chooses by the walk to each door. Player garrison orders take a shortest walk even on the far side of a wall. On the corner test the worker reached safety after 51 ticks instead of 120.
 
 Passed 193 focused tests, 173 architecture checks, typecheck, lint, build, 18 browser tests and four mouse and key checks at 1920 × 1080 and 1280 × 800. In eight full-size pairs both starts match. The worker's route changes the local view, fog, minimap and shelter information. On the combat map there was one worker death for the first player and 35 for the second, none under enemy defences. The lab reached Imperial on both sides and kept the same 15 buildings, 23 units and 38 technologies. The 0.4.94 full run stopped after the combat failure. Rerun it with this fix.
+
+0.4.96 keeps the fallen animal under the crew. The original knife reached the live sheep but a second worker missed the fallen sheep by 0.454 tiles. A lone worker also changed sides on a fresh draw of the impact. Checked the knives against the actual body triangles from eight directions on sheep, deer and boar. Each blade reaches and lifts. Checked all eight positions on one sheep from ticks 82 to 100. The first circle left the body hidden behind a front worker. The final one leaves a clear gap on the camera side.
+
+Passed 106 focused tests, 173 architecture checks, typecheck, lint, build and 32 browser cases. At both zooms on 1920 × 1080 and 1280 × 800 the mouse selected the body between the workers. The point is on the animal, half a cell off the tile centre. In 29 pairs at 1920 × 1080 the only changes were at the workers, animals, selection and shadows. The boar before the kill was identical. Checked all 68 choices in the comparison gallery at both widths. Larger groups can still crowd. The visual spacing guarantee covers up to eight.

@@ -1,4 +1,4 @@
-import { FLANK_RISE, HORSE_SCALE, METRE } from './worldScale';
+import { flankPivot, FLANK_RISE, HORSE_SCALE, METRE } from './worldScale';
 import { axleModel, cartOffsets, horseDrawn, rollAxle, setStandard } from './rolling';
 import { fallProgress, knifePhase } from './animalStrike';
 import { swingRam } from './ramStroke';
@@ -328,11 +328,13 @@ export class WorldModels {
     const moving = animal?.moving ?? 0;
     const dead = e.wildlifeAlive === false;
     const fall = dead ? fallProgress(time, e.strikeTick) : 0;
+    const roll = Math.PI * .5 * fall;
+    const side = dead ? flankPivot(key) * Math.sin(roll) : 0;
     const shove = strike ? strike.poseWeight * recovery(strike.phase) * 0.145 : 0;
     const m = place(
-      x + shove * Math.sin(heading),
+      x + shove * Math.sin(heading) + side * Math.cos(heading),
       ground + fall * FLANK_RISE,
-      z + shove * Math.cos(heading),
+      z + shove * Math.cos(heading) - side * Math.sin(heading),
       heading,
       sx,
       sy,
@@ -341,7 +343,7 @@ export class WorldModels {
     if (!dead && !e.isMemory) {
       this.contacts.put(m.elements[12], ground, m.elements[14], heading, 0.65 * sy * model.size[1] + 0.62 * METRE, sz * model.size[2]);
     }
-    if (dead) m.multiply(extra.makeRotationZ(Math.PI * 0.51 * fall));
+    if (dead) m.multiply(extra.makeRotationZ(roll));
     else if (strike) m.multiply(extra.makeRotationX(shove * 1.3));
     const rig = this.actors.put(
       key, m, key === 'sheep' ? teamColor(e) : white, e.isMemory ? 0.27 : 1 - .415 * fall, this.actorDetail(key),

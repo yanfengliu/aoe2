@@ -77,7 +77,7 @@ export function workSite(
   if ((distance < 0.001 && !carving && !tool) || distance > 2.05) return;
   const reach = worker.activeVerb === 'building' ? 0.97
     : worker.activeVerb === 'mining' ? .62 : worker.activeVerb === 'chopping' ? .38
-    : carving ? (worker.activeVerb === 'striking' ? .36 : .52)
+    : carving ? .36
     : 0.74;
   const step = distance > 0 ? 1 - reach / distance : 0;
   return {
@@ -144,39 +144,40 @@ function standAtResource(crew: Worker[], target: ProjectedEntityView): void {
     const tree = site.verb === 'chopping';
     const tool = tree || site.verb === 'mining' ? toolReach(target, view.id) : undefined;
     const start = Math.atan2(view.x - site.x, view.y - site.y);
-    // Reserve room around a narrow trunk for up to eight woodcutters.
+    // Keep a gap over the body on the camera side of the circle.
+    // A narrow trunk instead leaves eight equal places from the first axe.
+    const meat = site.verb === 'striking' || site.verb === 'butchering';
     const anchor = tree ? taken[0] : undefined;
     const base = anchor ? Math.atan2(anchor.x - site.x, anchor.y - site.y) : start;
+    const slots = meat ? 9 : anchor ? 8 : 24;
+    const origin = meat ? Math.PI / 4 : base - Math.PI;
     let best = Infinity;
-    const rings = tool ? 0 : Math.min(2, taken.length);
-    for (let ring = 0; ring <= rings; ring++) {
-      for (let i = -12; i < 12; i += anchor ? 3 : 1) {
-        const angle = base + i * Math.PI / 12;
-        const reach = tool?.(angle);
-        const radius = reach ?? (site.reach + ring * .18);
-        const dx = radius * Math.sin(angle), dy = radius * Math.cos(angle);
-        const x = site.x + dx, y = site.y + dy;
-        let cost = .009 * i * i + ring * .34 + 3 * Math.max(0, .32 - Math.abs(dx - dy)) ** 2;
-        if (tool) {
-          cost = .28 * (1 - Math.cos(angle - start)) + .08 * Math.max(0, .5 - Math.abs(dx - dy));
-          if (tree) cost += .7 * Math.max(0, .27 - dx - dy);
-          else cost += .9 * Math.max(0, Math.abs(x - view.x) - .43, Math.abs(y - view.y) - .43);
-          if (!reach) cost += 2;
-        }
-        if (dx + dy > 0) cost += 7 * Math.max(0, .5 - Math.abs(dx - dy)) ** 2;
-        if (cost >= best) continue;
-        for (const peer of taken) {
-          const u = x - peer.x, v = y - peer.y;
-          const across = u - v, down = (u + v) * .5;
-          if (tool) cost += 100 * Math.max(0, .31 - Math.hypot(u, v)) ** 2;
-          cost += 21 * Math.max(0, (site.verb === 'mining' ? .69 : .53) - Math.hypot(across, down)) ** 2
-            + 4 * Math.max(0, .32 - Math.abs(across)) ** 2;
-        }
-        if (cost < best) {
-          worker.x = x;
-          worker.y = y;
-          best = cost;
-        }
+    for (let i = meat ? 1 : 0; i < slots; i++) {
+      const angle = origin + i * 2 * Math.PI / slots;
+      const reach = tool?.(angle);
+      const radius = reach ?? site.reach;
+      const dx = radius * Math.sin(angle), dy = radius * Math.cos(angle);
+      const x = site.x + dx, y = site.y + dy;
+      let cost = .65 * (1 - Math.cos(angle - start)) + 3 * Math.max(0, .32 - Math.abs(dx - dy)) ** 2;
+      if (tool) {
+        cost = .28 * (1 - Math.cos(angle - start)) + .08 * Math.max(0, .5 - Math.abs(dx - dy));
+        if (tree) cost += .7 * Math.max(0, .27 - dx - dy);
+        else cost += .9 * Math.max(0, Math.abs(x - view.x) - .43, Math.abs(y - view.y) - .43);
+        if (!reach) cost += 2;
+      }
+      if (dx + dy > 0) cost += 7 * Math.max(0, .5 - Math.abs(dx - dy)) ** 2;
+      if (cost >= best) continue;
+      for (const peer of taken) {
+        const u = x - peer.x, v = y - peer.y;
+        const across = u - v, down = (u + v) * .5;
+        cost += 100 * Math.max(0, .31 - Math.hypot(u, v)) ** 2;
+        cost += 21 * Math.max(0, (site.verb === 'mining' ? .69 : .53) - Math.hypot(across, down)) ** 2
+          + 4 * Math.max(0, .32 - Math.abs(across)) ** 2;
+      }
+      if (cost < best) {
+        worker.x = x;
+        worker.y = y;
+        best = cost;
       }
     }
     site.stance = { x: worker.x, y: worker.y };

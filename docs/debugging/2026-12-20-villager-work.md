@@ -158,6 +158,10 @@ The alarm used straight-line separation only. Counting ten grid steps instead wo
 
 The route home for a distant worker fleeing an attacker has different risks. Changing that order too produced 103 deaths instead of 36. Left it alone. In the no-attack lab changing the computer's entrance order lost the Watch Tower and Champion. At tick 24,851 a worker at (49,34) went east instead of south. The original route passed an entrance on step fourteen, the same length as the new walk. Kept ordinary ordering for the computer inside town. The production census and both arrival and all-clear checks pass unchanged.
 
+## Cuts after the fall
+
+The first stroke was on target. After the fall the animal rolled around its feet. A fresh draw also spread workers onto larger rings, even moving a lone worker across the sheep between ticks 71 and 72. Read the submitted blade triangles against the body after the fall. The second worker on the eight-person test missed by 0.454 tiles. On approach, through a strike, and after a fresh draw, keep workers the same distance away. Roll about the torso, match the selection hull to the body and let the right wrist angle the blade down. Check the downstroke and the lift for each body and worker, and hold the crew in place. The first complete circle blocked the view of the animal. Leave the front sector open to the camera.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

@@ -1,4 +1,4 @@
-import { FLANK_RISE, METRE } from './worldScale';
+import { flankPivot, FLANK_RISE, METRE } from './worldScale';
 import { cartOffsets, horseDrawn, standardScale, vehicleScale, wagonPennant } from './rolling';
 import type { ProjectedEntityView, UnitType } from '../../game/simulation/types';
 import { ISO_TILE_HEIGHT } from '../isometricProjection';
@@ -124,7 +124,7 @@ export function modelHull(
       s = Math.sin(yaw);
     const shape = (seat ? body.seated : undefined) ?? body.hull!;
     for (const [cx, cy, cz, dx, dy, dz] of shape.slabs) {
-      const ax = (fallen ? -cy : cx) * sx;
+      const ax = fallen ? flankPivot(id) - cy * sx : cx * sx;
       const ay = fallen ? FLANK_RISE + cx * sy : seat + cy * sy - draft;
       const height = (fallen ? dx : dy) * sy;
       const clipped = draft ? Math.max(0, height / 2 - ay) : 0;
