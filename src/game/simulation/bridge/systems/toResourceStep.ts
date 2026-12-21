@@ -31,8 +31,8 @@ import { endGatherOrder, workedByAnother } from '../gatherCarryOn';
 // The COMPUTER's spread only (work 145). It is the computer tasking its own
 // villagers, not a rule of the node: DE names a worker limit for the Farm
 // alone, so the human player's group walks on to the node it was ordered onto
-// however many share it, and one that never gets beside it is carried on by
-// the 600-tick backstop below. Until work 145 a player's group ordered onto a
+// however many share it. After 600 ticks without changing cells it tries
+// nearby work. Until work 145 a player's group ordered onto a
 // node more than 32 tiles away was split here, all but two of it carried on.
 export const MAX_GATHERERS_PER_RESOURCE = 2;
 // The fan-out budget lives in gatherApproachBudget.ts, expressed in TILES so
@@ -47,11 +47,9 @@ export const MAX_GATHERERS_PER_RESOURCE = 2;
 // at around tick 6000 with every villager holding a target it never arrived at,
 // several of them marching forty cells toward the OTHER player's berries.
 //
-// This is the unconditional backstop. It is much longer than the fan-out
-// timeout, so a genuinely long walk finishes first, and it reassigns with
-// `requireReachable` while EXCLUDING the target it gave up on — which is the
-// machinery that already existed and was only ever reachable through the
-// over-subscription branch.
+// Computer gatherers and historical recordings time the entire approach.
+// For the player's workers the same limit measures a continuous wait in
+// one cell. At base speed a villager can cover only 48 tiles in a minute.
 const GATHER_UNREACHABLE_TIMEOUT_TICKS = 600;
 
 export interface ToResourceStepDeps {
@@ -96,18 +94,18 @@ export interface ToResourceStepDeps {
   playerCarryOn: ((fromId: number) => boolean) | null;
 }
 
-/** Advances one gatherer that is walking to its resource. */
-// A timeout alone proves little. A long walk can still be making progress.
-// The arbiter already records continuous attempts in the same cell.
-function stalledStep(deps: ToResourceStepDeps, next: Position): Position | undefined {
-  const { activeWorld, id, unit, gatherer } = deps;
-  if (deps.legacyReplay || unit.unitType !== 'villager' || gatherer.hasExplicitGatherOrder) return undefined;
+// The traffic arbiter already records continuous attempts in one cell.
+function ticksInCell({ activeWorld, id }: ToResourceStepDeps): number | undefined {
   const position = activeWorld.getComponent<Position>(id, 'position');
   const transform = activeWorld.getComponent<UnitTransformComponent>(id, 'unitTransform');
   if (!position || !transform) return undefined;
   const since = trafficProgressClock(transform, position, activeWorld.tick);
-  return since !== undefined && activeWorld.tick - since >= GATHER_APPROACH_BUDGET_TICKS
-    ? next : undefined;
+  return since === undefined ? undefined : activeWorld.tick - since;
+}
+
+function stalledStep(deps: ToResourceStepDeps, next: Position): Position | undefined {
+  if (deps.legacyReplay || deps.unit.unitType !== 'villager' || deps.gatherer.hasExplicitGatherOrder) return undefined;
+  return (ticksInCell(deps) ?? 0) >= GATHER_APPROACH_BUDGET_TICKS ? next : undefined;
 }
 
 // A new fishing spot may be through the same narrow passage. Skipping one
@@ -257,16 +255,14 @@ export function runToResourceStep(deps: ToResourceStepDeps): void {
             deps.pinSheepOnArrival?.(gatherer.targetResourceId);
           }
         } else {
-          // Approach timer (reuses gatherProgressTicks, which is otherwise
-          // 0 during to-resource). Redistribute ONLY when this target is
-          // over-subscribed (more gatherers than the per-resource cap) AND
-          // we've waited a while — i.e. a genuine pile-up where this
-          // villager is an extra that cannot get an approach cell. It is
-          // then reassigned to the nearest UNsaturated resource (fan-out).
-          // A long walk to an UNcontended resource is NOT abandoned, and
-          // normal idle→assign is untouched — so the AI's tuned economy is
-          // unaffected; only piled-up extras spread out.
+          // The same timer counts approach attempts before the first
+          // pickup. Check the movement clock only at the limit. Include
+          // this attempt, and never charge a wait from a previous order.
           gatherer.gatherProgressTicks += 1;
+          if (playerCarryOn && !deps.legacyReplay && gatherer.gatherProgressTicks >= GATHER_UNREACHABLE_TIMEOUT_TICKS) {
+            const waited = ticksInCell(deps);
+            if (waited !== undefined) gatherer.gatherProgressTicks = Math.min(gatherer.gatherProgressTicks, waited + 1);
+          }
           const overSubscribed =
             (gatherTargetCounts.get(gatherer.targetResourceId ?? -1) ?? 0)
             > MAX_GATHERERS_PER_RESOURCE;
@@ -288,6 +284,8 @@ export function runToResourceStep(deps: ToResourceStepDeps): void {
               // The player's villager: the same kind near the node, or nothing.
               if (abandoned === null || !playerCarryOn(abandoned)) {
                 endGatherOrder(gatherer);
+              } else {
+                continueQueuedStep(deps, abandoned, resourceApproachPlan.nextStep);
               }
               return;
             }

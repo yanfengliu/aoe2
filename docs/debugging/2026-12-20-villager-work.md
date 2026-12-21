@@ -174,6 +174,10 @@ A miner had ten gold and no way back to the Town Center. Another Villager walkin
 
 On the last substep a Villager could still be to one side of the lane. It waited there for ten ticks, then used its first admittance to line up. One already centred also wasted the turn, with no step credit. Let the worker finish lining up on its own side while waiting. On the test lane all three starting offsets crossed on the first open tick, including on reload. Expanding this to all units moved three self-play checks. The army peaked at six, no relic collector survived and the second Castle did no research. Keep this change to player workers. Recheck the original 750-tick priority, crossing counts, wood actually delivered and the longer games.
 
+## A one-minute walk
+
+A Villager going from (3,16) to a gold deposit at (57,16) stopped at (51,16) on tick 600. A Fishing Ship rounding a peninsula stopped at (53,16). Both had open routes. At the limit, read the existing movement clock and count the attempts from this cell. A worker trying to leave one cell for the full minute still tries another node or stops. If the next job is through the same gap, request that step now. Waiting until the next tick would reset the 750-tick clock on each switch. A second mine on open ground can take another first step, so pin the test to the same narrow exit for both mines.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.
