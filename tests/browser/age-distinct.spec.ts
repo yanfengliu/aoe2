@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test';
+import * as game from './helpers/gameTestHelpers';
+
+test('two Mills count once until a different type is finished', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await game.waitForPausedBootWithSeed(page, 'feudal-missing-prereq-fixture');
+  await page.evaluate(() => window.__AOE2_TEST__!.centerCameraOnWorldPosition(10, 10));
+  await game.waitForRenderedFrames(page, 2);
+  const advance = (n: number) => page.evaluate(t => { window.__AOE2_TEST__!.stepTicks(t, 100); }, n);
+  const worker = (await game.getEconomyState(page)).units.find(u => u.owner === 1 && u.unitType === 'villager')!;
+  const feudal = page.locator('[data-command="research-feudal-age"]');
+  const tip = page.locator('[data-hud="tooltip"]');
+  await game.clickUnit(page, worker.id);
+  await page.locator('[data-command="build-mill"]').click();
+  await game.clickCell(page, 14, 8);
+  await advance(700);
+  const buildings = (await game.getEconomyState(page)).buildings;
+  expect(buildings.filter(b => b.owner === 1 && b.buildingType === 'mill' && b.isComplete)).toHaveLength(2);
+  await page.keyboard.press('h');
+  await expect(feudal).toBeDisabled();
+  await feudal.hover();
+  await expect(tip).toContainText('buildings of different types');
+  await expect(tip).toContainText('You have 1.');
+  await game.clickUnit(page, worker.id);
+  await page.locator('[data-command="build-lumber-camp"]').click();
+  await game.clickCell(page, 13, 13);
+  await advance(1);
+  await page.keyboard.press('h');
+  await expect(feudal).toBeDisabled();
+  await advance(700);
+  await expect(feudal).toBeEnabled();
+  await feudal.hover();
+  await expect(tip).toContainText('Finish two different Dark Age buildings');
+  await feudal.click();
+  await advance(1);
+  await expect(page.locator('[data-hud="food"]')).toHaveText('200');
+  await expect(page.locator('[data-selection-queue-item="0"]')).toHaveAttribute('data-queue-entry', 'feudal-age');
+});
+
+test('the Khmer age command explains the exemption and accepts research', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await game.waitForBootWithSeed(page, 'feudal-missing-prereq-fixture', 'Khmer');
+  await page.keyboard.press('h');
+  const feudal = page.locator('[data-command="research-feudal-age"]');
+  await feudal.hover();
+  await expect(page.locator('[data-hud="tooltip"]')).toContainText('Khmer can advance without prerequisite buildings.');
+  await feudal.click();
+  await expect(page.locator('[data-selection-queue-item="0"]')).toHaveAttribute('data-queue-entry', 'feudal-age');
+});

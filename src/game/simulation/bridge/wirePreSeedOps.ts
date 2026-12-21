@@ -171,7 +171,7 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
     rebuildWorldOccupancyFromWorld,
   } = transformOps;
 
-  const playerQueries = createPlayerQueries({ world, state, accessor });
+  const playerQueries = createPlayerQueries({ world, state, accessor, legacyReplay: deps.legacyReplay });
   const {
     hasTechnology,
     hasCompletedBuilding,

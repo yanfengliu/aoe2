@@ -135,7 +135,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
     : nextAgeTech === 'imperial-age' ? canAdvanceToImperialAge(owner)
     : false;
   const ageUpReserve = ageUpReserveCost(currentAge, qualifiesForNextAge && !rebuilding, civOf(owner));
-  // COMPLETE buildings only, matching `countCompletedOwnedBuildings`, which is
+  // Completed types only, matching `countCompletedAgePrerequisites`, which is
   // what the age-advance rule itself counts — a foundation is not a
   // prerequisite and must not release the reserve.
   // Recover the same small guard the Feudal wood reserve protects. Count

@@ -75,13 +75,14 @@ export function renderResearchButtons(
   availableResearchOptions: ResearchableTechnologyType[],
   reasons: CommandReasons = NO_REASONS,
   costs: CommandCosts = NO_COSTS,
+  civ?: string | null,
 ): string {
   return visibleResearchOptions
     .map((technologyType) => {
       const name = formatTechnologyName(technologyType);
       const isAvailable = availableResearchOptions.includes(technologyType);
       const reason = reasons.get(`research-${technologyType}`);
-      const tooltip = formatResearchTooltip(technologyType, costs.get(`research-${technologyType}`)?.cost, reason);
+      const tooltip = formatResearchTooltip(technologyType, costs.get(`research-${technologyType}`)?.cost, reason, civ);
       return `
           <button
             class="hud-command-button hud-command-button--icon"

@@ -298,6 +298,7 @@ export function createSelectionPanel(
       selectionState.researchOptions,
       reasons,
       costs,
+      selectionState.civ,
     );
 
     const commandGroups = [

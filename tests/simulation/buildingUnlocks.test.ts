@@ -3,42 +3,10 @@
 import { expect, it } from 'vitest';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
-import type { AgeType, BuildableBuildingType } from '../../src/game/simulation/types';
-import { worldStateOf } from './saveBlobTestUtils';
-
-const seed = 'castle-town-center-fixture';
-const opts = { renderProjection: 'on-read' } as const;
-type Game = ReturnType<typeof createSimulationBridge>;
-
-function open(age: AgeType, civ = 'Britons') {
-  const save = createSimulationBridge(seed, opts).saveGame();
-  const state = worldStateOf(save);
-  state['aoe2.playerAges'] = [[1, age], [2, 'dark-age']];
-  state['aoe2.playerCivilizations'] = [[1, civ], [2, 'Franks']];
-  (state['aoe2.playerResources'] as unknown[][])[0]![1] = { food: 2400, wood: 2400, gold: 2400, stone: 1600 };
-  return createSimulationBridge(seed, { ...opts, savedGame: save });
-}
-
-function menu(game: Game) {
-  const worker = game.getEconomyState().units.find(u => u.owner === 1 && u.unitType === 'villager')!;
-  expect(game.selectEntityById(worker.id)).toBe(true);
-  return game.getSelectionState().buildOptions;
-}
-
-function ticks(game: Game, n: number) {
-  for (let i = 0; i < n; i++) game.step(100);
-}
-
-function build(game: Game, type: BuildableBuildingType, x = 14, y = 8) {
-  menu(game);
-  expect(game.beginBuildingPlacement(type)).toBe(true);
-  expect(game.confirmBuildingPlacement(x, y)).toBe(true);
-  ticks(game, 1);
-  return game.getEconomyState().buildings.find(b => b.x === x && b.y === y)!;
-}
+import { build, emptyBase, menu, opts, seed, ticks } from './emptyBase';
 
 it.each(['feudal-age', 'castle-age', 'imperial-age'] as const)('opens the smith and defences in %s without a Barracks', age => {
-  const game = open(age);
+  const game = emptyBase(age);
   for (const type of ['blacksmith', 'watch-tower', 'stone-wall', 'stone-gate'] as const) {
     expect(menu(game)).toContain(type);
     expect(game.beginBuildingPlacement(type)).toBe(true);
@@ -52,7 +20,7 @@ it.each([
   ['barracks', 'archery-range'], ['barracks', 'stable'],
   ['mill', 'market'], ['blacksmith', 'siege-workshop'],
 ] as const)('the first finished %s unlocks %s even after loss and a save', (requirement, next) => {
-  const game = open('castle-age');
+  const game = emptyBase('castle-age');
   expect(menu(game)).not.toContain(next);
   expect(game.beginBuildingPlacement(next)).toBe(false);
   const first = build(game, requirement);
@@ -70,7 +38,7 @@ it.each([
 });
 
 it('an abandoned foundation never grants a Market and a Barracks never replaces a Mill', () => {
-  const game = open('feudal-age');
+  const game = emptyBase('feudal-age');
   const mill = build(game, 'mill');
   game.selectEntityById(mill.id);
   game.deleteSelectedEntity();
@@ -82,15 +50,15 @@ it('an abandoned foundation never grants a Market and a Barracks never replaces 
 });
 
 it('keeps age gates, the Khmer exemption and the Goth walls restriction separate', () => {
-  const dark = menu(open('dark-age', 'Khmer'));
+  const dark = menu(emptyBase('dark-age', 'Khmer'));
   for (const gated of ['watch-tower', 'blacksmith', 'market', 'stable', 'stone-wall', 'stone-gate', 'siege-workshop']) {
     expect(dark).not.toContain(gated);
   }
-  const feudal = menu(open('feudal-age', 'Khmer'));
+  const feudal = menu(emptyBase('feudal-age', 'Khmer'));
   expect(feudal).toEqual(expect.arrayContaining(['market', 'stable', 'archery-range']));
   expect(feudal).not.toContain('siege-workshop');
-  expect(menu(open('castle-age', 'Khmer'))).toContain('siege-workshop');
-  const goth = menu(open('feudal-age', 'Goths'));
+  expect(menu(emptyBase('castle-age', 'Khmer'))).toContain('siege-workshop');
+  const goth = menu(emptyBase('feudal-age', 'Goths'));
   expect(goth).not.toContain('stone-wall');
   expect(goth).not.toContain('stone-gate');
   expect(goth).toContain('watch-tower');

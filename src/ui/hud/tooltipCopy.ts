@@ -166,8 +166,8 @@ function ageRequirement(technologyType: AgeUpTechnologyType): { short: string; s
     .map((buildingType) => formatEntityName(buildingType));
   const either = alternative ? `a ${formatEntityName(alternative)} or ` : '';
   return {
-    short: `${count} ${era} buildings${alternative ? ` or a ${formatEntityName(alternative)}` : ''}`,
-    sentence: `Before you can advance, you need ${either}any ${count} ${era} buildings: ${listWithOr(buildings)}.`,
+    short: `${count} different ${era} buildings${alternative ? ` or a ${formatEntityName(alternative)}` : ''}`,
+    sentence: `Finish ${either}${count} different ${era} buildings (${listWithOr(buildings)}).`,
     buildings,
   };
 }
@@ -176,20 +176,23 @@ export function formatResearchTooltip(
   technologyType: ResearchableTechnologyType,
   cost: Partial<PlayerResources> | undefined,
   refusal?: string,
+  civ?: string | null,
 ): string {
   const seconds = Math.round(researchTimeTicks(technologyType) / 10);
-  const age = isAgeUpTechnology(technologyType) ? ageRequirement(technologyType) : null;
+  const exempt = civ === 'Khmer' && isAgeUpTechnology(technologyType);
+  const age = !exempt && isAgeUpTechnology(technologyType) ? ageRequirement(technologyType) : null;
   // Spies is the one technology priced by a query, so its quoted figure moves
   // with the enemy's villager count; the rule rides beside it.
   const rule = technologyType === 'spies'
     ? `Costs ${String(SPIES_GOLD_PER_ENEMY_VILLAGER)} gold per enemy villager, halved by Atheism.`
     : null;
   // While the player lacks the buildings, the simulation's refusal names them
-  // too, with its count ("Needs 2 completed Dark Age buildings (Mill, ...). You
+  // too, with its count ("Needs 2 completed Dark Age buildings of different types ... You
   // have 1."), so the requirement is said once, by the refusal; the title's
   // bracket says it either way.
   const refusalNamesThem = refusal !== undefined && age !== null && age.buildings.every((name) => refusal.includes(name));
-  const needs = age !== null && !refusalNamesThem ? age.sentence : null;
+  const needs = exempt ? 'Khmer can advance without prerequisite buildings.'
+    : age !== null && !refusalNamesThem ? age.sentence : null;
   return helpTooltip(
     `${technologyVerb(technologyType)} ${formatTechnologyName(technologyType)}`,
     [priceOf(cost), `${seconds}s`, age?.short ?? null],

@@ -105,13 +105,13 @@ test('the Town Center\'s and a villager\'s commands say what they do, and the Fe
   await selectTownCenter(page);
 
   const feudal = await hoverAndRead(page, '[data-command="research-feudal-age"]');
-  expectTitledLines(feudal, 'Advance to Feudal Age (500 food; 130s; two Dark Age buildings)');
+  expectTitledLines(feudal, 'Advance to Feudal Age (500 food; 130s; two different Dark Age buildings)');
   // No Dark Age building stands at boot, so the simulation's refusal names the
   // five with its count and the tooltip says them once; with the buildings
   // standing the tooltip's own sentence says them
   // (tests/ui/commandHelpTooltipDom.test.ts, over a real bridge).
   expect(feudal.text.split('\n').at(-1))
-    .toBe('Needs 2 completed Dark Age buildings (Mill, Lumber Camp, Mining Camp, Barracks, or Dock). You have 0.');
+    .toBe('Needs 2 completed Dark Age buildings of different types (Mill, Lumber Camp, Mining Camp, Barracks, or Dock). You have 0.');
   expect(feudal.text.match(/Lumber Camp/g)).toHaveLength(1);
 
   const villager = await hoverAndRead(page, '[data-command="train-villager"]');
@@ -133,16 +133,16 @@ test('the Town Center\'s and a villager\'s commands say what they do, and the Fe
 // tooltip gave the price alone, so a player who lost one could not learn why
 // the age had gone grey without hovering again. The fixture holds a Mill and a
 // Barracks and 700 food, so the age is ready.
-test('the Feudal Age still says its two Dark Age buildings once the player has them', async ({ page }) => {
+test('the Feudal Age still says its two different Dark Age buildings once the player has them', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await game.waitForPausedBootWithSeed(page, 'feudal-age-fixture');
   await selectTownCenter(page);
   await expect(page.locator('[data-command="research-feudal-age"]')).toBeEnabled();
 
   const feudal = await hoverAndRead(page, '[data-command="research-feudal-age"]');
-  expectTitledLines(feudal, 'Advance to Feudal Age (500 food; 130s; two Dark Age buildings)');
+  expectTitledLines(feudal, 'Advance to Feudal Age (500 food; 130s; two different Dark Age buildings)');
   expect(feudal.text.split('\n').at(-1))
-    .toBe('Before you can advance, you need any two Dark Age buildings: Mill, Lumber Camp, Mining Camp, Barracks, or Dock.');
+    .toBe('Finish two different Dark Age buildings (Mill, Lumber Camp, Mining Camp, Barracks, or Dock).');
 });
 
 // Longer than any real tooltip: the longest the copy makes (an age's, priced in
@@ -156,7 +156,7 @@ test('the Feudal Age still says its two Dark Age buildings once the player has t
 // lengthens this test's copy with it (review round 2: the first version took
 // the Imperial Age's alone, a constant, not a maximum).
 const PRICE = { food: 99999, wood: 99999, gold: 99999, stone: 99999 };
-const LONGEST_REFUSAL = 'Needs 2 completed Castle Age buildings (University, Siege Workshop, Monastery, or Castle), or one completed Castle. You have 0.';
+const LONGEST_REFUSAL = 'Needs 2 completed Castle Age buildings of different types (University, Siege Workshop, or Monastery), or one completed Castle. You have 0.';
 const EVERY_REAL = [
   ...(Object.keys(UNIT_HELP) as UnitType[]).map((unitType) => formatTrainTooltip(unitType, PRICE)),
   ...(Object.keys(BUILDING_HELP) as BuildingType[]).map((buildingType) => formatBuildTooltip(buildingType, PRICE)),

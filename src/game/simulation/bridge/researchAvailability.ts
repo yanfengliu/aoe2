@@ -134,7 +134,7 @@ export function createResearchAvailability(
       return `Advancing to ${tech} requires being in ${departsFrom} (you are ${currentAge}).`;
     }
     const have = countCompletedAgePrerequisites(owner, tech);
-    const candidates = formatList(agePrerequisiteBuildingTypes(tech));
+    const candidates = formatList(agePrerequisiteBuildingTypes(tech).filter(type => type !== 'castle'));
     // Spec §7.2 gives Imperial an ALTERNATIVE — two qualifying buildings or a
     // single Castle — and a message that names only the count tells a player
     // with a Castle nearly finished to go build something else. An error
@@ -142,7 +142,7 @@ export function createResearchAvailability(
     const alternative = tech === 'imperial-age' ? ' (or a single completed castle)' : '';
     return (
       `Advancing to ${tech} requires ${AGE_ADVANCE_REQUIRED_COUNT} completed `
-      + `${ERA_LABEL[departsFrom]} buildings (${candidates})${alternative} — you have ${have}.`
+      + `${ERA_LABEL[departsFrom]} buildings of different types (${candidates})${alternative} — you have ${have}.`
     );
   }
 
@@ -191,13 +191,13 @@ export function createResearchAvailability(
       return `Needs the ${ERA_LABEL[departsFrom]} — you are in the ${ERA_LABEL[currentAge]}.`;
     }
     const have = countCompletedAgePrerequisites(owner, tech);
-    const candidates = formatList(agePrerequisiteBuildingTypes(tech).map(titleCaseId));
+    const candidates = formatList(agePrerequisiteBuildingTypes(tech).filter(type => type !== 'castle').map(titleCaseId));
     // §7.2 gives Imperial an ALTERNATIVE — two qualifying buildings or one
     // Castle — so a player with a Castle nearly finished is not sent off to
     // build something else.
     const alternative = tech === 'imperial-age' ? ', or one completed Castle' : '';
     return (
-      `Needs ${AGE_ADVANCE_REQUIRED_COUNT} completed ${ERA_LABEL[departsFrom]} buildings `
+      `Needs ${AGE_ADVANCE_REQUIRED_COUNT} completed ${ERA_LABEL[departsFrom]} buildings of different types `
       + `(${candidates})${alternative}. You have ${have}.`
     );
   }

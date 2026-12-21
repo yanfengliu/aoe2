@@ -33,6 +33,7 @@ import {
 } from './bridgeStateSerialize';
 
 export interface PlayerQueriesDeps {
+  legacyReplay?: boolean;
   world: GameWorld;
   state: import('./bridgeState').BridgeState;
   // Phase 2D — accessor for migrated slots (playerAges, playerCivilizations).
@@ -135,7 +136,11 @@ export function createPlayerQueries(deps: PlayerQueriesDeps): PlayerQueries {
   function countCompletedOwnedBuildings(
     owner: number,
     filter: (buildingType: BuildingType) => boolean,
+    distinctTypes = false,
   ): number {
+    // Count a type only after its construction check. An unfinished
+    // structure must never hide a completed one of the same type.
+    const types = distinctTypes && !deps.legacyReplay ? new Set<BuildingType>() : null;
     let count = 0;
     for (const id of world.query('building')) {
       const building = world.getComponent<BuildingComponent>(id, 'building');
@@ -146,9 +151,10 @@ export function createPlayerQueries(deps: PlayerQueriesDeps): PlayerQueries {
       if (construction && !construction.isComplete) {
         continue;
       }
+      types?.add(building.buildingType);
       count += 1;
     }
-    return count;
+    return types?.size ?? count;
   }
 
   function hasCompletedBuilding(owner: number, buildingType: BuildingType): boolean {
@@ -206,11 +212,11 @@ export function createPlayerQueries(deps: PlayerQueriesDeps): PlayerQueries {
   ): number {
     switch (forTech) {
       case 'feudal-age':
-        return countCompletedOwnedBuildings(owner, isDarkAgePrerequisiteBuilding);
+        return countCompletedOwnedBuildings(owner, isDarkAgePrerequisiteBuilding, true);
       case 'castle-age':
-        return countCompletedOwnedBuildings(owner, isFeudalAgePrerequisiteBuilding);
+        return countCompletedOwnedBuildings(owner, isFeudalAgePrerequisiteBuilding, true);
       case 'imperial-age':
-        return countCompletedOwnedBuildings(owner, isCastleAgePrerequisiteBuilding);
+        return countCompletedOwnedBuildings(owner, isCastleAgePrerequisiteBuilding, true);
     }
   }
 
@@ -227,7 +233,7 @@ export function createPlayerQueries(deps: PlayerQueriesDeps): PlayerQueries {
       return true;
     }
     return (
-      countCompletedOwnedBuildings(owner, isDarkAgePrerequisiteBuilding)
+      countCompletedAgePrerequisites(owner, 'feudal-age')
       >= AGE_ADVANCE_REQUIRED_COUNT
     );
   }
@@ -242,7 +248,7 @@ export function createPlayerQueries(deps: PlayerQueriesDeps): PlayerQueries {
       return true;
     }
     return (
-      countCompletedOwnedBuildings(owner, isFeudalAgePrerequisiteBuilding)
+      countCompletedAgePrerequisites(owner, 'castle-age')
       >= AGE_ADVANCE_REQUIRED_COUNT
     );
   }
@@ -265,7 +271,7 @@ export function createPlayerQueries(deps: PlayerQueriesDeps): PlayerQueries {
       return true;
     }
     return (
-      countCompletedOwnedBuildings(owner, isCastleAgePrerequisiteBuilding)
+      countCompletedAgePrerequisites(owner, 'imperial-age')
       >= AGE_ADVANCE_REQUIRED_COUNT
     );
   }

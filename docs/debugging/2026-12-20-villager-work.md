@@ -126,6 +126,10 @@ Shift on ground tried to move the building. Shift on a resource replaced the ear
 
 With no Barracks the build menu hid the Blacksmith, Watch Tower and both stone defences, even after the Feudal Age. A Barracks alone offered a Market. A lost Barracks took the Stable and Archery Range with it. Compared empty bases across ages and followed each prerequisite through first placement, completion and loss. Remember completed prerequisites on removal so loading an earlier save still credits standing buildings. Keep the distinct building count for age advancement separate. The Khmer card wrongly repeated the general rule despite the exception in the simulation.
 
+## Age counts
+
+Two Mills, two Blacksmiths or two Monasteries each opened the next age. Count distinct completed types for age research and the refusal text. A second foundation cannot contribute early. The same bases with a different completed type advance, even after saving. One Castle and the Khmer exception still work.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

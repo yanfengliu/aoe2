@@ -18,7 +18,7 @@ import { createTooltipController } from '../../src/ui/hud/tooltips';
 import { mountSelectionPanel, type MountedPanel } from './shownPrice.helpers';
 import { selectOwnedBuildingDirect, selectOwnedUnitDirect } from '../simulation/createSimulationBridge.helpers';
 
-const FEUDAL_NEEDS = 'Before you can advance, you need any two Dark Age buildings: Mill, Lumber Camp, Mining Camp, Barracks, or Dock.';
+const FEUDAL_NEEDS = 'Finish two different Dark Age buildings (Mill, Lumber Camp, Mining Camp, Barracks, or Dock).';
 
 let mounted: MountedPanel | null = null;
 afterEach(() => {
@@ -40,12 +40,12 @@ function townCenterOn(seed: string): { bridge: ReturnType<typeof createSimulatio
   return { bridge, panel: mounted };
 }
 
-describe('the Feudal Age says it needs two Dark Age buildings, whatever the player has', () => {
+describe('the Feudal Age says it needs two different Dark Age buildings, whatever the player has', () => {
   it('one building standing: the buildings named once, by the simulation\'s refusal with its count', () => {
     const { panel } = townCenterOn('feudal-missing-prereq-fixture');
     const lines = tooltipOf(panel, 'research-feudal-age').split('\n');
-    expect(lines[0]).toBe('Advance to Feudal Age (500 food; 130s; two Dark Age buildings)');
-    expect(lines.at(-1)).toBe('Needs 2 completed Dark Age buildings (Mill, Lumber Camp, Mining Camp, Barracks, or Dock). You have 1.');
+    expect(lines[0]).toBe('Advance to Feudal Age (500 food; 130s; two different Dark Age buildings)');
+    expect(lines.at(-1)).toBe('Needs 2 completed Dark Age buildings of different types (Mill, Lumber Camp, Mining Camp, Barracks, or Dock). You have 1.');
     // Said once: the refusal's line stands for the requirement's.
     expect(lines.filter((line) => line.includes('Lumber Camp'))).toHaveLength(1);
     expect(lines).toHaveLength(3);
@@ -61,7 +61,7 @@ describe('the Feudal Age says it needs two Dark Age buildings, whatever the play
     expect(bridge.getHudState().playerResources.food).toBeLessThan(500);
     panel.refresh();
     const lines = tooltipOf(panel, 'research-feudal-age').split('\n');
-    expect(lines[0]).toBe('Advance to Feudal Age (500 food; 130s; two Dark Age buildings)');
+    expect(lines[0]).toBe('Advance to Feudal Age (500 food; 130s; two different Dark Age buildings)');
     expect(lines).toContain(FEUDAL_NEEDS);
     expect(lines.at(-1)).toBe('Not enough food.');
   });
@@ -81,8 +81,8 @@ describe('the Feudal Age says it needs two Dark Age buildings, whatever the play
   it('the Imperial Age with no Castle Age building: its buildings and the Castle named once, by the refusal', () => {
     const { panel } = townCenterOn('exhausted-resources-fixture');
     const lines = tooltipOf(panel, 'research-imperial-age').split('\n');
-    expect(lines[0]).toMatch(/^Advance to Imperial Age \(.*; two Castle Age buildings or a Castle\)$/);
-    expect(lines.at(-1)).toMatch(/^Needs 2 completed Castle Age buildings \(.*\), or one completed Castle\. You have \d\.$/);
+    expect(lines[0]).toMatch(/^Advance to Imperial Age \(.*; two different Castle Age buildings or a Castle\)$/);
+    expect(lines.at(-1)).toMatch(/^Needs 2 completed Castle Age buildings of different types \(.*\), or one completed Castle\. You have \d\.$/);
     expect(lines.filter((line) => line.includes('Siege Workshop'))).toHaveLength(1);
     expect(lines).toHaveLength(3);
   });
@@ -146,4 +146,16 @@ it('does not send Khmer builders to a prerequisite they can skip', () => {
   mounted.host.querySelector<HTMLButtonElement>('[data-build-page="military"]')!.click();
   mounted.refresh();
   expect(tooltipOf(mounted, 'build-barracks')).not.toContain('Required for');
+});
+
+it('shows the Khmer age exception in the Town Center help', () => {
+  const bridge = createSimulationBridge('feudal-missing-prereq-fixture', {
+    civilizationsByOwner: new Map([[1, 'Khmer']]),
+  });
+  expect(selectOwnedBuildingDirect(bridge, 1, 'town-center')).toBe(true);
+  mounted = mountSelectionPanel(bridge);
+  mounted.refresh();
+  const tip = tooltipOf(mounted, 'research-feudal-age');
+  expect(tip).not.toMatch(/Lumber Camp|two .*buildings/);
+  expect(tip).toContain('Khmer can advance without prerequisite buildings.');
 });

@@ -115,32 +115,32 @@ describe('a technology: DE\'s verb, its name, price and time, then what it does'
 });
 
 describe('an age states the buildings it needs, in its title and its text, always', () => {
-  it('the Feudal Age: two Dark Age buildings, named', () => {
+  it('the Feudal Age: two different Dark Age buildings, named', () => {
     const [title, effect, needs] = lines(formatResearchTooltip('feudal-age', { food: 500 }));
-    expect(title).toBe('Advance to Feudal Age (500 food; 130s; two Dark Age buildings)');
+    expect(title).toBe('Advance to Feudal Age (500 food; 130s; two different Dark Age buildings)');
     expect(effect).toMatch(/new buildings/);
-    expect(needs).toBe('Before you can advance, you need any two Dark Age buildings: Mill, Lumber Camp, Mining Camp, Barracks, or Dock.');
+    expect(needs).toBe('Finish two different Dark Age buildings (Mill, Lumber Camp, Mining Camp, Barracks, or Dock).');
   });
 
-  it('the Castle Age: two Feudal Age buildings, named', () => {
+  it('the Castle Age: two different Feudal Age buildings, named', () => {
     const tip = formatResearchTooltip('castle-age', { food: 800, gold: 200 });
-    expect(lines(tip)[0]).toBe('Advance to Castle Age (800 food, 200 gold; 160s; two Feudal Age buildings)');
-    expect(lines(tip)).toContain('Before you can advance, you need any two Feudal Age buildings: Stable, Archery Range, Blacksmith, or Market.');
+    expect(lines(tip)[0]).toBe('Advance to Castle Age (800 food, 200 gold; 160s; two different Feudal Age buildings)');
+    expect(lines(tip)).toContain('Finish two different Feudal Age buildings (Stable, Archery Range, Blacksmith, or Market).');
   });
 
-  it('the Imperial Age: a Castle, or two Castle Age buildings', () => {
+  it('the Imperial Age: a Castle, or two different Castle Age buildings', () => {
     const tip = formatResearchTooltip('imperial-age', { food: 1000, gold: 800 });
-    expect(lines(tip)[0]).toBe('Advance to Imperial Age (1000 food, 800 gold; 190s; two Castle Age buildings or a Castle)');
-    expect(lines(tip)).toContain('Before you can advance, you need a Castle or any two Castle Age buildings: University, Siege Workshop, or Monastery.');
+    expect(lines(tip)[0]).toBe('Advance to Imperial Age (1000 food, 800 gold; 190s; two different Castle Age buildings or a Castle)');
+    expect(lines(tip)).toContain('Finish a Castle or two different Castle Age buildings (University, Siege Workshop, or Monastery).');
   });
 
   // While the player lacks the buildings the simulation's refusal names them
   // too, with its count, so the tooltip says them once: the refusal's line
   // stands for the requirement's. The title's bracket says it either way.
   it('says the buildings once while the refusal of the simulation names them', () => {
-    const refusal = 'Needs 2 completed Dark Age buildings (Mill, Lumber Camp, Mining Camp, Barracks, or Dock). You have 1.';
+    const refusal = 'Needs 2 completed Dark Age buildings of different types (Mill, Lumber Camp, Mining Camp, Barracks, or Dock). You have 1.';
     expect(lines(formatResearchTooltip('feudal-age', { food: 500 }, refusal))).toEqual([
-      'Advance to Feudal Age (500 food; 130s; two Dark Age buildings)',
+      'Advance to Feudal Age (500 food; 130s; two different Dark Age buildings)',
       expect.stringMatching(/new buildings/),
       refusal,
     ]);
@@ -148,9 +148,9 @@ describe('an age states the buildings it needs, in its title and its text, alway
 
   it('keeps the requirement beside a refusal that is about something else', () => {
     expect(lines(formatResearchTooltip('feudal-age', { food: 500 }, 'Not enough food.'))).toEqual([
-      'Advance to Feudal Age (500 food; 130s; two Dark Age buildings)',
+      'Advance to Feudal Age (500 food; 130s; two different Dark Age buildings)',
       expect.stringMatching(/new buildings/),
-      'Before you can advance, you need any two Dark Age buildings: Mill, Lumber Camp, Mining Camp, Barracks, or Dock.',
+      'Finish two different Dark Age buildings (Mill, Lumber Camp, Mining Camp, Barracks, or Dock).',
       'Not enough food.',
     ]);
   });
@@ -162,10 +162,10 @@ describe('an age states the buildings it needs, in its title and its text, alway
   it('keeps the requirement beside the wrong-age refusal, and lets the Imperial refusal stand for it', () => {
     const wrongAge = 'Needs the Feudal Age — you are in the Dark Age.';
     expect(lines(formatResearchTooltip('castle-age', { food: 800, gold: 200 }, wrongAge)).slice(-2)).toEqual([
-      'Before you can advance, you need any two Feudal Age buildings: Stable, Archery Range, Blacksmith, or Market.',
+      'Finish two different Feudal Age buildings (Stable, Archery Range, Blacksmith, or Market).',
       wrongAge,
     ]);
-    const imperial = 'Needs 2 completed Castle Age buildings (University, Siege Workshop, Monastery, or Castle), or one completed Castle. You have 0.';
+    const imperial = 'Needs 2 completed Castle Age buildings of different types (University, Siege Workshop, or Monastery), or one completed Castle. You have 0.';
     const tip = lines(formatResearchTooltip('imperial-age', { food: 1000, gold: 800 }, imperial));
     expect(tip).toHaveLength(3);
     expect(tip.at(-1)).toBe(imperial);
