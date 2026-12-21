@@ -36,10 +36,10 @@ export interface QueuedEntityOrderOps {
   /** True while the unit is executing anything a queued order should wait on. */
   unitHasActiveOrder(unitId: number): boolean;
   /** Whether a chain is waiting on this unit. */
-  hasQueuedEntityOrders(unitId: number): boolean;
+  hasQueuedEntityOrders(unitId: number, endingId?: number): boolean;
   /** Append to the unit's chain (silently full at the cap). */
   appendQueuedEntityOrder(unitId: number, targetEntityId: number, garrison: boolean, forceAttack: boolean): void;
-  /** A ground stop after a worker job or a mixed chain goes at the tail. */
+  /** A ground stop after a task or a mixed chain goes at the tail. */
   appendAfterWork(unitId: number, point: Position): boolean;
   /** A plain order replaces the whole chain, as in AoE2. */
   wipeQueuedEntityOrders(unitId: number): void;
@@ -70,14 +70,14 @@ export function createQueuedEntityOrderOps(deps: {
     return gatherer !== undefined && gatherer.task !== 'idle';
   }
 
-  function survives(next: QueuedOrder): boolean {
-    return deps.legacyReplay || 'move' in next || world.isCurrent(next.target);
+  function survives(next: QueuedOrder, endingId?: number): boolean {
+    return deps.legacyReplay || 'move' in next || (next.target.id !== endingId && world.isCurrent(next.target));
   }
 
   // A deleted target cannot take the next turn, suppress work nearby
   // or use up a space when another order is appended.
-  function hasQueuedEntityOrders(unitId: number): boolean {
-    return accessor.get(queuedEntityOrdersCodec).get(unitId)?.some(survives) ?? false;
+  function hasQueuedEntityOrders(unitId: number, endingId?: number): boolean {
+    return accessor.get(queuedEntityOrdersCodec).get(unitId)?.some(order => survives(order, endingId)) ?? false;
   }
 
   function appendQueuedEntityOrder(
@@ -95,7 +95,11 @@ export function createQueuedEntityOrderOps(deps: {
     if (!hasQueuedEntityOrders(unitId)) {
       const command = accessor.get(unitCommandsCodec).get(unitId);
       const job = world.getComponent<GathererComponent>(unitId, 'gatherer');
-      if (command ? command.type !== 'build' && command.type !== 'repair' : !job || job.task === 'idle') return false;
+      // A move behind any finishing task waits for that task. A pure
+      // walk has its own waypoints. Trade and ground fire do not finish.
+      if (command) {
+        if (command.type === 'move' || command.type === 'attack-ground' || command.type === 'trade') return false;
+      } else if ((!job || job.task === 'idle') && !accessor.get(monkTasksCodec).has(unitId)) return false;
     }
     append(unitId, { move: { x: point.x, y: point.y } });
     return true;
@@ -103,7 +107,7 @@ export function createQueuedEntityOrderOps(deps: {
 
   function append(unitId: number, next: QueuedOrder): void {
     accessor.mutate(queuedEntityOrdersCodec, (map) => {
-      const chain = map.get(unitId)?.filter(survives) ?? [];
+      const chain = map.get(unitId)?.filter(order => survives(order)) ?? [];
       if (chain.length >= QUEUED_ENTITY_ORDER_CAP) return;
       chain.push(next);
       map.set(unitId, chain);

@@ -78,7 +78,7 @@ export interface GatheringStepContext {
   isUnitAtTarget: (unitId: number, target: Position, activeWorld: GameWorld) => boolean;
   destroyResourceEntity: (id: number) => void;
   endExplicitOrderIfChained: (id: number, gatherer: GathererComponent) => void;
-  hasQueuedEntityOrders: (unitId: number) => boolean;
+  hasQueuedEntityOrders: import('../queuedEntityOrderOps').QueuedEntityOrderOps['hasQueuedEntityOrders'];
 }
 
 /** Advances one gatherer at its node. 'skip' ends this gatherer's tick. */

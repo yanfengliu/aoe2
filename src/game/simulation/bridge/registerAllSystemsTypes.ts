@@ -46,7 +46,7 @@ export interface RegisterAllSystemsDeps {
   /** Work 131: a hunter gathers the animal it killed — the right-click gather order. */
   resumeAfterDelivery: (id: number, job: import('../types').InterruptedSite) => void;
   gatherKilledAnimal: (unitId: number, resourceId: number) => boolean;
-  hasQueuedEntityOrders: (unitId: number) => boolean;
+  hasQueuedEntityOrders: import('./queuedEntityOrderOps').QueuedEntityOrderOps['hasQueuedEntityOrders'];
   systemMode?: 'live' | 'replay';
   legacyReplay?: boolean;
   humanPlayerId: number;

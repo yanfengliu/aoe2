@@ -80,7 +80,7 @@ export interface VillagerEconomySystemDeps {
   // one) then fires the chain, with the post-maintain pops below as a
   // second line for same-pass idles.
   popQueuedEntityOrder: (unitId: number) => boolean;
-  hasQueuedEntityOrders: (unitId: number) => boolean;
+  hasQueuedEntityOrders: import('../queuedEntityOrderOps').QueuedEntityOrderOps['hasQueuedEntityOrders'];
   // Phase 2D: playerResources migrated to world.state.aoe2.* via accessor.
   // Phase 2D: aiStates migrated to world.state.aoe2.* via accessor.
   shouldMaintainGatheringOrder: (owner: number, gatherer: GathererComponent, isAiControlled: boolean) => boolean;

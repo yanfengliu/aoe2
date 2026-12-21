@@ -224,6 +224,30 @@ describe('sheltering and resuming work', () => {
     });
   });
 
+  it.each(['back-to-work', 'ungarrison'] as const)('holds a first Shift move through shelter until %s', action => {
+    const seed = 'single-villager-construction-fixture';
+    const game = createSimulationBridge(seed, { renderProjection: 'on-read' });
+    const { units, buildings } = game.getEconomyState();
+    const worker = units.find(u => u.owner === 1 && u.unitType === 'villager')!.id;
+    const town = buildings.find(b => b.owner === 1 && b.buildingType === 'town-center')!.id;
+    game.selectEntityById(worker);
+    expect(game.issueMoveCommand(16, 12)).toBe(true);
+    until(game, () => game.world.getComponent(worker, 'position')?.x === 16);
+    expect(game.issueContextCommandAtEntity(town, { garrison: true })).toBe(true);
+    expect(game.issueMoveCommand(19, 11, { queue: true })).toBe(true);
+    game.step(100);
+    expect(game.getDebugSnapshot().unitPaths.find(p => p.id === worker)?.commandType).toBe('garrison');
+    const b = createSimulationBridge(seed, { savedGame: game.saveGame(), renderProjection: 'on-read' });
+    enter(b, worker);
+    b.selectEntityById(town);
+    expect(b.issueContextCommand(18, 14)).toBe(true);
+    expect(b.issueAction(action)).toBe(true);
+    for (let t = 0; t < 400; t++) b.step(100);
+    expect(b.world.getComponent(worker, 'position')).toEqual(
+      action === 'ungarrison' ? { x: 18, y: 14 } : { x: 19, y: 11 },
+    );
+  });
+
   it('a player order on the way to shelter replaces the suspended job', () => {
     const { game, worker, tc } = alarm();
     game.selectEntityById(worker);

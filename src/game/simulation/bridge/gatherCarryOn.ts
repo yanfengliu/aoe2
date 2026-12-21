@@ -265,7 +265,7 @@ export function carryOnFromEndedNode(params: {
   world: GameWorld;
   ended: CarryOnFrom;
   gatherTargetCounts: Map<number, number>;
-  hasQueuedEntityOrders: (unitId: number) => boolean;
+  hasQueuedEntityOrders: import('./queuedEntityOrderOps').QueuedEntityOrderOps['hasQueuedEntityOrders'];
   /** The computer's villagers rank a node with this many gatherers after an
    *  emptier one; the human player's rank by distance alone (work 145). */
   computerSpreadCap: number;
@@ -277,7 +277,9 @@ export function carryOnFromEndedNode(params: {
     const unit = world.getComponent<UnitComponent>(id, 'unit');
     if (!gatherer || !unit || gatherer.targetResourceId !== ended.id) continue;
     gatherTargetCounts.set(ended.id, Math.max(0, (gatherTargetCounts.get(ended.id) ?? 1) - 1));
-    const queued = hasQueuedEntityOrders(id);
+    // The last swing (or decay) checks the whole crew before removing
+    // this node. A second click on it would be stale one line later.
+    const queued = hasQueuedEntityOrders(id, ended.id);
     const boat = playerFishing(unit.owner, unit.unitType, params.isAiControlled(unit.owner), deps.legacyReplay);
     if ((unit.unitType !== 'villager' && !boat) || queued) {
       if (queued) gatherer.hasExplicitGatherOrder = false;

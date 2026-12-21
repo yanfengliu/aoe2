@@ -234,6 +234,12 @@ Extending the automatic delivery to computer raids too made both sides skip the 
 
 The CI screenshot at 800 by 600 showed a ready House. In the trace the snapshot before call 59 has Slaughtering, the locator finds an enabled button at 11815 ms, and the snapshot after call 61 draws a new House button under Gathering food at 11871 ms. A separate mouse check paused each size at the windup and advanced through contact. The old button was disconnected at (0,0), and the new one was reachable at the original point. Holding the mouse down kept the original button connected and placement opened on release. Perform the lookup and measurement in the same task in the browser.
 
+## First Shift move and repeated targets
+
+The last gatherer asks about queued work just before removing the resource. At that point a repeated click on the same bush still passes a check for a live target. Ignore the ending resource for the entire crew when deciding whether another job waits. Preserve the old check for historical recordings. A later tree still takes priority.
+
+A separate check accepted the first ground waypoint after gathering, building or repair. With a garrison, targeted attack, attack-move or Monk task underway it replaced the task. Put these waypoints in the existing mixed queue. Ordinary movement still uses its own legs. Trade and repeated fire at a fixed position have no completion signal.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

@@ -60,6 +60,27 @@ describe('shift-queued gather chain', () => {
     expect(resourceAmount(bridge, bigBush.id)).toBe(200);
   }, 60_000);
 
+  it.each([false, true])('skips a second order on the bush that just ran out (later order %s)', later => {
+    const seed = 'queued-orders-fixture';
+    const game = createSimulationBridge(seed, { renderProjection: 'on-read' });
+    const patch = findResource(game, 13, 12);
+    const other = findResource(game, 15, 12);
+    const tree = findResource(game, 12, 14);
+    selectVillager(game);
+    expect(game.issueContextCommandAtEntity(patch.id)).toBe(true);
+    expect(game.issueContextCommandAtEntity(patch.id, { queue: true })).toBe(true);
+    if (later) expect(game.issueContextCommandAtEntity(tree.id, { queue: true })).toBe(true);
+    run(game, 320);
+    expect(resourceAmount(game, patch.id)).toBeGreaterThan(0);
+    const b = createSimulationBridge(seed, { savedGame: game.saveGame(), renderProjection: 'on-read' });
+    run(b, 880);
+    expect(resourceAmount(b, patch.id)).toBe(0);
+    const next = later ? tree : other;
+    const untouched = later ? other : tree;
+    expect(resourceAmount(b, next.id)).toBeLessThan(next.amount);
+    expect(resourceAmount(b, untouched.id)).toBe(untouched.amount);
+  });
+
   it('a plain order wipes the queued chain', () => {
     const bridge = createSimulationBridge('queued-orders-fixture');
     const smallBush = findResource(bridge, 13, 12);
@@ -103,6 +124,44 @@ describe('shift-queued attack chain', () => {
     );
     expect(survivors).toHaveLength(0);
   }, 60_000);
+
+  it('finishes an attack before a first Shift move', () => {
+    const seed = 'queued-orders-fixture';
+    const game = createSimulationBridge(seed, { renderProjection: 'on-read' });
+    const units = game.getEconomyState().units;
+    const actor = units.find(u => u.owner === 1 && u.unitType === 'archer')!;
+    const target = units.find(u => u.owner === 2 && u.unitType === 'militia' && u.x === 26)!;
+    const victim = game.world.getEntityRef(target.id)!;
+    expect(game.selectEntityById(actor.id)).toBe(true);
+    // The nearer Militia would draw the Archer north after arrival.
+    expect(game.setSelectionStance('no-attack')).toBe(true);
+    expect(game.issueContextCommandAtEntity(target.id)).toBe(true);
+    expect(game.issueMoveCommand(11, 21, { queue: true })).toBe(true);
+    run(game, 2);
+    expect(game.getDebugSnapshot().unitPaths.find(p => p.id === actor.id)?.commandType).toBe('attack');
+    const b = createSimulationBridge(seed, { savedGame: game.saveGame(), renderProjection: 'on-read' });
+    run(b, 1200);
+    expect(b.world.isCurrent(victim)).toBe(false);
+    expect(b.world.getComponent(actor.id, 'position')).toEqual({ x: 11, y: 21 });
+  });
+
+  it('reaches an attack-move destination before turning to a Shift waypoint', () => {
+    const game = createSimulationBridge('queued-orders-fixture', { renderProjection: 'on-read' });
+    const archer = game.getEconomyState().units.find(u => u.owner === 1 && u.unitType === 'archer')!;
+    expect(game.selectEntityById(archer.id)).toBe(true);
+    expect(game.issueMoveCommand(5, 17)).toBe(true);
+    run(game, 140);
+    expect(game.world.getComponent(archer.id, 'position')).toEqual({ x: 5, y: 17 });
+    expect(game.issueAttackMoveCommand(5, 23)).toBe(true);
+    expect(game.issueMoveCommand(7, 16, { queue: true })).toBe(true);
+    let reached = false;
+    for (let i = 0; i < 350; i++) {
+      game.step(100);
+      if (game.world.getComponent(archer.id, 'position')?.y === 23) reached = true;
+    }
+    expect(reached).toBe(true);
+    expect(game.world.getComponent(archer.id, 'position')).toEqual({ x: 7, y: 16 });
+  });
 
   it('queueing on an IDLE unit acts immediately', () => {
     const bridge = createSimulationBridge('queued-orders-fixture');

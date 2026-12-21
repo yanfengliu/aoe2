@@ -194,6 +194,24 @@ function recordAndSelfCheck(bridge: Bridge, play: () => void) {
 }
 
 describe('a relic in a Monk\'s hands stands on no ground (work 128)', () => {
+  it('picks up the relic before walking to a Shift point and replays the chain', () => {
+    const game = createSimulationBridge(MONK_CARRIED_RELIC_SEED, { renderProjection: 'on-read' });
+    const monk = ownUnitAt(game, 'monk', CARRIED_MONK_CELL);
+    const relic = theRelic(game);
+    const check = recordAndSelfCheck(game, () => {
+      expect(game.selectUnitsByIds([monk.id])).toBe(true);
+      expect(game.issueContextCommandAtEntity(relic.id)).toBe(true);
+      expect(game.issueMoveCommand(WALK_TARGET.x, WALK_TARGET.y, { queue: true })).toBe(true);
+      expect(stepBridgeUntil(game, () => {
+        const now = unitById(game, monk.id);
+        return now?.x === WALK_TARGET.x && now.y === WALK_TARGET.y;
+      }, { maxSteps: 600 })).toBe(true);
+      expect(carriedRelics(game).get(monk.id)).toBe(relic.id);
+    });
+    expect(check).toMatchObject({ ok: true, skippedSegments: [] });
+    expect(check.checkedSegments).toBeGreaterThan(1);
+  });
+
   // Work 128's equal-length walks failed in 0.3.283 at the first
   // mid-journey checkpoint (20 to 40), without any relic interaction.
   it.each([31, 32])('replays both legs of a villager walk toward (%i, 10)', (x) => {

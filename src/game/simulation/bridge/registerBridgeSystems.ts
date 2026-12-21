@@ -132,7 +132,7 @@ export interface RegisterBridgeSystemsDeps {
   popQueuedEntityOrder: (unitId: number) => boolean;
   resumeAfterDelivery: (id: number, job: import('../types').InterruptedSite) => void;
   gatherKilledAnimal: (unitId: number, resourceId: number) => boolean;
-  hasQueuedEntityOrders: (unitId: number) => boolean;
+  hasQueuedEntityOrders: import('./queuedEntityOrderOps').QueuedEntityOrderOps['hasQueuedEntityOrders'];
   getSelectedEntityIds: () => number[];
   getSelectedOwnedSheepIds: () => number[];
   getSelectedHumanUnitIds: () => number[];
