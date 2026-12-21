@@ -10,7 +10,8 @@ import type {
   GameEvents,
   GameWorld,
 } from '../../src/game/simulation/bridge/pureHelpers';
-import type { UnitTransformComponent } from '../../src/game/simulation/types';
+import { runDropOffStep } from '../../src/game/simulation/bridge/systems/dropOffStep';
+import type { GathererComponent, UnitComponent, UnitTransformComponent } from '../../src/game/simulation/types';
 
 type TrafficProvenanceTransform = UnitTransformComponent & {
   trafficIntentKey?: string;
@@ -63,16 +64,18 @@ function resolver(
   world: GameWorld,
   accessor: BridgeStateAccessor,
   passableCells: ReadonlySet<string> = new Set(),
+  legacyReplay = false,
 ): ReturnType<typeof createMovementTrafficOps>['resolveMovementTraffic'] {
   return createMovementTrafficOps({
     world,
     accessor,
+    legacyReplay,
     isCellPassableForUnit: (_id, x, y) => passableCells.has(`${x},${y}`),
   }).resolveMovementTraffic;
 }
 
-describe('movement traffic arbitration edge cases', () => {
-  it('does not let two workers swap through one narrow edge when a drop-off retry succeeds', () => {
+describe('the first delivery step to a new depot', () => {
+  function crossing(prior: 'stale' | 'none' | 'existing', age: number | undefined, complete: boolean, legacyReplay = false) {
     const world = createTrafficWorld();
     const east = { x: 3, y: 2 };
     const west = { x: 2, y: 2 };
@@ -82,27 +85,76 @@ describe('movement traffic arbitration edge cases', () => {
     world.setComponent(walker, 'unitTransform', { fineX: 11, fineY: 10, moveCarryHundredths: 96 });
     const store = world.createEntity();
     world.setPosition(store, { x: 0, y: 2 });
+    const previous = world.createEntity();
+    world.destroyEntity(previous);
     world.addComponent(miner, 'gatherer', {
       desiredResource: 'gold', hasExplicitGatherOrder: true, task: 'to-dropoff',
-      targetResourceId: null, dropOffBuildingId: store, carriedResource: 'gold',
+      targetResourceId: null, dropOffBuildingId: prior === 'none' ? null : prior === 'existing' ? store : previous, carriedResource: 'gold',
       carriedAmount: 10, carryCapacity: 10, gatherProgressTicks: 0,
     });
     const accessor = new BridgeStateAccessor(() => world);
     accessor.mutate(unitCommandsCodec, commands => { commands.set(walker, { type: 'move', target: { x: 6, y: 2 } }); });
-    accessor.mutate(gathererDropOffStuckSinceTickCodec, stuck => { stuck.set(miner, world.tick); });
-    for (let tick = 0; tick < 30; tick++) world.step();
-    const resolve = resolver(world, accessor, new Set(['1,2', '2,2', '3,2', '4,2', '5,2', '6,2']));
-    // The command system asks first. The economy system then sees the restored
-    // path, calls clearStuck and asks to step through the same edge from the east.
-    const decisions = world.runMaintenance(() => {
-      const eastbound = resolve(walker, east).kind;
-      accessor.mutate(gathererDropOffStuckSinceTickCodec, stuck => { stuck.delete(miner); });
-      const westbound = resolve(miner, west).kind;
-      return [eastbound, westbound];
+    if (age !== undefined) {
+      accessor.mutate(gathererDropOffStuckSinceTickCodec, stuck => { stuck.set(miner, world.tick); });
+      for (let tick = 0; tick < age; tick++) world.step();
+    }
+    const resolve = resolver(world, accessor, new Set(['1,2', '2,2', '3,2', '4,2', '5,2', '6,2']), legacyReplay);
+    const stuckMap = accessor.get(gathererDropOffStuckSinceTickCodec);
+    const gatherer = world.getComponent<GathererComponent>(miner, 'gatherer')!;
+    const unit = world.getComponent<UnitComponent>(miner, 'unit')!;
+    const dropOffDeps = { findNearestDropOffBuilding: () => null, findBuildingApproachPlan: () => null };
+    // A player command asks to cross before the economy takes its
+    // first step. Let the actual delivery system choose the depot
+    // and clear its retry clock before requesting the reverse step.
+    return world.runMaintenance(() => {
+      const decisions = [resolve(walker, east).kind];
+      runDropOffStep({
+        world, accessor, id: miner, unit, gatherer, position: east, aiStates: new Map(), stuckMap, legacyReplay,
+        clearStuck: id => { stuckMap.delete(id); }, setStuck: (id, t) => { stuckMap.set(id, t); },
+        dropOffDeps, ...dropOffDeps,
+        findDropOffWalkField: () => complete ? {
+          haulDistance: () => 2, nearestDropOffId: () => store,
+          descendFrom: () => ({ destination: { x: 1, y: 2 }, dropOffId: store, nextStep: west }),
+        } : null,
+        isUnitAtTarget: () => false,
+        moveUnitOneSubgridStep: (id, step) => {
+          expect(gatherer.dropOffBuildingId).toBe(store);
+          expect(stuckMap.has(id)).toBe(false);
+          decisions.push(resolve(id, step).kind);
+        },
+        ensurePlayerScoreCounters: () => ({ resourcesGathered: 0 }),
+      });
+      return { decisions, stuckSince: stuckMap.get(miner) };
     });
-    expect(decisions).toEqual(['wait', 'proceed']);
+  }
+
+  it.each(['existing', 'stale', 'none'] as const)('admits only the miner when a depot opens on a retry (previous ID %s)', prior => {
+    expect(crossing(prior, 30, true)).toEqual({ decisions: ['wait', 'proceed'], stuckSince: undefined });
   });
 
+  it.each(['existing', 'stale', 'none'] as const)('leaves the lane open between retries (previous ID %s)', prior => {
+    expect(crossing(prior, 29, true)).toEqual({ decisions: ['proceed'], stuckSince: 0 });
+  });
+
+  it('leaves the lane open when no retry has been scheduled and no depot exists', () => {
+    expect(crossing('none', undefined, false)).toEqual({ decisions: ['proceed'], stuckSince: 0 });
+  });
+
+  it('keeps the first crossing exclusive if the miner gets a destination after the walker moves', () => {
+    expect(crossing('none', undefined, true)).toEqual({ decisions: ['proceed', 'wait'], stuckSince: undefined });
+  });
+
+  it('resets the retry clock if the new depot is still incomplete', () => {
+    expect(crossing('none', 30, false)).toEqual({ decisions: ['wait'], stuckSince: 30 });
+  });
+
+  it('preserves historical lane admission in legacy replays', () => {
+    expect(crossing('none', 30, false, true)).toEqual({ decisions: ['proceed'], stuckSince: 30 });
+  });
+});
+
+
+describe('movement traffic arbitration edge cases', () => {
   it('ignores a stale opposite remembered leg after the front unit receives a new same-flow order', () => {
     const world = createTrafficWorld();
     const followerId = addUnit(world, { x: 1, y: 2 });
@@ -198,16 +250,29 @@ describe('movement traffic arbitration edge cases', () => {
     world.runMaintenance(() => expect(resolve(rear, { x: 2, y: 2 }).kind).toBe('proceed'));
   });
 
+  it('admits just one of two late starters trying to swap cells', () => {
+    const world = createTrafficWorld();
+    const a = addUnit(world, { x: 2, y: 2 });
+    const b = addUnit(world, { x: 3, y: 2 });
+    const accessor = new BridgeStateAccessor(() => world);
+    const resolve = resolver(world, accessor);
+    // Neither was moving in the snapshot. The first approval stands
+    // even if the second request would win a new vote by unit id.
+    expect(resolve(b, { x: 2, y: 2 }).kind).toBe('proceed');
+    expect(resolve(a, { x: 3, y: 2 }).kind).toBe('wait');
+  });
+
   it('includes every active branch of a jam and excludes only the parked units', () => {
     const world = createTrafficWorld();
     const a = addUnit(world, { x: 2, y: 2 });
     const b = addUnit(world, { x: 3, y: 2 });
     const bystander = addUnit(world, { x: 3, y: 2 });
     const accessor = new BridgeStateAccessor(() => world);
+    // The westbound worker sees the eastern order and waits for its
+    // first step. The late third request then changes the closed set.
+    accessor.mutate(unitCommandsCodec, commands => { commands.set(a, { type: 'move', target: { x: 6, y: 2 } }); });
     const resolve = resolver(world, accessor);
-    // Two opposing attempts close the cycle. A late third attempt changes
-    // its closure even though its heading and its cell were idle at first.
-    expect(resolve(b, { x: 2, y: 2 }).kind).toBe('proceed');
+    expect(resolve(b, { x: 2, y: 2 }).kind).toBe('wait');
     expect(resolve(a, { x: 3, y: 2 }).kind).toBe('proceed');
     resolve(bystander, { x: 4, y: 2 });
     expect(resolve(a, { x: 3, y: 2 }).kind).toBe('wait');

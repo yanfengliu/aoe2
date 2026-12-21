@@ -171,12 +171,15 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
         target: activeWorld.getComponent<Position>(gatherer.targetResourceId, 'position') ?? null,
       };
     }
-    if (gatherer.task === 'to-dropoff' && gatherer.dropOffBuildingId !== null) {
+    if (gatherer.task === 'to-dropoff') {
       // A load with no usable route stays in hand between path checks.
       // Count the carrier on the retry tick, before another worker can
       // claim the same crossing in the opposite direction.
       const stuckSince = accessor.get(gathererDropOffStuckSinceTickCodec).get(id);
       if (!deps.legacyReplay && waitingForDropOffRetry(stuckSince, activeWorld.tick)) return null;
+      if (gatherer.dropOffBuildingId === null) {
+        return deps.legacyReplay || stuckSince === undefined ? null : { key: 'gather:dropoff:pending', target: null };
+      }
       return {
         key: `gather:dropoff:${gatherer.dropOffBuildingId}`,
         target: activeWorld.getComponent<Position>(gatherer.dropOffBuildingId, 'position') ?? null,
@@ -394,6 +397,9 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
       return { kind: 'wait' };
     }
     const destinationKey = laneKey(mover.owner, nextStep);
+    // A late starter cannot reverse a crossing already granted this tick.
+    const entrant = destinationReservations.get(originKey);
+    if (!mover.activeIntent && entrant !== undefined && originReservations.get(destinationKey) === entrant) return { kind: 'wait' };
     const incoming = destinationReservations.get(destinationKey);
     if (incoming !== undefined && incoming !== mover.id) return { kind: 'wait' };
     if (lanes.get(destinationKey)?.some(participating)) {

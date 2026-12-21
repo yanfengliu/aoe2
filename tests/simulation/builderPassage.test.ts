@@ -9,13 +9,14 @@ import type { GathererComponent } from '../../src/game/simulation/types';
 
 const seed = 'builder-underpass';
 
-type Job = 'build' | 'house' | 'battering-ram' | 'miner';
+type Job = 'build' | 'house' | 'battering-ram' | 'miner' | 'depot';
 
 function workSite(job: Job) {
+  const mining = job === 'miner' || job === 'depot';
   const terrain = createGrassFixtureTerrain();
   for (let x = 10; x <= 16; x++) {
     setTerrainKind(terrain, x, 11, 'forest');
-    if (x !== 12 && (job === 'battering-ram' || job === 'miner' || x !== 13)) setTerrainKind(terrain, x, 9, 'forest');
+    if (x !== 12 && (job === 'battering-ram' || mining || x !== 13)) setTerrainKind(terrain, x, 9, 'forest');
   }
   if (job === 'miner') {
     for (let y = 0; y < MAP_HEIGHT; y++) if (y !== 10) setTerrainKind(terrain, 9, y, 'forest');
@@ -28,11 +29,14 @@ function workSite(job: Job) {
       { owner: 2, townCenter: { x: 48, y: 28 }, disableAi: true },
     ],
     spawns: [
-      ownedSpawn('town-center', 1, 5, 8, { vision: 8 }),
+      job === 'depot' ? ownedSpawn('house', 1, 3, 14, { vision: 8 }) : ownedSpawn('town-center', 1, 5, 8, { vision: 8 }),
       ownedSpawn('town-center', 2, 48, 28, { vision: 4 }),
       ownedSpawn('villager', 1, 12, 10, { vision: 8 }),
-      ownedSpawn('villager', 1, 10, 10, { vision: 5 }),
-      ...(job === 'miner' ? [gaiaSpawn('gold-mine', 12, 9, { amount: 500 }), ownedSpawn('stone-wall', 1, 9, 10, { vision: 1 })]
+      ownedSpawn('villager', 1, job === 'depot' ? 11 : 10, 10, { vision: 5 }),
+      ...(mining ? [
+        gaiaSpawn('gold-mine', 12, 9, { amount: 500 }),
+        job === 'depot' ? ownedSpawn('villager', 1, 8, 10, { vision: 1 }) : ownedSpawn('stone-wall', 1, 9, 10, { vision: 1 }),
+      ]
         : job === 'build' ? [] : [ownedSpawn(job, 1, 12, job === 'house' ? 8 : 9, { startHp: 40 })]),
     ],
   };
@@ -102,6 +106,43 @@ it('a miner waiting for a path home lets others through and delivers when the wa
     expect(b.selectEntityById(wall)).toBe(true);
     expect(b.deleteSelectedEntity()).toBe(true);
     for (let i = 0; i < 90; i++) b.step(100);
+    expect(b.getHudState().playerResources.gold).toBe(before + 10);
+  }
+});
+
+it('gives a loaded miner the crossing when the first Mining Camp opens, including on reload', () => {
+  const game = workSite('depot');
+  const { units, resources } = game.getEconomyState();
+  const miner = units.find(u => u.x === 12)!.id;
+  const traveller = units.find(u => u.x === 11)!.id;
+  const builder = units.find(u => u.x === 8)!.id;
+  const mine = resources.find(r => r.resourceType === 'gold-mine')!.id;
+  const before = game.getHudState().playerResources.gold;
+  game.selectEntityById(miner);
+  expect(game.issueContextCommandAtEntity(mine)).toBe(true);
+  for (let i = 0; i < 4; i++) game.step(100);
+  game.selectEntityById(builder);
+  expect(game.beginBuildingPlacement('mining-camp')).toBe(true);
+  expect(game.confirmBuildingPlacement(6, 9)).toBe(true);
+  game.step(100);
+  expect(game.issueMoveCommand(7, 15, { queue: true })).toBe(true);
+  // The miner filled up at 260. The first camp finishes at 354.
+  // Start the traveller just in time to reach the border on retry 380.
+  while (game.world.tick < 370) game.step(100);
+  const camp = game.getEconomyState().buildings.find(b => b.buildingType === 'mining-camp')!;
+  expect(camp.isComplete).toBe(true);
+  game.selectEntityById(traveller);
+  expect(game.issueMoveCommand(16, 10)).toBe(true);
+  for (let i = 0; i < 9; i++) game.step(100);
+  const loaded = createSimulationBridge(seed, { savedGame: game.saveGame(), renderProjection: 'on-read' });
+  for (const b of [game, loaded]) {
+    const load = () => b.world.getComponent<GathererComponent>(miner, 'gatherer')!;
+    expect(load()).toMatchObject({ dropOffBuildingId: null, carriedAmount: 10 });
+    b.step(100);
+    expect(load().dropOffBuildingId).toBe(camp.id);
+    expect(b.world.getComponent(traveller, 'position')).toEqual({ x: 11, y: 10 });
+    for (let t = 0; t < 105; t++) b.step(100);
+    expect(b.world.getComponent(traveller, 'position')).toEqual({ x: 16, y: 10 });
     expect(b.getHudState().playerResources.gold).toBe(before + 10);
   }
 });
