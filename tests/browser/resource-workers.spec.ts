@@ -21,6 +21,33 @@ import * as play from './helpers/playOpening';
 // 2.2 s.
 const MIN_WALK_CELLS = 8;
 
+// On the opening map the first sheep in draw order takes 47 ticks
+// to reach and strike. Click a nearby sheep on its body instead. The
+// eight-cell walk under test starts only after this worker is gathering.
+async function nearSheep(page: Page, from: play.MouseTarget) {
+  const id = await page.evaluate(({ cellX, cellY }) => {
+    const distance = (p: { x: number; y: number }) => Math.hypot(p.x - cellX, p.y - cellY);
+    return window.__AOE2_TEST__!.getRenderState().entities
+      .filter(e => e.entityType === 'sheep' && e.kind === 'resource' && e.owner === 1 && !e.isMemory)
+      .sort((a, b) => distance(a) - distance(b))[0]?.id;
+  }, from);
+  expect(id).toBeDefined();
+  return game.getUnitClickPoint(page, id!);
+}
+
+// The House card is fixed in place on both clicks. Check the hit target
+// in the frame we read instead of waiting for two more animation frames.
+async function clickHouse(page: Page) {
+  const point = await page.locator('[data-command="build-house"]').evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+    if (button.matches(':disabled') || !button.contains(document.elementFromPoint(x, y))) return null;
+    return { x, y };
+  });
+  expect(point, 'the Build House card is enabled and reachable').not.toBeNull();
+  await page.mouse.click(point!.x, point!.y);
+}
+
 /** The activity line and the food worker count in one read, so a check of both
  *  cannot straddle the frame in which the walk ends. */
 async function readOrderHud(page: Page): Promise<{ activity: string; food: string }> {
@@ -146,11 +173,11 @@ for (const viewport of [{ width: 800, height: 600 }, { width: 1280, height: 720 
     }
     const villager = await play.findMouseReachableEntity(page, { kind: 'unit', entityType: 'villager', owner: 1, idleOnly: true });
     expect(villager).not.toBeNull();
-    await play.clickAt(page, villager!.screen);
+    await page.mouse.click(villager!.screen.x, villager!.screen.y);
     await expect.poll(() => play.selectedEntityId(page)).toBe(villager!.id);
-    const sheep = await play.findMouseReachableEntity(page, { kind: 'resource', entityType: 'sheep', owner: 1 });
-    expect(sheep).not.toBeNull();
-    await play.clickAt(page, sheep!.screen, 'right');
+    const sheep = await nearSheep(page, villager!);
+    expect(sheep.onTop).toBe(true);
+    await page.mouse.click(sheep.x, sheep.y, { button: 'right' });
     await expect(food).toHaveAttribute('aria-label', 'Food workers: 1');
     await expect(page.locator('[data-resource-worker-count="food"]')).toHaveText('1');
     await evidenceScreenshot(page, `h4-${viewport.width}-gather.png`);
@@ -158,7 +185,7 @@ for (const viewport of [{ width: 800, height: 600 }, { width: 1280, height: 720 
     // Every host orders the walk from where CI's runners did: the sheep.
     await expect.poll(async () => (await workerState(page, villager!.id)).task, { timeout: 20_000 })
       .toBe('gathering');
-    await page.locator('[data-command="build-house"]').click();
+    await clickHouse(page);
     const gathering = await workerState(page, villager!.id);
     const anchor = await game.findValidPlacementNearTownCenter(page, 'house', 1, [],
       { x: gathering.x, y: gathering.y, distance: MIN_WALK_CELLS });
@@ -169,19 +196,16 @@ for (const viewport of [{ width: 800, height: 600 }, { width: 1280, height: 720 
     expect(Math.hypot(anchor.x + 0.5 - start.x, anchor.y + 0.5 - start.y),
       `cells from the worker at (${start.x},${start.y}) to the centre of House anchor (${anchor.x},${anchor.y})`)
       .toBeGreaterThanOrEqual(MIN_WALK_CELLS);
-    await game.clickCell(page, anchor.x, anchor.y, 'right');
+    const point = await game.getScreenPointForCell(page, anchor.x, anchor.y);
+    await page.mouse.click(point.x, point.y, { button: 'right' });
     await expect.poll(() => readOrderHud(page)).toEqual({ activity: 'Moving', food: '1' });
     await evidenceScreenshot(page, `h4-${viewport.width}-walk.png`);
-    await page.locator('[data-command="build-house"]').click();
-    // The House order has to reach a worker that is still walking, and the 0
-    // has to be the order's: the end of a walk reads "Idle", and only a build
-    // order reads "Building House". One gap is left: this read comes before
-    // clickCell's three round trips, so a walk that ended inside them would
-    // still pass. That is as long as those round trips, which were not
-    // measured, at the end of a walk of at least 6.7 s.
+    await clickHouse(page);
+    // Reuse the same ground point. Only a build order reads Building
+    // House. The end of an ordinary walk would read Idle.
     expect(await readOrderHud(page), 'the worker is still walking as the House is placed')
       .toEqual({ activity: 'Moving', food: '1' });
-    await game.clickCell(page, anchor.x, anchor.y);
+    await page.mouse.click(point.x, point.y);
     await expect.poll(() => readOrderHud(page)).toEqual({ activity: 'Building House', food: '0' });
     await expect(page.locator('[data-resource-worker-count="food"]')).toHaveText('0');
     await evidenceScreenshot(page, `h4-${viewport.width}-build.png`);

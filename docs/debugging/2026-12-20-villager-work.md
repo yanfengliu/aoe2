@@ -212,6 +212,10 @@ With workers ordered 22 ticks apart, jump from 86 to 92 on the last approach. At
 
 Right-click an interior tree at (21,21) and Shift+right-click the tree at (20,25). The first has no work spot. On tick 220 the tree at (20,21) had lost five wood and the chosen tree was untouched. The same detour happens when another worker gets the Farm or Fish Trap first or when a worker waits a full minute in one cell. Finishing a resource checked for a queued order but giving up on the approach skipped the check. Let the normal end of the order deliver any partial load, then run the queue. Check both the destination and the amount left on the free alternative. Include a reload during the approach and a control with no queue.
 
+## Resource counter browser time
+
+CI 50748048367 completed every assertion on the seventh browser shard. One case at 1920 by 1080 took 40.9 seconds of a 60 second limit. In a local run the longest part after loading the lobby was waiting for a Villager to reach the first sheep in draw order. The opening walk and strike took 47 ticks on the bridge. The same worker took 22 ticks to reach the nearby sheep and hit it. Use the visible body of the nearer sheep and check the worker starts gathering. Click both House cards at their enabled and uncovered centres and use the same point for the long walk and placement. Keep the lobby, eight-cell distance, both activity readings during the walk, the House order, all three viewports and the time limits. A separate check of the new sheep's ground point exposed a click hitting a nearby worker.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.
