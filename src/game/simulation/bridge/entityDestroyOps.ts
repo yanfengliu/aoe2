@@ -192,6 +192,15 @@ export function createEntityDestroyOps(deps: EntityDestroyOpsDeps): EntityDestro
 
   function destroyUnitEntity(id: number): void {
     recordUnitDeath(id);
+    // Passengers have no map position. Retire them through normal unit
+    // cleanup so loss of a transport cannot strand population or sight.
+    if (!deps.legacyReplay && world.getComponent(id, 'unit')?.unitType === 'transport-ship') {
+      for (const passenger of accessor.get(garrisonedByBuildingCodec).get(id) ?? []) {
+        if (passenger !== id && accessor.get(garrisonedUnitToBuildingCodec).get(passenger) === id
+          && world.getComponent(passenger, 'unit')) destroyUnitEntity(passenger);
+      }
+      accessor.mutate(garrisonedByBuildingCodec, map => map.delete(id));
+    }
     const garrisonBuildingId = accessor.get(garrisonedUnitToBuildingCodec).get(id) ?? null;
     if (garrisonBuildingId !== null) {
       accessor.mutate(garrisonedByBuildingCodec, (m) => {

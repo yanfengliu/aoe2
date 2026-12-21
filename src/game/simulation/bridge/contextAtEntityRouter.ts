@@ -11,6 +11,7 @@ import type {
   UnitComponent,
 } from '../types';
 import { gathersResources } from '../unitDomain';
+import { canBoardTransport } from '../transportShip';
 import { canGarrisonAt } from '../prototypeBuildingRules';
 import type { GameWorld } from './pureHelpers';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
@@ -34,6 +35,7 @@ export function createContextAtEntityRouter(deps: {
     targetBuilding: BuildingComponent,
   ) => boolean;
   tryRepairUnitCharge: (unitId: number, targetEntityId: number) => boolean;
+  boardTransport: (unitId: number, transportId: number, onlyThis?: boolean) => boolean;
   orderGarrison: (unitId: number, buildingId: number) => boolean;
   setUnitGatherCommandDirect: (unitId: number, resourceId: number) => boolean;
   setUnitMoveCommandDirect: (unitId: number, target: Position) => boolean;
@@ -72,6 +74,11 @@ export function createContextAtEntityRouter(deps: {
         return setUnitAttackCommandDirect(unitId, targetEntityId, 'unit');
       }
       return setUnitMoveCommandDirect(unitId, targetPosition);
+    }
+
+    if (!deps.legacyReplay && targetUnit?.unitType === 'transport-ship' && canBoardTransport(unit.unitType)) {
+      if (!allowGarrison && tryRepairUnitCharge(unitId, targetEntityId)) return true;
+      return deps.boardTransport(unitId, targetEntityId, forceAttack);
     }
 
     // A villager right-clicking a friendly damaged siege engine or ship

@@ -7,7 +7,7 @@
 // the adjacent beach to unload once inside unloadTransport's range.
 
 import type { Position } from 'civ-engine';
-import type { TerrainComponent, UnitComponent } from '../../types';
+import type { UnitComponent } from '../../types';
 import { attackGroupSize } from '../../ai';
 import { transportCapacity } from '../../transportShip';
 import { isWaterUnit } from '../../unitDomain';
@@ -23,108 +23,12 @@ import { ownerConstructionCost, ownerTrainingCost } from '../ownerCosts';
 import { ownerHardPopCap } from '../ownerPopCap';
 import { reachableGroundFrom } from '../aiWalkableGround';
 import { openFootprintBorder } from '../placementSearch';
-import { buildingFootprint, manhattanDistance, type GameWorld } from '../pureHelpers';
+import { buildingFootprint, manhattanDistance } from '../pureHelpers';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
-interface Landing {
-  beach: Position;
-  approach: Position;
-}
-
-interface FerryRoutes {
-  islandAt(position: Position): number;
-  nearestLanding(
-    ship: Position,
-    island: number,
-    canReach: (x: number, y: number) => boolean,
-  ): Landing | null;
-}
-
-/** Water never changes during a match. Label continents and seas once, on
- *  the first mustered attack, for all owners in this world. These labels
- *  decide whether a sea separates two points. The caller supplies current
- *  walking routes for the few decisions that actually move a ship. */
-export function createFerryRoutes(world: GameWorld): FerryRoutes {
-  const { width, height } = world.grid;
-  const shores = new Map<number, Set<number>>();
-  let regions: Int32Array | undefined;
-
-  function indexTerrain(): Int32Array {
-    const size = width * height;
-    const water = new Uint8Array(size);
-    for (const tile of world.query('terrain', 'position')) {
-      if (world.getComponent<TerrainComponent>(tile, 'terrain')?.kind !== 'water') continue;
-      const p = world.getComponent<Position>(tile, 'position')!;
-      water[p.y * width + p.x] = 1;
-    }
-    // Positive labels are land, negative labels are water. Each sea
-    // collects only the dry cells its ships can sail alongside.
-    const labels = new Int32Array(size);
-    const queue = new Int32Array(size);
-    for (let start = 0; start < size; start++) {
-      if (labels[start] !== 0) continue;
-      const region = water[start] ? -(start + 1) : start + 1;
-      const shore = region < 0 ? new Set<number>() : undefined;
-      if (shore) shores.set(region, shore);
-      labels[start] = region;
-      queue[0] = start;
-      let tail = 1;
-      for (let head = 0; head < tail; head++) {
-        const index = queue[head];
-        const x = index % width;
-        if (x > 0) visit(index - 1);
-        if (x + 1 < width) visit(index + 1);
-        if (index >= width) visit(index - width);
-        if (index + width < size) visit(index + width);
-      }
-
-      function visit(neighbor: number): void {
-        if (water[neighbor] !== water[start]) {
-          shore?.add(neighbor);
-        } else if (labels[neighbor] === 0) {
-          labels[neighbor] = region;
-          queue[tail++] = neighbor;
-        }
-      }
-    }
-    return labels;
-  }
-
-  function regionAt({ x, y }: Position): number {
-    if (x < 0 || y < 0 || x >= width || y >= height) return 0;
-    regions ??= indexTerrain();
-    return regions[y * width + x];
-  }
-
-  return {
-    islandAt: (position) => Math.max(0, regionAt(position)),
-    nearestLanding(ship, island, canReach) {
-      const sea = regionAt(ship);
-      const shore = shores.get(sea);
-      if (!shore || !regions || island <= 0) return null;
-      let best = -1;
-      let distance = Number.POSITIVE_INFINITY;
-      for (const index of shore) {
-        if (regions[index] !== island) continue;
-        const x = index % width;
-        const y = Math.floor(index / width);
-        const d = Math.abs(ship.x - x) + Math.abs(ship.y - y);
-        if (d > distance || (d === distance && index >= best) || !canReach(x, y)) continue;
-        best = index;
-        distance = d;
-      }
-      if (best < 0) return null;
-      const beach = { x: best % width, y: Math.floor(best / width) };
-      // Only navigate to water in this sea. A non-walkable neighbor
-      // could also be a tree, or water in a separate lake.
-      for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]] as const) {
-        const approach = { x: beach.x + dx, y: beach.y + dy };
-        if (regionAt(approach) === sea) return { beach, approach };
-      }
-      return null;
-    },
-  };
-}
+import { boarding } from '../transportOrders';
+import type { FerryRoutes } from '../transportRoutes';
+export { createFerryRoutes } from '../transportRoutes';
 
 /** While a crossing is under way the ordinary march can still direct
  *  troops who have landed. Later purchases share the wood left over
@@ -185,6 +89,11 @@ export function runFerryPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, routes: Fe
     if (routes.islandAt(soldier.position) === targetIsland) landed.add(soldier.id);
   }
   const crossing = { reservedWood: 0, landed };
+  // A partial hold can sail as soon as the last assigned passenger is
+  // aboard or no longer coming. Other soldiers can march on the far bank.
+  if (!deps.legacyReplay && transportId !== null) {
+    for (const order of unitCommands.values()) if (boarding(order, transportId)) return crossing;
+  }
   if (transportId === null || !transportPosition) {
     // A Dark Age army can be ready before the Dock can train a Transport
     // Ship. Do not starve the Houses and prerequisites that unlock one.
@@ -259,7 +168,7 @@ export function runFerryPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, routes: Fe
         stranded.push(toPickup);
         continue;
       }
-      if (manhattanDistance(transportPosition, pickup.beach) > 3) {
+      if (manhattanDistance(transportPosition, pickup.beach) > (deps.legacyReplay ? 3 : 1)) {
         sailTo(pickup.approach);
         return crossing;
       }
@@ -271,7 +180,8 @@ export function runFerryPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, routes: Fe
       for (const soldier of ashore) {
         if (slots <= 0) break;
         if (unitCommands.has(soldier.id) || !toPickup(soldier.position.x, soldier.position.y)) continue;
-        pushUnitContextIntention(soldier.id, { ...transportPosition }, false);
+        if (deps.legacyReplay) pushUnitContextIntention(soldier.id, { ...transportPosition }, false);
+        else deps.pushUnitContextAtEntityIntention(soldier.id, shipId, false);
         slots--;
       }
       break;
@@ -281,7 +191,7 @@ export function runFerryPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, routes: Fe
 
   // A partial hold also sails, so a busy soldier cannot strand everybody
   // aboard. Only the click on the beach itself asks the ship to unload.
-  if (manhattanDistance(transportPosition, destination.beach) <= 3) {
+  if (manhattanDistance(transportPosition, destination.beach) <= (deps.legacyReplay ? 3 : 1)) {
     pushUnitContextIntention(shipId, destination.beach, false);
   } else {
     sailTo(destination.approach);

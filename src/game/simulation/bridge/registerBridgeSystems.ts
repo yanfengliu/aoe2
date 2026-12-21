@@ -146,6 +146,7 @@ export interface RegisterBridgeSystemsDeps {
     unitType: import('../types').UnitType,
   ) => readonly import('../types').BuildableBuildingType[];
   garrisonUnit: import('./garrisonOps').GarrisonOps['garrisonUnit'];
+  stepTransport: import('./transportOrders').TransportStep;
   retryShelter: (id: number, call: 'selected' | 'bell') => void;
 }
 
@@ -328,7 +329,7 @@ export function registerBridgeSystems(
     isHarvestableResource,
     shouldMaintainGatheringOrder,
     isGarrisonedUnit,
-    garrisonUnit, retryShelter: deps.retryShelter,
+    garrisonUnit, retryShelter: deps.retryShelter, stepTransport: deps.stepTransport,
     isMatchRunning,
     getOrCreateMemoryMap,
     noteMemoryChanged,

@@ -88,7 +88,12 @@ export function createQueuedEntityOrderOps(deps: {
     // Someone else can finish or capture the site before our turn.
     if (!deps.legacyReplay && canFinishSite(world, accessor, unitId, ref)) {
       append(unitId, { target: ref, garrison, forceAttack, build: true });
-    } else append(unitId, { target: ref, garrison, forceAttack });
+    } else {
+      // Do not turn a queued repair or pickup into an attack after conversion.
+      const host = world.getComponent(targetEntityId, 'unit');
+      const own = !deps.legacyReplay && host && host.owner === world.getComponent(unitId, 'unit')?.owner;
+      append(unitId, { target: ref, garrison, forceAttack, ...(own && { ownUnit: true as const }) });
+    }
   }
 
   function appendAfterWork(unitId: number, point: Position): boolean {
@@ -100,7 +105,11 @@ export function createQueuedEntityOrderOps(deps: {
       // A move behind any finishing task waits for that task. A pure
       // walk has its own waypoints. Trade and ground fire do not finish.
       if (command) {
-        if (command.type === 'move' || command.type === 'attack-ground' || command.type === 'trade') return false;
+        // Each transport leg may name a shore, so route the next click
+        // on arrival instead of copying a land cell into a water walk.
+        if (command.type === 'move') {
+          if (deps.legacyReplay || world.getComponent(unitId, 'unit')?.unitType !== 'transport-ship') return false;
+        } else if (command.type === 'attack-ground' || command.type === 'trade') return false;
       } else if ((!job || job.task === 'idle') && !accessor.get(monkTasksCodec).has(unitId)) return false;
     }
     append(unitId, { move: { x: point.x, y: point.y } });
@@ -138,7 +147,7 @@ export function createQueuedEntityOrderOps(deps: {
         if (chain.length === 0) map.delete(unitId);
         return true;
       }
-      if (next.build && !survives(unitId, next)) continue;
+      if ((next.build || next.ownUnit) && !survives(unitId, next)) continue;
       const targetId = currentEntityId(world, next.target);
       if (targetId === null) continue; // the target died before its turn
       if (routeUnitContextAtEntityCommandDirect(unitId, targetId, next.garrison, next.forceAttack)) {

@@ -46,7 +46,7 @@ export interface HumanInputOpsDeps {
   /** Null when every selected unit can reach the ordered cell; otherwise the
    *  sentence the player gets instead of silence (moveDestinationSearch.ts). */
   describeWalkOrderReach: (unitIds: readonly number[], target: Position) => string | null;
-  issueUnitMoveCommand: (unitId: number, target: Position) => boolean;
+  issueUnitMoveCommand: (unitId: number, target: Position, queue?: boolean) => boolean;
   issueUnitAttackMoveCommand: (unitId: number, target: Position) => boolean;
   issueUnitPatrolCommand: (unitId: number, target: Position) => boolean;
   issueUnitContextCommand: (unitId: number, target: Position, garrison?: boolean) => boolean;
@@ -129,9 +129,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
       const target: Position = { x: clamp(x, 0, mapWidth - 1), y: clamp(y, 0, mapHeight - 1) };
       let didQueue = false;
       for (const id of selectedUnitIds) {
-        const accepted = admitHumanCommand(world, 'unit.move', {
-          unitId: id, target, queue: true,
-        }).accepted;
+        const accepted = issueUnitMoveCommand(id, target, true);
         didQueue = accepted || didQueue;
       }
       return didQueue;

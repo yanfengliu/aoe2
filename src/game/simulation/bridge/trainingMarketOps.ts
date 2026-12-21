@@ -58,7 +58,10 @@ import {
 } from '../productionTechEffects';
 import { EMPTY_TECH_SET } from '../economyTechEffects';
 
+import { createTransportOrders, type TransportStep } from './transportOrders';
+
 export interface TrainingMarketOpsDeps {
+  freeLandingCell?: (x: number, y: number) => boolean;
   ensurePlayerScoreCounters: import('./garrisonOps').GarrisonOpsDeps['ensurePlayerScoreCounters'];
   world: GameWorld;
   legacyReplay?: boolean;
@@ -129,7 +132,8 @@ export interface TrainingMarketOps {
   playerOwnsCompletedMarket(playerId: number): boolean;
   garrisonUnit: GarrisonOps['garrisonUnit'];
   /** Load a land unit onto a Transport Ship. */
-  boardTransport(unitId: number, transportId: number): boolean;
+  boardTransport(unitId: number, transportId: number, onlyThis?: boolean): boolean;
+  stepTransport: TransportStep;
   /** Put a Transport Ship's cargo ashore near `target`. */
   unloadTransport(transportId: number, target: Position): boolean;
   ungarrisonBuilding: GarrisonOps['ungarrisonBuilding'];
@@ -188,6 +192,7 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
   // garrison side maps and spawn helpers but nothing else.
   const garrisonOps = createGarrisonOps({
     ensurePlayerScoreCounters: deps.ensurePlayerScoreCounters,
+    freeLandingCell: deps.freeLandingCell, passable: isCellPassableForUnit,
     legacyReplay: deps.legacyReplay,
     world,
     accessor,
@@ -401,6 +406,7 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
     executeMarketActionDirect,
     playerOwnsCompletedMarket,
     ...garrisonOps,
+    ...createTransportOrders(deps, garrisonOps),
     startConstructionWithBuildersDirect,
     findBuildPlacementNear: aiSitePlacement.findBuildPlacementNear,
     aiSitePlacementStats: aiSitePlacement.stats,

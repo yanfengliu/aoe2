@@ -10,6 +10,7 @@ import type { Position } from 'civ-engine';
 
 import type { BuildingComponent, GathererComponent, ShelterWork, UnitComponent, VisionSourceComponent } from '../types';
 import { unitDomain } from '../unitDomain';
+import { freeBeachCell } from './transportOrders';
 import { depositLoad } from './depositLoad';
 import { isPlayerTaskedVillager } from './gatherCarryOn';
 import { deliveryBuilding } from './dropOffBuildings';
@@ -65,6 +66,8 @@ export function changeUnitSight(
 }
 
 export interface GarrisonOpsDeps {
+  freeLandingCell?: (x: number, y: number) => boolean;
+  passable?: (id: number, x: number, y: number) => boolean;
   ensurePlayerScoreCounters: (owner: number) => { resourcesGathered: number };
   legacyReplay?: boolean;
   world: GameWorld;
@@ -131,6 +134,7 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
 
     clearGathererOrder(unitId);
     clearUnitCommand(unitId);
+    if (!deps.legacyReplay) removeSelectedEntity(unitId);
 
     const visionSource = world.getComponent<VisionSourceComponent>(unitId, 'visionSource');
     if (visionSource) {
@@ -164,7 +168,7 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
     const transportPosition = world.getComponent<Position>(transportId, 'position');
     if (
       !transportPosition
-      || Math.abs(transportPosition.x - target.x) + Math.abs(transportPosition.y - target.y) > 3
+      || Math.abs(transportPosition.x - target.x) + Math.abs(transportPosition.y - target.y) > (deps.legacyReplay ? 3 : 1)
     ) {
       return false;
     }
@@ -172,7 +176,9 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
     const remaining: number[] = [];
     let landed = 0;
     for (const unitId of aboard) {
-      const shore = findScenarioSpawnPosition(target);
+      const shore = deps.freeLandingCell && deps.passable && !deps.legacyReplay
+        ? freeBeachCell(world, target, (x, y) => deps.passable!(unitId, x, y), deps.freeLandingCell)
+        : findScenarioSpawnPosition(target);
       if (!shore || !placeFreshSpawnUnit(unitId, shore)) {
         remaining.push(unitId);
         continue;

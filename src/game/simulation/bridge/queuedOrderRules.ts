@@ -33,7 +33,9 @@ export function canFollowOrder(
 ): boolean {
   if ('move' in next) return true;
   if (next.target.id === endingId) return false;
-  return next.build ? canFinishSite(world, accessor, id, next.target) : world.isCurrent(next.target);
+  if (next.build) return canFinishSite(world, accessor, id, next.target);
+  if (!world.isCurrent(next.target)) return false;
+  return !next.ownUnit || world.getComponent(next.target.id, 'unit')?.owner === world.getComponent(id, 'unit')?.owner;
 }
 
 // A full worker cannot deliver to a building that only this worker

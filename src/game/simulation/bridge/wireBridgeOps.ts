@@ -296,7 +296,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     currentEntityId,
     getEntityRef,
     getBuildOptions,
-    garrisonUnit, retryShelter: townBellOps.retryShelter,
+    garrisonUnit, retryShelter: townBellOps.retryShelter, stepTransport: trainingMarketOps.stepTransport,
     ensurePlayerScoreCounters,
     clearUnitCommand,
     setUnitCommand,

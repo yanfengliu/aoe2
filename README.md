@@ -115,6 +115,7 @@ Orders:
 - Hover or focus a building to see its purpose, price and availability. Choose a card, then a clear map tile.
 - DE's default command keys: with a villager selected, `Q` opens the Economic buildings and `W` the Military ones, and the next key builds (`Q` `Q` a House, `W` `Q` a Barracks); with the Town Center selected, `Q` trains a Villager, `A` researches Loom and `B` rings the Town Bell; with soldiers selected, `R` arms attack-move, `Q` patrol and `T` attack-ground (siege that throws stones), `A` `S` `D` `F` set the stance and `Z` `X` `C` `V` the formation; a Fishing Ship builds a Fish Trap on `Q`
 - Right-click an enemy unit or building with an armed unit to attack. Fishing Ships, Transport Ships and traders cannot fight. Transport Ships can patrol and sail in formation.
+- Right-click a Transport Ship with land units selected to board. Alt+right-click lets a Villager board a damaged ship instead of repairing it. Hold Ctrl on the hull to use only that ship. Select a loaded ship and right-click a beach to sail and put everyone ashore. Shift+right-click queues the trip after pickup. Passengers who cannot fit on the beach stay aboard.
 
 Camera:
 

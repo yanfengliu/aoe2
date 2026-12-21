@@ -7,6 +7,7 @@
 
 import { admitHumanCommand } from './humanCommandBoundary';
 import { unitCanAttack } from '../prototypeUnitRules';
+import { canBoardTransport } from '../transportShip';
 import { isMonasticUnit } from '../monasticUnits';
 import { setResourceOccupation } from '../resourceWorkerCounts';
 import type { EntityRef, Position } from 'civ-engine';
@@ -77,7 +78,7 @@ export interface UnitCommandOpsDeps {
   // Transport Ship loading and unloading, both routed from the ordinary
   // right-click (see contextRouter).
   findOwnedTransportAtCell: (x: number, y: number, owner: number) => number | null;
-  boardTransport: (unitId: number, transportId: number) => boolean;
+  boardTransport: (unitId: number, transportId: number, onlyThis?: boolean) => boolean;
   unloadTransport: (transportId: number, target: Position) => boolean;
   isLandCell: (x: number, y: number) => boolean;
   isHarvestableResource: (id: number, resource: ResourceComponent) => boolean;
@@ -100,7 +101,7 @@ export interface UnitCommandOpsDeps {
 export interface UnitCommandOps extends SheepCommandOps, UnitSelectionOps {
   // HUD input and monk fallback report immediate move admission. The next
   // live tick handles the recorded order through setUnitMoveCommandDirect.
-  issueUnitMoveCommand(unitId: number, target: Position): boolean;
+  issueUnitMoveCommand(unitId: number, target: Position, queue?: boolean): boolean;
   // Direct helper for deterministic resolution; AI decisions queue intentions.
   setUnitMoveCommandDirect(unitId: number, target: Position): boolean;
   appendMoveWaypointDirect(unitId: number, target: Position): boolean;
@@ -120,9 +121,6 @@ export interface UnitCommandOps extends SheepCommandOps, UnitSelectionOps {
   ): boolean;
   // Phase 1B unit.gather: same direct-mutation helper pattern.
   setUnitGatherCommandDirect(unitId: number, resourceId: number): boolean;
-  // Multi-villager construction (0.1.17): queues a `build` at an existing
-  // in-progress own building, so a right-click on a half-built site — by cell
-  // (contextRouter) or by entity (contextAtEntityRouter) — joins the build.
   setUnitBuildCommandDirect(unitId: number, buildingId: number): boolean;
   // Phase 1B unit.context: routing helper. Reads world state to dispatch
   // to garrison/attack/gather/move via the direct helpers. Used by the
@@ -240,6 +238,8 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
   }
 
   function setUnitMoveCommandDirect(unitId: number, target: Position): boolean {
+    if (!deps.legacyReplay && world.getComponent(unitId, 'unit')?.unitType === 'transport-ship'
+      && isLandCell(target.x, target.y) && unloadTransport(unitId, target)) return true;
     return setWalkCommandDirect(unitId, target, 'move');
   }
 
@@ -288,14 +288,18 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
     return admitHumanCommand(world, 'unit.attackMove', { unitId, target }).accepted;
   }
 
-  function issueUnitMoveCommand(unitId: number, target: Position): boolean {
-    const result = admitHumanCommand(world, 'unit.move', { unitId, target });
-    return result.accepted;
+  function clickTransport(unitId: number, target: Position, garrison: boolean, queue: boolean) {
+    const unit = world.getComponent(unitId, 'unit');
+    if (!unit || !canBoardTransport(unit.unitType) || isLandCell(target.x, target.y)) return;
+    const targetEntityId = findOwnedTransportAtCell(target.x, target.y, unit.owner);
+    if (targetEntityId !== null) return issueUnitContextCommandAtEntity(unitId, targetEntityId, garrison, false, queue);
   }
 
-  // Direct-mutation helper. Same body as the pre-Phase-1B
-  // `issueUnitAttackCommand`. Used by deterministic-resolution systems
-  // and by the `unit.attack` handler.
+  function issueUnitMoveCommand(unitId: number, target: Position, queue = false): boolean {
+    return (queue ? clickTransport(unitId, target, false, true) : undefined)
+      ?? admitHumanCommand(world, 'unit.move', { unitId, target, ...(queue && { queue }) }).accepted;
+  }
+
   function setUnitAttackCommandDirect(
     unitId: number,
     targetEntityId: number,
@@ -395,15 +399,12 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
     setUnitMoveCommandDirect,
   });
 
-  // Bridge facade. HUD context-click. Monk path delegates to
-  // `issueMonkContextCommandAtEntity` for admission. A move through
-  // the empty-cell fallback shares normal move admission, clearing
-  // an old monk task only after the new destination passes validation.
-  // Other units use `unit.context` for handler-side routing.
   function issueUnitContextCommand(unitId: number, target: Position, garrison = false): boolean {
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
     if (!unit || unit.owner !== humanPlayerId) return false;
 
+    const ship = clickTransport(unitId, target, garrison, false);
+    if (ship !== undefined) return ship;
     if (isMonasticUnit(unit.unitType)) {
       const monkTargetEntityId = findMonkContextTargetAtCell(target.x, target.y, unit.owner);
       if (monkTargetEntityId !== null) {
@@ -416,14 +417,10 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
     return result.accepted;
   }
 
-  // Direct-mutation routing helper. Used by the unit.contextAtEntity
-  // handler. Monk routing is hoisted to the bridge facade.
-  // A trade route is an order on the CART, stored as its unit command; the
-  // far Market must be another player's, standing, and complete.
   const orderTradeRoute = createTradeRouteOrder({ world, accessor, clearGathererOrder, setUnitCommand, getEntityRef });
 
   const routeUnitContextAtEntityCommandDirect = createContextAtEntityRouter({
-    deliver, world,
+    deliver, world, boardTransport,
     legacyReplay: deps.legacyReplay,
     accessor,
     setUnitAttackCommandDirect,
@@ -451,7 +448,8 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
     const targetPosition = world.getComponent<Position>(targetEntityId, 'position');
     if (!unit || unit.owner !== humanPlayerId || !targetPosition) return false;
 
-    if (isMonasticUnit(unit.unitType)) {
+    const host = world.getComponent(targetEntityId, 'unit');
+    if (isMonasticUnit(unit.unitType) && !(host?.unitType === 'transport-ship' && host.owner === unit.owner)) {
       return issueMonkContextCommandAtEntity(unitId, targetEntityId);
     }
 

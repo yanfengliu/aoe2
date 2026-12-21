@@ -284,6 +284,7 @@ export function wirePostSeedOps(deps: WirePostSeedDeps): WirePostSeedResult {
     getBuildOptions,
     isPlacementBlocked,
     isCellPassableForUnit: deps.isCellPassableForUnit,
+    freeLandingCell: (x, y) => worldOccupancy.isCellPassableForSpawn(x, y) && !worldOccupancy.isCellOccupiedByUnit(x, y),
     isGarrisonedUnit,
     clearGathererOrder,
     clearUnitCommand,

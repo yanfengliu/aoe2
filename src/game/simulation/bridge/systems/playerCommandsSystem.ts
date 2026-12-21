@@ -44,6 +44,7 @@ export interface PlayerCommandsSystemDeps {
   // Puts a unit INSIDE a building. The garrison command walks it there first;
   // this is the arrival half.
   garrisonUnit: (unitId: number, buildingId: number) => boolean;
+  stepTransport: import('../transportOrders').TransportStep;
   retryShelter: (id: number, call: 'selected' | 'bell') => void;
   currentEntityId: (activeWorld: CivWorld, ref: EntityRef | null | undefined) => number | null;
   distanceToBuilding: (id: number, position: Position) => number;
@@ -157,6 +158,9 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           clearUnitCommand(id);
           continue;
         }
+
+        if (!deps.legacyReplay && (command.type === 'garrison' || command.pickup || command.unloadAt)
+          && deps.stepTransport(id, command, position, deps)) continue;
 
         if (command.type === 'attack') {
           const handled = runAttackCommandStep({

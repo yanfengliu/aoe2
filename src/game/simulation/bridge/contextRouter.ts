@@ -100,12 +100,8 @@ export function createContextRouter(deps: ContextRouterDeps) {
     // (HUD-side fast path). The validator rejects monk units so this
     // branch only runs for non-monks.
 
-    // A transport ordered onto land puts its cargo ashore there — when the
-    // ship is actually at that shore (unloadTransport's distance guard).
-    // From farther away the same click is a SAIL toward the nearest water
-    // beside that shore; the unload is a second click on arrival (v0.3.95 —
-    // the guard closed a cargo teleport, so the far click must do something
-    // useful instead of nothing).
+    // Landing orders take the ship to the beach before unloading.
+    // An empty vessel can still sail toward the same bank.
     if (unit.unitType === 'transport-ship' && isLandCell(target.x, target.y)) {
       if (unloadTransport(unitId, target)) return true;
       const shoreWater = nearestWaterCellNear(target, isLandCell, world.grid);

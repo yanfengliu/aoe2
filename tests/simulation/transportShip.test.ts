@@ -124,17 +124,16 @@ describe('crossing a strait', () => {
     expect(bridge.world.submitWithResult('unit.context', {
       unitId: shipId, target: { x: EAST_SHORE.x, y: EAST_SHORE.y },
     }).accepted).toBe(true);
-    // The cargo must NOT appear ashore instantly; the ship sails instead.
-    for (let index = 0; index < 40; index += 1) bridge.step(100);
-    expect(cellOf(bridge, militiaId)).toBeNull();
-    const after = cellOf(bridge, shipId)!;
-    expect(after.x).toBeGreaterThan(before.x);
-    // And the same click DOES unload once the ship has crossed.
-    expect(stepBridgeUntil(bridge, () => (cellOf(bridge, shipId)?.x ?? 0) >= STRAIT.maxX,
-      { maxSteps: 900 })).toBe(true);
-    expect(bridge.world.submitWithResult('unit.context', {
-      unitId: shipId, target: { x: EAST_SHORE.x, y: EAST_SHORE.y },
-    }).accepted).toBe(true);
+    // A single order crosses open water and disembarks. Check every
+    // intervening tick so a delayed teleport cannot pass the test.
+    let sailed = false;
+    for (let n = 0; n < 100 && cellOf(bridge, shipId)!.x < STRAIT.maxX; n++) {
+      expect(cellOf(bridge, militiaId)).toBeNull();
+      if (cellOf(bridge, shipId)!.x > before.x) sailed = true;
+      bridge.step(100);
+    }
+    expect(sailed).toBe(true);
+    expect(cellOf(bridge, shipId)?.x).toBe(STRAIT.maxX);
     expect(stepBridgeUntil(bridge, () => {
       const landed = cellOf(bridge, militiaId);
       return landed !== null && landed.x > STRAIT.maxX;

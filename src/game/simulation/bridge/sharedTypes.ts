@@ -14,7 +14,7 @@ export interface RallyPoint extends Position {
 }
 
 export type QueuedOrder =
-  | { target: EntityRef; garrison: boolean; forceAttack: boolean; build?: true }
+  | { target: EntityRef; garrison: boolean; forceAttack: boolean; build?: true; ownUnit?: true }
   | { move: Position };
 
 export interface UnitCommand {
@@ -37,6 +37,9 @@ export interface UnitCommand {
   target: Position;
   // Shift-queued waypoints (v0.3.125): legs still to walk after `target`.
   queuedTargets?: Position[];
+  // A transport can sail to meet passengers or to unload beside a shore.
+  pickup?: true;
+  unloadAt?: Position;
   // Shift-queued construction (v0.3.126): sites to build after this one.
   queuedBuildRefs?: EntityRef[];
   // Only this link was chosen by a free builder. Later Shift orders

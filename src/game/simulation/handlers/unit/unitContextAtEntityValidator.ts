@@ -22,7 +22,8 @@ export const unitContextAtEntityValidator: UnitContextAtEntityValidator = (data,
   if (!unit) {
     return { code: 'not_a_unit', message: 'Entity is not a unit.' };
   }
-  if (isMonasticUnit(unit.unitType)) {
+  const ship = world.getComponent<UnitComponent>(data.targetEntityId, 'unit');
+  if (isMonasticUnit(unit.unitType) && !(ship?.unitType === 'transport-ship' && ship.owner === unit.owner)) {
     return { code: 'monk_should_route_via_facade', message: 'Monk routing must go through the HUD-side fast path.' };
   }
   if (!world.isAlive(data.targetEntityId)) {

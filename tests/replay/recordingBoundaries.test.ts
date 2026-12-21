@@ -33,6 +33,31 @@ function compareFoldedTick(bridge: Bridge, bundle: ReplayBundle) {
 }
 
 describe('folding tick diffs after parked human orders', () => {
+  it('replays the walk, pickup and Shift landing without another click or checkpoint', () => {
+    const bridge = createSimulationBridge('transport-fixture', { renderProjection: 'on-read' });
+    const walker = findOwnedUnit(bridge, 1, 'militia').id;
+    const ship = findOwnedUnit(bridge, 1, 'transport-ship').id;
+    bridge.selectUnitsByIds([walker]);
+    expect(bridge.issueMoveCommand(9, 14)).toBe(true);
+    for (let i = 0; i < 140; i++) bridge.step(100);
+    expect(findOwnedUnit(bridge, 1, 'militia')).toMatchObject({ x: 9, y: 14 });
+    expect(bridge.issueContextCommandAtEntity(ship)).toBe(true);
+    bridge.selectUnitsByIds([ship]);
+    expect(bridge.issueContextCommand(18, 10, false, true)).toBe(true);
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    recorder.connect();
+    let aboard = false;
+    for (let i = 0; i < 220; i++) {
+      bridge.step(100);
+      if (!bridge.world.getComponent(walker, 'position')) aboard = true;
+      if (aboard && bridge.world.getComponent(walker, 'position')) break;
+    }
+    recorder.disconnect();
+    expect(aboard).toBe(true);
+    expect(findOwnedUnit(bridge, 1, 'militia')).toMatchObject({ x: 18, y: 10 });
+    compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
+  });
+
   it('replays two placements with an intervening waypoint in the order clicked', () => {
     const bridge = createSimulationBridge('auto-mine-camp-fixture', { renderProjection: 'on-read' });
     const [worker] = villagerIdsOf(bridge, 1);

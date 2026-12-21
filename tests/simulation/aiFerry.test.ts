@@ -112,10 +112,22 @@ describe('AI ferry across open water', () => {
     });
     const boarding = createSimulationBridge(seed, { savedGame: fixture.saveGame() });
     for (let tick = 0; tick < 5; tick++) boarding.step(100);
-    expect(boarding.getEconomyState().units.filter(u => u.unitType === 'militia')).toHaveLength(0);
-    const bridge = createSimulationBridge(seed, { savedGame: boarding.saveGame() });
-    const ship = bridge.getEconomyState().units.find(u => u.unitType === 'transport-ship')!;
-    for (let tick = 5; tick < 45; tick++) bridge.step(100);
+    expect(boarding.getEconomyState().units.filter(u => u.unitType === 'militia')).toHaveLength(2);
+    const walking = createSimulationBridge(seed, { savedGame: boarding.saveGame(), renderProjection: 'on-read' });
+    const troops = () => walking.getEconomyState().units.filter(u => u.unitType === 'militia');
+    const ship = walking.getEconomyState().units.find(u => u.unitType === 'transport-ship')!;
+    for (let tick = 0; tick < 260 && troops().length; tick++) {
+      const crew = troops();
+      const at = walking.world.getComponent(ship.id, 'position')!;
+      walking.step(100);
+      for (const u of crew) {
+        if (!walking.world.getComponent(u.id, 'position')) expect(Math.abs(at.x - u.x) + Math.abs(at.y - u.y)).toBe(1);
+      }
+    }
+    expect(troops()).toHaveLength(0);
+    const bridge = createSimulationBridge(seed, { savedGame: walking.saveGame() });
+    expect(stepBridgeUntil(bridge, () => bridge.getDebugSnapshot().unitPaths.some(p =>
+      p.id === ship.id && p.toX === 22), { maxSteps: 90 })).toBe(true);
     expect(bridge.getDebugSnapshot().unitPaths.find(p => p.id === ship.id))
       .toMatchObject({ commandType: 'move', toX: 22, toY: landingY });
     expect(stepBridgeUntil(bridge, () => aiMilitiaAshoreWest(bridge), { maxSteps: 340 })).toBe(true);
@@ -322,7 +334,8 @@ describe('water crossings', () => {
     setTerrain(fixture.world, 21, 14, 'forest');
     const bridge = createSimulationBridge(seed, { savedGame: fixture.saveGame() });
     const ship = bridge.getEconomyState().units.find((u) => u.unitType === 'transport-ship')!;
-    for (let tick = 0; tick < 45; tick++) bridge.step(100);
+    expect(stepBridgeUntil(bridge, () => bridge.getDebugSnapshot().unitPaths.some(p =>
+      p.id === ship.id && p.toX === 22), { maxSteps: 260 })).toBe(true);
     const path = bridge.getDebugSnapshot().unitPaths.find((entry) => entry.id === ship.id);
     expect(path).toMatchObject({ commandType: 'move', toX: 22, toY: 15 });
     expect(stepBridgeUntil(bridge, () => aiMilitiaAshoreWest(bridge), { maxSteps: 300 })).toBe(true);

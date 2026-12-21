@@ -90,7 +90,8 @@ describe('human order boundary', () => {
     // Compile-time exhaustiveness for the full set of persistable human
     // payloads, even routes that share the same public gesture.
     const types = {
-      'unit.move': 2, 'entity.delete': 2, 'unit.attackGround': 1, 'unit.attack': 1, 'unit.gather': 1, 'unit.dropOff': 1, 'unit.seekShelter': 1, 'unit.stop': 1,
+      // Queued and plain walks now use the same admission in unitCommandOps.
+      'unit.move': 1, 'entity.delete': 2, 'unit.attackGround': 1, 'unit.attack': 1, 'unit.gather': 1, 'unit.dropOff': 1, 'unit.seekShelter': 1, 'unit.stop': 1,
       'unit.stance': 1, 'unit.formation': 1, 'unit.attackMove': 1, 'unit.patrol': 1, 'unit.context': 1,
       'unit.contextAtEntity': 1, 'sheep.move': 1, 'monk.contextAtEntity': 1, 'monk.dropRelic': 1,
       'queue.train': 1, 'queue.research': 1, 'market.action': 1, 'tribute.send': 1,
