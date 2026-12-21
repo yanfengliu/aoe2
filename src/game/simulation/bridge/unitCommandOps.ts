@@ -6,6 +6,7 @@
 // reads/writes go through the same shared selection refs.
 
 import { admitHumanCommand } from './humanCommandBoundary';
+import { unitCanAttack } from '../prototypeUnitRules';
 import { isMonasticUnit } from '../monasticUnits';
 import { setResourceOccupation } from '../resourceWorkerCounts';
 import type { EntityRef, Position } from 'civ-engine';
@@ -302,7 +303,7 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
   ): boolean {
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
     const targetPosition = world.getComponent<Position>(targetEntityId, 'position');
-    if (!unit || isMonasticUnit(unit.unitType) || !targetPosition) return false;
+    if (!unit || !unitCanAttack(unit.unitType, deps.legacyReplay) || !targetPosition) return false;
 
     if (targetEntityKind === 'unit') {
       const targetUnit = world.getComponent<UnitComponent>(targetEntityId, 'unit');

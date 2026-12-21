@@ -15,6 +15,7 @@ import {
   effectiveMeleeArmor,
   effectivePierceArmor,
   unitAttackDamage,
+  unitCanAttack,
 } from '../prototypeUnitRules';
 import type {
   BuildingComponent,
@@ -40,6 +41,7 @@ export function getSelectionAttack(
   resource: ResourceComponent | undefined,
 ): number | null {
   if (unit) {
+    if (!unitCanAttack(unit.unitType)) return null;
     return accessor.get(combatStatesCodec).get(id)?.attackDamage ?? unitAttackDamage(unit.unitType);
   }
   if (building) {

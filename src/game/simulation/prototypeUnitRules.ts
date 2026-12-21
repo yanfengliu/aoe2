@@ -3,6 +3,7 @@
 // LOC; consumers continue to import from `prototypeUnitRules` since the
 // barrel re-exports everything they need.
 
+import { isMonasticUnit } from './monasticUnits';
 import type { ResourceKind, UnitType } from './types';
 import { armorClassBonus, UNIT_ARMOR_CLASSES } from './prototypeUnitRules/armorClasses';
 import { MELEE_DAMAGE_PROJECTILE_UNITS } from './prototypeUnitRules/unitClassSets';
@@ -39,6 +40,12 @@ export function unitMaxHp(unitType: UnitType): number {
 
 export function unitAttackDamage(unitType: UnitType): number {
   return UNIT_ATTACK_DAMAGE[unitType];
+}
+
+// Armor can reduce a real hit to one point. An unarmed unit must never
+// start an attack at all. Old recordings admitted carriers into combat.
+export function unitCanAttack(type: UnitType, legacyReplay = false): boolean {
+  return legacyReplay ? !isMonasticUnit(type) : UNIT_ATTACK_DAMAGE[type] > 0;
 }
 
 // Data-driven combat Slice 1 — melee/pierce armor split.

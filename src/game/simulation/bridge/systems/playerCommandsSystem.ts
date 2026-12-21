@@ -5,7 +5,7 @@
 // transitions woven through the attack and move branches.
 
 import { runAttackCommandStep } from './attackCommandStep';
-import { isMonasticUnit } from '../../monasticUnits';
+import { unitCanAttack } from '../../prototypeUnitRules';
 import { advanceQueuedBuildCommand, runBuilderWorkStep } from './builderWorkStep';
 import { clearBuilderExit } from './builderExit';
 import { runRepairUnitStep } from './repairUnitStep';
@@ -157,7 +157,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
       for (const [id, command] of unitCommands.entries()) {
         const position = activeWorld.getComponent<Position>(id, 'position');
         const unit = activeWorld.getComponent<UnitComponent>(id, 'unit');
-        if (!position || !unit || (command.type === 'attack' && isMonasticUnit(unit.unitType))) {
+        if (!position || !unit || (command.type === 'attack' && !unitCanAttack(unit.unitType, deps.legacyReplay))) {
           clearUnitCommand(id);
           continue;
         }

@@ -19,6 +19,7 @@ type Selection = {
   selectedEntityType: string | null;
   buildOptions: string[];
   stanceOptions?: string[];
+  formationOptions?: string[];
   /** The primary's building, for a group of buildings with no shared type. */
   primaryBuilding?: string;
 };
@@ -64,7 +65,7 @@ function harness(initial: Selection, units: Unit[] = []) {
     view,
     bridgeRef: () => ({
       getSelectionState: () => ({
-        stanceOptions: [],
+        stanceOptions: [], formationOptions: [],
         selectedKind: BUILDING_CARDS.has(cardOf(selection)) ? 'building' : 'unit',
         selectedEntityId: selection.selectedEntityIds[0] ?? null,
         ...selection,
@@ -117,6 +118,16 @@ describe('command-card keys read the card of the selection (work 142)', () => {
     expect(app.pressed.mock.calls).toEqual([['stance-defensive']]);
     app.press('r');
     expect(app.view.armAttackMove).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Patrol but omits Attack Move for a Transport Ship', () => {
+    const app = harness({
+      selectedEntityIds: [7], selectedEntityType: 'transport-ship', buildOptions: [], formationOptions: ['line'],
+    });
+    app.press('q');
+    app.press('r');
+    expect(app.view.armPatrol).toHaveBeenCalledTimes(1);
+    expect(app.view.armAttackMove).not.toHaveBeenCalled();
   });
 
   // Work 142 M2b-2: DE's slot shows one tier of a line, the one the player can

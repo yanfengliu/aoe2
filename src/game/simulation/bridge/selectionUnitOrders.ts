@@ -29,7 +29,9 @@ export function selectionUnitOrders(
   // A civilian's card has neither stances nor formations: hotkeys.json files
   // both under "Military Units" (work 142, `deCivilianUnits.ts`). A military
   // unit in the group keeps them, since which card DE shows for a mix is unsourced.
-  const offersStances = ownedSelectedUnits.some((entry) => !isDeCivilianUnit(entry.unit.unitType));
+  const military = ownedSelectedUnits.filter((entry) => !isDeCivilianUnit(entry.unit.unitType));
+  // Transports sail in formation and patrol but have no weapon to set a stance for.
+  const offersStances = military.some((entry) => entry.unit.unitType !== 'transport-ship');
   const stanceOptions: UnitStance[] = offersStances ? [...UNIT_STANCES] : [];
   const stancesInSelection = new Set(ownedSelectedUnits.map((entry) => (
     accessor.get(unitStancesCodec).get(entry.id) ?? defaultStanceFor(entry.unit.unitType)
@@ -39,7 +41,7 @@ export function selectionUnitOrders(
     : null;
   // Same shape for formations: a single value when the whole selection
   // agrees, null when it does not, so the panel can show "mixed" honestly.
-  const formationOptions: UnitFormation[] = offersStances ? [...UNIT_FORMATIONS] : [];
+  const formationOptions: UnitFormation[] = military.length > 0 ? [...UNIT_FORMATIONS] : [];
   const formationsInSelection = new Set(ownedSelectedUnits.map((entry) => (
     accessor.get(unitFormationsCodec).get(entry.id) ?? DEFAULT_FORMATION
   )));

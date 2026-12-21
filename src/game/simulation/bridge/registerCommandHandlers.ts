@@ -107,6 +107,7 @@ import {
 import { makeTrebuchetUnpackHandler } from '../handlers/trebuchet/trebuchetUnpackHandler';
 
 export interface CommandHandlerDeps {
+  legacyReplay?: boolean;
   clearUnitCommand: (id: number) => void;
   // Phase 2D: accessor for migrated slots (currently rallyPoints; expand
   // as more slots migrate).
@@ -254,7 +255,7 @@ export function registerCommandHandlers(
     appendMoveWaypointDirect: deps.appendMoveWaypointDirect,
   }));
   // Phase 1B — unit.attack
-  world.registerValidator('unit.attack', unitAttackValidator);
+  world.registerValidator('unit.attack', (data, activeWorld) => unitAttackValidator(data, activeWorld, deps.legacyReplay));
   world.registerHandler('unit.attack', makeUnitAttackHandler({
     setUnitAttackCommandDirect: deps.setUnitAttackCommandDirect,
     wipeQueuedEntityOrders: deps.queuedOrders.wipeQueuedEntityOrders,

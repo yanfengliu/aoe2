@@ -6,6 +6,7 @@
 // a stale-state miss; recorder still captures `executed: true` because the
 // handler ran without throwing.
 
+import { unitCanAttack } from '../../prototypeUnitRules';
 import { isMonasticUnit } from '../../monasticUnits';
 import type { World } from 'civ-engine';
 
@@ -15,9 +16,10 @@ import type { GameCommands, GameEvents, GameComponents } from '../../bridge/pure
 export type UnitAttackValidator = (
   data: GameCommands['unit.attack'],
   world: World<GameEvents, GameCommands, GameComponents>,
+  legacyReplay?: boolean,
 ) => true | false | { code: string; message: string };
 
-export const unitAttackValidator: UnitAttackValidator = (data, world) => {
+export const unitAttackValidator: UnitAttackValidator = (data, world, legacyReplay = false) => {
   if (!Number.isInteger(data.unitId) || !Number.isInteger(data.targetEntityId)) {
     return { code: 'invalid_id', message: 'Attack ids must be integers.' };
   }
@@ -33,8 +35,8 @@ export const unitAttackValidator: UnitAttackValidator = (data, world) => {
   if (!unit) {
     return { code: 'not_a_unit', message: 'Attacker is not a unit.' };
   }
-  if (isMonasticUnit(unit.unitType)) {
-    return { code: 'unit_cannot_attack', message: 'Monks cannot attack.' };
+  if (!unitCanAttack(unit.unitType, legacyReplay)) {
+    return { code: 'unit_cannot_attack', message: isMonasticUnit(unit.unitType) ? 'Monks cannot attack.' : 'This unit has no weapon.' };
   }
   if (!world.isAlive(data.targetEntityId)) {
     return { code: 'target_not_found', message: 'Target no longer exists.' };

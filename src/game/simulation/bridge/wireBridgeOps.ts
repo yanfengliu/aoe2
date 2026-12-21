@@ -377,7 +377,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     issueUnitMoveCommand: setUnitMoveCommandDirect,
   });
   registerCommandHandlers(world, {
-    accessor, clearUnitCommand,
+    accessor, clearUnitCommand, legacyReplay,
     humanPlayerId: HUMAN_PLAYER_ID,
     destroyUnitEntity: entityDestroyOps.destroyUnitEntity,
     destroyBuildingEntity: entityDestroyOps.destroyBuildingEntity,

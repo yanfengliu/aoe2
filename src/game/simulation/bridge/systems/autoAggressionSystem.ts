@@ -12,7 +12,6 @@
 // fixtures can spawn a fully-passive enemy without the planner OR
 // auto-aggression animating its units.
 
-import { isMonasticUnit } from '../../monasticUnits';
 import type { Position } from 'civ-engine';
 import type {
   GathererComponent,
@@ -20,7 +19,7 @@ import type {
   VisionSourceComponent,
 } from '../../types';
 import type { GameWorld } from '../pureHelpers';
-import { unitAttackRange, unitMinAttackRange, unitVisionRadius } from '../../prototypeUnitRules';
+import { unitCanAttack, unitAttackRange, unitMinAttackRange, unitVisionRadius } from '../../prototypeUnitRules';
 import {
   autoEngageRadius,
   defaultStanceFor,
@@ -35,6 +34,7 @@ import {
 import { createTargetScanIndex, type TargetScanIndex } from '../targetScanIndex';
 
 export interface AutoAggressionSystemDeps {
+  legacyReplay?: boolean;
   world: GameWorld;
   humanPlayerId: number;
   explores: boolean;
@@ -128,7 +128,7 @@ export function registerAutoAggressionSystem(deps: AutoAggressionSystemDeps): vo
         // attack-moves and a human seat still use the ordinary stance.
         if (deps.explores && !onAttackMove && unit.unitType === 'scout'
           && activeWorld.getComponent(id, 'wanderBounds') && accessor.get(aiStatesCodec).has(unit.owner)) continue;
-        if (isMonasticUnit(unit.unitType)) {
+        if (!unitCanAttack(unit.unitType, deps.legacyReplay)) {
           continue;
         }
 

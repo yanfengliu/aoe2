@@ -165,9 +165,9 @@ export function registerCommandCardHotkeys(deps: {
         if (panel) pressBuildingKey(panel, type, key);
         return;
       }
-      // A unit's card, the military card among them: a stance is drawn only
-      // for an own military unit (`selectionStateOps.ts`).
-      pressUnitKey(panel, key, state.stanceOptions.length > 0, state.selectedEntityIds);
+      // A group of transports can patrol with Q without offering attack orders.
+      const patrol = key === MILITARY_ORDER_KEYS.patrol && state.formationOptions.length > 0;
+      pressUnitKey(panel, key, state.stanceOptions.length > 0 || patrol, state.selectedEntityIds);
     });
   }
   // P armed patrol until work 142 M2b-1; DE's PATROL is the military card's Q.

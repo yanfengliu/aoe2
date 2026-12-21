@@ -249,7 +249,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   });
 
   registerAutoAggressionSystem({
-    world,
+    world, legacyReplay: deps.legacyReplay,
     explores: !deps.legacyReplay && !deps.disableAiAttacks,
     humanPlayerId,
     accessor,
