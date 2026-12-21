@@ -18,22 +18,17 @@ import {
   monkCarriedRelicCodec,
   monkFaithCodec,
   monkTasksCodec,
-  playerCivilizationsCodec,
   researchedTechnologiesCodec,
 } from '../bridgeStateSerialize';
-import { civMonkHealRangeMultiplier } from '../../civBuildingBonuses';
-import { monkFaithRegenPerTick, monkConvertRangeBonus } from '../../monasteryTechEffects';
+import { monkActionRange } from '../monkActionRange';
+import { monkFaithRegenPerTick } from '../../monasteryTechEffects';
 import { EMPTY_TECH_SET } from '../../economyTechEffects';
 import { MONK_FAITH_MAX } from '../bridgeConstants';
 import { relicHolder } from '../relicGround';
 
 type CivWorld = GameWorld;
 
-/** How near a Monk must come to heal, pick up or deposit; the AI asks a route
- *  to within it before it sends a Monk for a relic (monkTaskOps). */
-export const MONK_ACTION_RANGE = 4;
-// Conversion reaches much farther than the hands-on actions (AoE2: 9 vs 4).
-const MONK_CONVERT_RANGE = 9;
+export { MONK_ACTION_RANGE } from '../monkActionRange';
 
 export interface MonkBehaviorSystemDeps {
   world: GameWorld;
@@ -176,22 +171,7 @@ export function registerMonkBehaviorSystem(deps: MonkBehaviorSystemDeps): void {
           ? distanceToBuilding(targetId, monkPosition)
           : manhattanDistance(monkPosition, targetPosition);
 
-        // Block Printing (Monastery, derived): +monk CONVERSION range for the
-        // monk's owner. Applies only to convert tasks; heal/pickup/deposit keep
-        // the base range. Un-teched owners read +0 → behaviour-identical.
-        // Teutons: "Monks have 2x healing range" — heal tasks only; convert,
-        // pickup, and deposit keep the base reach.
-        const actionRange =
-          task.kind === 'convert'
-            ? MONK_CONVERT_RANGE
-              + monkConvertRangeBonus(
-                accessor.get(researchedTechnologiesCodec).get(monkUnit.owner) ?? EMPTY_TECH_SET,
-              )
-            : task.kind === 'heal'
-              ? MONK_ACTION_RANGE * civMonkHealRangeMultiplier(
-                accessor.get(playerCivilizationsCodec).get(monkUnit.owner),
-              )
-              : MONK_ACTION_RANGE;
+        const actionRange = monkActionRange(accessor, monkUnit.owner, task.kind);
 
         if (distance > actionRange) {
           const plan = targetIsBuilding

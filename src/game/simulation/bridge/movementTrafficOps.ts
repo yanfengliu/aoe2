@@ -10,12 +10,11 @@
 
 import type { Position } from 'civ-engine';
 
-import type { BuildingComponent, GathererComponent, UnitComponent, UnitTransformComponent } from '../types';
+import type { GathererComponent, UnitComponent, UnitTransformComponent } from '../types';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import { monkTasksCodec, unitCommandsCodec } from './bridgeStateSerialize';
-import {
-  UNIT_SUBGRID_RESOLUTION, buildingFootprint, currentEntityId, distanceFromBuildingFootprint, type GameWorld,
-} from './pureHelpers';
+import { UNIT_SUBGRID_RESOLUTION, type GameWorld } from './pureHelpers';
+import { stationaryMonk, stationaryOrder } from './movementTrafficTarget';
 import { closedTrafficGroup } from './movementTrafficClosure';
 import { TRAFFIC_STARVATION_TICKS, electTrafficWinnerDetailed, trafficProgressClock } from './movementTrafficElection';
 
@@ -134,18 +133,9 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
     const command = accessor.get(unitCommandsCodec).get(id);
     if (command) {
       const targetRef = command.targetEntityRef ?? command.buildingRef;
-      // A builder or repairer at the wall is a stationary occupant. An
-      // order can last minutes here without requesting another lane step.
-      // A worker walking to the site still queues as usual.
-      if (!deps.legacyReplay && (command.type === 'build' || command.type === 'repair')) {
-        const targetId = currentEntityId(activeWorld, targetRef);
-        if (targetId === null) return null;
-        const at = activeWorld.getComponent<Position>(targetId, 'position');
-        const here = activeWorld.getComponent<Position>(id, 'position');
-        const building = activeWorld.getComponent<BuildingComponent>(targetId, 'building');
-        const size = building ? buildingFootprint(building.buildingType) : { width: 1, height: 1 };
-        if (at && here && distanceFromBuildingFootprint(at, size, here) === 1) return null;
-      }
+      // An order can last for minutes without another step. A worker
+      // or attacker in range uses a slot and leaves this lane open.
+      if (!deps.legacyReplay && stationaryOrder(activeWorld, accessor, id, command)) return null;
       return {
         key: [
           'command',
@@ -160,6 +150,7 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
     }
     const monkTask = accessor.get(monkTasksCodec).get(id);
     if (monkTask) {
+      if (!deps.legacyReplay && stationaryMonk(activeWorld, accessor, id, monkTask)) return null;
       return {
         key: [
           'monk',
