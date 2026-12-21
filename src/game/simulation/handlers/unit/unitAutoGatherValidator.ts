@@ -1,14 +1,9 @@
 // Validator for `unit.autoGather` (spec §6.2 automatic post-construction
 // mining). Baseline rules are identical to an explicit `unit.gather`; on top,
-// the auto-order must never preempt anything. PRECISION (review iter-1): the
-// engine validates at SUBMIT time and executes handlers later without
-// re-validation, so this validator alone cannot see explicit commands already
-// sitting in the engine queue — same-window protection is layered: the human
-// move/context/placement paths EVICT pending intentions for their units
-// (removePendingUnitCommands), agent/AI pushes land after the auto-order in
-// FIFO so their handlers write last, and this validator is the state-based
-// backstop that refuses any unit no longer "idle from the completed build"
-// at submit and again on execution. Shelter pauses the job instead.
+// the automatic order must never interrupt assigned work. A player can
+// cancel it before submission. The engine only checks orders at submit
+// time, before earlier placements succeed or fail. The handler checks
+// again when the order runs. Shelter can suspend work for Back to Work.
 // Only two states count as idle-from-build: no unit
 // command at all, or the stale build command still referencing the SAME camp
 // (loop order can leave it uncleared for one tick after completion).

@@ -83,3 +83,29 @@ describe('iter-2 H2-2 — gather carry preserved when no drop-off path exists', 
     expect(bridge.getEconomyState().playerResources[1].wood).toBe(200);
   }, 45_000);
 });
+
+it.each(['before', 'after'])('builds the first queued Lumber Camp when there is no home for wood (placed %s filling up)', when => {
+  const seed = 'villager-no-wood-dropoff-fixture';
+  const b = createSimulationBridge(seed, { renderProjection: 'on-read' });
+  const tree = findTree(b)!;
+  expect(selectOwnedUnitDirect(b, 1, 'villager')).toBe(true);
+  expect(b.issueContextCommandAtEntity(tree.id)).toBe(true);
+  expect(stepBridgeUntil(b, () => findOwnedVillager(b, 1)?.carriedAmount === (when === 'after' ? 10 : 2),
+    { maxSteps: 620 })).toBe(true);
+  if (when === 'after') for (let tick = 0; tick < 50; tick++) b.step(100);
+  expect(b.beginBuildingPlacement('lumber-camp')).toBe(true);
+  expect(b.confirmBuildingPlacement(11, 11, { queue: true })).toBe(true);
+  b.step(100);
+  const savedGame = b.saveGame();
+  for (const game of [b, createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' })]) {
+    const fund = game.getHudState().playerResources.wood;
+    const active = () => game.getEconomyState().buildings.find(h => h.buildingType === 'lumber-camp')!;
+    expect(stepBridgeUntil(game, () => (active().buildProgressTicks ?? 0) > 0, { maxSteps: 750 })).toBe(true);
+    expect(findOwnedVillager(game, 1)).toMatchObject({ carriedAmount: 10, carriedResource: 'wood' });
+    expect(game.getHudState().playerResources.wood).toBe(fund);
+    expect(stepBridgeUntil(game, () => active().isComplete, { maxSteps: 500 })).toBe(true);
+    expect(game.getHudState().playerResources.wood).toBe(fund + 10);
+    expect(findOwnedVillager(game, 1)?.carriedAmount).toBe(0);
+    expect(stepBridgeUntil(game, () => findTree(game)!.amount < 190, { maxSteps: 300 })).toBe(true);
+  }
+});

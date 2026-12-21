@@ -19,6 +19,7 @@
 import type { Position } from 'civ-engine';
 
 import { foodRoute, type FoodRoute } from '../dropOffBuildings';
+import { queuedDepotIsNext } from '../queuedOrderRules';
 import { requestedDropOff } from '../manualDelivery';
 import { depositLoad } from '../depositLoad';
 import type { AiState } from '../../ai';
@@ -36,6 +37,7 @@ import {
 export interface DropOffStepContext {
   world: GameWorld;
   accessor: BridgeStateAccessor;
+  popQueuedEntityOrder?: (id: number) => boolean;
   id: number;
   unit: UnitComponent;
   gatherer: GathererComponent;
@@ -144,6 +146,12 @@ export interface DropOffStepContext {
     gatherer.dropOffBuildingId = dropOffBuildingId;
 
     if (!dropOffPlan) {
+      if (!ctx.legacyReplay && dropOffBuildingId === null && ctx.popQueuedEntityOrder
+          && queuedDepotIsNext(activeWorld, accessor, id, carriedResource, route)
+          && ctx.popQueuedEntityOrder(id)) {
+        clearStuck(id);
+        return 'handled';
+      }
       setStuck(id, activeWorld.tick);
     } else if (isUnitAtTarget(id, dropOffPlan.destination, activeWorld)) {
       depositLoad(accessor, unit.owner, gatherer, aiStates.get(unit.owner), ensurePlayerScoreCounters);

@@ -324,6 +324,14 @@ Building placement kept a separate list of sites. A plain placement left an earl
 
 Keep runs of adjacent build orders on the current construction command and enqueue later mixed orders in click order. Recheck capacity before charging. An earlier shelter order can put the builder inside within that tick. Do not take away a paused harvest in that case. After the change the worker who took a new job returns to the first roof, and a Shift placement follows the waypoint. At 125 ticks all eight woodcutters are still working their chosen tree. At 900 the House is finished and only that tree is gone.
 
+## Same-tick orders at the door and construction sites, 2026-12-21
+
+Pressing Alt on a distant tower, Stop and then F from a Town Center doorway on the Mill completion tick revived a cancelled job. Rejecting every idle job lost six valid returns from shelter. Distinguish a Stop that took effect outside from a rejected one after the unit had entered. Save before running the orders and check both paths after Back to Work.
+
+Ownership changes leave the target reference valid. In four tests builders continued an enemy House from the approach, at the site, in a chain and after a Mill. The ram test recorded 45.83 to 89.58 HP after conversion in 90 ticks. Check the owner again at work and when advancing the queue. Preserve trade with another owner. A carrier with no finished depot also waited forever for its own queued Lumber Camp. Try the next surviving order only when it can take that load. Late capture pairs in tmp/villager-work show the new route to the camp and back to the tree, and a Mill builder returning to berries instead of building for the enemy.
+
+The first complete 0.4.124 run found seven failures. The replay and minimap doubles lacked current command controls. The cargo test ordered both Mills with Shift while still gathering berries, so the first job waited correctly. Redirect the worker to the first Mill with a plain click, queue the second and keep both three-food assertions. Confirm one Escape exits replay in Chromium with the live Military shortcuts open at entry.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

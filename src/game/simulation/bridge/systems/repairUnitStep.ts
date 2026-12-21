@@ -19,6 +19,7 @@ export function runRepairUnitStep(deps: {
   world: GameWorld;
   accessor: BridgeStateAccessor;
   id: number;
+  legacyReplay?: boolean;
   command: UnitCommand;
   currentEntityId: (world: GameWorld, ref: UnitCommand['targetEntityRef']) => number | null;
   findUnitRangePlan: (
@@ -47,7 +48,9 @@ export function runRepairUnitStep(deps: {
   }
   const combat = accessor.get(combatStatesCodec).get(targetId);
   const target = world.getComponent<UnitComponent>(targetId, 'unit');
-  if (!combat || !target || combat.currentHp >= combat.maxHp) {
+  const repairer = world.getComponent<UnitComponent>(id, 'unit');
+  if (!combat || !target || !repairer || combat.currentHp >= combat.maxHp
+    || (!deps.legacyReplay && target.owner !== repairer.owner)) {
     clearUnitCommand(id);
     return;
   }
@@ -70,10 +73,7 @@ export function runRepairUnitStep(deps: {
   const rate = unitRepairRatePerTick(target.unitType as TrainableUnitType, combat.maxHp);
   const deltaHp = Math.min(rate, combat.maxHp - combat.currentHp);
   // Continuous charging (v0.3.122): pay per restored tick; broke = stall.
-  const repairer = world.getComponent<UnitComponent>(id, 'unit');
-  const stockpile = repairer
-    ? accessor.get(playerResourcesCodec).get(repairer.owner)
-    : undefined;
+  const stockpile = accessor.get(playerResourcesCodec).get(repairer.owner);
   const paid = stockpile !== undefined && chargeRepairTick({
     accrualByTarget: accessor.get(repairAccrualCodec),
     targetId,

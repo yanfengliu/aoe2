@@ -77,6 +77,20 @@ export function assertReplayAdmission(world: GameWorld, commands: readonly Human
   }
 }
 
+// The actor's full queue may be about to go away. Let the construction
+// handler recheck after earlier orders have actually run.
+export function pendingBuilderReplacement(world: GameWorld, id: number): boolean {
+  return currentHumanGesture(world).some(order => {
+    if (order.type === 'building.placeConfirm') return !order.data.queue
+      && (order.data.builderId === id || order.data.additionalBuilderIds?.includes(id));
+    if (order.type === 'unit.move' || order.type === 'unit.contextAtEntity') {
+      return order.data.unitId === id && !order.data.queue;
+    }
+    return (order.type === 'unit.stop' || order.type === 'unit.context' || order.type === 'unit.dropOff')
+      && order.data.unitId === id;
+  });
+}
+
 function requestsShelter(command: PendingCommand, id: number): boolean {
   if (command.type === 'building.action') return command.data.actionType === 'ring-town-bell';
   if (command.type === 'unit.seekShelter') return command.data.unitId === id;
@@ -91,8 +105,7 @@ function gatherIntent(queue: PendingCommandsQueue, index: number, id: number) {
   const command = queue[index]!;
   if (requestsShelter(command, id)) return 'keep';
   if (!queue.some((prior, i) => i < index && requestsShelter(prior, id))) return 'replace';
-  const queued = (command.type === 'unit.move' || command.type === 'unit.contextAtEntity'
-    || command.type === 'building.placeConfirm') && command.data.queue;
+  const queued = (command.type === 'unit.move' || command.type === 'unit.contextAtEntity') && command.data.queue;
   return queued ? 'keep' : 'sheltered';
 }
 
@@ -124,8 +137,8 @@ export function createHumanCommandBoundary(deps: BoundaryDeps) {
   }
 
   // Only system intentions compete with human movement. A shift waypoint
-  // cannot erase a prior human leg. Paid builds also supersede auto-gather
-  // for the entire crew, or a worker can abandon the new site on this tick.
+  // cannot erase a prior human leg. Construction takes precedence over
+  // automatic gathering once a worker actually gets the new site.
   function replaceStandingOrders(queue: PendingCommandsQueue, index: number): void {
     const command = queue[index]!;
     switch (command.type) {
@@ -150,7 +163,7 @@ export function createHumanCommandBoundary(deps: BoundaryDeps) {
       case 'building.placeConfirm':
         if (!ai.length) break;
         for (const id of [command.data.builderId, ...(command.data.additionalBuilderIds ?? [])]) {
-          removePendingUnitCommands(ai, id, gatherIntent(queue, index, id));
+          removePendingUnitCommands(ai, id, 'keep');
         }
         break;
     }

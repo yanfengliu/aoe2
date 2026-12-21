@@ -5,7 +5,12 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { codecSlotValue } from './saveBlobTestUtils';
+import { createWorld } from '../../src/game/simulation/bridge/createWorld';
+import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
+import { conversionStateCodec, monkTasksCodec, researchedTechnologiesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { createGrassFixtureTerrain, gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
+import { MAP_WIDTH, MAP_HEIGHT } from '../../src/game/simulation/prototypeScenario';
+import { codecSlotValue, worldStateOf } from './saveBlobTestUtils';
 import { queuedEntityOrdersCodec, unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { stepBridgeUntil } from './createSimulationBridge.helpers';
@@ -124,6 +129,31 @@ describe('shift-queued construction', () => {
     expect(new Map(codecSlotValue(b.saveGame(), queuedEntityOrdersCodec)).has(worker!.id)).toBe(false);
   });
 
+  it.each(['Stop', 'move'])('makes room for a new site after %s before the next tick', change => {
+    const b = createSimulationBridge('auto-mine-camp-fixture', { renderProjection: 'on-read' });
+    const worker = b.getEconomyState().units.find(u => u.owner === 1 && u.unitType === 'villager')!;
+    b.selectUnitsByIds([worker.id]);
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(10, 14)).toBe(true);
+    for (let i = 0; i < 8; i++) expect(b.issueMoveCommand(5, 15 + i, { queue: true })).toBe(true);
+    b.step(100);
+    expect(change === 'Stop' ? b.issueStop() : b.issueMoveCommand(7, 19)).toBe(true);
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(13, 14, { queue: true })).toBe(true);
+    const savedGame = b.saveGame();
+    for (const game of [b, createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' })]) {
+      game.step(100);
+      const house = game.getEconomyState().buildings.find(h => h.x === 13 && h.buildingType === 'house')!;
+      const order = new Map(codecSlotValue(game.saveGame(), unitCommandsCodec)).get(worker.id);
+      if (change === 'Stop') expect(order?.buildingRef?.id).toBe(house.id);
+      else {
+        expect(order?.type).toBe('move');
+        const jobs = new Map(codecSlotValue(game.saveGame(), queuedEntityOrdersCodec)).get(worker.id);
+        expect(jobs).toMatchObject([{ target: { id: house.id }, build: true }]);
+      }
+    }
+  });
+
   it('rechecks capacity before spending when the eighth and ninth stops arrive in one tick', () => {
     const b = createSimulationBridge('auto-mine-camp-fixture', { renderProjection: 'on-read' });
     const worker = b.getEconomyState().units.find(u => u.owner === 1 && u.unitType === 'villager')!;
@@ -141,6 +171,62 @@ describe('shift-queued construction', () => {
     expect(b.getHudState().playerResources.wood).toBe(stock - 25);
     const chain = new Map(codecSlotValue(b.saveGame(), queuedEntityOrdersCodec));
     expect(chain.get(worker.id)).toHaveLength(8);
+  });
+
+  it.each(['approach', 'on site', 'chain', 'mill'])('leaves a captured foundation during %s', where => {
+    const seed = 'construction-under-conversion';
+    const visibility = new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
+    const savedGame = createWorld(seed, visibility, undefined, 'live', { scenario: {
+      seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(),
+      starts: [
+        { owner: 1, townCenter: { x: 8, y: 8 }, disableAi: true },
+        { owner: 2, townCenter: { x: 30, y: 24 }, disableAi: true },
+      ],
+      spawns: [
+        ownedSpawn('town-center', 1, 8, 8, { vision: 10 }),
+        ownedSpawn('villager', 1, where === 'on site' ? 12 : 6, 14, { vision: 8 }),
+        ownedSpawn('villager', 1, 15, 14, { vision: 8 }),
+        gaiaSpawn('berry-bush', 11, 18, { amount: 125 }),
+        ownedSpawn('monk', 2, 13, 16, { vision: 9 }),
+        ownedSpawn('town-center', 2, 30, 24, { vision: 5 }),
+      ],
+    } }).saveGame();
+    const b = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
+    const [worker, helper] = b.getEconomyState().units.filter(u => u.unitType === 'villager');
+    const monk = b.getEconomyState().units.find(u => u.unitType === 'monk')!.id;
+    b.selectUnitsByIds([worker!.id]);
+    if (where === 'chain' || where === 'mill') {
+      expect(b.beginBuildingPlacement(where === 'mill' ? 'mill' : 'house')).toBe(true);
+      expect(b.confirmBuildingPlacement(10, 14)).toBe(true);
+    }
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(13, 14, { queue: true })).toBe(true);
+    if (where !== 'mill') expect(b.confirmBuildingPlacement(16, 14, { queue: true })).toBe(true);
+    b.step(100);
+    const house = b.getEconomyState().buildings.find(h => h.x === 13)!;
+    b.selectUnitsByIds([helper!.id]);
+    expect(b.issueContextCommandAtEntity(house.id)).toBe(true);
+    expect(stepBridgeUntil(b, () => (b.getEconomyState().buildings.find(h => h.id === house.id)?.buildProgressTicks ?? 0) > 0,
+      { maxSteps: 25 })).toBe(true);
+    expect(b.issueStop()).toBe(true);
+    b.step(100);
+
+    const pending = b.saveGame();
+    const state = worldStateOf(pending);
+    state[researchedTechnologiesCodec.slot] = [[2, ['redemption']]];
+    state[monkTasksCodec.slot] = [[monk, { kind: 'convert', targetEntityRef: b.world.getEntityRef(house.id) }]];
+    state[conversionStateCodec.slot] = [[house.id, { byOwner: 2, progress: 49 }]];
+    const game = createSimulationBridge(seed, { savedGame: pending, renderProjection: 'on-read' });
+    game.step(100);
+    const captured = () => game.getEconomyState().buildings.find(h => h.id === house.id)!;
+    expect(captured().owner).toBe(2);
+    const progress = captured().buildProgressTicks;
+    const finish = () => where === 'mill'
+      ? game.world.getComponent(worker!.id, 'gatherer')?.task === 'gathering'
+      : game.getEconomyState().buildings.some(h => h.x === 16 && h.isComplete);
+    const finished = stepBridgeUntil(game, finish, { maxSteps: 1050 });
+    expect(captured().buildProgressTicks).toBe(progress);
+    expect(finished).toBe(true);
   });
 
   it('chains the second site after the first completes, one builder', () => {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Real createApp, game view, presentation coordinator and voxel adapter/renderer.
 // Only the GPU runtime and unrelated HUD/audio surfaces are replaced.
+import type { HudController } from '../../src/ui/hud/createHudController';
 import 'fake-indexeddb/auto';
 import { RenderWorld } from 'voxel/core';
 import type { DataTexture } from 'three';
@@ -53,6 +54,7 @@ vi.mock('../../src/game/replay/ReplayController', async (load) => {
 });
 vi.mock('../../src/ui/hud/createHudController', () => ({ createHudController: () => ({
   toastHandle: { showToast: vi.fn(), clear: vi.fn() }, destroy: vi.fn(),
+  buildShortcuts: { isOpen: () => false, dismiss: vi.fn() } satisfies HudController['buildShortcuts'],
   isMatchResultOpen: () => false, dismissMatchResult: vi.fn(),
   isGameMenuOpen: () => false, closeGameMenu: vi.fn(), toggleGameMenu: vi.fn(),
 }) }));

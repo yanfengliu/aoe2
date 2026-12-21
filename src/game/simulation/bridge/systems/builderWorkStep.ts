@@ -36,6 +36,7 @@ import { repairCost } from '../../prototypeEconomyRules';
 import { chargeRepairTick, clearRepairAccrual } from '../../repairCharging';
 import type { ConstructionState, UnitCommand } from '../sharedTypes';
 import type { FoundationStartVerdict } from '../foundationStart';
+import { canFinishSite } from '../queuedOrderRules';
 import { currentEntityId, type GameWorld } from '../pureHelpers';
 
 const EMPTY_TECH_SET: ReadonlySet<never> = new Set();
@@ -52,6 +53,7 @@ export function builderProgressShare(index: number): number {
 }
 
 export interface BuilderWorkStepContext {
+  legacyReplay?: boolean;
   world: GameWorld;
   accessor: BridgeStateAccessor;
   id: number;
@@ -229,7 +231,7 @@ export function runBuilderWorkStep(ctx: BuilderWorkStepContext): BuilderWorkResu
 // the next still-in-progress queued site, dropping refs whose site vanished
 // or already finished. Returns false when nothing usable is queued.
 function advanceQueuedBuild(ctx: BuilderWorkStepContext): boolean {
-  return advanceQueuedBuildCommand(ctx.world, ctx.accessor, ctx.command, ctx.markRender);
+  return advanceQueuedBuildCommand(ctx.world, ctx.accessor, ctx.command, ctx.markRender, ctx.legacyReplay ? undefined : ctx.id);
 }
 
 export function advanceQueuedBuildCommand(
@@ -237,10 +239,12 @@ export function advanceQueuedBuildCommand(
   accessor: BridgeStateAccessor,
   command: UnitCommand,
   markRender: () => void,
+  workerId?: number,
 ): boolean {
   const queued = [...(command.queuedBuildRefs ?? [])];
   while (queued.length > 0) {
     const nextRef = queued.shift()!;
+    if (workerId !== undefined && !canFinishSite(activeWorld, accessor, workerId, nextRef)) continue;
     const nextId = currentEntityId(activeWorld, nextRef);
     if (nextId === null) continue;
     const nextConstruction = accessor.get(constructionStatesCodec).get(nextId);

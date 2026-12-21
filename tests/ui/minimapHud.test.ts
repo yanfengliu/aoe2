@@ -27,6 +27,7 @@ function testHud() {
   const controller = createHudController(root, {
     ...game.bridge,
     gatherPoint: { active: () => false, press: vi.fn() },
+    unitOrders: { active: () => null, press: vi.fn() },
     getHudState: () => game.bridge.getHudState(),
     getRenderState: () => game.bridge.getRenderState(),
     getSelectionState: () => game.bridge.getSelectionState(),

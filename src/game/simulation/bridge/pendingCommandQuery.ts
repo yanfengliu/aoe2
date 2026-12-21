@@ -83,8 +83,8 @@ export function hasPendingUnitCommand(
 // classes of system intention pending — an auto-aggression `unit.attack` and,
 // since spec §6.2 auto-mine, a post-construction `unit.autoGather` (aiSystem
 // strategic intentions still target AI-owned units only) — and BOTH are
-// normally evicted. Shelter can pause the new job instead. The shared input boundary handles accepted
-// moves, context commands and all builders of a placement in one place.
+// normally evicted. Shelter can suspend the job. A placement keeps it
+// pending until the handler can see which builders actually got the site.
 export function removePendingUnitCommands(
   pendingCommands: PendingCommand[],
   unitId: number,

@@ -20,7 +20,7 @@
 // pre-extraction bridge byte-for-byte.
 
 import { planQueuedSite } from './queuedOrderRules';
-import { admitHumanCommand } from './humanCommandBoundary';
+import { admitHumanCommand, pendingBuilderReplacement } from './humanCommandBoundary';
 import { ownerConstructionCost } from './ownerCosts';
 import type {
   BuildableBuildingType,
@@ -186,7 +186,7 @@ export function createPlacementOps(deps: PlacementDeps): PlacementOps {
     // mixed selection must not be enlisted onto a Fish Trap out at sea.
     const eligible = buildersForPendingType(placementMode.current);
     const selectedVillagerIds = options?.queue
-      ? eligible.filter(id => planQueuedSite(world, accessor, id) !== null)
+      ? eligible.filter(id => planQueuedSite(world, accessor, id) !== null || pendingBuilderReplacement(world, id))
       : eligible;
     if (eligible.length && !selectedVillagerIds.length) {
       enqueueRejection('All selected builders have full queues.');

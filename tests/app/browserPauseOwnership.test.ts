@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Exercise createApp's actual pause wiring and scheduled game frames without
 // GPU/audio or the rest of the HUD. Browser coverage also uses real clicks.
+import type { HudController } from '../../src/ui/hud/createHudController';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayController, ReplayControllerConfig } from '../../src/game/replay/ReplayController';
@@ -52,6 +53,7 @@ vi.mock('../../src/ui/hud/createHudController', async () => {
     const menu = createGameMenu(root, deps);
     return {
       toastHandle: { showToast: vi.fn(), clear: vi.fn() }, destroy: menu.destroy,
+      buildShortcuts: { isOpen: () => false, dismiss: vi.fn() } satisfies HudController['buildShortcuts'],
       isMatchResultOpen: () => false, dismissMatchResult: vi.fn(),
       isGameMenuOpen: menu.isOpen, closeGameMenu: menu.close, toggleGameMenu: menu.toggle,
     };

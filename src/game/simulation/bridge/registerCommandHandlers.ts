@@ -250,8 +250,10 @@ export function registerCommandHandlers(
   // A plain explicit order REPLACES a unit's shift-queued entity chain
   // (v0.3.141, AoE2's rule). Wrapping at the recorded-handler layer keeps the
   // wipe out of the low-level setters the chain's own pops route through.
+  const inside = (id: number) => !deps.legacyReplay && deps.accessor.get(garrisonedUnitToBuildingCodec).has(id);
   const wipeThen = <A extends unknown[]>(fn: (unitId: number, ...rest: A) => boolean) =>
     (unitId: number, ...rest: A): boolean => {
+      if (inside(unitId)) return false;
       deps.queuedOrders.wipeQueuedEntityOrders(unitId);
       return fn(unitId, ...rest);
     };
@@ -284,10 +286,10 @@ export function registerCommandHandlers(
     wipeQueuedEntityOrders: deps.queuedOrders.wipeQueuedEntityOrders,
   });
   world.registerHandler('unit.attack', (data, activeWorld) => {
-    if (!data.auto || !takingCover(data.unitId)) attack(data, activeWorld);
+    if (data.auto ? !takingCover(data.unitId) : !inside(data.unitId)) attack(data, activeWorld);
   });
   // Phase 1B — unit.gather
-  registerStop(world, deps);
+  const stoppedThisTick = registerStop(world, deps);
   registerDropOff(world, deps);
   const noShelter = { code: 'no_shelter', message: 'No reachable shelter has room.' };
   const seek = ({ unitId, unitGeneration }: GameCommands['unit.seekShelter'], checkOnly: boolean) => {
@@ -344,6 +346,7 @@ export function registerCommandHandlers(
   world.registerValidator('unit.autoGather', canAutoGather);
   world.registerHandler('unit.autoGather', data => {
     const { unitId, resourceId, campBuildingId } = data;
+    if (stoppedThisTick(unitId) || (data.shelterOnly && !inside(unitId))) return;
     if (takingCover(unitId)) {
       // A second builder can still hold the completed site for a tick.
       // Pause the job even when the worker entered from the doorway.
@@ -359,9 +362,11 @@ export function registerCommandHandlers(
       }
       return;
     }
-    if (data.shelterOnly) return;
-    // An explicit Alt+click may have resolved to another job.
-    if (!deps.legacyReplay && canAutoGather(data, world) !== true) return;
+    // A placement can lose its site or its funding after submission.
+    // Keep this job unless a new assignment or chain actually took over.
+    if (!deps.legacyReplay && (canAutoGather(data, world) !== true
+      || deps.queuedOrders.hasQueuedEntityOrders(unitId)
+      || deps.accessor.get(unitCommandsCodec).get(unitId)?.queuedBuildRefs?.length)) return;
     if (!deps.setUnitGatherCommandDirect(unitId, resourceId) || deps.legacyReplay) return;
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
     if (!unit || !isPlayerTaskedVillager(unit.owner, unit.unitType, deps.accessor.get(aiStatesCodec).has(unit.owner))) return;
@@ -375,10 +380,13 @@ export function registerCommandHandlers(
   }));
   // Phase 1B — unit.contextAtEntity
   world.registerValidator('unit.contextAtEntity', unitContextAtEntityValidator);
-  world.registerHandler('unit.contextAtEntity', makeUnitContextAtEntityHandler({
+  const atEntity = makeUnitContextAtEntityHandler({
     routeUnitContextAtEntityCommandDirect: deps.routeUnitContextAtEntityCommandDirect,
     queuedOrders: deps.queuedOrders,
-  }));
+  });
+  world.registerHandler('unit.contextAtEntity', (data, activeWorld) => {
+    if (data.queue || !inside(data.unitId)) atEntity(data, activeWorld);
+  });
   // Phase 1B — sheep.move
   world.registerValidator('sheep.move', sheepMoveValidator);
   world.registerHandler('sheep.move', makeSheepMoveHandler({
@@ -387,9 +395,12 @@ export function registerCommandHandlers(
   registerRelicDrop(world, deps);
   // Phase 1B — monk.contextAtEntity
   world.registerValidator('monk.contextAtEntity', monkContextAtEntityValidator);
-  world.registerHandler('monk.contextAtEntity', makeMonkContextAtEntityHandler({
+  const monkAtEntity = makeMonkContextAtEntityHandler({
     routeMonkContextAtEntityCommandDirect: deps.routeMonkContextAtEntityCommandDirect,
-  }));
+  });
+  world.registerHandler('monk.contextAtEntity', (data, activeWorld) => {
+    if (!inside(data.unitId)) monkAtEntity(data, activeWorld);
+  });
   // Phase 1B — queue.train
   world.registerValidator('queue.train', makeQueueTrainValidator(deps.queueTrainValidatorDeps));
   world.registerHandler('queue.train', makeQueueTrainHandler({

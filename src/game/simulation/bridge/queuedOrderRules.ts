@@ -1,5 +1,7 @@
 // A foundation may wait behind any earlier job. Do not replay its click
 // as a repair, a new Farm assignment or an attack if the owner has changed.
+import type { EconomyResourceKind } from '../types';
+import { acceptsLoad, type FoodRoute } from './dropOffBuildings';
 import type { EntityRef } from 'civ-engine';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
@@ -30,6 +32,17 @@ export function canFollowOrder(
   if ('move' in next) return true;
   if (next.target.id === endingId) return false;
   return next.build ? canFinishSite(world, accessor, id, next.target) : world.isCurrent(next.target);
+}
+
+// A full worker cannot deliver to a building that only this worker
+// is scheduled to construct. Never skip an intervening order.
+export function queuedDepotIsNext(
+  world: GameWorld, accessor: BridgeStateAccessor, id: number, kind: EconomyResourceKind, route?: FoodRoute,
+): boolean {
+  const first = accessor.get(queuedEntityOrdersCodec).get(id)?.find(o => canFollowOrder(world, accessor, id, o));
+  if (!first || !('target' in first) || !first.build) return false;
+  const site = world.getComponent(first.target.id, 'building');
+  return !!site && acceptsLoad(site, kind, route);
 }
 
 // Keep consecutive sites on the current construction order. Once another

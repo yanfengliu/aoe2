@@ -28,13 +28,17 @@ export function foodRoute(world: GameWorld, id: number, shore?: boolean): FoodRo
   return (shore ?? world.getComponent<GathererComponent>(id, 'gatherer')?.shoreCatch) ? 'shore' : 'land';
 }
 
+export function acceptsLoad(building: BuildingComponent, kind: EconomyResourceKind, route?: FoodRoute): boolean {
+  if (kind === 'food' && route && route !== 'shore' && (building.buildingType === 'dock') !== (route === 'boat')) return false;
+  return canDropOffAt(building.buildingType, kind);
+}
+
 export function deliveryBuilding(
   world: GameWorld, accessor: BridgeStateAccessor, id: number,
   owner: number, kind: EconomyResourceKind, route?: FoodRoute,
 ): BuildingComponent | null {
   const building = world.getComponent<BuildingComponent>(id, 'building');
-  if (kind === 'food' && route && route !== 'shore' && (building?.buildingType === 'dock') !== (route === 'boat')) return null;
-  return building?.owner === owner && canDropOffAt(building.buildingType, kind)
+  return building?.owner === owner && acceptsLoad(building, kind, route)
     && accessor.get(constructionStatesCodec).get(id)?.isComplete !== false ? building : null;
 }
 

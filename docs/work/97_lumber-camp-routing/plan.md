@@ -3,7 +3,7 @@
 Status: active
 Owner: Unknown (historical record; original ownership remains in the imported records)
 Created: Unknown (historical record; the allocated ID records migration order)
-Updated: 2026-12-11
+Updated: 2026-12-21
 
 ## Problem and outcome
 
@@ -49,3 +49,7 @@ Read-only record audit at `180e894c` for [work 138](../138_worktree-retirement/p
 ## Status 2026-11-04 (work 141 M2a-1, v0.3.264)
 
 A camp-siting retry was measured by work 141 and not landed, so this plan stays open; the thread's status line of the same date has the numbers. DE's Lumber Camp rule (Promisory buildings.per 2172-2187 and 2711-2723), bounded by DE's `sn-camp-max-distance` of 30, sent `coastal`'s owner 2 lumberjacks past owner 1's Town Center once their home woodline ran out: 83 villagers lost, 80 under owner 1's arrows, against 2. Safe-first targeting checks the destination, not the route. Work 106's queue carries both cards (work 141): gatherers walk past enemy defences, and DE's Lumber Camp rule waits on that. The September 5 owner-1 reading is still open, and the re-baseline above still has to run.
+
+## Status 2026-12-21 (work 161)
+
+A full woodcutter without a drop-off can now finish the queued Lumber Camp, deposit the load and return to work. A queued House waits for the chosen tree. Checked the first and last load and compared both paths at 1920 by 1080. The choice of camp location stays open.

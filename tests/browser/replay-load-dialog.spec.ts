@@ -66,6 +66,13 @@ test.describe('replay-load dialog — Phase 3E e2e', () => {
       api.advanceTicks(120, 100);
     });
 
+    // A live build page must not consume Escape in the viewer.
+    const id = await page.evaluate(() => window.__AOE2_TEST__!.getEconomyState()
+      .units.find(u => u.owner === 1 && u.unitType === 'villager')!.id);
+    await game.clickUnit(page, id);
+    await page.keyboard.press('w');
+    await expect(page.locator('[data-command-group="build"]')).toHaveAttribute('data-build-page-chosen', 'true');
+
     // Open the dialog and confirm the live tab.
     await page.locator('[data-hud="menu-button"]').click();
     await page.locator('[data-hud="replay-load-button"]').click();

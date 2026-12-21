@@ -342,6 +342,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
 
         if (gatherer.task === 'to-dropoff') {
           const result = runDropOffStep({
+            popQueuedEntityOrder,
             legacyReplay: deps.legacyReplay,
             world: activeWorld,
             accessor,

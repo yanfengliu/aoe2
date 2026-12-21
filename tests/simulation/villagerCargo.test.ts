@@ -81,7 +81,9 @@ describe('the contents of a villager’s load', () => {
     const { game, worker, until, bank } = loaded('berry-bush');
     const food = bank().food;
     expect(game.beginBuildingPlacement('mill')).toBe(true);
-    expect(game.confirmBuildingPlacement(16, 16, { queue: true })).toBe(true);
+    // Redirect the active forager now, then queue another Mill behind that build.
+    expect(game.confirmBuildingPlacement(16, 16)).toBe(true);
+    expect(game.beginBuildingPlacement('mill')).toBe(true);
     expect(game.confirmBuildingPlacement(16, 12, { queue: true })).toBe(true);
     const done = () => game.getEconomyState().buildings.filter(b => b.buildingType === 'mill' && b.isComplete).length;
     until(() => done() === 1, 800);

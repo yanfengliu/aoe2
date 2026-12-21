@@ -152,6 +152,25 @@ describe('automatic post-construction mining (spec §6.2)', () => {
     }
   });
 
+  it('preserves the new mining job when another placement claims the same ground first', () => {
+    const b = createSimulationBridge('auto-mine-camp-fixture', { renderProjection: 'on-read' });
+    const crew = villagerIdsOf(b, 1);
+    placeCampWithVillagers(b, crew, CAMP_NEAREST_ANCHOR);
+    stepUntilCampComplete(b, CAMP_NEAREST_ANCHOR);
+    for (const id of crew.slice(0, 2)) {
+      b.selectUnitsByIds([id]);
+      expect(b.beginBuildingPlacement('house')).toBe(true);
+      expect(b.confirmBuildingPlacement(20, 20)).toBe(true);
+    }
+    const savedGame = b.saveGame();
+    for (const game of [b, createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' })]) {
+      game.step(100);
+      expect(game.getEconomyState().buildings.filter(h => h.buildingType === 'house')).toHaveLength(1);
+      expect(gathererOf(game, crew[0]!).targetResourceId).toBeNull();
+      expect(gathererOf(game, crew[1]!).targetResourceId).toBe(mineIdAt(game, 18, 14));
+    }
+  });
+
   it('never preempts a same-window explicit chain-build placement', () => {
     // Review iter-1 (HIGH, lead-adjudicated after verifier loss): placeConfirm
     // was the one human path that neither evicted pending intentions nor could

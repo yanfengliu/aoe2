@@ -1,17 +1,14 @@
 // A resource building gives its active builders a local job through
 // the normal recorded command channel at the next step, so it is validated,
-// recorded, and replayed exactly like a player order. An explicit order issued
-// in the same window wins through three layers: every human issue path — move,
-// context, AND accepted chain-build placement (review iter-1) — evicts pending
-// intentions for its units. A shelter order can pause an assignment until
-// Back to Work, including instant entry on the same tick. Other
-// agent/AI intention pushes land after the auto-order in FIFO so their
-// handlers write last; and the autoGather validator refuses any unit that is
-// no longer idle-from-build at its own submit time. Other free builders
-// can continue a nearby site using their regular construction chain.
+// recorded and replayed like a player order. Replacing the job with a
+// human move or context order cancels it. Shelter can suspend it. A new
+// placement wins only if the worker actually gets it. The handler checks
+// again after earlier commands run. Free builders can continue a nearby
+// site using their regular construction chain.
 
 import type { Position } from 'civ-engine';
 
+import { canFinishSite } from './queuedOrderRules';
 import { depositLoad } from './depositLoad';
 import { isShoreFish } from '../shoreFishing';
 import { createEnemyDefenceLookup, isInsideDefenceReach } from './enemyDefenceRange';
@@ -170,8 +167,9 @@ export function continueAfterConstruction(params: Completion): void {
     if (unit?.unitType !== (trap ? 'fishing-ship' : 'villager')
       || unit.owner !== owner || params.hasQueuedEntityOrders(unitId)) continue;
     // A cancelled or already completed link does not reserve this worker.
-    if (command.queuedBuildRefs?.some(ref => world.isCurrent(ref)
-        && accessor.get(constructionStatesCodec).get(ref.id)?.isComplete === false)) continue;
+    if (command.queuedBuildRefs?.some(ref => params.legacyReplay
+      ? world.isCurrent(ref) && accessor.get(constructionStatesCodec).get(ref.id)?.isComplete === false
+      : canFinishSite(world, accessor, unitId, ref))) continue;
     const resourceId = trap ? buildingId : gather?.(unitId) ?? null;
     if (resourceId !== null) {
       pendingCommands.push({

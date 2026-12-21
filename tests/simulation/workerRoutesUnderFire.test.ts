@@ -13,7 +13,7 @@ import {
   gathererOf, placeCampWithVillagers, stepUntil, villagerIdsOf,
 } from './postConstructionAutoGatherTestKit';
 
-function finishMill(setup: 'open' | 'tree' | 'ford' | 'depleted' | 'shelter' | 'bell' | 'hidden' | 'last' | 'door' = 'open', atCompletion = false) {
+function finishMill(setup: 'open' | 'tree' | 'ford' | 'depleted' | 'shelter' | 'bell' | 'hidden' | 'last' | 'door' = 'open', atCompletion = false, farTower = false) {
   const seed = 'naval-fixture';
   const scene = createNavalFixture(seed);
   const visibility = new LayeredVisibilityMap(scene.width, scene.height);
@@ -32,7 +32,7 @@ function finishMill(setup: 'open' | 'tree' | 'ford' | 'depleted' | 'shelter' | '
       ownedSpawn('town-center', 1, setup === 'door' ? 11 : shelter ? 22 : 5, setup === 'door' ? 15 : shelter ? 19 : 8, { vision: 10 }),
       ...(setup === 'tree' ? [gaiaSpawn('tree', 15, 15, { amount: 100 })] : []),
       ownedSpawn('villager', 1, 15, 16, { vision: setup === 'hidden' ? 7 : 9 }),
-      ...(setup === 'bell' ? [ownedSpawn('watch-tower', 1, 1, 16, { vision: 4 })] : []),
+      ...(setup === 'bell' || farTower ? [ownedSpawn('watch-tower', 1, 1, 16, { vision: 4 })] : []),
       ownedSpawn('watch-tower', 2, 18, 8, { vision: 12 }),
       gaiaSpawn('berry-bush', depleted ? 19 : 22, 16, { amount: setup === 'last' ? 10 : 100 }),
       ...(depleted ? [gaiaSpawn('berry-bush', 15, 17, { amount: 1 })] : []),
@@ -175,6 +175,8 @@ it('keeps the safe route and pays for the final berries on entering shelter', ()
 it.each([
   ['bell', 'open', 'none'], ['selected', 'open', 'none'], ['direct', 'open', 'none'],
   ['bell', 'door', 'none'], ['selected', 'door', 'none'], ['direct', 'door', 'none'],
+  ['selected', 'door', 'move-after-entry'], ['direct', 'door', 'target-after-entry'],
+  ['bell', 'door', 'cell-after-entry'],
   ['selected', 'door', 'build'], ['direct', 'door', 'build'],
   ['bell', 'door', 'stop'], ['selected', 'door', 'stop'], ['direct', 'door', 'stop'],
   ['bell', 'open', 'walk'], ['selected', 'door', 'walk'], ['direct', 'door', 'target'],
@@ -193,7 +195,13 @@ it.each([
     expect(call === 'direct' ? game.issueContextCommandAtEntity(town, { garrison: true }) : game.issueSeekShelter()).toBe(true);
   }
   if (typeof food !== 'number') throw Error('Missing resource id');
-  if (next === 'build') {
+  if (next === 'move-after-entry' || next === 'target-after-entry' || next === 'cell-after-entry') {
+    game.selectUnitsByIds([worker]);
+    expect(game.issueMoveCommand(11, 21, { queue: true })).toBe(true);
+    if (next === 'move-after-entry') expect(game.issueMoveCommand(8, 14)).toBe(true);
+    if (next === 'target-after-entry') expect(game.issueContextCommandAtEntity(food)).toBe(true);
+    if (next === 'cell-after-entry') expect(game.issueContextCommand(22, 16)).toBe(true);
+  } else if (next === 'build') {
     game.selectUnitsByIds([worker]);
     expect(game.beginBuildingPlacement('house')).toBe(true);
     expect(game.confirmBuildingPlacement(16, 20, { queue: true })).toBe(true);
@@ -223,10 +231,32 @@ it.each([
     b.step(100);
     expect(gathererOf(b, worker)).toMatchObject({ targetResourceId: food, automaticGather: true });
     const list = new Map(codecSlotValue(b.saveGame(), queuedEntityOrdersCodec)).get(worker);
-    if (next === 'walk') expect(list).toEqual([{ move: { x: 11, y: 21 } }]);
+    if (next === 'walk' || next.endsWith('-after-entry')) expect(list).toEqual([{ move: { x: 11, y: 21 } }]);
     if (next === 'target') expect(list).toMatchObject([{ target: { id: food } }]);
     expect(stepUntil(b, () => gathererOf(b, worker).task === 'gathering', 440)).toBe(true);
     expect(b.getEntityHealth(worker)?.currentHp).toBe(initial);
+  }
+});
+
+it.each(['open', 'door'] as const)('keeps Stop in force through a second shelter order (%s)', scene => {
+  const { game, worker } = finishMill(scene, true, scene === 'door');
+  game.selectUnitsByIds([worker]);
+  if (scene === 'door') {
+    const far = game.getEconomyState().buildings.find(h => h.owner === 1 && h.buildingType === 'watch-tower')!;
+    expect(game.issueContextCommandAtEntity(far.id, { garrison: true })).toBe(true);
+  } else expect(game.issueSeekShelter()).toBe(true);
+  expect(game.issueStop()).toBe(true);
+  expect(game.issueSeekShelter()).toBe(true);
+  const savedGame = game.saveGame();
+  for (const b of [game, createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' })]) {
+    b.step(100);
+    expect(gathererOf(b, worker).shelter?.job?.kind).toBe('idle');
+    expect(stepUntil(b, () => !b.world.getComponent(worker, 'position'), 330)).toBe(true);
+    const town = b.getEconomyState().buildings.find(h => h.owner === 1 && h.buildingType === 'town-center')!;
+    b.selectEntityById(town.id);
+    expect(b.issueAction('back-to-work')).toBe(true);
+    for (let tick = 0; tick < 220; tick++) b.step(100);
+    expect(gathererOf(b, worker)).toMatchObject({ task: 'idle', targetResourceId: null });
   }
 });
 

@@ -27,6 +27,10 @@ export function registerStop(world: GameWorld, deps: {
   queuedOrders: Pick<QueuedEntityOrderOps, 'wipeQueuedEntityOrders'>;
 }) {
   const { accessor } = deps;
+  // Handlers in this batch can see an effective Stop. This distinguishes
+  // Stop on the walk in from a rejected Stop after immediate entry.
+  const stopped = new Set<number>();
+  let stopTick = -1;
   const available = ({ unitId, unitGeneration }: GameCommands['unit.stop']) =>
     world.isCurrent({ id: unitId, generation: unitGeneration })
     && world.getComponent(unitId, 'unit')?.owner === deps.humanPlayerId
@@ -37,6 +41,11 @@ export function registerStop(world: GameWorld, deps: {
   world.registerHandler('unit.stop', data => {
     if (!available(data)) return;
     const id = data.unitId;
+    if (stopTick !== world.tick) {
+      stopped.clear();
+      stopTick = world.tick;
+    }
+    stopped.add(id);
     deps.clearUnitCommand(id);
     deps.clearGathererOrder(id);
     deps.clearMonkTask(id);
@@ -51,4 +60,5 @@ export function registerStop(world: GameWorld, deps: {
       accessor.markDirty(trebuchetPackStatesCodec);
     }
   });
+  return (id: number) => stopTick === world.tick && stopped.has(id);
 }

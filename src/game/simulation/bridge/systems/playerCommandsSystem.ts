@@ -240,13 +240,16 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
         // the mechanical-unit branch — pursue and mend, no buildingRef at all.
         if (command.type === 'repair' && command.targetEntityKind === 'unit') {
           runRepairUnitStep({
-            world: activeWorld, accessor, id, command,
+            world: activeWorld, accessor, id, command, legacyReplay: deps.legacyReplay,
             currentEntityId, findUnitRangePlan, isUnitAtTarget,
             moveUnitOneSubgridStep, clearUnitCommand, markRender: markOutOfBandRenderChange,
           });
           continue;
         }
 
+        const advanceBuild = () => advanceQueuedBuildCommand(
+          activeWorld, accessor, command, markOutOfBandRenderChange, deps.legacyReplay ? undefined : id,
+        );
         const buildingId = currentEntityId(activeWorld, command.buildingRef);
         if (buildingId === null) {
           if (command.shelterCall) {
@@ -256,21 +259,22 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           // The site went before this builder got there: deleted, destroyed, or
           // cancelled at its start check (foundationStart.ts) by another
           // builder. He goes on down his build chain, as finishing it would.
-          if (command.type !== 'build' || !advanceQueuedBuildCommand(activeWorld, accessor, command, markOutOfBandRenderChange)) {
+          if (command.type !== 'build' || !advanceBuild()) {
             clearUnitCommand(id);
           }
           continue;
         }
 
         const building = activeWorld.getComponent<BuildingComponent>(buildingId, 'building');
-        // A converted building keeps its identity. Stop before taking
-        // another step toward a door now controlled by another player.
-        if (!deps.legacyReplay && command.type === 'garrison' && building?.owner !== unit.owner) {
+        const construction = accessor.get(constructionStatesCodec).get(buildingId);
+        // Conversion leaves the identity intact. Leave a lost site before
+        // planning another step. Trade deliberately visits other owners.
+        if (!deps.legacyReplay && command.type !== 'trade'
+          && (building?.owner !== unit.owner || (command.type === 'build' && construction?.isComplete !== false))) {
           if (command.shelterCall) deps.retryShelter(id, command.shelterCall);
-          else clearUnitCommand(id);
+          else if (command.type !== 'build' || !advanceBuild()) clearUnitCommand(id);
           continue;
         }
-        const construction = accessor.get(constructionStatesCodec).get(buildingId);
         // A fresh plan after a blockage or a load must respect the same
         // town boundary that admitted an automatic shelter order.
         const alarm = command.type === 'garrison' && unit.unitType === 'villager'
@@ -284,7 +288,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
             continue;
           }
           // A new obstacle can cut off automatic help. Keep a later Shift order.
-          if (helping && advanceQueuedBuildCommand(activeWorld, accessor, command, markOutOfBandRenderChange)) continue;
+          if (helping && advanceBuild()) continue;
           clearUnitCommand(id);
           continue;
         }
@@ -341,6 +345,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           isUnitAtTarget,
           moveUnitOneSubgridStep,
           clearUnitCommand,
+          legacyReplay: deps.legacyReplay,
           buildersCreditedThisTick,
           markRender: markOutOfBandRenderChange,
           beginConstruction: (siteId) => deps.foundationStart.tryBegin(siteId, destroyBuildingEntity),
@@ -361,7 +366,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           // Build chain (v0.3.126): a queued next site takes over instead of
           // clearing — the builder walks straight from the finished roof to
           // the next foundation, AoE2's shift-build.
-          if (!advanceQueuedBuildCommand(activeWorld, accessor, command, markOutOfBandRenderChange)) {
+          if (!advanceBuild()) {
             clearUnitCommand(id);
           }
         }

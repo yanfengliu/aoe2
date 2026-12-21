@@ -1,11 +1,18 @@
 // Villager repair of mechanical units (spec §8.1, v0.3.107): siege engines
 // and ships mend under a villager exactly as buildings do — walk adjacent,
-// pay half the training cost pro-rata the missing HP up front, restore at
+// pay half the training cost pro-rata the HP restored, mend at
 // the training rate. Monk-heal targets (organic units) are not repairable.
 
 import { describe, expect, it } from 'vitest';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { createWorld } from '../../src/game/simulation/bridge/createWorld';
+import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
+import { MONK_CONVERT_FLIP_THRESHOLD } from '../../src/game/simulation/bridge/bridgeConstants';
+import { conversionStateCodec, monkTasksCodec, researchedTechnologiesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { ownedSpawn } from '../../src/game/simulation/fixtures/common';
+import { createUnitRepairFixture } from '../../src/game/simulation/fixtures/unitRepair';
+import { worldStateOf } from './saveBlobTestUtils';
 import { stepBridgeUntil } from './createSimulationBridge.helpers';
 import {
   isRepairableUnitType,
@@ -47,6 +54,39 @@ describe('the repair economics', () => {
 });
 
 describe('a villager repairing a ram', () => {
+  it('stops spending on a ram when it changes hands, then walks to the next waypoint', () => {
+    const seed = 'unit-repair-fixture';
+    const scene = createUnitRepairFixture(seed);
+    const savedGame = createWorld(seed, new LayeredVisibilityMap(scene.width, scene.height), undefined, 'live', {
+      scenario: { ...scene, spawns: [...scene.spawns, ownedSpawn('monk', 2, 14, 11, { vision: 9 })] },
+    }).saveGame();
+    const b = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
+    const units = b.getEconomyState().units;
+    const worker = units.find(u => u.unitType === 'villager')!.id;
+    const monk = units.find(u => u.unitType === 'monk')!.id;
+    const ram = units.find(u => u.unitType === 'battering-ram' && u.x === 14)!.id;
+    b.selectUnitsByIds([worker]);
+    expect(b.issueContextCommandAtEntity(ram)).toBe(true);
+    expect(b.issueMoveCommand(9, 10, { queue: true })).toBe(true);
+    expect(stepBridgeUntil(b, () => b.getEntityHealth(ram)!.currentHp > 45, { maxSteps: 125 })).toBe(true);
+
+    const pending = b.saveGame();
+    const state = worldStateOf(pending);
+    state[researchedTechnologiesCodec.slot] = [[2, ['redemption']]];
+    state[monkTasksCodec.slot] = [[monk, { kind: 'convert', targetEntityRef: b.world.getEntityRef(ram) }]];
+    state[conversionStateCodec.slot] = [[ram, { byOwner: 2, progress: MONK_CONVERT_FLIP_THRESHOLD - 1 }]];
+    const game = createSimulationBridge(seed, { savedGame: pending, renderProjection: 'on-read' });
+    game.step(100);
+    const unit = (id: number) => game.getEconomyState().units.find(u => u.id === id)!;
+    expect(unit(ram).owner).toBe(2);
+    const hp = game.getEntityHealth(ram)!.currentHp;
+    const { gold, wood } = game.getHudState().playerResources;
+    for (let tick = 0; tick < 90; tick++) game.step(100);
+    expect(game.getEntityHealth(ram)!.currentHp).toBe(hp);
+    expect(game.getHudState().playerResources).toMatchObject({ gold, wood });
+    expect(unit(worker)).toMatchObject({ x: 9, y: 10 });
+  });
+
   it('walks over, pays as it mends, and restores it to full', () => {
     const bridge = createSimulationBridge('unit-repair-fixture');
     const units = bridge.getEconomyState().units;
