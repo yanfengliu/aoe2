@@ -224,6 +224,12 @@ On the skirmish map, click the feet of the sheep at (6,10) with a Town Center or
 
 The review of Shift orders found two more ways to get stuck. Queue another mine in the same direction after 599 attempts in one cell. The worker got the new mine but missed the movement request on the last tick, losing its place in line. Start the order on the changeover tick if there is no delivery outstanding. Repeat the first step only when still approaching a resource through the same passage. In a second example a deleted target behind an occupied Farm kept the worker from trying a free one. Check the generation before counting a waiting job for automatic work or for the eight-order limit. Keep a later move in either case.
 
+## A load kept in the Town Center
+
+At tick 132 the first forager has two food. B brings it inside at 208 and all eight are safe by 293. The stock was still 200 when the player sent them back out. Deposit at admission, including on an order given from the door. A worker on the approach or turned away by a full building must still carry its load. Follow the next work past an interrupted delivery. Pause the Shift queue inside. Back to Work resumes it. G sends the Villager out on a new order.
+
+Extending the automatic delivery to computer raids too made both sides skip the Crossbowman. No living collector remained for the last two relics. In the separate high-resource game the Halberdier appeared, but Elite Throwing Axeman and two technologies were lost. Treat depositing as part of player orders, using the existing distinction between player jobs and computer assignments. The computer's automatic defence keeps goods for normal delivery. On a full computer Town Center, fifteen workers kept three stone each while the three outside contributed nine stone.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

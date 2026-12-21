@@ -149,7 +149,7 @@ it('prefers a farther safe tower to crossing under fire for the Town Bell', () =
   expect(game.getEntityHealth(worker)?.currentHp).toBe(initial);
 });
 
-it('remembers the route for a last load even after the bush is gone', () => {
+it('keeps the safe route and pays for the final berries on entering shelter', () => {
   const { game, worker, initial } = finishMill('last');
   const before = game.getHudState().playerResources.food;
   expect(stepUntil(game, () => gathererOf(game, worker).task === 'to-dropoff', 650)).toBe(true);
@@ -158,6 +158,8 @@ it('remembers the route for a last load even after the bush is gone', () => {
   game.selectEntityById(worker);
   expect(game.issueContextCommandAtEntity(tc, { garrison: true })).toBe(true);
   expect(stepUntil(game, () => !game.world.getComponent(worker, 'position'), 450)).toBe(true);
+  expect(game.getHudState().playerResources.food).toBe(before + 10);
+  expect(gathererOf(game, worker).carriedAmount).toBe(0);
   const b = createSimulationBridge('naval-fixture', { savedGame: game.saveGame(), renderProjection: 'on-read' });
   b.selectEntityById(tc);
   expect(b.issueAction('back-to-work')).toBe(true);

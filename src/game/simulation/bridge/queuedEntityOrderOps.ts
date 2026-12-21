@@ -21,6 +21,7 @@ import type { GameWorld } from './pureHelpers';
 import { currentEntityId } from './pureHelpers';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
+  garrisonedUnitToBuildingCodec,
   monkTasksCodec,
   queuedEntityOrdersCodec,
   unitCommandsCodec,
@@ -62,6 +63,7 @@ export function createQueuedEntityOrderOps(deps: {
   const { world, accessor, getEntityRef, routeUnitContextAtEntityCommandDirect } = deps;
 
   function unitHasActiveOrder(unitId: number): boolean {
+    if (!deps.legacyReplay && accessor.get(garrisonedUnitToBuildingCodec).has(unitId)) return true;
     if (accessor.get(unitCommandsCodec).has(unitId)) return true;
     if (accessor.get(monkTasksCodec).has(unitId)) return true;
     const gatherer = world.getComponent<GathererComponent>(unitId, 'gatherer');
@@ -146,7 +148,7 @@ export function createQueuedEntityOrderOps(deps: {
   // this tick fires its next queued entry before auto-aggression can see it
   // idle (intentions land next tick; this runs after command processing).
   // Villager gather idles are ALSO handled in-pass by the economy system —
-  // this system is their fallback, and the dead-or-garrisoned cleanup.
+  // this system is their fallback and clears the chains of dead units.
   world.registerSystem({
     name: 'prototypeQueuedEntityOrders',
     phase: 'update',
@@ -157,7 +159,6 @@ export function createQueuedEntityOrderOps(deps: {
       for (const unitId of [...map.keys()]) {
         const unit = world.getComponent<UnitComponent>(unitId, 'unit');
         if (!unit || !world.isAlive(unitId)) {
-          // Dead or garrisoned (off the map either way): the chain dies too.
           map.delete(unitId);
           accessor.markDirty(queuedEntityOrdersCodec);
           continue;

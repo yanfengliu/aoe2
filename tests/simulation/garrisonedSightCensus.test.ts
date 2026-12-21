@@ -162,6 +162,7 @@ function runCensus(technology: ResearchableTechnologyType): CensusRun {
   };
 
   const garrison = createGarrisonOps({
+    ensurePlayerScoreCounters: () => ({ resourcesGathered: 0 }),
     world,
     accessor,
     isGarrisonedUnit: (unitId) => accessor.get(garrisonedUnitToBuildingCodec).has(unitId),

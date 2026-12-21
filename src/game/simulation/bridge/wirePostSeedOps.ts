@@ -70,6 +70,7 @@ export interface WirePostSeedDeps {
   selection: { refs: EntityRef[]; focusCell: Position | null };
   placementMode: { current: BuildableBuildingType | null };
   // Helpers from bridgeHelpers
+  ensurePlayerScoreCounters: import('./bridgeHelpers').BridgeHelpers['ensurePlayerScoreCounters'];
   inFlightTechSetFor: Parameters<typeof createTrainingMarketOps>[0]['inFlightTechSetFor'];
   clearUnitCommand: (id: number) => void;
   setUnitCommand: (id: number, command: import('./sharedTypes').UnitCommand) => void;
@@ -264,7 +265,7 @@ export function wirePostSeedOps(deps: WirePostSeedDeps): WirePostSeedResult {
   });
 
   const trainingMarketOps = createTrainingMarketOps({
-    world,
+    world, ensurePlayerScoreCounters: deps.ensurePlayerScoreCounters,
     legacyReplay: deps.legacyReplay,
     humanPlayerId: HUMAN_PLAYER_ID,
     mapWidth: world.grid.width,

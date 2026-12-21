@@ -48,6 +48,10 @@ export function returnToWork(
   world: GameWorld, accessor: BridgeStateAccessor, commands: WorkCommands, id: number, job: ShelterJob | undefined,
 ): void {
   if (!job) return;
+  const worker = world.getComponent<GathererComponent>(id, 'gatherer');
+  // A delivery interrupted by the alarm can finish on entry to the
+  // Town Center. Resume its construction or repair order directly.
+  if (job.kind === 'deliver' && job.then && worker?.carriedAmount === 0) job = job.then;
   if (job.kind === 'idle') {
     commands.setUnitMoveCommandDirect(id, job.at);
     return;
@@ -73,7 +77,6 @@ export function returnToWork(
     }
     return;
   }
-  const worker = world.getComponent<GathererComponent>(id, 'gatherer');
   if (!worker) return;
   const assigned = job.kind === 'gather' && world.isCurrent(job.target)
     && commands.setUnitGatherCommandDirect(id, job.target.id);

@@ -144,7 +144,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
   }
 
   const postSeed = wirePostSeedOps({
-    world, tiles, legacyReplay,
+    world, tiles, legacyReplay, ensurePlayerScoreCounters,
     worldOccupancy,
     state,
     accessor,

@@ -48,12 +48,16 @@ for (const key of ['f', 'b', 'g']) {
     await page.keyboard.press('b');
     const early = await advance(page, 1);
     expect(early.outside).toBeGreaterThan(0);
+    expect(early.food).toBe(working.food);
+    expect(early.carried).toBe(working.carried);
     const resume = page.locator('[data-command="action-back-to-work"]');
     await expect(resume).toBeVisible();
     if (key !== 'b') {
       const inside = await advance(page, 160);
       expect(inside.outside).toBe(0);
-      expect(inside.carried).toBe(working.carried);
+      expect(inside.carried).toBe(0);
+      expect(inside.food).toBe(working.food + working.carried);
+      await expect(page.locator('[data-hud="food"]')).toHaveText(String(inside.food));
       // Keep the second bush above the command card at 800 × 600.
       await centerOnBushes(page, 15, 18);
       await game.clickCell(page, 14, 19, 'right');

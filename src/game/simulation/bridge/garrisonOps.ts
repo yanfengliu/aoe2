@@ -10,10 +10,14 @@ import type { Position } from 'civ-engine';
 
 import type { BuildingComponent, GathererComponent, ShelterWork, UnitComponent, VisionSourceComponent } from '../types';
 import { unitDomain } from '../unitDomain';
+import { depositLoad } from './depositLoad';
+import { isPlayerTaskedVillager } from './gatherCarryOn';
+import { deliveryBuilding } from './dropOffBuildings';
 import { productionCapacity, canGarrisonAt } from '../prototypeBuildingRules';
 import { canBoardTransport, transportCapacity } from '../transportShip';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
+  aiStatesCodec,
   garrisonedByBuildingCodec,
   playerCivilizationsCodec,
   rallyPointsCodec,
@@ -61,6 +65,7 @@ export function changeUnitSight(
 }
 
 export interface GarrisonOpsDeps {
+  ensurePlayerScoreCounters: (owner: number) => { resourcesGathered: number };
   legacyReplay?: boolean;
   world: GameWorld;
   accessor: BridgeStateAccessor;
@@ -217,6 +222,13 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
 
     // Keep the interrupted job from the walk across the transition indoors.
     const worker = world.getComponent<GathererComponent>(unitId, 'gatherer');
+    // A player's bell or Alt order includes delivery on admission.
+    // Automatic raid response keeps the load for the usual return trip.
+    if (!trainedHere && !deps.legacyReplay && building.buildingType === 'town-center'
+      && worker?.carriedResource && isPlayerTaskedVillager(unit.owner, unit.unitType, accessor.get(aiStatesCodec).has(unit.owner))
+      && deliveryBuilding(world, accessor, buildingId, unit.owner, worker.carriedResource)) {
+      depositLoad(accessor, unit.owner, worker, undefined, deps.ensurePlayerScoreCounters);
+    }
     const pending = worker?.shelter;
     clearGathererOrder(unitId);
     clearUnitCommand(unitId);

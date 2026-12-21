@@ -59,6 +59,7 @@ import {
 import { EMPTY_TECH_SET } from '../economyTechEffects';
 
 export interface TrainingMarketOpsDeps {
+  ensurePlayerScoreCounters: import('./garrisonOps').GarrisonOpsDeps['ensurePlayerScoreCounters'];
   world: GameWorld;
   legacyReplay?: boolean;
   humanPlayerId: number;
@@ -186,6 +187,7 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
   // Transport loading/unloading lives in its own module; it shares this file's
   // garrison side maps and spawn helpers but nothing else.
   const garrisonOps = createGarrisonOps({
+    ensurePlayerScoreCounters: deps.ensurePlayerScoreCounters,
     legacyReplay: deps.legacyReplay,
     world,
     accessor,

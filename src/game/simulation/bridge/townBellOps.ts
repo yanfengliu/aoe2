@@ -19,6 +19,7 @@ import {
   garrisonedByBuildingCodec,
   garrisonedUnitToBuildingCodec,
   playerCivilizationsCodec,
+  queuedEntityOrdersCodec,
   rallyPointsCodec,
   unitCommandsCodec,
 } from './bridgeStateSerialize';
@@ -114,11 +115,14 @@ export function createTownBellOps(deps: RallyOrders & {
 
   function ungarrison(buildingId: number): boolean {
     const point = accessor.get(rallyPointsCodec).get(buildingId);
-    if (!point || deps.legacyReplay) return ungarrisonBuilding(buildingId);
+    if (deps.legacyReplay) return ungarrisonBuilding(buildingId);
     const building = world.getComponent<BuildingComponent>(buildingId, 'building');
     const at = world.getComponent<Position>(buildingId, 'position');
-    if (building && at && rallyInside(point, at, building.buildingType)) return ungarrisonBuilding(buildingId);
     return ungarrisonBuilding(buildingId, undefined, id => {
+      // G replaces the old work, including its Shift orders. Do this
+      // only when the unit really gets out. Back to Work keeps its queue.
+      if (accessor.get(queuedEntityOrdersCodec).delete(id)) accessor.markDirty(queuedEntityOrdersCodec);
+      if (!point || (building && at && rallyInside(point, at, building.buildingType))) return;
       const unit = world.getComponent<UnitComponent>(id, 'unit');
       if (unit) followRallyPoint(deps, id, unit.owner, unit.unitType, point);
     });

@@ -65,6 +65,22 @@ function village(visitors = [near], detour = false, civilization = 'Britons', bo
 }
 
 describe('computer shelter orders', () => {
+  it('keeps loads through automatic raid cover until a normal delivery', () => {
+    const { bridge, advance } = village();
+    const workers = bridge.getEconomyState().units.filter(u => u.unitType === 'villager' && u.owner === 2);
+    for (const { id } of workers) {
+      Object.assign(bridge.world.getComponent(id, 'gatherer')!, { carriedAmount: 3, carriedResource: 'stone' });
+    }
+    const { inside } = advance(120);
+    expect(inside).toHaveLength(15);
+    // The other three can finish a delivery outside.
+    const stock = bridge.getEconomyState().playerResources[2]!.stone;
+    expect(stock).toBe((workers.length - inside.length) * 3);
+    for (const id of inside) {
+      expect(bridge.world.getComponent(id, 'gatherer')).toMatchObject({ carriedAmount: 3, carriedResource: 'stone' });
+    }
+  });
+
   it('keeps the workforce out of a repair deadlock when the shelter is damaged and wood runs out', () => {
     const { bridge, town } = village();
     const savedGame = bridge.saveGame();

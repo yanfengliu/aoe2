@@ -43,15 +43,15 @@ Hold Shift and right-click to add up to eight more stops, including on the minim
 
 To keep new units inside, right-click the selected building itself or press Alt+T. The panel shows Inside. Press G to release them. Set a different gather point before releasing them to send them out on that side.
 
-Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. Each sheltered Villager adds one arrow, up to ten. Watch the arrows leave the side facing the target and converge on the same point. A flash marks a hit.
+Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. A Villager deposits any load as soon as it enters your Town Center. A tower or Castle keeps the goods with the Villager. Each sheltered Villager adds one arrow, up to ten. Watch the arrows leave the side facing the target and converge on the same point. A flash marks a hit.
 
-Villagers keep what they carry until they collect a different resource. Right-click an appropriate drop-off to deliver a partial load there before switching jobs. To deliver nearby and resume work, click the crate or press A with a Villager or Fishing Ship selected. Finishing a Town Center, Mill, Farm, Lumber Camp or Mining Camp deposits what its builders are holding at the site.
+Villagers carry their load until they deposit it or collect a different resource. Right-click an appropriate drop-off to deliver a partial load there before switching jobs. To deliver nearby and resume work, click the crate or press A with a Villager or Fishing Ship selected. Finishing a Town Center, Mill, Farm, Lumber Camp or Mining Camp deposits what its builders are holding at the site.
 
 Right-click fish with a Dock selected to send new Fishing Ships there. The boats return to that spot after unloading at a Dock. A Fishing Ship can resume a Fish Trap and starts fishing when it finishes. Villagers can fish from shore and take their catch to a Dock, Mill or Town Center.
 
 Alt+right-click your Dock to shelter Fishing Ships. Its five berths are shared with ships trained inside. From the Feudal Age, sheltered Fishing Ships let it shoot. Select the Dock and press G to send them back to its flag.
 
-Press B to ring the bell. Each Villager heads for the closest available shelter by walking distance. A direct garrison order also takes the shortest open route to the building. Press B again or F to send Villagers back to their previous jobs, even while they are walking to shelter. G empties the selected building and sends those units to its current gather point.
+Press B to ring the bell. Each Villager heads for the closest available shelter by walking distance. A direct garrison order also takes the shortest open route to the building. Press B again or F to send Villagers back to their previous jobs with their queued orders, even while they are walking to shelter. G empties the selected building and sends those units to its current gather point, replacing their earlier orders.
 
 Computer Scouts explore different parts of the map and return to patrol the village when wounded. Computer players check both legs of a trade route, keep a working partner until other reachable buildings fall, bring troops through wall openings and search for survivors at the end of a match.
 

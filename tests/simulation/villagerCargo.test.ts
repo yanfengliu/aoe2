@@ -150,7 +150,7 @@ describe('manual resource delivery', () => {
     expect(bank().food).toBe(before);
   });
   it.each(['continue', 'save', 'cancel-site', 'bell'] as const)(
-    'visits the requested Mill ahead of a closer Town Center (%s)', variant => {
+    'keeps the requested Mill while a delivery remains outstanding (%s)', variant => {
       const seed = 'shared-gathering-berry-bush-fixture';
       let game = createSimulationBridge(seed, { renderProjection: 'on-read' });
       const { units, buildings, resources } = game.getEconomyState();
@@ -185,11 +185,14 @@ describe('manual resource delivery', () => {
         game.selectEntityById(tc.id);
         expect(game.issueAction('ring-town-bell')).toBe(true);
         until(() => !game.world.getComponent(id, 'position'));
+        expect(game.getHudState().playerResources.food).toBe(before + 3);
+        expect(worker()).toMatchObject({ carriedAmount: 0, carriedResource: null });
         expect(game.issueAction('back-to-work')).toBe(true);
+        for (let t = 0; t < 120; t++) game.step(100);
       }
       until(() => game.getHudState().playerResources.food > before);
       const arrived = game.world.getComponent(id, 'position')!;
-      const at = variant === 'cancel-site' ? tc : mill;
+      const at = variant === 'cancel-site' || variant === 'bell' ? tc : mill;
       expect(Math.abs(arrived.x - at.x)).toBeLessThanOrEqual(4);
       expect(Math.abs(arrived.y - at.y)).toBeLessThanOrEqual(4);
       expect(game.getHudState().playerResources.food).toBe(before + 3);
