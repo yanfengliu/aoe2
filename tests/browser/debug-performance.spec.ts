@@ -20,16 +20,20 @@ test('F2 shows real frame and order counters clear of the HUD at 800x600', async
   const overlay = await showPerformance(page);
   const sample = await page.evaluate(() => {
     const api = window.__AOE2_TEST__!;
-    const { metrics, models } = api.getWorldRendererState();
     const debug = api.getDebugSnapshot();
+    const previous = api.getWorldRendererState().framesDrawn;
     const attempted = window.advanceTime!(300);
+    // Even a refused time step does its requested draw. Compare counters
+    // from the same frame, since a second draw can reuse a shadow map.
+    const { metrics, models, framesDrawn } = api.getWorldRendererState();
     return {
       calls: metrics.drawCalls, triangles: metrics.triangles, actors: models.actors, scenery: models.scenery,
       player: debug.pendingHumanCommands, system: debug.pendingSystemCommands, tick: debug.tick,
-      attempted, text: JSON.parse(window.render_game_to_text!()),
+      attempted, draws: framesDrawn - previous, text: JSON.parse(window.render_game_to_text!()),
     };
   });
   expect(sample.attempted).toMatchObject({ refusedBecause: 'paused', ticksAdvanced: 0 });
+  expect(sample.draws).toBe(1);
   expect(sample.player).toBe(1);
   for (const n of [sample.calls, sample.triangles, sample.actors, sample.scenery]) expect(n).toBeGreaterThan(0);
   expect(sample.text).toMatchObject({
@@ -347,3 +351,39 @@ for (const lead of ['sheep', 'worker']) {
     await expect(overlay).toContainText(`Villager #${worker}`);
   });
 }
+
+test('holding still while paused saves draws and leaves controls, stepping and resize live', async ({ page }) => {
+  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+  const settle = () => page.evaluate(async () => {
+    const api = window.__AOE2_TEST__!;
+    const frames = (n: number) => new Promise<void>(resolve => {
+      const again = () => { if (--n === 0) resolve(); else requestAnimationFrame(again); };
+      requestAnimationFrame(again);
+    });
+    await frames(4);
+    const before = api.getWorldRendererState();
+    await frames(10);
+    const after = api.getWorldRendererState();
+    return {
+      tick: api.getHudState().tick, draws: after.framesDrawn,
+      idle: after.framesDrawn - before.framesDrawn, commits: after.metrics.frames - before.metrics.frames,
+    };
+  });
+  let previous = await settle();
+  expect(previous).toMatchObject({ idle: 0, commits: 0 });
+  const changed = async (ticks = 0) => {
+    const now = await settle();
+    expect(now.draws).toBeGreaterThan(previous.draws);
+    expect(now).toMatchObject({ tick: previous.tick + ticks, idle: 0, commits: 0 });
+    previous = now;
+  };
+  await page.keyboard.press('h');
+  await expect(page.locator('[data-selection-name]')).toHaveText('Town Center');
+  await changed();
+  await page.evaluate(() => window.__AOE2_TEST__!.stepTicks(2));
+  await changed(2);
+  await page.evaluate(() => window.__AOE2_TEST__!.centerCameraOnWorldPosition(13, 10));
+  await changed();
+  await page.setViewportSize({ width: 912, height: 700 });
+  await changed();
+});

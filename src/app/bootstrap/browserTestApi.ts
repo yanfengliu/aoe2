@@ -152,6 +152,8 @@ export interface BrowserTestApi {
   getSelectionState(): SelectionState;
   getCameraState(): CameraState | null;
   getWorldRendererState(): BrowserWorldRendererState;
+  /** Ask the next animation callback to repaint even a stationary paused game. */
+  requestWorldFrame(): void;
   inspectVoxelUnitMotion(identity: string): AoeUnitMotionHistory | null;
   inspectPresentedVoxelPartMatrix(
     identity: string,
@@ -294,6 +296,7 @@ export function installBrowserTestApi(
       return view.getCameraState();
     },
     getWorldRendererState: () => view.getWorldRendererState(),
+    requestWorldFrame: () => view.requestWorldFrame(),
     inspectVoxelUnitMotion: (identity: string) => {
       view.syncFromBridge(true);
       return view.inspectVoxelUnitMotion(identity);

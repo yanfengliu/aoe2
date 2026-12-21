@@ -208,6 +208,7 @@ export class AoeVoxelGameView {
   }
 
   getWorldRendererState(): AoeVoxelRendererState { return this.renderer.state(); }
+  requestWorldFrame(): void { this.renderer.requestFrame(); }
   getFrameTiming() { return this.timings.read(); }
 
   /** One explicit test draw. Leave the real frame clock and input listeners alone. */
@@ -394,7 +395,7 @@ export class AoeVoxelGameView {
       // Only the live, unpaused end state gets a little real time to finish a collapse.
       const finished = report?.refusedBecause === 'match-over' && report.ticks === 0;
       if (!halted) this.syncFromBridge(false, finished ? cameraDeltaMs : 0);
-      this.renderer.frame(this.camera.getState(), simulationDeltaMs);
+      this.renderer.frame(this.camera.getState(), simulationDeltaMs, 'if-needed');
       this.timings.record(elapsedMs);
     } catch (error) {
       // The reschedule below was this callback's LAST statement, so a throw
@@ -420,6 +421,7 @@ export class AoeVoxelGameView {
   };
 
   private readonly handleVisibilityChange = (): void => {
+    this.requestWorldFrame();
     this.timings.reset();
     this.lastFrameTimeMs = null;
     this.pressedKeys.clear();

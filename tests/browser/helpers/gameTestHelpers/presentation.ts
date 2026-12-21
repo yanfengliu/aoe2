@@ -26,7 +26,13 @@ import { expect, type Page } from '@playwright/test';
  * force a sync while it runs.
  */
 export async function waitForPresentedHitState(page: Page): Promise<void> {
-  const drawnBefore = await page.evaluate(() => window.__AOE2_TEST__!.getWorldRendererState().framesDrawn);
+  const drawnBefore = await page.evaluate(() => {
+    const api = window.__AOE2_TEST__!;
+    // A stationary game can reuse a frame. Ask for a fresh one without
+    // forcing a new snapshot or releasing any held animation callback.
+    api.requestWorldFrame();
+    return api.getWorldRendererState().framesDrawn;
+  });
   await expect.poll(() => page.evaluate((since) => {
     const state = window.__AOE2_TEST__!.getWorldRendererState();
     const metrics = state.metrics;

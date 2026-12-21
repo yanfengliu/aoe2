@@ -2185,6 +2185,8 @@ The UI should support a technology-tree view that:
 
 ### 14.5 Audio and Visual Direction
 
+**Still scenes (v0.4.82).** Keep input, camera and simulation callbacks live while the browser can reuse a fully presented picture. A paused game with the same scene, camera and matching selection data needs no new world draw. Repaint on a new snapshot, pan, zoom, resize, restored graphics context or return to a visible page. A capture, explicit frame step or diagnostic frame request always draws. An accepted revision alone cannot certify the selection data on screen.
+
 **Display contract for v0.4.** These rules replace the historical body recipes, art source requirements, shadow construction and picking details below where they differ. Natural uses one projected world, camera, animated low-poly library, depth and interaction state.
 
 - Use original designs and the credited free assets listed with the build. Compile Form Foundry recipes offline. Ship the meshes, poses, portraits, map illustrations and source credits with the game. A live session makes no asset requests to the external catalog. The nine map illustrations share the same approach to depth, ripples, shoreline detail and reflections. Draw the distant terrain and horizon with atmospheric depth. Keep the setup screen free of a running simulation or live 3D canvas.

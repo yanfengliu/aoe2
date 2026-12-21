@@ -19,7 +19,7 @@ import type { ProjectedEntityView } from '../../game/simulation/types';
 import { ProjectedShadows, projectedBatch } from './ProjectedShadows';
 import { WorldFramePresenter } from './WorldFramePresenter';
 import type { CameraState } from '../viewTypes';
-import { cameraStateToVoxelView } from './aoeCameraSync';
+import { cameraStateToVoxelView, type AoeVoxelCameraView } from './aoeCameraSync';
 import { SunShadows } from '../foundry/SunShadows';
 import { WorldModels, type ModelFrame } from '../foundry/WorldModels';
 import { AoeDeGround } from './aoeDeGround';
@@ -91,7 +91,7 @@ export interface AoeVoxelRendererState {
   readonly metrics: ThreeRenderMetrics;
   /** Submitted art counts before per-object frustum culling. */
   readonly models: ReturnType<WorldModels['stats']>;
-  /** Every call to frame() so far, by the frame loop or by a hit test that had
+  /** Every runtime draw so far, by the frame loop or by a hit test that had
    *  to draw first. A call while the context is lost or restoring draws
    *  nothing; `metrics.frames` counts the frames the runtime committed. */
   readonly framesDrawn: number;
@@ -134,6 +134,7 @@ export class AoeVoxelWorldRenderer {
   private displayOffsetMs: number | null = 0;
   private presentedNowMs = 0;
   private presentedZoom = 1;
+  private paintedView: AoeVoxelCameraView | null = null;
   private disposed = false;
   private webglRenderer: ToneMappedRenderer | null = null;
   // The scene the runtime draws is AoE's, lent to it, so it can hold AoE's own ground mesh beside the voxel
@@ -154,6 +155,7 @@ export class AoeVoxelWorldRenderer {
   private cpuRasteriser = false;
   // A restored context can be a different renderer: Chromium falls back to SwiftShader when its GPU process fails.
   private readonly onContextRestored = (): void => {
+    this.requestFrame();
     this.frames.contextRestored();
     this.detectGroundTier();
     this.selectShadows();
@@ -277,12 +279,24 @@ export class AoeVoxelWorldRenderer {
     this.pendingShadow = shadow;
   }
 
+  /** Invalidate the retained picture without advancing the clock or the hit state. */
+  requestFrame(): void { this.paintedView = null; }
+
   frame(
     camera: CameraState,
     deltaMs: number,
+    mode: 'force' | 'if-needed' = 'force',
   ): void {
     this.assertActive();
     const view = cameraStateToVoxelView(camera);
+    // Only the normal animation loop can reuse a picture. Forced draws,
+    // captures and a new hit state still require the full handoff below.
+    const last = this.paintedView;
+    if (mode === 'if-needed' && last && this.pendingHitState === this.presentedHitState
+      && last.width === view.width && last.height === view.height && last.zoom === view.zoom
+      && last.center.x === view.center.x && last.center.z === view.center.z
+      && this.isInteractionReady()) return;
+    this.paintedView = null;
     if (view.width !== this.width || view.height !== this.height) {
       this.width = view.width;
       this.height = view.height;
@@ -314,11 +328,13 @@ export class AoeVoxelWorldRenderer {
     ) {
       this.presentedNowMs = this.animationNowMs;
       this.presentedZoom = camera.zoom;
+      this.paintedView = view;
     }
   }
 
   resetForBridgeSwap(): void {
     this.assertActive();
+    this.requestFrame();
     this.pendingModels = null;
     this.pendingShadow = undefined;
     this.adapter = new AoeVoxelAdapter({

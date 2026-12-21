@@ -35,6 +35,9 @@ async function installFrameCostProbe(page: Page): Promise<void> {
         callback(time);
         return;
       }
+      // Request a real redraw of this paused picture outside the timed
+      // interval. Count only callbacks that actually draw the world.
+      api.requestWorldFrame();
       const drawnBefore = api.getWorldRendererState().framesDrawn;
       // The world canvas's own framebuffer is bound between frames, so neither read disturbs what Three binds.
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);

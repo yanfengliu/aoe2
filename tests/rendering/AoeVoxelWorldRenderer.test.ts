@@ -19,6 +19,52 @@ afterEach(() => {
 });
 
 describe('AoeVoxelWorldRenderer', () => {
+  it('reuses a still frame only until the next handoff, pan, zoom, resize or recovery', () => {
+    const runtime = new FakeRuntime();
+    const renderer = new AoeVoxelWorldRenderer({
+      host: document.createElement('div'), width: 320, height: 200, createRuntime: () => runtime,
+    });
+    const camera = {
+      scrollX: 0, scrollY: 0, zoom: 1, width: 320, height: 200,
+      viewX: 0, viewY: 0, viewWidth: 320, viewHeight: 200, viewCorners: [],
+    };
+    const paint = () => renderer.frame(camera, 16, 'if-needed');
+    const once = () => {
+      const before = renderer.state().framesDrawn;
+      paint();
+      paint();
+      expect(renderer.state().framesDrawn).toBe(before + 1);
+      expect(renderer.isInteractionReady()).toBe(true);
+    };
+    try {
+      renderer.present([terrain()], 0);
+      once();
+      camera.viewX += 1;
+      once();
+      camera.zoom = 1.25;
+      once();
+      camera.height = 210;
+      once();
+      expect(runtime.resize).toHaveBeenLastCalledWith(320, 210, expect.any(Number));
+      renderer.present([terrain()], 0);
+      // A visual no-op can advance both watermarks before the hit state is handed over.
+      runtime.presentedRevision = runtime.accepted.at(-1)!.revision;
+      expect(renderer.isInteractionReady()).toBe(false);
+      once();
+      renderer.canvas.dispatchEvent(new Event('webglcontextrestored'));
+      once();
+      const swap = renderer.beginBridgeSwap();
+      swap.rollback();
+      once();
+      const count = renderer.state().framesDrawn;
+      renderer.frame(camera, 0);
+      renderer.frame(camera, 0);
+      expect(renderer.state().framesDrawn).toBe(count + 2);
+      renderer.requestFrame();
+      once();
+    } finally { renderer.dispose(); }
+  });
+
   it('keeps injected runtimes isolated from the retained terrain arrays', () => {
     const runtime = new FakeRuntime();
     const renderer = new AoeVoxelWorldRenderer({

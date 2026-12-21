@@ -92,6 +92,10 @@ On the prototype map train indoors, move the flag to the bush at (5,10) and rele
 
 At the showcase Dock, G first chose water at (8,24) and then the land slot fallback moved the boat to (7,24). Reusing the ordinary ship spawn fixed the terrain. Five ships leaving together then exposed two hulls at exactly (8,24.5). Compare the whole crew after release and after both individual and group orders. Avoid choosing a spot that another friendly ship has already been sent to occupy.
 
+## Stationary frames
+
+On aoe2-prototype, the presentation revision stayed at one for 30 paused callbacks but both framesDrawn and runtime frames climbed from five to 35. Guard just the animation loop draw. Require a matching view and presented hit state. Repeat with H, a step, a camera move, resize, device recovery and a forced draw. A forced draw can have different GPU counters when its shadow is already current, so compare the overlay and text for one frame.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

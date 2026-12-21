@@ -6,9 +6,11 @@ import { AoeVoxelGameView } from '../../src/app/AoeVoxelGameView';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { installBrowserTestApi } from '../../src/app/bootstrap/browserTestApi';
 
+const repaint = vi.hoisted(() => vi.fn());
 vi.mock('../../src/rendering/voxel/AoeVoxelWorldRenderer', () => ({
   AoeVoxelWorldRenderer: class {
     readonly canvas = document.createElement('canvas');
+    requestFrame = repaint;
     frame(): void {}
     state() { return { groundTier: 'blend', models: {}, metrics: {} }; }
     present(): void {}
@@ -94,7 +96,9 @@ describe('scheduled world frames', () => {
     expect(step).toHaveBeenLastCalledWith(250 * 1.7);
     expect(view.getFrameTiming()).toEqual({ samples: 3, fps: 3000 / 432, p95Ms: 400 });
 
+    repaint.mockClear();
     document.dispatchEvent(new Event('visibilitychange'));
+    expect(repaint).toHaveBeenCalledOnce();
     draw(9_000);
     expect(step).toHaveBeenLastCalledWith(0);
     expect(view.getFrameTiming()).toBeNull();

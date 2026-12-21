@@ -169,23 +169,21 @@ test.describe('voxel world renderer', () => {
     await expect.poll(() => page.evaluate(
       () => window.__AOE2_TEST__!.getWorldRendererState().models.animatedJoints,
     )).toBeGreaterThan(150);
-    await page.waitForTimeout(100);
-
-    const before = await page.evaluate(() => ({
-      tick: window.__AOE2_TEST__!.getRenderState().tick,
-      metrics: window.__AOE2_TEST__!.getWorldRendererState().metrics!,
-      models: window.__AOE2_TEST__!.getWorldRendererState().models,
-      dataUrl: window.__AOE2_TEST__!.captureWorldFrame()!.dataUrl,
-    }));
-    await expect.poll(() => page.evaluate(
-      () => window.__AOE2_TEST__!.getWorldRendererState().metrics!.frames,
-    )).toBeGreaterThan(before.metrics.frames + 2);
-    const after = await page.evaluate(() => ({
-      tick: window.__AOE2_TEST__!.getRenderState().tick,
-      metrics: window.__AOE2_TEST__!.getWorldRendererState().metrics!,
-      models: window.__AOE2_TEST__!.getWorldRendererState().models,
-      dataUrl: window.__AOE2_TEST__!.captureWorldFrame()!.dataUrl,
-    }));
+    const sample = () => page.evaluate(() => {
+      const api = window.__AOE2_TEST__!;
+      const { dataUrl } = api.captureWorldFrame();
+      const { metrics, models } = api.getWorldRendererState();
+      return { tick: api.getRenderState().tick, metrics, models, dataUrl };
+    });
+    const before = await sample();
+    // Repaint the same snapshot on separate animation frames. An idle
+    // page can otherwise leave the frozen picture on screen indefinitely.
+    await expect.poll(() => page.evaluate(() => {
+      const api = window.__AOE2_TEST__!;
+      api.requestWorldFrame();
+      return api.getWorldRendererState().metrics.frames;
+    }), { intervals: [50] }).toBeGreaterThan(before.metrics.frames + 2);
+    const after = await sample();
 
     expect(after.tick).toBe(before.tick);
     expect(after.models).toEqual(before.models);
