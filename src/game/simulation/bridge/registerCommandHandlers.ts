@@ -359,6 +359,7 @@ export function registerCommandHandlers(
       }
       return;
     }
+    if (data.shelterOnly) return;
     // An explicit Alt+click may have resolved to another job.
     if (!deps.legacyReplay && canAutoGather(data, world) !== true) return;
     if (!deps.setUnitGatherCommandDirect(unitId, resourceId) || deps.legacyReplay) return;

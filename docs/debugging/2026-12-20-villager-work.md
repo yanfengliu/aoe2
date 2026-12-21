@@ -312,6 +312,12 @@ The simulation had no Stop command for the card. Before the change G at tick 71 
 
 The former military card compressed its pictures into two rows. New orders use the keyboard columns and the same buttons for pointer and keyboard input. Tested aim, cancel, changes of selection and both ways to start all three ground orders. Kept G on the University and Bombard Tower slots after entering their build pages.
 
+## Pending food, rejected orders and aiming
+
+At Mill completion a shelter gesture kept the pending job but a later Shift click removed it. Reproduced with the Town Bell, F and Alt. Preserve the job behind a queued target or walk. Recheck a plain replacement when the shelter handler has run. An on-map Stop cancels the new job. The same Stop arriving after entry cannot affect the occupant. At 155 ticks after recall a wrong walk to (13,21) became gathering at (22,17).
+
+A converted Militia retained its previous patrol. A Monk's Patrol button disappeared on pickup but its cursor survived. A fresh right-click on the minimap left Attack Move armed, or moved an armed gather point. Clear each old order where it ends. Two unchanged pickup frames illustrate why the browser also has to check the armed order.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

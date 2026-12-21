@@ -271,7 +271,8 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     const ownedSelectedUnits = selectedUnits.filter(
       (entry) => entry.unit.owner === humanPlayerId,
     );
-    const unitOrders = availableUnitOrders(ownedSelectedUnits.map(entry => entry.unit.unitType));
+    const dropRelic = ownedSelectedUnits.some(({ id }) => accessor.get(monkCarriedRelicCodec).has(id));
+    const unitOrders = availableUnitOrders(ownedSelectedUnits.map(entry => entry.unit.unitType), dropRelic);
     const { stanceOptions, stance, formationOptions, formation } =
       selectionUnitOrders(accessor, ownedSelectedUnits);
     const buildOptions: BuildableBuildingType[] =
@@ -366,7 +367,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       actionOptions,
       ...(garrison ? { garrison } : {}),
       ...(unitOrders.length ? { unitOrders } : {}),
-      ...(ownedSelectedUnits.some(({ id }) => accessor.get(monkCarriedRelicCodec).has(id)) ? { dropRelic: true as const } : {}),
+      ...(dropRelic ? { dropRelic: true as const } : {}),
       ...(carriers ? { dropOff: dropOffStatus(world, accessor, humanPlayerId, selectedEntityIds) } : {}),
       stanceOptions,
       formationOptions,

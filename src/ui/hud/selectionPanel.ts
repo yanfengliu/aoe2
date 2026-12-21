@@ -262,7 +262,7 @@ export function createSelectionPanel(
       ? renderSeekShelterButton() : '';
     const orders = selectionState.placementMode ? [] : selectionState.unitOrders ?? [];
     const stop = orders.includes('stop') ? renderUnitOrder('stop', false, !!buildButtons) : '';
-    const ground = orders.filter(order => order !== 'stop' && !(order === 'patrol' && selectionState.dropRelic));
+    const ground = orders.filter(order => order !== 'stop');
     const mapButtons = (selectionState.dropRelic ? renderDropRelicButton() : '')
       + ground.map(order => renderUnitOrder(order, activeOrder === order)).join('');
     const buildPageTabs = selectionState.buildOptions.length > 0

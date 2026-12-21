@@ -17,11 +17,11 @@ import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import type { UnitCardOrder, UnitComponent, UnitType } from '../types';
 
 /** Capabilities come only from the units the player still controls. */
-export function availableUnitOrders(types: readonly UnitType[]): UnitCardOrder[] {
+export function availableUnitOrders(types: readonly UnitType[], dropRelic = false): UnitCardOrder[] {
   if (!types.length) return [];
   const military = types.filter(type => !isDeCivilianUnit(type));
   const orders: UnitCardOrder[] = ['stop'];
-  if (military.length) orders.push('patrol');
+  if (military.length && !dropRelic) orders.push('patrol');
   if (military.some(type => unitCanAttack(type))) orders.push('attack-move');
   if (military.some(type => canAttackGround(type))) orders.push('attack-ground');
   return orders;

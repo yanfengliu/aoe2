@@ -64,7 +64,7 @@ export type GameCommands = {
   // Spec §6.2 automatic post-construction mining: queued at Mining Camp
   // completion for each active builder; validator refuses to preempt any
   // explicit order that landed in the same drain window.
-  'unit.autoGather': { unitId: number; resourceId: number; campBuildingId: number };
+  'unit.autoGather': { unitId: number; resourceId: number; campBuildingId: number; shelterOnly?: true };
   // `garrison` carries the player's EXPLICIT garrison intent (Alt+right-click,
   // spec §9.3). It rides the recorded command because it is part of the order,
   // not a UI detail: without it a recorded garrison would replay as a move.

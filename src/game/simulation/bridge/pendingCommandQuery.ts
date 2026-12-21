@@ -88,10 +88,14 @@ export function hasPendingUnitCommand(
 export function removePendingUnitCommands(
   pendingCommands: PendingCommand[],
   unitId: number,
-  keepGather = false,
+  gather: 'keep' | 'sheltered' | 'replace' = 'replace',
 ): void {
   for (let i = pendingCommands.length - 1; i >= 0; i -= 1) {
-    if (keepGather && pendingCommands[i]!.type === 'unit.autoGather') continue;
+    const order = pendingCommands[i]!;
+    if (order.type === 'unit.autoGather' && order.data.unitId === unitId && gather !== 'replace') {
+      if (gather === 'sheltered') order.data.shelterOnly = true;
+      continue;
+    }
     if (commandTargetsUnit(pendingCommands[i]!, unitId)) {
       pendingCommands.splice(i, 1);
     }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { patrolRoutesCodec, unitCommandsCodec, conversionStateCodec, monkTasksCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { MONK_CONVERT_FLIP_THRESHOLD } from '../../src/game/simulation/bridge/bridgeConstants';
+import { worldStateOf, codecSlotValue } from './saveBlobTestUtils';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { selectOwnedUnitDirect, stepBridgeUntil } from './createSimulationBridge.helpers';
 
@@ -11,6 +14,29 @@ function militia(bridge: Bridge) {
 }
 
 describe('issuing a patrol', () => {
+  it('does not keep patrolling for the old owner after conversion', () => {
+    const seed = 'monk-convert-fixture';
+    const b = createSimulationBridge(seed, { renderProjection: 'on-read' });
+    const units = b.getEconomyState().units;
+    const monk = units.find(u => u.owner === 1 && u.unitType === 'monk')!;
+    const target = units.find(u => u.owner === 2 && u.unitType === 'militia')!;
+    const savedGame = b.saveGame();
+    const state = worldStateOf(savedGame);
+    const { id, x, y } = target;
+    state[patrolRoutesCodec.slot] = [[id, { a: { x, y }, b: { x: x + 6, y }, heading: 'b' }]];
+    state[monkTasksCodec.slot] = [[monk.id, { kind: 'convert', targetEntityRef: b.world.getEntityRef(id) }]];
+    state[conversionStateCodec.slot] = [[id, { byOwner: 1, progress: MONK_CONVERT_FLIP_THRESHOLD - 1 }]];
+    const game = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
+    expect(stepBridgeUntil(game, () => game.world.getComponent(id, 'unit')?.owner === 1, { maxSteps: 10 })).toBe(true);
+    for (const next of [game, createSimulationBridge(seed, { savedGame: game.saveGame(), renderProjection: 'on-read' })]) {
+      for (let i = 0; i < 30; i++) next.step(100);
+      const after = next.saveGame();
+      expect(new Map(codecSlotValue(after, patrolRoutesCodec)).has(id)).toBe(false);
+      expect(new Map(codecSlotValue(after, unitCommandsCodec)).get(id)?.type).not.toBe('attack-move');
+      expect(next.world.getComponent(id, 'position')).toMatchObject({ x, y });
+    }
+  });
+
   it('is rejected with nothing selected', () => {
     const bridge = createSimulationBridge('auto-aggro-idle-militia-in-vision-fixture');
     bridge.clearSelection();

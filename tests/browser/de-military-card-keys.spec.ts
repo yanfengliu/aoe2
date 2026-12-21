@@ -43,6 +43,27 @@ const stanceButton = (page: Page, stance: string) => page.locator(`[data-command
 const formationButton = (page: Page, formation: string) => page.locator(`[data-command="formation-${formation}"]`);
 
 test.describe('DE military card and unit cards (work 142 M2b-1)', () => {
+  for (const flag of [false, true]) {
+    test('a minimap right-click cancels ' + (flag ? 'a gather point without moving it' : 'Attack Move and orders a walk'), async ({ page }) => {
+      await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+      if (flag) await page.keyboard.press('h');
+      else await clickOwnUnit(page, 'scout', 'Scout Cavalry');
+      const before = await game.getSelectionState(page);
+      await page.keyboard.press(flag ? 't' : 'r');
+      expect(await armedGroundOrder(page)).toBe(flag ? 'gather-point' : 'attack-move');
+      const point = await game.getMinimapPoint(page, 0.39, 0.43);
+      await page.mouse.click(point.x, point.y, { button: 'right' });
+      expect(await armedGroundOrder(page)).toBeNull();
+      await page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(2, 100); });
+      const after = await game.getSelectionState(page);
+      if (flag) expect(after.rallyPoint).toEqual(before.rallyPoint);
+      else {
+        await expect(page.locator('[data-command="attack-move"]')).toHaveAttribute('aria-pressed', 'false');
+        expect(after.activity?.verb).toBe('moving');
+      }
+    });
+  }
+
   test('A, S, D and F set the stances, drawn in DE\'s slots', async ({ page }) => {
     await game.waitForBoot(page);
     await clickOwnUnit(page, 'scout', 'Scout Cavalry');

@@ -42,6 +42,7 @@ import {
 import { MONK_FAITH_MAX } from './bridgeConstants';
 import { isEnemyOwner } from '../alliances';
 import { readSightOwners } from './humanSight';
+import { endPatrol } from './patrolCommandOps';
 import { createMonkBuildingConversion } from './monkBuildingConversion';
 import { monkTasksCodec } from './bridgeStateSerialize';
 import { EMPTY_TECH_SET } from '../economyTechEffects';
@@ -380,6 +381,7 @@ export function createMonkTaskAppliers(deps: MonkTaskAppliersDeps): MonkTaskAppl
     // owner attack commands targeting it.
     clearUnitCommand(targetId);
     clearMonkTask(targetId);
+    if (!deps.legacyReplay) endPatrol(accessor, targetId);
     // v0.3.141: the shift-queued chain is a prior order too — leaving it
     // would let the OLD owner's stale chain drive the converted unit.
     {

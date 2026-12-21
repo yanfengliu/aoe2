@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { queuedEntityOrdersCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { codecSlotValue } from './saveBlobTestUtils';
 
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
@@ -171,9 +173,11 @@ it('keeps the safe route and pays for the final berries on entering shelter', ()
 });
 
 it.each([
-  ['bell', 'open'], ['selected', 'open'], ['direct', 'open'],
-  ['bell', 'door'], ['selected', 'door'], ['direct', 'door'],
-] as const)('shelters on the Mill completion tick then resumes foraging (%s, %s)', (call, from) => {
+  ['bell', 'open', 'none'], ['selected', 'open', 'none'], ['direct', 'open', 'none'],
+  ['bell', 'door', 'none'], ['selected', 'door', 'none'], ['direct', 'door', 'none'],
+  ['bell', 'door', 'stop'], ['selected', 'door', 'stop'], ['direct', 'door', 'stop'],
+  ['bell', 'open', 'walk'], ['selected', 'door', 'walk'], ['direct', 'door', 'target'],
+] as const)('shelters on the Mill completion tick then resumes foraging (%s, %s, %s)', (call, from, next) => {
   const { game, worker, initial } = finishMill(from, true);
   const town = game.getEconomyState().buildings.find(b => b.owner === 1 && b.buildingType === 'town-center')!.id;
   const pending = game.pendingCommands.find(c => c.type === 'unit.autoGather');
@@ -186,6 +190,16 @@ it.each([
   } else {
     game.selectUnitsByIds([worker]);
     expect(call === 'direct' ? game.issueContextCommandAtEntity(town, { garrison: true }) : game.issueSeekShelter()).toBe(true);
+  }
+  if (typeof food !== 'number') throw Error('Missing resource id');
+  if (next === 'stop') {
+    game.selectUnitsByIds([worker]);
+    expect(game.issueStop()).toBe(true);
+  } else if (next !== 'none') {
+    game.selectUnitsByIds([worker]);
+    expect(next === 'walk'
+      ? game.issueMoveCommand(11, 21, { queue: true })
+      : game.issueContextCommandAtEntity(food, { queue: true })).toBe(true);
   }
   const savedGame = game.saveGame();
   for (const b of [game, createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' })]) {
@@ -200,7 +214,40 @@ it.each([
     expect(b.issueAction('back-to-work')).toBe(true);
     b.step(100);
     expect(gathererOf(b, worker)).toMatchObject({ targetResourceId: food, automaticGather: true });
+    const list = new Map(codecSlotValue(b.saveGame(), queuedEntityOrdersCodec)).get(worker);
+    if (next === 'walk') expect(list).toEqual([{ move: { x: 11, y: 21 } }]);
+    if (next === 'target') expect(list).toMatchObject([{ target: { id: food } }]);
     expect(stepUntil(b, () => gathererOf(b, worker).task === 'gathering', 440)).toBe(true);
     expect(b.getEntityHealth(worker)?.currentHp).toBe(initial);
+  }
+});
+
+it('stops the walk to shelter without reinstating a new foraging job', () => {
+  const { game, worker } = finishMill('open', true);
+  game.selectUnitsByIds([worker]);
+  expect(game.issueSeekShelter()).toBe(true);
+  expect(game.issueStop()).toBe(true);
+  const savedGame = game.saveGame();
+  for (const b of [game, createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' })]) {
+    for (let i = 0; i < 35; i++) b.step(100);
+    expect(b.world.getComponent(worker, 'position')).toMatchObject({ x: 15, y: 16 });
+    expect(gathererOf(b, worker).shelter).toBeUndefined();
+    expect(gathererOf(b, worker)).toMatchObject({ task: 'idle', targetResourceId: null });
+  }
+});
+
+it('lets a replacement walk override a pending shelter and new foraging job', () => {
+  const { game, worker } = finishMill('open', true);
+  game.selectUnitsByIds([worker]);
+  expect(game.issueSeekShelter()).toBe(true);
+  expect(game.issueMoveCommand(11, 21)).toBe(true);
+  const savedGame = game.saveGame();
+  for (const b of [game, createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' })]) {
+    expect(stepUntil(b, () => {
+      const pos = b.world.getComponent(worker, 'position');
+      return pos?.x === 11 && pos.y === 21;
+    }, 170)).toBe(true);
+    expect(gathererOf(b, worker).shelter).toBeUndefined();
+    expect(gathererOf(b, worker).targetResourceId).toBeNull();
   }
 });

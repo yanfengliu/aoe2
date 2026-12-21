@@ -307,13 +307,13 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     getEconomyState: () => bridge.getEconomyState(),
     getSelectionState: () => bridge.getSelectionState(),
     getCameraState: () => view.getCameraState(),
-    centerCameraOnWorldPosition: (worldX: number, worldY: number) => {
-      view.centerCameraOnWorldPosition(worldX, worldY);
+    centerCameraOnWorldPosition: (x, y) => view.centerCameraOnWorldPosition(x, y),
+    // Right-click cancels an aimed flag and replaces a military order, including after a load.
+    issueContextCommand: (cellX, cellY, queue) => {
+      const flag = view.armedGroundOrder() === 'gather-point';
+      view.cancelGroundOrder();
+      return !flag && bridgeRef().issueContextCommand(cellX, cellY, false, queue);
     },
-    // Both of these reach the LIVE bridge through `bridgeRef` rather than the
-    // captured `bridge`, because a minimap order or a placement cancel can
-    // arrive after a save-load has swapped it.
-    issueContextCommand: (cellX, cellY, queue) => bridgeRef().issueContextCommand(cellX, cellY, false, queue),
     getSelectedEntityRefs: () => bridgeRef().getSelectedEntityRefs(),
     select: (refs) => { bridgeRef().select(refs); },
     getEntityHealth: (id) => bridgeRef().getEntityHealth(id),
@@ -324,7 +324,7 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     },
     unitOrders: { active: selection => view.armedGroundOrder(selection), press: order => view.pressUnitOrder(order) },
     issueDropOffResources: () => bridge.issueDropOffResources(),
-    issueDropRelic: () => bridge.issueDropRelic(),
+    issueDropRelic: () => { view.cancelGroundOrder(); return bridgeRef().issueDropRelic(); },
     issueSeekShelter: () => bridge.issueSeekShelter(),
     issueAction: (actionType, release) => bridge.issueAction(actionType, release),
     setSelectionStance: (stance) => bridge.setSelectionStance(stance),

@@ -77,6 +77,24 @@ export function assertReplayAdmission(world: GameWorld, commands: readonly Human
   }
 }
 
+function requestsShelter(command: PendingCommand, id: number): boolean {
+  if (command.type === 'building.action') return command.data.actionType === 'ring-town-bell';
+  if (command.type === 'unit.seekShelter') return command.data.unitId === id;
+  return (command.type === 'unit.context' || command.type === 'unit.contextAtEntity')
+    && command.data.garrison === true && command.data.unitId === id;
+}
+
+// A Shift append behind an order to take cover still waits for that job.
+// A plain replacement can stop someone walking to the door, but cannot
+// take work away from a Villager already through it.
+function gatherIntent(queue: PendingCommandsQueue, index: number, id: number) {
+  const command = queue[index]!;
+  if (requestsShelter(command, id)) return 'keep';
+  if (!queue.some((prior, i) => i < index && requestsShelter(prior, id))) return 'replace';
+  const queued = (command.type === 'unit.move' || command.type === 'unit.contextAtEntity') && command.data.queue;
+  return queued ? 'keep' : 'sheltered';
+}
+
 interface BoundaryDeps {
   world: GameWorld;
   systemMode: 'live' | 'replay';
@@ -107,7 +125,8 @@ export function createHumanCommandBoundary(deps: BoundaryDeps) {
   // Only system intentions compete with human movement. A shift waypoint
   // cannot erase a prior human leg. Paid builds also supersede auto-gather
   // for the entire crew, or a worker can abandon the new site on this tick.
-  function replaceStandingOrders(command: PendingCommand): void {
+  function replaceStandingOrders(queue: PendingCommandsQueue, index: number): void {
+    const command = queue[index]!;
     switch (command.type) {
       case 'unit.move':
       case 'unit.context':
@@ -122,8 +141,7 @@ export function createHumanCommandBoundary(deps: BoundaryDeps) {
       case 'unit.patrol':
         // A shelter gesture suspends the worker's new job. Its handler
         // will know which workers actually found a place.
-        removePendingUnitCommands(ai, command.data.unitId, command.type === 'unit.seekShelter'
-          || ((command.type === 'unit.context' || command.type === 'unit.contextAtEntity') && command.data.garrison === true));
+        if (ai.length) removePendingUnitCommands(ai, command.data.unitId, gatherIntent(queue, index, command.data.unitId));
         if (command.type === 'unit.move' && !command.data.queue) {
           deps.clearMonkTask(command.data.unitId);
         }
@@ -138,7 +156,7 @@ export function createHumanCommandBoundary(deps: BoundaryDeps) {
   function finishGesture(queue: PendingCommandsQueue, previous: number): void {
     world.runMaintenance(() => {
       if (queue.length > previous) {
-        for (let i = previous; i < queue.length; i++) replaceStandingOrders(queue[i]!);
+        for (let i = previous; i < queue.length; i++) replaceStandingOrders(queue, i);
         world.setState(slot, queue.map(clonePendingCommand));
         flushPendingCommandsState(world, ai);
       }

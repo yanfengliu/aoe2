@@ -19,7 +19,12 @@ for (const kind of ['monk', 'missionary']) for (const input of ['picture', 'keyb
     await expect(button).toHaveCount(0);
     const step = () => page.evaluate(() => { window.__AOE2_TEST__!.stepTicks(1, 100); });
     await game.clickCell(page, relic.x, relic.y, 'right');
+    const aim = () => page.evaluate(() => window.__AOE2_TEST__!.getArmedGroundOrder());
+    await page.keyboard.press('q');
+    expect(await aim()).toBe('patrol');
     await step();
+    expect(await aim()).toBeNull();
+    await expect(page.locator('[data-command="patrol"]')).toHaveCount(0);
     await expect(button).toBeVisible();
     await expect(button).toHaveAccessibleName('Drop Relic');
     await expect(button.locator('svg')).toBeVisible();
