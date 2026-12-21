@@ -334,7 +334,8 @@ describe('createSimulationBridge utility progression', () => {
     const bridge = createSimulationBridge('feudal-skirmisher-fixture');
 
     expect(selectOwnedBuildingDirect(bridge, 1, 'archery-range')).toBe(true);
-    expect(bridge.issueContextCommand(15, 10)).toBe(true);
+    // (15, 10) is the last cell of this range. A point there holds the recruit inside.
+    expect(bridge.issueContextCommand(13, 16)).toBe(true);
     expect(bridge.queueTrainUnit('skirmisher')).toBe(true);
 
     expect(
@@ -345,7 +346,7 @@ describe('createSimulationBridge utility progression', () => {
             (unit) =>
               unit.owner === 1
               && unit.unitType === 'skirmisher'
-              && Math.abs(unit.x - 15) + Math.abs(unit.y - 10) <= 1,
+              && unit.x === 13 && unit.y === 16,
           ),
         { maxSteps: 360 },
       ),
@@ -356,7 +357,7 @@ describe('createSimulationBridge utility progression', () => {
         (unit) =>
           unit.owner === 1
           && unit.unitType === 'skirmisher'
-          && Math.abs(unit.x - 15) + Math.abs(unit.y - 10) <= 1,
+          && unit.x === 13 && unit.y === 16,
       ),
     ).toBe(true);
   }, 45_000); // contention headroom (full-suite thread pool; NOT an engine regression — see docs/debugging/2026-06-30-engine-throughput-regression.md)
