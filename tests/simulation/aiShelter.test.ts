@@ -96,8 +96,8 @@ describe('computer shelter orders', () => {
     expect(advance(120).total).toBe(0);
   });
 
-  it('keeps the injured responder inside while releasing the earlier raid occupants', () => {
-    const { bridge, advance, endRaid } = village([near], false, 'Teutons', false, true);
+  it.each([false, true])('keeps the wounded responder when releasing the earlier crew (at door=%s)', atDoor => {
+    const { bridge, advance, endRaid, town } = village([near], false, 'Teutons', false, true);
     const units = bridge.getEconomyState().units;
     const exposed = units.find(u => u.owner === 2 && u.x === 25 && u.y === 10)!;
     const shooter = units.find(u => u.unitType === 'archer')!;
@@ -107,8 +107,19 @@ describe('computer shelter orders', () => {
     // The original alarm no longer recruits anyone at the next decision.
     expect(advance(68).total).toBe(17);
     bridge.world.runMaintenance(() => {
-      bridge.world.setPosition(exposed.id, { x: 25, y: 10 });
-      bridge.world.setPosition(shooter.id, { x: 29, y: 10 });
+      if (atDoor) {
+        // Set up a 19-quarter-cell walk. The last step comes between
+        // deciding who can leave and actually opening the doors.
+        bridge.world.setPosition(exposed.id, { x: 29, y: 12 });
+        const start = bridge.world.getComponent(exposed.id, 'unitTransform')!;
+        bridge.world.setComponent(exposed.id, 'unitTransform', {
+          ...start, fineX: 116, fineY: 49, moveCarryHundredths: 20,
+        });
+        bridge.world.setPosition(shooter.id, { x: 33, y: 12 });
+      } else {
+        bridge.world.setPosition(exposed.id, { x: 25, y: 10 });
+        bridge.world.setPosition(shooter.id, { x: 29, y: 10 });
+      }
     });
     advance(1);
     expect(bridge.selectEntityById(shooter.id)).toBe(true);
@@ -118,12 +129,21 @@ describe('computer shelter orders', () => {
     expect(bridge.getRecentPlayerHits().filter(h => h.targetId === exposed.id)).toHaveLength(1);
     expect(bridge.deleteSelectedEntity()).toBe(true);
     const before = advance(150 - bridge.world.tick);
-    expect(before.inside).toHaveLength(18);
-    expect(before.inside).toContain(exposed.id);
-    const clear = advance(2);
-    expect(clear.state.lastEnemySightingTick).toBe(0);
-    expect.soft(clear.inside).toEqual([exposed.id]);
-    expect(advance(90).total).toBe(0);
+    expect(before.inside).toHaveLength(atDoor ? 17 : 18);
+    expect(before.onWay.map(([id]) => id)).toEqual(atDoor ? [exposed.id] : []);
+    const decision = advance(1);
+    expect(decision.state.lastEnemySightingTick).toBe(0);
+    expect(decision.inside).toHaveLength(18);
+    expect(decision.inside).toContain(exposed.id);
+    const savedGame = bridge.saveGame();
+    const loaded = createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' });
+    for (const game of [bridge, loaded]) {
+      const inside = () => new Map(codecSlotValue(game.saveGame(), garrisonedByBuildingCodec)).get(town.id) ?? [];
+      game.step(100);
+      expect.soft(inside()).toEqual([exposed.id]);
+      for (let i = 0; i < 90; i++) game.step(100);
+      expect(inside()).toHaveLength(0);
+    }
   });
 
   it('keeps loads through automatic raid cover until a normal delivery', () => {

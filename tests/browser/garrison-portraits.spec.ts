@@ -29,3 +29,33 @@ test('click an occupant to send only that Villager out and G to empty the shelte
   await game.expectSelectionDetail(page, 'inventory', '0 / 15 garrisoned');
   await game.expectSelectionDetailAbsent(page, 'attack');
 });
+
+for (const width of [640, 1920]) {
+  test('holding Ctrl over a portrait leaves new arrivals inside at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 640 ? 560 : 1080 });
+    await game.waitForPausedBootWithSeed(page, 'shared-gathering-berry-bush-fixture');
+    await page.keyboard.press('h');
+    await page.keyboard.press('b');
+    const advance = (ticks: number) => page.evaluate(n => { window.__AOE2_TEST__!.stepTicks(n, 100); }, ticks);
+    await advance(28);
+    const icons = page.getByRole('group', { name: 'Garrisoned units' }).getByRole('button');
+    const ids = () => icons.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-selection-member')));
+    await expect(icons).toHaveCount(3);
+    const initial = await ids();
+    await icons.first().hover();
+    await page.keyboard.down('Control');
+    await page.mouse.down();
+    try {
+      await advance(12);
+      const occupants = (await game.getSelectionState(page)).garrison!.occupants;
+      expect(occupants).toHaveLength(5);
+      expect(await ids()).toEqual(initial);
+      await page.mouse.up();
+      await advance(1);
+      await expect(icons).toHaveCount(3);
+      expect(await ids()).toEqual([initial[0], ...occupants.slice(3).map(member => String(member.ref.id))]);
+    } finally {
+      await page.keyboard.up('Control');
+    }
+  });
+}

@@ -278,6 +278,8 @@ End a raid after the worker orders. At tick 100 fifteen people have taken the fi
 
 An adjacent worker could enter immediately and then lose the first Shift move issued in the same pause. The queue saw neither a walking order nor an active job. Check for a garrison as well and follow the saved orders through Back to Work and a selective release. Revalidate the portrait clicked even when it is the one person staying inside. Ctrl on a stale icon must never release the rest.
 
+A second release race. From the same Teuton village start a worker nineteen quarter steps from the door. One Archer hit at tick 82, seventeen inside at 150 and eighteen at 151. At 152 the all-clear let everyone out, including the worker still in danger. Name the people due to leave at the decision while any injury is recent. Reopen the save at 151 too. In the browser hold Ctrl and the mouse button through two arrivals. Only the original neighbours of the portrait should leave.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

@@ -123,7 +123,9 @@ export function runDefensePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     // A hit outside a full shelter cannot hold everyone else inside.
     // An earlier general alarm can also end during one worker's grace.
     const leaving = sheltering.filter(id => !needsCover(id));
-    if (leaving.length === sheltering.length) {
+    // A wounded responder can come through the door before the
+    // command runs next tick. Name today's crew throughout the grace.
+    if (hits.length === 0) {
       pushBuildingActionIntention(ownerTownCenterId, 'ungarrison');
     } else if (leaving.length) {
       const units = leaving.map(id => activeWorld.getEntityRef(id)!);
