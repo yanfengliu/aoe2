@@ -30,6 +30,7 @@ import { registerVillagerEconomySystem } from './systems/villagerEconomySystem';
 import { registerWildlifeSystems } from './registerWildlifeSystems';
 import { registerVisibilitySystem } from './systems/visibilitySystem';
 import { createUnitAttackRecorder } from './unitAttackAnimationFeed';
+import { withWorkerWarnings } from './systems/aiWorkerDanger';
 import { createPlayerHitRecorder } from './playerHitFeed';
 import { registerReplayPendingCommandDrainSystem } from './systems/replayPendingCommandDrainSystem';
 import { createMovementTrafficOps } from './movementTrafficOps';
@@ -194,9 +195,8 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     ensureVisibilityCurrent: syncCurrentVisibility,
     getVisibilitySourceRevision: playerCommandVisibilityRevision.current,
   });
-  // Every blow on a player's unit or building, whatever dealt it: the attack
-  // warning's source (playerHitFeed.ts, v0.3.235).
-  const recordPlayerHit = createPlayerHitRecorder({ world, feed: state.playerHits });
+  const hitFeed = createPlayerHitRecorder({ world, feed: state.playerHits });
+  const recordPlayerHit = deps.legacyReplay ? hitFeed : withWorkerWarnings(world, accessor, hitFeed);
 
   if (systemMode === 'replay') {
     registerReplayPendingCommandDrainSystem(world, pendingCommands);

@@ -262,6 +262,12 @@ The old rule gave an empty Monk three cells of open space to pick up a relic in 
 
 The same test could deliver to the outline of an unstarted Monastery at (27,9). The computer rejected unfinished targets during planning, but the player could fill one and get income. Check completion when assigning and executing the order. A saved pending click still leaves the sphere with its Monk.
 
+## Damage from beyond the town alarm
+
+Longbowmen stood ten tiles from the centre of the town at ticks 34,000 to 37,000. They were in sight but beyond the eight-tile alarm. Nearby workers died while working at (44,28). By tick 45,000 there were no workers on the map but five still inside. Count the shelter as well as the field.
+
+In the small example the first shot misses a moving woodcutter. The worker reaches a tree by (24,11) and takes the first hit at tick 67. Save on tick 68. Even after the next decision the worker kept cutting. With the Archer still firing the worker had one hit point at tick 227. Listen where damage is dealt. Reading the transient UI list would miss the call on loading. Give the injured worker the usual chance to get inside. Check the other worker is still gathering and check that both versions of the retiring woodcutter's order at tick 162 turn into a shelter order at tick 192 and admission by tick 222.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

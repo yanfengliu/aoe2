@@ -3,13 +3,39 @@ import type { Position } from 'civ-engine';
 import { isEnemyOwner } from '../../alliances';
 import { isDeCivilianUnit } from '../../deCivilianUnits';
 import type { GathererComponent, UnitComponent } from '../../types';
-import { combatStatesCodec, playerTeamsCodec } from '../bridgeStateSerialize';
+import { aiStatesCodec, combatStatesCodec, playerTeamsCodec, townCenterRefsCodec } from '../bridgeStateSerialize';
 import { manhattanDistanceToFootprint } from '../footprintDistance';
-import { buildingFootprint, manhattanDistance } from '../pureHelpers';
+import type { BridgeStateAccessor } from '../bridgeStateAccessor';
+import type { RecordPlayerHit } from '../playerHitFeed';
+import { buildingFootprint, currentEntityId, manhattanDistance, type GameWorld } from '../pureHelpers';
 import { withinTown } from '../approachOrdering';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
 const WORKER_WARNING_DISTANCE = 4;
+
+// Listen at impact alongside the HUD. Reading the transient hit feed
+// would lose a warning when a save falls between two AI decisions.
+export function withWorkerWarnings(
+  world: GameWorld, accessor: BridgeStateAccessor, record: RecordPlayerHit,
+): RecordPlayerHit {
+  return (attackerId, from, id) => {
+    record(attackerId, from, id);
+    if (from === null) return;
+    const unit = world.getComponent<UnitComponent>(id, 'unit');
+    if (unit?.unitType !== 'villager') return;
+    const ai = accessor.get(aiStatesCodec).get(unit.owner);
+    if (!ai || !isEnemyOwner(accessor.get(playerTeamsCodec), unit.owner, from)) return;
+    const town = currentEntityId(world, accessor.get(townCenterRefsCodec).get(unit.owner));
+    const home = town === null ? null : world.getComponent<Position>(town, 'position');
+    const at = world.getComponent<Position>(id, 'position');
+    const worker = world.getEntityRef(id);
+    if (!worker || !at || !home || !withinTown(at.x, at.y, home)) return;
+    const hits = ai.workerHits?.filter(hit => hit.id !== id) ?? [];
+    hits.push({ ...worker, tick: world.tick + 1 });
+    ai.workerHits = hits;
+    accessor.markDirty(aiStatesCodec);
+  };
+}
 
 // The retreat order ends one step from the Town Center. Recognize the
 // same destination when reserving workers and when calling them inside.

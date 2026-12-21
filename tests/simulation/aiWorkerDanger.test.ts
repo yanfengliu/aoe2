@@ -51,6 +51,92 @@ function woodLine(mode: 'danger' | 'hidden' | 'civilian' | 'ally' | 'distant' | 
   return { step, worker, local, b };
 }
 
+// An Archer on the west side shoots across the edge of town. The
+// target moves toward the other tree and the first shot misses.
+function archery() {
+  const worker = 22;
+  const seed = 'outer-worker';
+  const scenario: PrototypeScenario = {
+    seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(),
+    starts: [
+      { owner: 1, townCenter: { x: 48, y: 28 }, disableAi: true },
+      { owner: 2, townCenter: { x: 26, y: 12 }, difficulty: 'standard',
+        startingResources: { food: 0, wood: 0, gold: 0, stone: 0 } },
+    ],
+    spawns: [
+      ownedSpawn('town-center', 1, 48, 28, { vision: 4 }),
+      ownedSpawn('town-center', 2, 26, 12, { vision: 9 }),
+      ownedSpawn('villager', 2, 26, 11, { vision: 4 }),
+      ownedSpawn('villager', 2, worker, 14, { vision: 5 }),
+      gaiaSpawn('tree', worker, 15, { amount: 100 }),
+      gaiaSpawn('tree', 25, 11, { amount: 100 }),
+      ownedSpawn('archer', 1, 18, 14, { vision: 9 }),
+    ],
+  };
+  const visibility = new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
+  const savedGame = createWorld(seed, visibility, undefined, 'live', { scenario }).saveGame();
+  const b = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
+  const units = b.getEconomyState().units;
+  const victim = units.find(u => u.owner === 2 && u.x === worker)!.id;
+  const archer = units.find(u => u.owner === 1)!.id;
+  const other = units.find(u => u.owner === 2 && u.x === 26)!.id;
+  return { b, victim, archer, other };
+}
+
+describe('archer fire from beyond the Town Center alarm', () => {
+  it('gets the worker through the door when the archer keeps shooting', () => {
+    const { b, victim, other, archer } = archery();
+    expect(b.selectEntityById(archer)).toBe(true);
+    expect(b.issueContextCommandAtEntity(victim)).toBe(true);
+    for (let i = 0; i < 120; i++) b.step(100);
+    const first = new Map(codecSlotValue(b.saveGame(), garrisonedUnitToBuildingCodec));
+    expect(first.has(victim)).toBe(true);
+    expect(first.has(other)).toBe(false);
+    // The Archer follows the first worker, then shoots the other one.
+    for (let i = 120; i < 137; i++) b.step(100);
+    expect(b.getRecentPlayerHits().some(hit => hit.targetId === other)).toBe(true);
+    for (let i = 137; i < 155; i++) b.step(100);
+    const sheltered = new Map(codecSlotValue(b.saveGame(), garrisonedUnitToBuildingCodec));
+    expect(sheltered.has(victim)).toBe(true);
+    expect(sheltered.has(other)).toBe(true);
+    expect(b.getEntityHealth(victim)?.currentHp).toBeGreaterThan(0);
+    expect(b.getEntityHealth(other)?.currentHp).toBeGreaterThan(0);
+    for (let i = 155; i < 210; i++) b.step(100);
+    expect(b.getEntityHealth(archer)).toBeNull();
+  });
+
+  it('calls in just the worker who took a hit, even if saved before the next decision', () => {
+    const { b, archer, victim, other } = archery();
+    expect(b.selectEntityById(archer)).toBe(true);
+    expect(b.issueContextCommandAtEntity(victim)).toBe(true);
+    const step = (bridge: typeof b, ticks: number) => {
+      for (let i = 0; i < ticks; i++) bridge.step(100);
+      return new Map(codecSlotValue(bridge.saveGame(), unitCommandsCodec));
+    };
+    expect(step(b, 62).has(victim)).toBe(false);
+    expect(b.getEntityHealth(victim)?.currentHp).toBe(25);
+    step(b, 6);
+    expect(b.getRecentPlayerHits().some(hit => hit.targetId === victim)).toBe(true);
+    expect(b.getEntityHealth(victim)?.currentHp).toBeLessThan(25);
+    expect(b.deleteSelectedEntity()).toBe(true);
+    const savedGame = b.saveGame();
+    const resumed = createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' });
+    for (const game of [b, resumed]) {
+      const orders = step(game, 25);
+      expect.soft(orders.get(victim)?.type).toBe('garrison');
+      expect(orders.has(other)).toBe(false);
+      expect(game.world.getComponent(other, 'gatherer')).toMatchObject({ task: 'gathering' });
+      step(game, 66);
+      const inside = () => new Map(codecSlotValue(game.saveGame(), garrisonedUnitToBuildingCodec));
+      expect.soft(inside().has(victim)).toBe(true);
+      expect(inside().has(other)).toBe(false);
+      step(game, 150);
+      expect(inside().has(victim)).toBe(false);
+      expect(game.getEntityHealth(victim)?.currentHp).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('computer villagers working far from town', () => {
   it('starts a single walk home for the exposed worker and leaves the rest working', () => {
     const { step, worker, local, b } = woodLine('danger');
@@ -72,9 +158,14 @@ describe('computer villagers working far from town', () => {
     expect(step(160).get(worker)?.type).toBe('move');
     // The Militia reaches (21,13) on the next decision. The worker
     // still has several cells to walk and can claim a place now.
-    expect.soft(step(30).get(worker)?.type).toBe('garrison');
-    step(30);
-    expect(new Map(codecSlotValue(b.saveGame(), garrisonedUnitToBuildingCodec)).has(worker)).toBe(true);
+    const savedGame = b.saveGame();
+    const resumed = createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' });
+    for (const game of [b, resumed]) {
+      for (let i = 0; i < 30; i++) game.step(100);
+      expect(new Map(codecSlotValue(game.saveGame(), unitCommandsCodec)).get(worker)?.type).toBe('garrison');
+      for (let i = 0; i < 30; i++) game.step(100);
+      expect(new Map(codecSlotValue(game.saveGame(), garrisonedUnitToBuildingCodec)).has(worker)).toBe(true);
+    }
   });
 
   it('reserves the only worker until the walk ends, even after losing sight', () => {

@@ -82,7 +82,17 @@ export function runDefensePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
   const sighting = state.lastEnemySightingPosition;
   const nearby = sighting !== null && inRaidRadius(sighting, ownerTownCenterPosition, deps.legacyReplay);
   const raidOnTheBase = sinceSighting <= interval * 2 && nearby;
-  const allClear = sinceSighting > interval * ALL_CLEAR_INTERVALS || (!deps.legacyReplay && !nearby);
+  // A distant archer can hit a worker without entering the bell radius.
+  // Keep the ordinary grace period, but call only the workers under fire.
+  const hits = !deps.legacyReplay && state.workerHits
+    ? state.workerHits.filter(hit => currentTick - hit.tick <= interval * ALL_CLEAR_INTERVALS
+      && activeWorld.isCurrent(hit) && activeWorld.getComponent<UnitComponent>(hit.id, 'unit')?.owner === owner)
+    : [];
+  if (!deps.legacyReplay && state.workerHits) {
+    if (hits.length) state.workerHits = hits;
+    else delete state.workerHits;
+  }
+  const allClear = !hits.length && (sinceSighting > interval * ALL_CLEAR_INTERVALS || (!deps.legacyReplay && !nearby));
 
   const sheltering = accessor.get(garrisonedByBuildingCodec).get(ownerTownCenterId) ?? [];
 
@@ -112,10 +122,11 @@ export function runDefensePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     if (sheltering.length > 0) pushBuildingActionIntention(ownerTownCenterId, 'ungarrison');
     return;
   }
-  if (!raidOnTheBase || room <= 0) return;
+  if (room <= 0 || (!raidOnTheBase && !hits.length)) return;
 
   for (const id of activeWorld.query('position', 'unit', 'gatherer')) {
     if (room <= 0) break;
+    if (!raidOnTheBase && !hits.some(hit => hit.id === id && currentTick - hit.tick <= interval * 2)) continue;
     const unit = activeWorld.getComponent<UnitComponent>(id, 'unit');
     const position = activeWorld.getComponent<Position>(id, 'position');
     if (!unit || !position || unit.owner !== owner || unit.unitType !== 'villager') continue;

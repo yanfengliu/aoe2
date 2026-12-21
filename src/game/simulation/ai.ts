@@ -51,6 +51,8 @@ export interface AiState {
   lastDecisionTick: number;
   // Last loss on an active route. Wait before paying for a replacement.
   lastCartLossTick?: number;
+  // Only the Villagers who took a hit. Never store a hidden shooter's position.
+  workerHits?: Array<{ id: number; generation: number; tick: number }>;
   // Tick at which the AI last sighted an enemy unit near its base. Used
   // by the Watch Tower response to decide whether to place a tower.
   lastEnemySightingTick: number;
