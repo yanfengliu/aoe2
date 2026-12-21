@@ -19,12 +19,24 @@ export function clearance(tool: Vector3[], surface: Vector3[]) {
   const triangle = new Triangle();
   const closest = new Vector3();
   let squared = Infinity;
-  for (const point of tool) {
-    if (point.y > edge + .045) continue;
-    for (let i = 0; i < surface.length; i += 3) {
-      triangle.set(surface[i]!, surface[i + 1]!, surface[i + 2]!);
-      const hit = triangle.closestPointToPoint(point, closest);
-      squared = Math.min(squared, point.distanceToSquared(hit));
+  const points = tool.filter(point => point.y <= edge + .045);
+  // The closest vertex on the blade can be different for each triangle.
+  // Reject only a point outside the triangle's bounds by more than the
+  // best distance so far. Keep the exact surface test for every contender.
+  for (let i = 0; i < surface.length; i += 3) {
+    const a = surface[i]!, b = surface[i + 1]!, c = surface[i + 2]!;
+    const lowX = Math.min(a.x, b.x, c.x), highX = Math.max(a.x, b.x, c.x);
+    const lowY = Math.min(a.y, b.y, c.y), highY = Math.max(a.y, b.y, c.y);
+    const lowZ = Math.min(a.z, b.z, c.z), highZ = Math.max(a.z, b.z, c.z);
+    triangle.set(a, b, c);
+    for (const point of points) {
+      const x = Math.max(lowX - point.x, 0, point.x - highX);
+      if (x * x > squared) continue;
+      const y = Math.max(lowY - point.y, 0, point.y - highY);
+      if (x * x + y * y > squared) continue;
+      const z = Math.max(lowZ - point.z, 0, point.z - highZ);
+      if (x * x + y * y + z * z > squared) continue;
+      squared = Math.min(squared, point.distanceToSquared(triangle.closestPointToPoint(point, closest)));
     }
   }
   return Math.sqrt(squared);

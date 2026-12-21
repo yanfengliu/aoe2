@@ -4,41 +4,56 @@ import { describe, expect, it } from 'vitest';
 import { VILLAGER_MODELS } from '../../src/game/content/villagerAppearance';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { createDisplayedPositionSmoother } from '../../src/rendering/displayedPositionSmoother';
+import { modelFor } from '../../src/rendering/foundry/modelSelection';
 import { WorldModels } from '../../src/rendering/foundry/WorldModels';
 import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
 import { clearance, submitted } from './helpers/workSurface';
 import { unit } from './helpers/voxelUnitAnimationFixtures';
 
-// Read a fresh frame of a fallen animal as on a load or replay seek.
-// Check the low and high points of the repeated cutting stroke against
-// the actual body from each side. A clean first hit is not enough.
+// Eight separate approaches can choose the same spot. Fill every place
+// with the same model to test each wrist at every angle on a fresh draw.
 describe.each(['sheep', 'deer', 'boar'] as const)('working a fallen %s', type => {
   it.each(VILLAGER_MODELS)('reaches the body with the %s knife', key => {
     const scene = new Scene();
     const models = new WorldModels(scene);
-    const adapter = new AoeVoxelAdapter({ models: true });
     try {
-      for (let i = 0; i < 8; i++) {
+      const workTarget = { id: 86, generation: 1 };
+      const site = unit({
+        ...workTarget, kind: 'resource', layer: 'resource', entityType: type, owner: null,
+        x: 7, y: 9, wildlifeAlive: false,
+      });
+      const workers = Array.from({ length: 8 }, (_, i) => {
         const angle = i * Math.PI / 4;
-        const site = unit({
-          id: 86, generation: 1, kind: 'resource', layer: 'resource', entityType: type, owner: null,
-          x: 7, y: 9, wildlifeAlive: false,
+        return unit({
+          id: (i + 1) * VILLAGER_MODELS.length + VILLAGER_MODELS.indexOf(key),
+          x: 7 + .8 * Math.sin(angle), y: 9 + .8 * Math.cos(angle),
+          activeVerb: 'butchering', workTarget,
         });
-        const worker = unit({
-          id: 3 + VILLAGER_MODELS.indexOf(key), x: 7 + .8 * Math.sin(angle), y: 9 + .8 * Math.cos(angle),
-          activeVerb: 'butchering', workTarget: { id: 86, generation: 1 },
-        });
-        const shown = createDisplayedPositionSmoother().apply([worker, site], 40, 0);
+      });
+      for (const group of [...workers.map(worker => [worker]), workers]) {
+        const adapter = new AoeVoxelAdapter({ models: true });
+        const shown = createDisplayedPositionSmoother().apply([...group, site], 40, 0);
         adapter.createSnapshot(shown, 4000);
         const frame = adapter.modelFrame()!;
         const target = frame.entities.find(e => e.entity.id === site.id)!;
-        const actor = frame.entities.find(e => e.entity.id === worker.id)!;
-        for (const phase of [0, .5]) {
-          const animationState = { ...actor.animationState!, workPhase: phase };
-          models.update({ ...frame, entities: [target, { ...actor, animationState }] }, false, i % 2 ? 1.2 : 2.4);
-          const gap = clearance(submitted(scene, 'rigid units').vertices, submitted(scene, 'actors').corners);
-          if (phase === 0) expect(gap, 'impact from side ' + i).toBeLessThan(.04);
-          else expect(gap, 'lifting the knife').toBeGreaterThan(.035);
+        const actors = frame.entities.filter(e => e.entity.kind === 'unit');
+        expect(actors).toHaveLength(group.length);
+        for (const [i, actor] of actors.entries()) {
+          expect(modelFor(actor.entity)).toBe(key);
+          for (const { entity } of actors.slice(0, i)) {
+            expect(Math.hypot(actor.entity.x - entity.x, actor.entity.y - entity.y)).toBeGreaterThan(.24);
+          }
+        }
+        for (const zoom of [1.2, 2.4]) for (const workPhase of [0, .5]) {
+          const crew = actors.map(actor => ({ ...actor, animationState: { ...actor.animationState!, workPhase } }));
+          models.update({ ...frame, entities: [target, ...crew] }, false, zoom);
+          const body = submitted(scene, 'actors').corners;
+          for (const [i, person] of crew.entries()) {
+            const label = `worker ${person.entity.id} of ${group.length} at zoom ${zoom}`;
+            const gap = clearance(submitted(scene, 'rigid units', i).vertices, body);
+            if (workPhase === 0) expect.soft(gap, 'impact for ' + label).toBeLessThan(.04);
+            else expect.soft(gap, 'lifting for ' + label).toBeGreaterThan(.035);
+          }
         }
       }
     } finally { models.dispose(); }
