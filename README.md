@@ -51,7 +51,7 @@ Right-click fish with a Dock selected to send new Fishing Ships there. The boats
 
 Alt+right-click your Dock to shelter Fishing Ships. Its five berths are shared with ships trained inside. From the Feudal Age, sheltered Fishing Ships let it shoot. Select the Dock and press G to send them back to its flag.
 
-Press B to ring the bell. Press B again or F to send Villagers back to their previous jobs, even while they are walking to shelter. G empties the selected building and sends those units to its current gather point.
+Press B to ring the bell. Each Villager heads for the closest available shelter by walking distance. A direct garrison order also takes the shortest open route to the building. Press B again or F to send Villagers back to their previous jobs, even while they are walking to shelter. G empties the selected building and sends those units to its current gather point.
 
 Computer Scouts explore different parts of the map and return to patrol the village when wounded. Computer players check both legs of a trade route, keep a working partner until other reachable buildings fall, bring troops through wall openings and search for survivors at the end of a match.
 

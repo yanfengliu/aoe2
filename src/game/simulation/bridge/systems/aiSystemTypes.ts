@@ -15,7 +15,6 @@ import type {
   UnitType,
 } from '../../types';
 import type { GameWorld } from '../pureHelpers';
-import type { UnitMovementPlan } from '../movementTypes';
 import type { UnitRangeReach } from '../unitRangeReach';
 import type { BuildSite, NearestSiteBuilder } from '../siteBuilderWalk';
 import type { MonkTask, UnitCommand } from '../sharedTypes';
@@ -76,13 +75,7 @@ export interface AiPhaseDeps {
    *  answer — the same call `playerCommandsSystem` makes, whose null clears a
    *  build command — so the crew phase and the command loop cannot disagree
    *  about whether a site can be worked. */
-  findBuildingApproachPlan: (
-    unitId: number,
-    buildingId: number,
-    range?: number,
-    activeWorld?: CivWorld,
-    nearestFirst?: boolean,
-  ) => UnitMovementPlan | null;
+  findBuildingApproachPlan: import('../movementPlanOps').MovementPlanOps['findBuildingApproachPlan'];
   /** Can this unit walk to within `range` of that cell? The range plan's own
    *  answer, the one `monkBehaviorSystem` walks a Monk's pickup by, kept per
    *  unit cell and structural revision (unitRangeReach.ts), so the AI never

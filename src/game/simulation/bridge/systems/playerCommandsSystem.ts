@@ -21,6 +21,7 @@ import { finalizeBuildingConstruction } from '../finalizeBuildingConstruction';
 import type { UnitMovementPlan } from '../movementTypes';
 import type { BridgeStateAccessor } from '../bridgeStateAccessor';
 import {
+  aiStatesCodec,
   constructionStatesCodec,
   unitCommandsCodec,
 } from '../bridgeStateSerialize';
@@ -58,13 +59,7 @@ export interface PlayerCommandsSystemDeps {
     activeWorld: CivWorld,
   ) => UnitMovementPlan | null;
   findMovementPlan: import('../movementPlanOps').MovementPlanOps['findMovementPlan'];
-  findBuildingApproachPlan: (
-    unitId: number,
-    targetId: number,
-    range: number,
-    activeWorld: CivWorld,
-    nearestFirst?: boolean,
-  ) => UnitMovementPlan | null;
+  findBuildingApproachPlan: import('../movementPlanOps').MovementPlanOps['findBuildingApproachPlan'];
   moveUnitOneSubgridStep: (
     entityId: number,
     nextStep: Position,
@@ -264,7 +259,13 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
 
         const building = activeWorld.getComponent<BuildingComponent>(buildingId, 'building');
         const construction = accessor.get(constructionStatesCodec).get(buildingId);
-        const buildingApproachPlan = findBuildingApproachPlan(id, buildingId, 1, activeWorld);
+        // A fresh plan after a blockage or a load must respect the same
+        // town boundary that admitted an automatic shelter order.
+        const alarm = command.type === 'garrison' && unit.unitType === 'villager'
+          && building?.buildingType === 'town-center' && accessor.get(aiStatesCodec).has(unit.owner);
+        const buildingApproachPlan = findBuildingApproachPlan(
+          id, buildingId, 1, activeWorld, alarm ? 'alarm' : command.type === 'garrison' ? 'shelter' : true,
+        );
         if (!building || !buildingApproachPlan) {
           clearUnitCommand(id);
           continue;

@@ -6,4 +6,6 @@ import type { Position } from 'civ-engine';
 export interface UnitMovementPlan {
   destination: Position;
   nextStep: Position;
+  /** Steps to the actual entrance for shortest-walk searches. Excludes the start cell. */
+  steps?: number;
 }

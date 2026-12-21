@@ -222,13 +222,7 @@ export interface RegisterAllSystemsDeps {
   beginTrebuchetUnpack: (id: number) => void;
   beginTrebuchetPack: (id: number) => void;
   findUnitRangePlan: import('./movementPlanOps').MovementPlanOps['findUnitRangePlan'];
-  findBuildingApproachPlan: (
-    unitId: number,
-    buildingId: number,
-    range?: number,
-    activeWorld?: CivWorld,
-    nearestFirst?: boolean,
-  ) => UnitMovementPlan | null;
+  findBuildingApproachPlan: import('./movementPlanOps').MovementPlanOps['findBuildingApproachPlan'];
   moveUnitOneSubgridStep: import('./transformOps').TransformOps['moveUnitOneSubgridStep'];
   isUnitAtTarget: (
     unitId: number,

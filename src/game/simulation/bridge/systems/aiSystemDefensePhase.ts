@@ -7,6 +7,7 @@
 // untouched. The economy fixes that made the AI play at all are what exposed
 // this: a frozen AI never gets raided.
 
+import { SHELTER_RADIUS } from '../approachOrdering';
 import type { Position } from 'civ-engine';
 
 import type { AiState } from '../../ai';
@@ -21,9 +22,6 @@ import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 // the sighting scan (AI_BASE_VISION_RADIUS, 12) on purpose: a scout passing the
 // edge of vision is not a reason to stop gathering.
 const RAID_RADIUS = 8;
-// Villagers this far from the Town Center are sent in. Beyond it they are
-// better off running their own way than crossing the raiders to reach shelter.
-export const SHELTER_RADIUS = 10;
 // How long after the last sighting the AI keeps everyone inside. Long enough
 // that a raider circling the base does not cause a stream of in-and-out, short
 // enough that the economy restarts promptly once it leaves.
@@ -122,6 +120,7 @@ export function runDefensePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     // re-ordering it every decision tick would restart the walk.
     if (unitCommands.has(id)) continue;
     if (manhattanDistance(position, ownerTownCenterPosition) > SHELTER_RADIUS) continue;
+    if (!deps.legacyReplay && !deps.findBuildingApproachPlan(id, ownerTownCenterId, 1, activeWorld, 'alarm')) continue;
     pushUnitContextAtEntityIntention(id, ownerTownCenterId, true);
     if (!deps.legacyReplay) ctx.claimedVillagers.add(id);
     room -= 1;

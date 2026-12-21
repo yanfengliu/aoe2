@@ -150,6 +150,14 @@ A direct jump from tick 1 to tick 62 left a pair drawn walking in place while cu
 
 At (11,10), a Villager could not pass a friendly Archer firing, an attacking Mangonel or a Monk healing from (12,10). The order lasted much longer than travel. Use the same task range to release the passage after arrival. Include Teuton heal range. A trial that also released contact attackers let a second ram push past the leader in the single-file attack test. Preserve melee reservations.
 
+## Walking to shelter
+
+The boot match failed the defence check after the traffic fix. Seven villagers died near the opponent's Castle. In a trace of 45,000 ticks the first three started from the home woodline. A Villager at (6,15) trying to shelter in the Town Center at (8,8) went through (18,21) past a Spearman. A later retreat took the worker to (21,19). Four more deaths followed after tick 44,400. The same run with the previous rules for stationary Monks and ranged attackers had three such losses.
+
+The alarm used straight-line separation only. Counting ten grid steps instead would have blocked a winding path inside town. Keep every cell of the automatic shelter walk within ten of the Town Center footprint. Refuse a blocked route before reserving the place. Keep direct player orders separate. On the corner test the direct order now takes four steps and finishes on tick 51 instead of 120. The bell now sends a worker to the open tower on the same side of a wall.
+
+The route home for a distant worker fleeing an attacker has different risks. Changing that order too produced 103 deaths instead of 36. Left it alone. In the no-attack lab changing the computer's entrance order lost the Watch Tower and Champion. At tick 24,851 a worker at (49,34) went east instead of south. The original route passed an entrance on step fourteen, the same length as the new walk. Kept ordinary ordering for the computer inside town. The production census and both arrival and all-clear checks pass unchanged.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

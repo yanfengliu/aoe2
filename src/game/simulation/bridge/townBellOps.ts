@@ -4,6 +4,7 @@
 // Both flow through `building.action`, so replays reproduce the alarm.
 
 import type { Position } from 'civ-engine';
+import { buildingFootprint, distanceFromBuildingFootprint } from './pureHelpers';
 
 import { rallyInside, followRallyPoint, type RallyOrders } from './rallyOrders';
 import { hasShelteringWorkers, returnToWork } from './shelterWork';
@@ -38,7 +39,7 @@ export function createTownBellOps(deps: RallyOrders & {
     // occupancy fills as the bell assigns, so a full house overflows to the
     // next-nearest shelter rather than queueing twenty at one door.
     const civ = accessor.get(playerCivilizationsCodec).get(owner);
-    const shelters: { id: number; position: Position; free: number }[] = [];
+    const shelters: { id: number; position: Position; size: ReturnType<typeof buildingFootprint>; free: number }[] = [];
     for (const id of world.query('building', 'position')) {
       const building = world.getComponent<BuildingComponent>(id, 'building');
       const position = world.getComponent<Position>(id, 'position');
@@ -48,7 +49,7 @@ export function createTownBellOps(deps: RallyOrders & {
       if (construction && !construction.isComplete) continue;
       const used = accessor.get(garrisonedByBuildingCodec).get(id)?.length ?? 0;
       const free = buildingGarrisonCapacity(building.buildingType, civ, deps.legacyReplay) - used;
-      if (free > 0) shelters.push({ id, position, free });
+      if (free > 0) shelters.push({ id, position, size: buildingFootprint(building.buildingType), free });
     }
     if (shelters.length === 0) return false;
 
@@ -63,11 +64,13 @@ export function createTownBellOps(deps: RallyOrders & {
       let bestDistance = Infinity;
       for (const shelter of shelters) {
         if (shelter.free <= 0) continue;
-        const distance = Math.abs(shelter.position.x - position.x)
-          + Math.abs(shelter.position.y - position.y);
+        // The nearest wall can still be a very long walk. Compare the
+        // accessible entrances using the path the garrison command takes.
+        if (!deps.legacyReplay && distanceFromBuildingFootprint(shelter.position, shelter.size, position) - 1 >= bestDistance) continue;
+        const distance = deps.legacyReplay
+          ? Math.abs(shelter.position.x - position.x) + Math.abs(shelter.position.y - position.y)
+          : deps.findBuildingApproachPlan(id, shelter.id, 1, world, 'shelter')?.steps ?? Infinity;
         if (distance < bestDistance) {
-          // A door behind trees or walls has no free place this worker can use.
-          if (!deps.legacyReplay && !deps.findBuildingApproachPlan(id, shelter.id)) continue;
           bestDistance = distance;
           best = shelter;
         }

@@ -1,7 +1,7 @@
 // Which edge of a thing a unit walks to (2026-09-02, play-test finding F2).
 //
-// The building search returns the FIRST candidate cell it can reach, so the
-// ORDER of the candidate list is the choice. Unsorted, it took whatever cell
+// Most building searches take the first reachable cell. Player shelter
+// orders compare actual lengths and use the list to settle ties. Unsorted, it took whatever cell
 // the footprint enumeration named first: a villager two tiles west of a House
 // site walked around to the EAST edge — 22 s of game time before the first
 // hammer blow — and a 37-villager AI crew all queued for that one cell while
@@ -32,6 +32,17 @@
 // been asserted, never measured — only the RESOURCE path reproduces.
 
 import type { Position } from 'civ-engine';
+import { manhattanDistanceToFootprint } from './footprintDistance';
+import { buildingFootprint } from './pureHelpers';
+
+export const SHELTER_RADIUS = 10;
+const town = buildingFootprint('town-center');
+
+// A computer alarm calls workers in town. Let them wind around local
+// walls, but never lead them out of town to find another way back.
+export function withinTown(x: number, y: number, home: Position): boolean {
+  return manhattanDistanceToFootprint({ x, y }, home, town) <= SHELTER_RADIUS;
+}
 
 /**
  * Orders approach candidates nearest-first from `start`.

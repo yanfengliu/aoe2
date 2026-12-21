@@ -6,7 +6,7 @@ import type { GathererComponent, UnitComponent } from '../../types';
 import { combatStatesCodec, playerTeamsCodec } from '../bridgeStateSerialize';
 import { manhattanDistanceToFootprint } from '../footprintDistance';
 import { buildingFootprint, manhattanDistance } from '../pureHelpers';
-import { SHELTER_RADIUS } from './aiSystemDefensePhase';
+import { SHELTER_RADIUS } from '../approachOrdering';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
 const WORKER_WARNING_DISTANCE = 4;

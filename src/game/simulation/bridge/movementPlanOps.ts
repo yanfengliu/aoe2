@@ -7,7 +7,7 @@ import { shoreCorners } from '../shoreFishing';
 import { findGridPath, type Position } from 'civ-engine';
 
 import { avoidOnApproach, type GatherDanger, type GatherDangerLookup } from './gatherRouteSafety';
-import { orderApproachCandidates, orderGatheringApproach } from './approachOrdering';
+import { orderApproachCandidates, orderGatheringApproach, withinTown } from './approachOrdering';
 import { buildingFootprint, clonePosition, type GameWorld } from './pureHelpers';
 import type { BuildingComponent, ResourceComponent, UnitComponent } from '../types';
 import type { UnitMovementPlan } from './movementTypes';
@@ -74,10 +74,7 @@ export interface MovementPlanOps {
     activeWorld?: CivWorld,
   ): UnitMovementPlan | null;
   findBuildingApproachPlan(
-    unitId: number,
-    buildingId: number,
-    range?: number,
-    activeWorld?: CivWorld,
+    unitId: number, buildingId: number, range?: number, activeWorld?: CivWorld, approach?: boolean | 'shelter' | 'alarm',
   ): UnitMovementPlan | null;
   findUnitRangePlan(
     unitId: number,
@@ -323,6 +320,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
       return {
         destination: movementPath.destination,
         nextStep: movementPath.path[1] ?? movementPath.destination,
+        ...(shortest && { steps: movementPath.path.length - 1 }),
       };
     }
 
@@ -348,7 +346,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     if (!plan) return null;
     const destination = clonePosition(plan.destination);
     const nextStep = plan.nextStep === plan.destination ? destination : clonePosition(plan.nextStep);
-    return { destination, nextStep };
+    return plan.steps !== undefined ? { destination, nextStep, steps: plan.steps } : { destination, nextStep };
   }
 
   function outsideFire(danger?: GatherDanger): IsPassable | undefined {
@@ -395,28 +393,29 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     buildingId: number,
     range = 1,
     activeWorld: CivWorld = world,
-    nearestFirst = true, // every building approach sorts; see approachOrdering
+    approach: boolean | 'shelter' | 'alarm' = true,
   ): UnitMovementPlan | null {
     const position = activeWorld.getComponent<Position>(unitId, 'position');
     const buildingPosition = activeWorld.getComponent<Position>(buildingId, 'position');
     const building = activeWorld.getComponent<BuildingComponent>(buildingId, 'building');
-    if (!position || !buildingPosition || !building) {
-      return null;
-    }
+    if (!position || !buildingPosition || !building) return null;
 
     const { actor, revision } = routeIdentity(unitId, activeWorld, deps.legacyReplay);
     const danger = building.buildingType === 'monastery'
       && activeWorld.getComponent<UnitComponent>(unitId, 'unit')?.owner === building.owner
       ? deps.relicDangerFor?.(activeWorld, unitId) : undefined;
-    const cacheKey = `b${actor}:${buildingId}:${range}:${nearestFirst ? 'n' : 'e'}:${danger?.revision ?? 0}`;
+    const mode = deps.legacyReplay && approach ? true : approach;
+    const cacheKey = `b${actor}:${buildingId}:${range}:${mode}:${danger?.revision ?? 0}`;
     const reused = approachPlans.get(cacheKey, revision, position);
     if (reused) return copyPlan(reused.plan);
-    // Build cells after the cache check. Hoisting this cost 1,470,428
-    // discarded allocations per 20,000 ticks (92.2% of calls hit the cache).
+    // Build cells only after a cache miss (7.8% of calls over 20,000 ticks).
     const { width, height } = buildingFootprint(building.buildingType);
     const cells = getApproachCellsForFootprint(buildingPosition, width, height, range);
-    const goals = nearestFirst ? orderApproachCandidates(position, cells) : cells;
-    let plan = findMovementPlan(unitId, position, goals, true, activeWorld, outsideFire(danger));
+    const goals = mode ? orderApproachCandidates(position, cells) : cells;
+    const passable: IsPassable | undefined = mode === 'alarm'
+      ? (id, x, y, w) => withinTown(x, y, buildingPosition) && isCellPassableForUnit(id, x, y, w)
+      : outsideFire(danger);
+    let plan = findMovementPlan(unitId, position, goals, true, activeWorld, passable, mode === 'shelter');
     if (!plan && range === 1 && building.buildingType === 'dock' && !deps.legacyReplay
         && activeWorld.getComponent<UnitComponent>(unitId, 'unit')?.unitType === 'fishing-ship') {
       plan = findMovementPlan(unitId, position, shoreCorners(buildingPosition, width, height), true, activeWorld);
