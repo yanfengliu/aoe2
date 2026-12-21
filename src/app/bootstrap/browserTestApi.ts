@@ -1,6 +1,7 @@
 import type { ThreeCaptureResult } from 'voxel/three';
 
 import type {
+  GroundOrderKind,
   UnitType,
   EconomyState,
   HudState,
@@ -172,7 +173,7 @@ export interface BrowserTestApi {
   replay: BrowserTestReplayApi;
   getSelectionBoxState(): SelectionBoxState | null;
   /** The ground order (A, P, G) the next left click spends, or null. */
-  getArmedGroundOrder(): 'attack-move' | 'patrol' | 'attack-ground' | 'gather-point' | null;
+  getArmedGroundOrder(): GroundOrderKind | null;
   getPlacementPreviewState(): PlacementPreviewViewState | null;
   getPlacementPreviewVisualState(): PlacementPreviewVisualState | null;
   getPlacementPreviewAt(cellX: number, cellY: number): PlacementPreviewState | null;

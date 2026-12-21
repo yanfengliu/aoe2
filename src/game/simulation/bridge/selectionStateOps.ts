@@ -36,6 +36,7 @@ import {
   TIER_3_SLOTS,
   constructionStatesCodec,
   monkCarriedRelicCodec,
+  garrisonedByBuildingCodec,
   monkFaithCodec,
   monkTasksCodec,
   patrolRoutesCodec,
@@ -272,7 +273,9 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       (entry) => entry.unit.owner === humanPlayerId,
     );
     const dropRelic = ownedSelectedUnits.some(({ id }) => accessor.get(monkCarriedRelicCodec).has(id));
-    const unitOrders = availableUnitOrders(ownedSelectedUnits.map(entry => entry.unit.unitType), dropRelic);
+    const unload = ownedSelectedUnits.every(({ unit }) => unit.unitType === 'transport-ship')
+      && ownedSelectedUnits.some(({ id }) => accessor.get(garrisonedByBuildingCodec).get(id)?.length);
+    const unitOrders = availableUnitOrders(ownedSelectedUnits.map(entry => entry.unit.unitType), dropRelic, unload);
     const { stanceOptions, stance, formationOptions, formation } =
       selectionUnitOrders(accessor, ownedSelectedUnits);
     const buildOptions: BuildableBuildingType[] =

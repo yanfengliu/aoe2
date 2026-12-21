@@ -82,6 +82,7 @@ const UNIT_CARD_KEYS: Readonly<Record<string, GridKey>> = {
   'formation-box': 'x', // FORMATION_BOX, 19303
   'formation-staggered': 'c', // FORMATION_STAGGARD, 19305
   'formation-flank': 'v', // FORMATION_FLANK, 19306
+  unload: 'q', // UNLOAD, 19225
   patrol: 'q', // PATROL, 19312
   'attack-move': 'r', // ATTACK_MOVE, 200008
   'attack-ground': 't', // ATTACK_GROUND, 19220

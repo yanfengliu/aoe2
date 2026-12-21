@@ -24,8 +24,10 @@ function svg(cls: string, body: string): string {
   );
 }
 
-// Two turning arrows, a blade on the march, a sight, and a solid stop.
+// A ship at the beach, two turning arrows, a blade on the march, a sight and Stop.
 const ORDER_GLYPHS = {
+  unload: '<path d="M2 12h13l-3 5H5zM4 12 9 4v8M2 21q3-2 6 0t6 0"/>'
+    + '<path d="M12 7h9m-4-4 4 4-4 4" stroke-width="2.2"/><path d="m16 19 3-5h3v5z" fill="currentColor"/>',
   patrol: '<path d="M3 12a9 9 0 0 1 15.9-5.8L21 9m-6 0h6V3M21 12a9 9 0 0 1-15.9 5.8L3 15m6 0H3v6" stroke-width="2"/>'
     + '<circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>',
   'attack-move': '<path d="M5 19 19 5m-5 0 7-2-2 7-8 7-4-4zM4 12l8 8M3 18l3 3"/>'

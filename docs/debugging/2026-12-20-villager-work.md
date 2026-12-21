@@ -340,6 +340,10 @@ After a queued House was deleted, six out of eight Mill builders stood idle. The
 
 A right-click on the hull sent a soldier to (13, 10) and left him on foot. A cell order could put him aboard from (9, 14). At the far shore the ship still needed another click. Route both forms to the vessel and wait for edge contact. Keep a pickup active even at rest so both Shift and Stop work. Tested five passengers with the ship two cells offshore. All five were aboard at tick 100 and on separate cells in the destination by tick 148 with a queued crossing. The recorded walk and landing also match the simulation on replay without another snapshot.
 
+## Unload by picture or key
+
+After adding the picture the tests still failed on the final click. The camera returns fractions and the command needs integer cell coordinates. Use the tile under the pointer on the left-click, as the other ground orders do. Re-ran the complete trip with Escape, a cancellation by right-click and a final left-click for both inputs.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

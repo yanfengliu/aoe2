@@ -308,11 +308,11 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     getSelectionState: () => bridge.getSelectionState(),
     getCameraState: () => view.getCameraState(),
     centerCameraOnWorldPosition: (x, y) => view.centerCameraOnWorldPosition(x, y),
-    // Right-click cancels an aimed flag and replaces a military order, including after a load.
+    // Right-click cancels an aimed flag or landing and replaces a military order.
     issueContextCommand: (cellX, cellY, queue) => {
-      const flag = view.armedGroundOrder() === 'gather-point';
+      const order = view.armedGroundOrder();
       view.cancelGroundOrder();
-      return !flag && bridgeRef().issueContextCommand(cellX, cellY, false, queue);
+      return order !== 'gather-point' && order !== 'unload' && bridgeRef().issueContextCommand(cellX, cellY, false, queue);
     },
     getSelectedEntityRefs: () => bridgeRef().getSelectedEntityRefs(),
     select: (refs) => { bridgeRef().select(refs); },

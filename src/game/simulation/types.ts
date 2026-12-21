@@ -304,7 +304,8 @@ export interface EconomyState {
   }>;
 }
 
-export type UnitCardOrder = 'stop' | 'patrol' | 'attack-move' | 'attack-ground';
+export type UnitCardOrder = 'stop' | 'patrol' | 'attack-move' | 'attack-ground' | 'unload';
+export type GroundOrderKind = Exclude<UnitCardOrder, 'stop'> | 'gather-point';
 
 export interface SelectionState {
   /** Present on a single owned producer. Null until a point is set. */
@@ -348,10 +349,7 @@ export interface SelectionState {
   unitOrders?: UnitCardOrder[];
   dropRelic?: true;
   dropOff?: 'loaded' | 'empty' | 'unavailable';
-  // M6 control: the stances offerable for this selection (empty unless the
-  // player has their OWN units selected), and the one they currently share —
-  // null for a mixed selection, so the HUD highlights nothing rather than
-  // lying about one of them.
+  // Highlight a stance only when the selected units share it.
   stanceOptions: UnitStance[];
   stance: UnitStance | null;
   formationOptions: import('./unitFormation').UnitFormation[];

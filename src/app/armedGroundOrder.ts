@@ -8,9 +8,9 @@
 
 import type { EntityRef } from 'civ-engine';
 import type { SimulationBridge } from '../game/simulation/createSimulationBridge';
-import type { SelectionState } from '../game/simulation/types';
+import type { GroundOrderKind, SelectionState } from '../game/simulation/types';
 
-export type GroundOrderKind = 'attack-move' | 'patrol' | 'attack-ground' | 'gather-point';
+export type { GroundOrderKind };
 
 export class ArmedGroundOrder {
   private source?: EntityRef;

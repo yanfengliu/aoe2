@@ -2,7 +2,7 @@ import type { SimulationBridge } from '../game/simulation/createSimulationBridge
 import {
   HUMAN_PLAYER_ID,
 } from '../game/simulation/prototypeScenario';
-import type { ProjectedEntityView } from '../game/simulation/types';
+import type { GroundOrderKind, ProjectedEntityView } from '../game/simulation/types';
 import { isoToWorld } from '../rendering/isometricProjection';
 import {
   isDragSelectableEntity,
@@ -39,7 +39,7 @@ export interface VoxelPointerInputControllerDeps {
   ) => boolean;
   // M6 control: attack-move arming state, owned by the app so the HUD and the
   // hotkey can both drive it. Optional so existing callers/tests are unaffected.
-  readonly armedGroundOrder?: () => 'attack-move' | 'patrol' | 'attack-ground' | 'gather-point' | null;
+  readonly armedGroundOrder?: () => GroundOrderKind | null;
   readonly disarmGroundOrder?: () => void;
   readonly issueAttackMoveCommand?: (cellX: number, cellY: number) => boolean;
   readonly issuePatrolCommand?: (cellX: number, cellY: number) => boolean;
@@ -159,11 +159,13 @@ export function createVoxelPointerInputController(
       event.preventDefault();
       const cell = worldCellAt(point.x, point.y);
       deps.disarmGroundOrder?.();
-      if (armedOrder === 'gather-point') {
+      if (armedOrder === 'gather-point' || armedOrder === 'unload') {
         deps.clearRecentSelectionClicks();
         const { width, height } = deps.getBridge().getMapSize();
         if (cell.x >= 0 && cell.y >= 0 && cell.x < width && cell.y < height) {
-          deps.issueContextCommandAtWorldPosition(cell.x, cell.y, cell.isoX, cell.isoY, false, false, event.shiftKey);
+          if (armedOrder === 'unload') {
+            deps.getBridge().issueContextCommand(Math.floor(cell.x), Math.floor(cell.y), false, event.shiftKey);
+          } else deps.issueContextCommandAtWorldPosition(cell.x, cell.y, cell.isoX, cell.isoY, false, false, event.shiftKey);
         }
         return;
       }
@@ -174,10 +176,10 @@ export function createVoxelPointerInputController(
     }
     if (event.button === 2) {
       event.preventDefault();
-      // While aiming the flag, cancellation must not also move it.
+      // Cancelling a flag or a landing must not issue the order.
       deps.disarmGroundOrder?.();
       deps.clearRecentSelectionClicks();
-      if (armedOrder === 'gather-point') return;
+      if (armedOrder === 'gather-point' || armedOrder === 'unload') return;
       const cell = worldCellAt(point.x, point.y);
       // Alt+right-click = garrison; Ctrl+right-click = explicit attack (the
       // deliberate order that can hit an ALLY); plain right-click moves (§9.3).

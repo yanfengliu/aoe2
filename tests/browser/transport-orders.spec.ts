@@ -62,3 +62,45 @@ for (const queue of [false, true]) {
     expect(await find(person)).toMatchObject({ x: 18, y: 10 });
   });
 }
+
+for (const input of ['key', 'picture']) {
+  test('a loaded ship offers Unload by ' + input + ' and lets the player cancel, then choose a shore', async ({ page }) => {
+    const { person, ship, find } = await strait(page);
+    await game.clickUnit(page, ship);
+    const unload = page.locator('[data-command="unload"]');
+    const patrol = page.locator('[data-command="patrol"]');
+    await expect(patrol).toBeVisible();
+    await game.clickUnit(page, person);
+    await game.clickUnit(page, ship, 'right');
+    await step(page, 3);
+    expect(await find(person)).toBeUndefined();
+    await game.clickUnit(page, ship);
+    await expect(unload).toBeVisible();
+    await expect(unload).toHaveText('');
+    await expect(unload.locator('svg')).toHaveCount(1);
+    await expect(unload).toHaveAccessibleName('Unload');
+    await expect(unload).toHaveAttribute('aria-keyshortcuts', 'Q');
+    await expect(patrol).toHaveCount(0);
+    await unload.hover();
+    await expect(page.locator('[data-hud="tooltip"]')).toContainText('shore');
+    const arm = async () => {
+      if (input === 'key') await page.keyboard.press('q');
+      else await unload.click();
+      await expect(unload).toHaveAttribute('aria-pressed', 'true');
+    };
+    await arm();
+    await page.keyboard.press('Escape');
+    await expect(unload).toHaveAttribute('aria-pressed', 'false');
+    await arm();
+    await game.clickCell(page, 18, 10, 'right');
+    await step(page, 100);
+    expect(await find(ship)).toMatchObject({ x: 14, y: 10 });
+    expect(await find(person)).toBeUndefined();
+    await arm();
+    await game.clickCell(page, 18, 10);
+    await step(page, 80);
+    expect(await find(person)).toMatchObject({ x: 18, y: 10 });
+    await expect(patrol).toBeVisible();
+    await expect(unload).toHaveCount(0);
+  });
+}

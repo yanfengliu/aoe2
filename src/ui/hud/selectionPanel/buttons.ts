@@ -120,6 +120,7 @@ export function renderDropRelicButton(): string {
 // The active cursor is drawn on the same picture that armed it.
 const orderHelp = {
   stop: ['Stop', 'Stop the current task and clear queued orders. Workers keep their loads. Soldiers keep their stance.'],
+  unload: ['Unload', 'Click the shore to sail there and unload passengers. Shift queues the crossing. Esc cancels.'],
   patrol: ['Patrol', 'Click a destination to patrol between here and there. Esc cancels.'],
   'attack-move': ['Attack Move', 'Click a destination to advance and engage enemies on the way. Esc cancels.'],
   'attack-ground': ['Attack Ground', 'Click a spot to bombard it until ordered away. The blast can hurt allies. Esc cancels.'],
