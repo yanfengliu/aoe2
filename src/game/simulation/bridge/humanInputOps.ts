@@ -2,6 +2,7 @@
 // admission. The HUD gets an immediate answer. Engine submission, recording
 // and the authoritative gameplay checks happen at the next eligible tick.
 
+import { stopSelected } from './stopUnit';
 import { issueSelectedRelicDrop } from './dropRelic';
 import { admitHumanCommand } from './humanCommandBoundary';
 import type { Position } from 'civ-engine';
@@ -73,6 +74,7 @@ export interface HumanInputOps {
   queueResearch(technologyType: ResearchableTechnologyType): boolean;
   issueDropOffResources(): boolean;
   issueDropRelic(): boolean;
+  issueStop(): boolean;
   issueSeekShelter(): boolean;
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
@@ -488,11 +490,9 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
   return {
     countIdleVillagers, selectNextIdleVillager,
     countIdleMilitary, selectNextIdleMilitary,
-    issueMoveCommand,
-    issueContextCommand,
-    issueContextCommandAtEntityInternal,
-    queueTrainUnit, queueResearch,
-    issueAction,
+    issueMoveCommand, issueContextCommand, issueContextCommandAtEntityInternal,
+    queueTrainUnit, queueResearch, issueAction,
+    issueStop: () => isMatchRunning() && stopSelected(world, getSelectedHumanUnitIds()),
     setSelectionStance, setSelectionFormation, issueDropOffResources, issueDropRelic, issueSeekShelter,
     issueAttackMoveCommand, issueAttackGroundCommand, issuePatrolCommand,
     issueMarketAction,

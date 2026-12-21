@@ -62,6 +62,7 @@ describe('paused human order facades', () => {
       issueMoveCommand: () => bridge.issueMoveCommand(9, 9),
       issueDropOffResources: () => bridge.issueDropOffResources(),
       issueDropRelic: () => bridge.issueDropRelic(),
+      issueStop: () => bridge.issueStop(),
       issueSeekShelter: () => bridge.issueSeekShelter(),
       issueAction: () => bridge.issueAction('ring-town-bell'),
       queueTrainUnit: () => bridge.queueTrainUnit('villager'),

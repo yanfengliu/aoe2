@@ -14,7 +14,6 @@ import {
   GRID_KEYS,
   gridSlotOf,
   inUnitCardSlotOrder,
-  MILITARY_ORDER_KEYS,
   unitCardKeyOf,
   VILLAGER_BUILD_SLOTS,
 } from '../../src/ui/hud/commandCardKeys';
@@ -25,10 +24,11 @@ import {
 describe('DE military card keys (work 142 M2b-1)', () => {
   it('gives every stance, formation and ground order its own key of the military card', () => {
     const commands = [...UNIT_STANCES.map((s) => `stance-${s}`), ...UNIT_FORMATIONS.map((f) => `formation-${f}`)];
-    const keys = [...commands.map((command) => unitCardKeyOf(command)), ...Object.values(MILITARY_ORDER_KEYS)];
+    const orders = ['patrol', 'attack-move', 'attack-ground', 'stop'].map(unitCardKeyOf);
+    const keys = [...commands.map(unitCardKeyOf), ...orders];
     expect(keys.every((key) => key !== null && (GRID_KEYS as readonly string[]).includes(key))).toBe(true);
     expect(new Set(keys).size, keys.join(' ')).toBe(keys.length);
-    expect(MILITARY_ORDER_KEYS).toEqual({ patrol: 'q', 'attack-move': 'r', 'attack-ground': 't' });
+    expect(orders).toEqual(['q', 'r', 't', 'g']);
   });
 
   it('draws the stances A S D F and the formations Z X C V, whatever order they come in', () => {

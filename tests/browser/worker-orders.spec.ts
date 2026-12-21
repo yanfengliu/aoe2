@@ -227,3 +227,65 @@ for (const [key, tab] of [['q', 'economic'], ['w', 'military']] as const) {
     expect(inside.food).toBe(working.food + working.carried);
   });
 }
+
+for (const method of ['picture', 'key']) {
+  test('Stop by ' + method + ' holds a partial load in place and clears follow-up work', async ({ page }) => {
+    const working = await startForaging(page);
+    const stop = page.locator('[data-command="stop"]');
+    await expect(stop).toHaveAttribute('aria-keyshortcuts', 'G');
+    await expect(stop).toHaveAccessibleName('Stop');
+    await expect(stop).toHaveText('');
+    await page.keyboard.down('Shift');
+    try { await game.clickCell(page, 14, 19, 'right'); }
+    finally { await page.keyboard.up('Shift'); }
+    if (method === 'key') await page.keyboard.press('g');
+    else {
+      await stop.hover();
+      await expect(page.locator('[data-hud="tooltip"]')).toContainText('Stop');
+      await stop.click();
+    }
+    expect(await advance(page, 180)).toEqual(working);
+    await game.clickCell(page, 14, 16, 'right');
+    const resumed = await advance(page, 60);
+    expect(resumed.original).toBeLessThan(working.original);
+    expect(resumed.flagged).toBe(working.flagged);
+  });
+}
+
+test('G respects the active build page before and after unlocking the Bombard Tower', async ({ page }) => {
+  test.setTimeout(60_000);
+  await game.waitForBootWithSeed(page, 'university-imperial-fixture', 'Byzantines');
+  await page.evaluate(() => window.__AOE2_TEST__!.setPaused(true));
+  const town = await game.getEconomyState(page);
+  const worker = town.units.find(u => u.unitType === 'villager' && u.owner === 1)!;
+  const college = town.buildings.find(b => b.buildingType === 'university')!;
+  const stop = page.locator('[data-command="stop"]');
+  const mode = page.locator('[data-placement-mode]');
+  await game.clickUnit(page, worker.id);
+  await expect(stop).toHaveAttribute('aria-keyshortcuts', 'G');
+  await page.keyboard.press('q');
+  await expect(stop).not.toHaveAttribute('aria-keyshortcuts', 'G');
+  await page.keyboard.press('g');
+  await expect(mode).toHaveText('Placing: University');
+  await page.keyboard.press('Escape');
+  await expect(stop).toHaveAttribute('aria-keyshortcuts', 'G');
+  await page.keyboard.press('w');
+  await page.keyboard.press('g');
+  await expect(mode).toHaveCount(0);
+  await expect(stop).not.toHaveAttribute('aria-keyshortcuts', 'G');
+  await page.keyboard.press('Escape');
+  await expect(stop).toHaveAttribute('aria-keyshortcuts', 'G');
+
+  await game.clickUnit(page, college.id);
+  await page.locator('[data-command="research-bombard-tower-unlock"]').click();
+  await page.evaluate(() => {
+    for (let i = 0; i < 7; i++) window.__AOE2_TEST__!.stepTicks(100, 100);
+  });
+  await game.clickUnit(page, worker.id);
+  await page.keyboard.press('w');
+  await expect(page.locator('[data-command="build-bombard-tower"]')).toHaveAttribute('aria-keyshortcuts', 'G');
+  await page.keyboard.press('g');
+  await expect(mode).toHaveText('Placing: Bombard Tower');
+  await page.keyboard.press('Escape');
+  await expect(stop).toHaveAttribute('aria-keyshortcuts', 'G');
+});

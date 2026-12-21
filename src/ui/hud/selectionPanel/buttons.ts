@@ -32,7 +32,8 @@ import {
   withRefusal,
 } from '../tooltips';
 import { escapeHtml } from '../../utils/escapeHtml';
-import { deliveryGlyph, dropRelicGlyph, gatherPointGlyph, shelterGlyph } from '../icons/commandGlyphs';
+import type { UnitCardOrder } from '../../../game/simulation/types';
+import { unitOrderGlyph, deliveryGlyph, dropRelicGlyph, gatherPointGlyph, shelterGlyph } from '../icons/commandGlyphs';
 import { actionGlyph, marketActionGlyph, resourceGlyph } from '../icons/glyphs';
 import { unitGlyphRole, unitRoleGlyph } from '../icons/unitGlyphs';
 import { TRIBUTE_AMOUNT, tributeCost } from '../../../game/simulation/tributeRules';
@@ -114,6 +115,24 @@ export function renderDropRelicButton(): string {
   const help = 'Set one relic down beside its carrier. Drop or store it before trying to heal or convert.';
   return `<button class="hud-command-button hud-command-button--icon" type="button" data-command="drop-relic"
     ${commandMarkup(name, undefined, name + '\n' + help)}>${dropRelicGlyph()}</button>`;
+}
+
+// The active cursor is drawn on the same picture that armed it.
+const orderHelp = {
+  stop: ['Stop', 'Stop the current task and clear queued orders. Workers keep their loads. Soldiers keep their stance.'],
+  patrol: ['Patrol', 'Click a destination to patrol between here and there. Esc cancels.'],
+  'attack-move': ['Attack Move', 'Click a destination to advance and engage enemies on the way. Esc cancels.'],
+  'attack-ground': ['Attack Ground', 'Click a spot to bombard it until ordered away. The blast can hurt allies. Esc cancels.'],
+} as const;
+
+export function renderUnitOrder(
+  order: UnitCardOrder, active: boolean, compact = false,
+): string {
+  const [name, help] = orderHelp[order];
+  const classes = compact ? 'hud-build-page-tab' : 'hud-command-button hud-command-button--icon';
+  const pressed = order === 'stop' ? '' : ` aria-pressed="${active}"`;
+  return `<button type="button" class="${classes}" data-command="${order}"${pressed}
+    ${commandMarkup(name, undefined, name + '\n' + help)}>${unitOrderGlyph(order, compact)}</button>`;
 }
 
 export function renderSeekShelterButton(): string {

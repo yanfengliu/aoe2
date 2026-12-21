@@ -77,8 +77,7 @@ test.describe('DE military card and unit cards (work 142 M2b-1)', () => {
   test('R arms attack-move and Q patrol; G, T, W, E, B and P arm nothing on a Scout', async ({ page }) => {
     await game.waitForBoot(page);
     await clickOwnUnit(page, 'scout', 'Scout Cavalry');
-    // STOP G, GARRISON T (a Scout cannot attack the ground), GUARD W, FOLLOW E
-    // and BUILD_MENU B are not in this game; P is no DE key at all.
+    // Stop is immediate. The remaining keys do not arm a map order here.
     for (const key of ['g', 't', 'w', 'e', 'b', 'p']) {
       await page.keyboard.press(key);
       expect(await armedGroundOrder(page), `${key.toUpperCase()} armed an order on a Scout`).toBeNull();
@@ -136,3 +135,66 @@ test.describe('DE military card and unit cards (work 142 M2b-1)', () => {
     expect(await armedGroundOrder(page)).toBe('attack-ground');
   });
 });
+
+test('pictures arm only supported ground orders, Stop and selection changes put the cursor away', async ({ page }) => {
+  await game.waitForPausedBootWithSeed(page, 'unit-showcase-fixture');
+  await clickOwnUnit(page, 'mangonel', 'Mangonel');
+  const stop = page.locator('[data-command="stop"]');
+  await expect(stop).toHaveAccessibleName('Stop');
+  await expect(stop).toHaveAttribute('aria-keyshortcuts', 'G');
+  for (const [command, name, key] of [
+    ['patrol', 'Patrol', 'Q'], ['attack-move', 'Attack Move', 'R'], ['attack-ground', 'Attack Ground', 'T'],
+  ] as const) {
+    const button = page.locator('[data-command="' + command + '"]');
+    await expect(button).toHaveText('');
+    await expect(button).toHaveAccessibleName(name);
+    await expect(button).toHaveAttribute('aria-keyshortcuts', key);
+    await button.hover();
+    const help = page.locator('[data-hud="tooltip"]');
+    await expect(help).toContainText(name);
+    await expect(help.locator('kbd')).toHaveAttribute('data-key', key);
+    await button.click();
+    expect(await armedGroundOrder(page)).toBe(command);
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    if (command === 'attack-ground') await stop.click();
+    else await page.keyboard.press('g');
+    expect(await armedGroundOrder(page)).toBeNull();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+  }
+  await page.keyboard.press('r');
+  expect(await armedGroundOrder(page)).toBe('attack-move');
+  await page.keyboard.press('h');
+  await expect.poll(() => armedGroundOrder(page)).toBeNull();
+  await expect(stop).toHaveCount(0);
+  await clickOwnUnit(page, 'trade-cart', 'Trade Cart');
+  await expect(stop).toBeEnabled();
+  await expect(page.locator('[data-command="attack-move"]')).toHaveCount(0);
+  await expect(page.locator('[data-command="patrol"]')).toHaveCount(0);
+});
+
+for (const width of [640, 740, 741, 800, 1120, 1121, 1280, 1920]) {
+  test('military orders line up with the keyboard and stay clickable at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width < 740 ? 560 : width < 1120 ? 600 : width < 1920 ? 720 : 1080 });
+    await game.waitForPausedBootWithSeed(page, 'unit-showcase-fixture');
+    await clickOwnUnit(page, 'mangonel', 'Mangonel');
+    const grid = await page.locator('.hud-command-deck [aria-keyshortcuts]').evaluateAll(nodes =>
+      nodes.map(button => {
+        const box = button.getBoundingClientRect();
+        const corner = (x: number, y: number) => document.elementFromPoint(x, y)?.closest('button') === button;
+        return {
+          key: button.getAttribute('aria-keyshortcuts'), x: box.x, y: box.y, size: box.width,
+          clear: corner(box.left + 5, box.top + 5) && corner(box.right - 5, box.bottom - 5),
+        };
+      }));
+    expect(grid.length).toBe(12);
+    const xs = [...new Set(grid.map(b => b.x))].sort((a, b) => a - b);
+    const ys = [...new Set(grid.map(b => b.y))].sort((a, b) => a - b);
+    expect(xs, JSON.stringify(grid)).toHaveLength(5);
+    expect(ys).toHaveLength(3);
+    for (const b of grid) {
+      expect(b.clear, b.key!).toBe(true);
+      expect(b.size).toBeGreaterThanOrEqual(34);
+      expect('QWERTASDFGZXCVB'[xs.indexOf(b.x) + 5 * ys.indexOf(b.y)]).toBe(b.key);
+    }
+  });
+}

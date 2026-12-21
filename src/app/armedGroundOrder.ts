@@ -14,11 +14,16 @@ export type GroundOrderKind = 'attack-move' | 'patrol' | 'attack-ground' | 'gath
 
 export class ArmedGroundOrder {
   private source?: EntityRef;
+  private units?: readonly EntityRef[];
+  private world?: SimulationBridge['world'];
   private armed: GroundOrderKind | null = null;
 
   /** Arms `kind`, replacing whatever was armed before. */
-  arm(kind: Exclude<GroundOrderKind, 'gather-point'>): void {
-    this.source = undefined;
+  arm(game: SimulationBridge, kind: Exclude<GroundOrderKind, 'gather-point'>): void {
+    this.disarm();
+    if (!game.getSelectionState().unitOrders?.includes(kind)) return;
+    this.units = game.getSelectedEntityRefs();
+    this.world = game.world;
     this.armed = kind;
   }
 
@@ -34,15 +39,23 @@ export class ArmedGroundOrder {
     }
     const ref = game.world.getEntityRef(id);
     if (!ref) return;
+    this.disarm();
+    this.world = game.world;
     this.source = ref;
     this.armed = 'gather-point';
   }
 
   get(game: SimulationBridge, selection?: SelectionState): GroundOrderKind | null {
+    if (this.armed && this.world !== game.world) this.disarm();
     if (this.armed === 'gather-point') {
       const current = selection ?? game.getSelectionState();
       if (!this.source || !game.world.isCurrent(this.source) || current.rallyPoint === undefined
         || current.selectedEntityId !== this.source.id) this.disarm();
+    } else if (this.armed) {
+      const current = selection ?? game.getSelectionState();
+      if (!current.unitOrders?.includes(this.armed) || !this.units
+        || this.units.length !== current.selectedEntityIds.length
+        || this.units.some((ref, i) => ref.id !== current.selectedEntityIds[i] || !game.world.isCurrent(ref))) this.disarm();
     }
     return this.armed;
   }
@@ -51,5 +64,7 @@ export class ArmedGroundOrder {
   disarm(): void {
     this.armed = null;
     this.source = undefined;
+    this.units = undefined;
+    this.world = undefined;
   }
 }

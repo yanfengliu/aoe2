@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { trebuchetPackStatesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { codecSlotValue } from './saveBlobTestUtils';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import {
   selectOwnedUnitDirect,
@@ -90,6 +92,36 @@ describe('FU7 Trebuchet pack/unpack', () => {
       ),
     ).toBe(true);
   }, 30_000);
+
+  it.each(['packing', 'unpacking'])('Stop cancels %s on the first press and the next command works', phase => {
+    const game = createSimulationBridge('trebuchet-vs-building-fixture', { renderProjection: 'on-read' });
+    const unit = findFirstOwnedUnit(game, 1, 'trebuchet')!;
+    const tc = findFirstOwnedBuilding(game, 2, 'town-center')!;
+    const state = (b: Bridge) => new Map(codecSlotValue(b.saveGame(), trebuchetPackStatesCodec)).get(unit.id)!;
+    expect(game.selectUnitsByIds([unit.id])).toBe(true);
+    expect(game.setSelectionStance('no-attack')).toBe(true);
+    expect(game.issueContextCommandAtEntity(tc.id)).toBe(true);
+    const packing = phase === 'packing';
+    if (packing) {
+      expect(stepBridgeUntil(game, () => !state(game).packed, { maxSteps: 90 })).toBe(true);
+      expect(game.issueMoveCommand(unit.x - 3, unit.y)).toBe(true);
+    }
+    for (let i = 0; i < 12; i++) game.step(100);
+    expect(state(game).transitionTicksRemaining).toBeGreaterThan(0);
+    expect(game.issueStop()).toBe(true);
+    const savedGame = game.saveGame();
+    for (const b of [game, createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' })]) {
+      b.step(100);
+      expect(state(b)).toMatchObject({ packed: !packing, transitionTicksRemaining: 0 });
+      for (let i = 0; i < 72; i++) b.step(100);
+      expect(state(b)).toMatchObject({ packed: !packing, transitionTicksRemaining: 0 });
+      expect(b.world.getComponent(unit.id, 'position')).toMatchObject({ x: unit.x, y: unit.y });
+      b.selectUnitsByIds([unit.id]);
+      expect(b.issueMoveCommand(unit.x - 3, unit.y)).toBe(true);
+      expect(stepBridgeUntil(b, () => b.world.getComponent(unit.id, 'position')?.x === unit.x - 3,
+        { maxSteps: 200 })).toBe(true);
+    }
+  });
 
   it('an unpacked Trebuchet that receives a move order stays put for the pack transition', () => {
     // Drive a Trebuchet to fire on an enemy Town Center first — once

@@ -51,6 +51,27 @@ describe('folding tick diffs after parked human orders', () => {
     compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
   });
 
+  it.each([false, true])('Stop respects the order of commands before a tick (last move %s)', lastMove => {
+    const bridge = setup();
+    const id = bridge.getSelectionState().selectedEntityId!;
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    expect(bridge.issueMoveCommand(20, 8)).toBe(true);
+    expect(bridge.issueMoveCommand(16, 10, { queue: true })).toBe(true);
+    expect(bridge.issueStop()).toBe(true);
+    if (lastMove) expect(bridge.issueMoveCommand(12, 18)).toBe(true);
+    const savedGame = bridge.saveGame();
+    recorder.connect();
+    bridge.step(100);
+    recorder.disconnect();
+    compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
+    const restored = createSimulationBridge(savedGame.seed, { savedGame });
+    restored.step(100);
+    for (const b of [bridge, restored]) {
+      const orders = b.world.getState('aoe2.unitCommands') as [number, unknown][];
+      expect(new Map(orders).get(id)).toEqual(lastMove ? { type: 'move', target: { x: 12, y: 18 } } : undefined);
+    }
+  });
+
   it('replays a selected shelter call parked before the first tick', () => {
     const bridge = createSimulationBridge('aoe2-prototype');
     const workers = bridge.getEconomyState().units.filter(u => u.unitType === 'villager' && u.owner === 1);

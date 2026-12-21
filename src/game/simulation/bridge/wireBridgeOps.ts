@@ -377,7 +377,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     mapHeight: world.grid.height,
   });
   registerCommandHandlers(world, {
-    accessor, clearUnitCommand, legacyReplay, markOutOfBandRenderChange,
+    accessor, clearUnitCommand, clearGathererOrder, clearMonkTask: monkOps.clearMonkTask, legacyReplay, markOutOfBandRenderChange,
     ...(systemMode === 'live' ? { reportRefusal: enqueueRejection } : {}),
     landing: entityDestroyOps.landing, syncOccupancyForEntity: id => transformOps.syncOccupancyForEntity(id),
     humanPlayerId: HUMAN_PLAYER_ID,

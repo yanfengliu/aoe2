@@ -25,6 +25,7 @@
 //  - `{ executed: false, code: 'missing_handler' | ... }`: handler failed.
 
 import type { GameCommands } from '../commands';
+import { registerStop } from './stopUnit';
 import { registerRelicDrop } from './dropRelic';
 import { registerDropOff } from '../handlers/unit/unitDropOff';
 import type { Position } from 'civ-engine';
@@ -117,6 +118,8 @@ export interface CommandHandlerDeps {
   markOutOfBandRenderChange: () => void;
   legacyReplay?: boolean;
   clearUnitCommand: (id: number) => void;
+  clearGathererOrder: (id: number) => void;
+  clearMonkTask: (id: number) => void;
   // Phase 2D: accessor for migrated slots (currently rallyPoints; expand
   // as more slots migrate).
   accessor: import('./bridgeStateAccessor').BridgeStateAccessor;
@@ -284,6 +287,7 @@ export function registerCommandHandlers(
     if (!data.auto || !takingCover(data.unitId)) attack(data, activeWorld);
   });
   // Phase 1B — unit.gather
+  registerStop(world, deps);
   registerDropOff(world, deps);
   const noShelter = { code: 'no_shelter', message: 'No reachable shelter has room.' };
   const seek = ({ unitId, unitGeneration }: GameCommands['unit.seekShelter'], checkOnly: boolean) => {

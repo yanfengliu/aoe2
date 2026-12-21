@@ -150,6 +150,7 @@ const COMMAND_ACTOR_KEYS: { [K in keyof GameCommands]: readonly string[] } = {
   'unit.patrol': ['unitId'],
   'monk.dropRelic': ['unitId'],
   'unit.dropOff': ['unitId'],
+  'unit.stop': ['unitId'],
   'unit.seekShelter': ['unitId'],
   // unit.autoGather is SYSTEM-issued at Mining Camp completion (spec §6.2) on
   // behalf of any owner — like unit.attack's auto-aggression, it is not

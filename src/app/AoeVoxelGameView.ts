@@ -255,9 +255,11 @@ export class AoeVoxelGameView {
   }
   getSimulationSpeed(): number { return this.simulationSpeedMultiplier; }
   /** Arm a ground order; the next left click spends it (the military card's R, Q and T keys). */
-  armAttackMove(): void { this.groundOrder.arm('attack-move'); }
-  armPatrol(): void { this.groundOrder.arm('patrol'); }
-  armAttackGround(): void { this.groundOrder.arm('attack-ground'); }
+  pressUnitOrder(order: import('../game/simulation/types').UnitCardOrder): void {
+    if (order !== 'stop') return this.groundOrder.arm(this.bridge, order);
+    this.groundOrder.disarm();
+    this.bridge.issueStop();
+  }
   pressFlag(id: number): void { this.groundOrder.pressFlag(this.bridge, id); }
   cancelGroundOrder(): void { this.groundOrder.disarm(); }
   armedGroundOrder(selection?: SelectionState): ReturnType<ArmedGroundOrder['get']> {

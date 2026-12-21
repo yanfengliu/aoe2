@@ -306,6 +306,12 @@ The edge case was the end of construction while the new gathering assignment was
 
 Move orders held their remaining waypoints in a different place from mixed Shift orders. Saving the walk and each leg restores their order on recall. An enemy Monk taking the tower changes its owner without changing the entity reference. Check the owner before taking a step. Two browser checks showed that the open page still owned F after Escape. Added a layer for build shortcuts below placement and armed orders.
 
+## Holding fire and stopping at the last tick
+
+The simulation had no Stop command for the card. Before the change G at tick 71 left a carcass and the hunter kept working. After G, a full-health sheep stands in front of the idle Villager. A forager on a partial load also stops, keeps the food and takes a new job on the next right-click. Stop uses the actor generation, matches the owner again at execution and leaves the reload, carried goods and standing stance alone.
+
+The former military card compressed its pictures into two rows. New orders use the keyboard columns and the same buttons for pointer and keyboard input. Tested aim, cancel, changes of selection and both ways to start all three ground orders. Kept G on the University and Bombard Tower slots after entering their build pages.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

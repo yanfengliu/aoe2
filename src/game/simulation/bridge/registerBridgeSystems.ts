@@ -168,6 +168,7 @@ export interface RegisterBridgeSystemsResult {
   setSelectionStance: CreateWorldResult['setSelectionStance'];
   issueDropOffResources: CreateWorldResult['issueDropOffResources'];
   issueDropRelic: CreateWorldResult['issueDropRelic'];
+  issueStop: CreateWorldResult['issueStop'];
   issueSeekShelter: CreateWorldResult['issueSeekShelter'];
   setSelectionFormation: CreateWorldResult['setSelectionFormation'];
   issueAttackMoveCommand: CreateWorldResult['issueAttackMoveCommand'];
@@ -354,7 +355,7 @@ export function registerBridgeSystems(
     queueResearch,
     issueAction,
     setSelectionStance,
-    setSelectionFormation, issueDropOffResources, issueDropRelic, issueSeekShelter,
+    setSelectionFormation, issueDropOffResources, issueDropRelic, issueSeekShelter, issueStop,
     issueAttackMoveCommand,
     issueAttackGroundCommand,
     issuePatrolCommand,
@@ -433,7 +434,7 @@ export function registerBridgeSystems(
     queueResearch,
     issueAction,
     setSelectionStance,
-    setSelectionFormation, issueDropOffResources, issueDropRelic, issueSeekShelter,
+    setSelectionFormation, issueDropOffResources, issueDropRelic, issueSeekShelter, issueStop,
     issueAttackMoveCommand,
     issueAttackGroundCommand,
     issuePatrolCommand,

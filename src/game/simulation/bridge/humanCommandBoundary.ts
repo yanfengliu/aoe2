@@ -117,6 +117,7 @@ export function createHumanCommandBoundary(deps: BoundaryDeps) {
       case 'unit.attackGround':
       case 'monk.dropRelic':
       case 'unit.dropOff':
+      case 'unit.stop':
       case 'unit.seekShelter':
       case 'unit.patrol':
         // A shelter gesture suspends the worker's new job. Its handler

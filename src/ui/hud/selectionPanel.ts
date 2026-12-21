@@ -5,7 +5,7 @@
 import type { UnitStance } from '../../game/simulation/unitStance';
 import type { UnitFormation } from '../../game/simulation/unitFormation';
 import type {
-  ActionType, GarrisonRelease,
+  ActionType, GarrisonRelease, UnitCardOrder,
   BuildableBuildingType,
   EconomyResourceKind,
   EconomyState,
@@ -54,7 +54,7 @@ export {
   renderTributeButtons,
 } from './selectionPanel/buttons';
 import {
-  commandCostsByHook, renderDropOffButton, renderDropRelicButton, renderGatherPointButton, renderSeekShelterButton,
+  commandCostsByHook, renderUnitOrder, renderDropOffButton, renderDropRelicButton, renderGatherPointButton, renderSeekShelterButton,
   renderActionButtons,
   renderMarketButtons,
   renderResearchButtons,
@@ -79,6 +79,7 @@ export interface SelectionPanelDeps {
   getEconomyState(): EconomyState;
   getRenderState?(): import('../../game/simulation/types').RenderState;
   gatherPoint: { active(selection: SelectionState): boolean; press(id: number): void };
+  unitOrders: { active(selection: SelectionState): string | null; press(order: UnitCardOrder): void };
   issueDropOffResources(): boolean;
   issueDropRelic(): boolean;
   issueSeekShelter(): boolean;
@@ -187,8 +188,9 @@ export function createSelectionPanel(
       ? deps.getPopulation(selectionState.owner)
       : null;
     const settingFlag = deps.gatherPoint.active(selectionState);
+    const activeOrder = deps.unitOrders.active(selectionState);
     const signature = JSON.stringify([
-      selectionState, settingFlag,
+      selectionState, settingFlag, activeOrder,
       selectionState.buildOptions.length > 0
         ? buildAvailabilitySignature(
             selectionState.buildOptions, playerResources, costOf)
@@ -225,17 +227,7 @@ export function createSelectionPanel(
     lastMembers = isGroup ? selectionGroupMembers(selectionState) : [];
     const selectionDetails = renderSelectionDetails(selectionState);
 
-    // The production queue is drawn AFTER the command deck (see the template
-    // below), because as the bar's MIDDLE child — summary, queue, deck, with a
-    // fixed 300px summary and a deck taking what was left — the first card slid
-    // the whole deck right by its own width the instant production started.
-    // Measured at 1600x900 on b929d07d: Ring Town Bell 363 -> 503, Train
-    // Villager 520 -> 660, so a player repeating DE's commonest click put their
-    // next two on the bell and garrisoned their own villagers (play-test
-    // 2026-09-11, `M1-07-queue.png`). Local rule "The HUD holds its shape"
-    // already names "a queue filling up": nothing ahead of the deck may grow on
-    // a simulation event. DE draws the queue as icons with one bar, the item in
-    // production's (work 148 M1, `selectionPanel/productionQueue.ts`).
+    // Keep the queue after the deck so training never moves the buttons.
     const productionQueue = renderProductionQueue(selectionState.queue, queuePopulation, selectionState.rallyPoint?.inside);
     // Placement mode is announced INSIDE the Build group's heading, never as a
     // sibling section of the bar. As a third flex sibling between the summary
@@ -268,8 +260,13 @@ export function createSelectionPanel(
       ? renderDropOffButton(selectionState.dropOff, !!buildButtons) : '';
     const seek = !selectionState.placementMode && selectionState.selectedEntityType !== 'fishing-ship'
       ? renderSeekShelterButton() : '';
+    const orders = selectionState.placementMode ? [] : selectionState.unitOrders ?? [];
+    const stop = orders.includes('stop') ? renderUnitOrder('stop', false, !!buildButtons) : '';
+    const ground = orders.filter(order => order !== 'stop' && !(order === 'patrol' && selectionState.dropRelic));
+    const mapButtons = (selectionState.dropRelic ? renderDropRelicButton() : '')
+      + ground.map(order => renderUnitOrder(order, activeOrder === order)).join('');
     const buildPageTabs = selectionState.buildOptions.length > 0
-      ? renderBuildPageTabs(buildPages, activeBuildPage) + dropOff + seek
+      ? renderBuildPageTabs(buildPages, activeBuildPage) + dropOff + seek + stop
       : '';
     // Only a selection with a build palette can be placing; the fallback keeps
     // the status visible if that ever stops being true.
@@ -278,8 +275,8 @@ export function createSelectionPanel(
     const building = cardBuildingTypeOf(selectionState, economyState.buildings);
     const card = inBuildingCardSlotOrder(selectionState, building);
     const flag = selectionState.rallyPoint === undefined ? '' : renderGatherPointButton(settingFlag, !!selectionState.rallyPoint);
-    const extra = flag || (selectionState.dropRelic ? renderDropRelicButton() : buildButtons ? '' : dropOff);
-    const actionButtons = renderActionButtons(card.actionOptions) + extra;
+    const extra = [flag, !buildButtons && dropOff, !buildButtons && stop].filter(Boolean);
+    const actionButtons = renderActionButtons(card.actionOptions) + extra.join('');
     const trainButtons = renderTrainButtons(card.trainOptions, reasons, costs);
     const marketButtons = renderMarketButtons(card.marketOptions, reasons, costs);
     // Tribute rides the Market card: buttons exist only while a completed own
@@ -298,6 +295,7 @@ export function createSelectionPanel(
     );
 
     const commandGroups = [
+      renderCommandGroup('orders', 'Map orders', mapButtons, ground.length + Number(!!selectionState.dropRelic)),
       renderCommandGroup(
         'stance',
         'Stance',
@@ -310,7 +308,7 @@ export function createSelectionPanel(
         renderFormationButtons(selectionState.formationOptions, selectionState.formation),
         selectionState.formationOptions.length,
       ),
-      renderCommandGroup('action', 'Orders', actionButtons, selectionState.actionOptions.length + Number(!!extra)),
+      renderCommandGroup('action', 'Orders', actionButtons, selectionState.actionOptions.length + extra.length),
       renderCommandGroup('train', 'Train', trainButtons, selectionState.trainOptions.length),
       renderCommandGroup('market', 'Trade', marketButtons, selectionState.marketOptions.length),
       renderCommandGroup(
@@ -369,6 +367,9 @@ export function createSelectionPanel(
     el.querySelector<HTMLButtonElement>('[data-command="set-gather-point"]')?.addEventListener('click', () => {
       if (selectionState.selectedEntityId !== null) deps.gatherPoint.press(selectionState.selectedEntityId);
     });
+    for (const order of orders) {
+      el.querySelector(`[data-command="${order}"]`)?.addEventListener('click', () => deps.unitOrders.press(order));
+    }
     el.querySelector('[data-command="seek-shelter"]')?.addEventListener('click', () => deps.issueSeekShelter());
     el.querySelector('[data-command="drop-off"]')?.addEventListener('click', () => deps.issueDropOffResources());
     el.querySelector('[data-command="drop-relic"]')?.addEventListener('click', () => deps.issueDropRelic());

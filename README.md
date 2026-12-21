@@ -31,7 +31,7 @@ Natural combines textured terrain, daylight and animated low-poly models on one 
 
 Once an animal dies, its remaining meat loses one food every four game seconds. Villagers keep everything they have already collected. Shepherds and hunters finish nearby meat before starting another animal.
 
-The bottom command buttons show pictures. Hover or focus one for its name, shortcut where available, and help. On either Villager build page each picture stays under its key. Press Escape to go back to the worker shortcuts without changing tabs or losing your selection. The rows are Q W E R T, A S D F G and Z X C V B. Empty spaces are inactive. A gold chevron marks a unit upgrade. Market arrows point down for buying and up for selling. Hover or focus a trade to see what you pay and receive at the current rate.
+The bottom command buttons show pictures. Hover or focus one for its name, shortcut where available, and help. On either Villager build page each picture stays under its key. Press Escape to go back to the worker shortcuts without changing tabs or losing your selection. The rows are Q W E R T, A S D F G and Z X C V B. Empty spaces are inactive. On military cards the first row shows available map orders, the second has stances and Stop, and the third holds formations. A gold chevron marks a unit upgrade. Market arrows point down for buying and up for selling. Hover or focus a trade to see what you pay and receive at the current rate.
 
 To advance an age, finish two different qualifying buildings. Hover over the age icon at the Town Center to see which ones count. One Castle is enough for Imperial. Khmer can advance without buildings.
 
@@ -54,6 +54,8 @@ Villagers carry their load until they deposit it or collect a different resource
 Right-click fish with a Dock selected to send new Fishing Ships there. The boats return to that spot after unloading at a Dock. A Fishing Ship can resume a Fish Trap and starts fishing when it finishes. Villagers can fish from shore and take their catch to a Dock, Mill or Town Center.
 
 Alt+right-click your Dock to shelter Fishing Ships. Its five berths are shared with ships trained inside. From the Feudal Age, sheltered Fishing Ships let it shoot. Select the Dock and press G to send them back to its flag.
+
+Select units and click the stop sign or press G to stop in place and clear queued orders. Villagers keep their loads and relics stay with their carriers. Stop a strike before the knife lands to spare the animal. Idle soldiers can engage again according to their stance. Use No Attack if you want them to leave an enemy alone. On military cards, click Patrol, Attack Move or Attack Ground and then click the map. Escape cancels aiming.
 
 Select Villagers and press F or click the shield under a roof to send just those workers to shelter. Select your Town Center and press B to ring the bell for everyone. Each worker heads for the closest available shelter by walking distance, allowing for people already on the way. If the door closes, workers try the next shelter or return to their jobs. A direct garrison order also takes the shortest open route to the building. At your Town Center press B again or F to send Villagers back to their previous jobs with their queued orders, even while they are walking to shelter. They remember their waypoints and any gathering job they got as a building finished. G empties the selected building and sends those units to its current gather point, replacing their earlier orders.
 

@@ -327,6 +327,55 @@ describe('Seek Shelter for the selected workers', () => {
     }
   });
 
+  it('Stop cancels the walk to shelter and releases the place immediately', () => {
+    const { game, home, tower, workers } = setup();
+    game.selectUnitsByIds(workers.slice(0, 5));
+    expect(game.issueSeekShelter()).toBe(true);
+    game.step(100);
+    game.selectUnitsByIds([workers[0]!]);
+    expect(game.issueStop()).toBe(true);
+    game.selectUnitsByIds([workers[5]!]);
+    expect(game.issueSeekShelter()).toBe(true);
+    game.step(100);
+    expect(orders(game).has(workers[0]!)).toBe(false);
+    expect(game.world.getComponent(workers[0]!, 'gatherer')?.shelter).toBeUndefined();
+    expect(orders(game).get(workers[5]!)?.buildingRef?.id).toBe(tower);
+    game.selectEntityById(home!);
+    expect(game.issueStop()).toBe(false);
+    expect(game.issueAction('back-to-work')).toBe(true);
+    game.step(100);
+    expect(orders(game).has(workers[0]!)).toBe(false);
+  });
+
+  it('Stop refuses an obsolete unit, an enemy unit or an occupant, including entry in this tick', () => {
+    const { game, workers, tower, archer } = setup(true, true);
+    const monk = game.getEconomyState().units.find(u => u.owner === 2)!.id;
+    const stop = (id: number, inc = 0) => game.world.precheckCommand('unit.stop', {
+      unitId: id, unitGeneration: game.world.getEntityRef(id)!.generation + inc,
+    }).accepted;
+    expect(stop(archer)).toBe(true);
+    expect(stop(archer, 1)).toBe(false);
+    expect(stop(monk)).toBe(false);
+    const worker = workers[0]!;
+    expect(game.selectUnitsByIds([worker])).toBe(true);
+    expect(game.issueMoveCommand(13, 9)).toBe(true);
+    expect(stepBridgeUntil(game, () => {
+      const at = game.world.getComponent(worker, 'position');
+      return at?.x === 13 && at.y === 9;
+    }, { maxSteps: 210 })).toBe(true);
+    expect(game.issueMoveCommand(12, 9)).toBe(true);
+    expect(stepBridgeUntil(game, () => game.world.getComponent(worker, 'position')?.x === 12, { maxSteps: 70 })).toBe(true);
+    expect(game.issueMoveCommand(18, 10)).toBe(true);
+    expect(game.issueContextCommandAtEntity(tower, { garrison: true })).toBe(true);
+    expect(game.issueStop()).toBe(true);
+    game.step(100);
+    expect(indoors(game).get(worker)).toBe(tower);
+    expect(stop(worker)).toBe(false);
+    expect(game.world.getComponent(worker, 'gatherer')?.shelter?.job).toMatchObject({
+      kind: 'move', target: { x: 18, y: 10 },
+    });
+  });
+
   it('respects existing places when a town-wide bell follows the smaller call', () => {
     const { game, workers, home, tower } = setup();
     game.selectUnitsByIds(workers.slice(4));

@@ -19,19 +19,15 @@
 // and a key whose button this game lacks does nothing.
 
 import type { SimulationBridge } from '../../game/simulation/createSimulationBridge';
-import { canAttackGround } from '../../game/simulation/projectileRules';
-import { HUMAN_PLAYER_ID } from '../../game/simulation/prototypeScenario';
 import type { BuildableBuildingType } from '../../game/simulation/types';
 import { buildingCardKeyOf, cardBuildingTypeOf, hasBuildingCardKeys } from '../../ui/hud/buildingCardKeys';
 import {
   BUILD_PAGE_KEYS,
   GRID_KEYS,
-  MILITARY_ORDER_KEYS,
   unitCardKeyOf,
   usesBuildPageKeys,
   VILLAGER_BUILD_SLOTS,
   type GridKey,
-  type MilitaryOrder,
 } from '../../ui/hud/commandCardKeys';
 import { isBuildPageId, type BuildPageId } from '../../ui/hud/selectionPanel/buildPages';
 
@@ -39,17 +35,10 @@ interface HotkeyRegistryLike {
   register(spec: { key: string }, handler: () => void): void;
 }
 
-interface GroundOrderViewLike {
-  armAttackMove(): void;
-  armPatrol(): void;
-  armAttackGround(): void;
-}
-
 const SELECTION_PANEL = '.hud-panel--selection';
 
 export function registerCommandCardHotkeys(deps: {
   hotkeyRegistry: HotkeyRegistryLike;
-  view: GroundOrderViewLike;
   // A getter: createApp swaps the bridge on save-load.
   bridgeRef: () => SimulationBridge;
   hudRoot: HTMLElement;
@@ -57,7 +46,7 @@ export function registerCommandCardHotkeys(deps: {
   // frame after a click, and a key pressed in between must find the new card.
   syncSelectionPanel: () => void;
 }): () => void {
-  const { hotkeyRegistry, view, bridgeRef, hudRoot, syncSelectionPanel } = deps;
+  const { hotkeyRegistry, bridgeRef, hudRoot, syncSelectionPanel } = deps;
   // The selection panel owns the open page for both dispatch and tooltips.
   const onPanelClick = (event: MouseEvent): void => {
     const target = event.target instanceof Element ? event.target : null;
@@ -81,36 +70,11 @@ export function registerCommandCardHotkeys(deps: {
       ?.click();
   };
 
-  const armOrder: Readonly<Record<MilitaryOrder, () => void>> = {
-    patrol: () => view.armPatrol(),
-    'attack-move': () => view.armAttackMove(),
-    'attack-ground': () => view.armAttackGround(),
-  };
-  const orderOnKey = (key: GridKey): MilitaryOrder | undefined => (
-    (Object.keys(MILITARY_ORDER_KEYS) as MilitaryOrder[]).find((order) => MILITARY_ORDER_KEYS[order] === key)
-  );
-  // DE's card holds Attack Ground only for a unit that may attack the ground,
-  // and only the player's own: a unit converted while selected stays in the
-  // selection (review round 5), and no order of the player's would move it.
-  const selectionMayAttackGround = (selectedIds: readonly number[]): boolean => {
-    const ids = new Set(selectedIds);
-    return bridgeRef().getEconomyState().units.some((unit) => (
-      ids.has(unit.id) && unit.owner === HUMAN_PLAYER_ID && canAttackGround(unit.unitType)
-    ));
-  };
-
-  const pressUnitKey = (panel: Element | null, key: GridKey, militaryCard: boolean, selectedIds: readonly number[]): void => {
-    const button = panel
-      ? [...panel.querySelectorAll<HTMLButtonElement>('[data-command]')]
-        .find((candidate) => unitCardKeyOf(candidate.dataset.command ?? '') === key)
-      : undefined;
-    if (button) {
-      button.click();
-      return;
-    }
-    const order = militaryCard ? orderOnKey(key) : undefined;
-    if (!order || (order === 'attack-ground' && !selectionMayAttackGround(selectedIds))) return;
-    armOrder[order]();
+  // Order icons and their keys share eligibility, feedback and cursor state.
+  const pressUnitKey = (panel: Element | null, key: GridKey): void => {
+    if (!panel) return;
+    [...panel.querySelectorAll<HTMLButtonElement>('[data-command]')]
+      .find(button => unitCardKeyOf(button.dataset.command ?? '') === key)?.click();
   };
 
   const pressVillagerKey = (panel: Element, key: GridKey): void => {
@@ -119,7 +83,7 @@ export function registerCommandCardHotkeys(deps: {
       const opening = (Object.keys(BUILD_PAGE_KEYS) as BuildPageId[]).find((id) => BUILD_PAGE_KEYS[id] === key);
       const tab = opening ? panel.querySelector<HTMLButtonElement>(`button[data-build-page="${opening}"]`) : null;
       if (tab) tab.click();
-      else pressUnitKey(panel, key, false, []);
+      else pressUnitKey(panel, key);
       return;
     }
     const card = [...panel.querySelectorAll<HTMLButtonElement>('[data-command^="build-"]')].find((button) => {
@@ -148,9 +112,7 @@ export function registerCommandCardHotkeys(deps: {
         if (panel) pressBuildingKey(panel, type, key);
         return;
       }
-      // A group of transports can patrol with Q without offering attack orders.
-      const patrol = key === MILITARY_ORDER_KEYS.patrol && state.formationOptions.length > 0;
-      pressUnitKey(panel, key, state.stanceOptions.length > 0 || patrol, state.selectedEntityIds);
+      pressUnitKey(panel, key);
     });
   }
   // P armed patrol until work 142 M2b-1; DE's PATROL is the military card's Q.

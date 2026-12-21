@@ -50,6 +50,7 @@ export function commandReasons(selectionState: SelectionState): ReadonlyMap<stri
 
 export type CommandGroupKind =
   | 'action'
+  | 'orders'
   | 'stance'
   | 'formation'
   | 'train'

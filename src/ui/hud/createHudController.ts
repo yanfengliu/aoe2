@@ -63,6 +63,7 @@ interface HudBridge {
   // meaning the world's right-click has. See minimapInput.ts.
   issueContextCommand(cellX: number, cellY: number, queue?: boolean): boolean;
   gatherPoint: SelectionPanelDeps['gatherPoint'];
+  unitOrders: SelectionPanelDeps['unitOrders'];
   issueDropOffResources(): boolean;
   issueDropRelic(): boolean;
   issueSeekShelter(): boolean;
@@ -138,10 +139,7 @@ export interface HudController {
   closeGameMenu(): void;
   // Recording and marker panels share the HUD toast queue.
   toastHandle: ToastHandle;
-  // Iter-3 V3-11 / iter-2 M2-6 / iter-1 H-7: tear-down hook so HMR,
-  // browser-test teardown, or any future "reset to title" path can
-  // cancel the per-frame RAF loop, drop window-level listeners, and
-  // dispose the debug overlay. Loading a saved game reuses this controller.
+  // Release the animation loop, panels and listeners on teardown.
   destroy(): void;
   /** Redraws the selection panel for the selection NOW, not at the next frame,
    *  so a key pressed right after a click finds the clicked card (work 142). */
@@ -160,10 +158,10 @@ export type SelectionPanelBridge = Pick<
 /** The selection panel's wiring to the bridge, in one place so a test mounts
  *  the panel exactly as the HUD does. It carries no price: every price the
  *  panel quotes comes in the selection state, from the seam the charge reads. */
-export function selectionPanelDepsFor(bridge: SelectionPanelBridge, gatherPoint: SelectionPanelDeps['gatherPoint']): SelectionPanelDeps {
+export function selectionPanelDepsFor(bridge: SelectionPanelBridge, gatherPoint: SelectionPanelDeps['gatherPoint'], unitOrders: SelectionPanelDeps['unitOrders']): SelectionPanelDeps {
   return {
     getEconomyState: () => bridge.getEconomyState(),
-    gatherPoint,
+    gatherPoint, unitOrders,
     issueDropOffResources: () => bridge.issueDropOffResources(),
     issueDropRelic: () => bridge.issueDropRelic(),
     issueSeekShelter: () => bridge.issueSeekShelter(),
@@ -346,7 +344,7 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
   // Selection panel: icons + details + queue + command buttons. Skips
   // re-render when the `selectionState` signature is unchanged.
   const selectionPanelHandle = createSelectionPanel(selectionPanel, {
-    ...selectionPanelDepsFor(bridge, bridge.gatherPoint),
+    ...selectionPanelDepsFor(bridge, bridge.gatherPoint, bridge.unitOrders),
     getRenderState: () => bridge.getRenderState(),
   });
   teardownCallbacks.push(() => selectionPanelHandle.destroy());

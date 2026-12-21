@@ -69,6 +69,26 @@ describe('the first stroke on a live animal', () => {
     expect(view(b, lead).strikeTick! - b.world.tick).toBe(hit - first);
   });
 
+  it.each(['sheep', 'deer'] as const)('Stop before impact spares the %s and erases queued hunts without a step', kind => {
+    const { b, animal, lead } = approach(kind);
+    const hit = view(b, lead).strikeTick!;
+    while (b.world.tick < hit - 1) b.step(100);
+    const at = { ...b.world.getComponent(lead, 'position')! };
+    expect(b.issueMoveCommand(4, 8, { queue: true })).toBe(true);
+    expect(b.issueContextCommandAtEntity(animal.id, { queue: true })).toBe(true);
+    expect(b.issueStop()).toBe(true);
+    const savedGame = b.saveGame();
+    for (const game of [b, createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' })]) {
+      for (let t = 0; t < 90; t++) game.step(100);
+      expect(view(game, animal.id).wildlifeAlive).toBe(true);
+      expect(game.world.getComponent(lead, 'position')).toEqual(at);
+      expect(gathererOf(game, lead)).toMatchObject({ task: 'idle', carriedAmount: 0, targetResourceId: null });
+      game.selectUnitsByIds([lead]);
+      expect(game.issueContextCommandAtEntity(animal.id)).toBe(true);
+      expect(stepUntil(game, () => view(game, animal.id).wildlifeAlive === false, 150)).toBe(true);
+    }
+  });
+
   it('drops the fallen sheep from a mixed selection without losing commands or inspections', () => {
     const b = createSimulationBridge('shared-gathering-sheep-fixture');
     b.step(100);

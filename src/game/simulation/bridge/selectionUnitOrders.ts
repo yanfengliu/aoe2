@@ -3,6 +3,8 @@
 // (work 142 M2b-2), which assembles the whole state; pure reads over the
 // bridge's side maps.
 
+import { canAttackGround } from '../projectileRules';
+import { unitCanAttack } from '../prototypeUnitRules';
 import { isDeCivilianUnit } from '../deCivilianUnits';
 import { UNIT_STANCES, defaultStanceFor, type UnitStance } from '../unitStance';
 import {
@@ -12,7 +14,18 @@ import {
 } from '../unitFormation';
 import { unitFormationsCodec, unitStancesCodec } from './bridgeStateSerialize';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
-import type { UnitComponent } from '../types';
+import type { UnitCardOrder, UnitComponent, UnitType } from '../types';
+
+/** Capabilities come only from the units the player still controls. */
+export function availableUnitOrders(types: readonly UnitType[]): UnitCardOrder[] {
+  if (!types.length) return [];
+  const military = types.filter(type => !isDeCivilianUnit(type));
+  const orders: UnitCardOrder[] = ['stop'];
+  if (military.length) orders.push('patrol');
+  if (military.some(type => unitCanAttack(type))) orders.push('attack-move');
+  if (military.some(type => canAttackGround(type))) orders.push('attack-ground');
+  return orders;
+}
 
 export interface SelectionUnitOrders {
   stanceOptions: UnitStance[];

@@ -304,6 +304,8 @@ export interface EconomyState {
   }>;
 }
 
+export type UnitCardOrder = 'stop' | 'patrol' | 'attack-move' | 'attack-ground';
+
 export interface SelectionState {
   /** Present on a single owned producer. Null until a point is set. */
   rallyPoint?: import('./bridge/sharedTypes').RallyPoint & { resourceType?: ResourceKind; inside?: true } | null;
@@ -343,6 +345,7 @@ export interface SelectionState {
   resourceMaxAmount: number | null;
   actionOptions: UnitOrBuildingActionType[];
   garrison?: import('./bridge/garrisonRoster').GarrisonRoster;
+  unitOrders?: UnitCardOrder[];
   dropRelic?: true;
   dropOff?: 'loaded' | 'empty' | 'unavailable';
   // M6 control: the stances offerable for this selection (empty unless the

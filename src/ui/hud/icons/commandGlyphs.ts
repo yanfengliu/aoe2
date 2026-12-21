@@ -11,6 +11,7 @@
 // its `aria-label` and its `data-tooltip`, because these buttons no longer show
 // a text label.
 
+import type { UnitCardOrder } from '../../../game/simulation/types';
 import type { UnitFormation } from '../../../game/simulation/unitFormation';
 import type { UnitStance } from '../../../game/simulation/unitStance';
 
@@ -21,6 +22,22 @@ function svg(cls: string, body: string): string {
     `fill="none" stroke="currentColor" stroke-width="1.6" ` +
     `stroke-linejoin="round" stroke-linecap="round">${body}</svg>`
   );
+}
+
+// Two turning arrows, a blade on the march, a sight, and a solid stop.
+const ORDER_GLYPHS = {
+  patrol: '<path d="M3 12a9 9 0 0 1 15.9-5.8L21 9m-6 0h6V3M21 12a9 9 0 0 1-15.9 5.8L3 15m6 0H3v6" stroke-width="2"/>'
+    + '<circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>',
+  'attack-move': '<path d="M5 19 19 5m-5 0 7-2-2 7-8 7-4-4zM4 12l8 8M3 18l3 3"/>'
+    + '<path d="M3 4h5v5M8 4 3 9M15 16h5v5m0-5-5 5" stroke-width="1.8"/>',
+  'attack-ground': '<circle cx="12" cy="12" r="7.2"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>'
+    + '<circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/>',
+  stop: '<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" stroke-width="1.7"/>'
+    + '<rect x="7.5" y="7.5" width="9" height="9" rx="1" fill="currentColor" stroke="none"/>',
+} satisfies Record<UnitCardOrder, string>;
+
+export function unitOrderGlyph(order: UnitCardOrder, compact: boolean): string {
+  return svg(compact ? 'hud-build-page-glyph' : 'hud-command-glyph', ORDER_GLYPHS[order]);
 }
 
 // ---- Stance glyphs ---------------------------------------------------

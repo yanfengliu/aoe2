@@ -39,6 +39,18 @@ function restoredFrom(bridge: Bridge): Bridge {
 }
 
 describe('post-construction auto-mine persistence and replay', () => {
+  it('Stop cancels a pending automatic order for only the selected builder', () => {
+    const game = createSimulationBridge('auto-mine-camp-fixture');
+    const { builders, mineId } = driveToCompletion(game);
+    game.selectUnitsByIds([builders[0]!]);
+    expect(game.issueStop()).toBe(true);
+    for (const b of [game, restoredFrom(game)]) {
+      for (let tick = 0; tick < 30; tick++) b.step(100);
+      expect(gathererOf(b, builders[0]!)).toMatchObject({ task: 'idle', targetResourceId: null });
+      for (const id of builders.slice(1)) expect(gathererOf(b, id).targetResourceId).toBe(mineId);
+    }
+  });
+
   it('persists an APPLIED auto-order across save/load and keeps mining', () => {
     const bridge = createSimulationBridge('auto-mine-camp-fixture');
     const { builders, mineId } = driveToCompletion(bridge);

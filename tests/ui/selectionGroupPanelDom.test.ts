@@ -58,6 +58,7 @@ function mount(hp: Map<number, number> = new Map(), getRenderState?: () => Rende
     getEconomyState: () => ECONOMY,
     getRenderState,
     gatherPoint: { active: () => false, press: vi.fn() },
+    unitOrders: { active: () => null, press: vi.fn() },
     issueDropOffResources: vi.fn(() => true),
     issueDropRelic: vi.fn(() => true),
     issueSeekShelter: vi.fn(() => true),

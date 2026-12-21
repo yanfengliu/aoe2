@@ -58,7 +58,7 @@ import {
   selectionFactionName,
   selectionInventory,
 } from './selectionEntityDetails';
-import { selectionUnitOrders } from './selectionUnitOrders';
+import { availableUnitOrders, selectionUnitOrders } from './selectionUnitOrders';
 
 export interface SelectionStateOpsDeps {
   world: GameWorld;
@@ -271,6 +271,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     const ownedSelectedUnits = selectedUnits.filter(
       (entry) => entry.unit.owner === humanPlayerId,
     );
+    const unitOrders = availableUnitOrders(ownedSelectedUnits.map(entry => entry.unit.unitType));
     const { stanceOptions, stance, formationOptions, formation } =
       selectionUnitOrders(accessor, ownedSelectedUnits);
     const buildOptions: BuildableBuildingType[] =
@@ -364,6 +365,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       resourceMaxAmount: resource?.maxAmount ?? null,
       actionOptions,
       ...(garrison ? { garrison } : {}),
+      ...(unitOrders.length ? { unitOrders } : {}),
       ...(ownedSelectedUnits.some(({ id }) => accessor.get(monkCarriedRelicCodec).has(id)) ? { dropRelic: true as const } : {}),
       ...(carriers ? { dropOff: dropOffStatus(world, accessor, humanPlayerId, selectedEntityIds) } : {}),
       stanceOptions,

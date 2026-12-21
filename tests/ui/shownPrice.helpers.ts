@@ -54,7 +54,7 @@ export function mountSelectionPanel(bridge: Bridge): MountedPanel {
   const panel = createSelectionPanel(host, selectionPanelDepsFor(bridge, {
     active: selection => target.get(bridge, selection) === 'gather-point',
     press: id => target.pressFlag(bridge, id),
-  }));
+  }, { active: () => null, press: () => {} }));
   return {
     host,
     refresh: () => panel.update(bridge.getSelectionState(), bridge.getHudState().playerResources),

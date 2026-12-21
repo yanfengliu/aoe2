@@ -69,6 +69,27 @@ function setup(mode: 'open' | 'blocked' | 'shared' = 'open') {
 }
 
 describe('putting a relic down', () => {
+  it('Stop ends delivery and healing but leaves the treasure in hand', () => {
+    const { b, monk, first, home, idle, injured } = setup();
+    b.selectUnitsByIds([monk]);
+    expect(b.issueContextCommandAtEntity(home)).toBe(true);
+    b.selectUnitsByIds([idle]);
+    expect(b.issueContextCommandAtEntity(injured)).toBe(true);
+    b.step(100);
+    expect(tasks(b).get(monk)?.kind).toBe('deposit');
+    expect(tasks(b).get(idle)?.kind).toBe('heal');
+    const hp = b.getEntityHealth(injured)!.currentHp;
+    b.selectUnitsByIds([monk, idle]);
+    expect(b.issueStop()).toBe(true);
+    for (const game of [b, reload(b)]) {
+      for (let t = 0; t < 100; t++) game.step(100);
+      expect(tasks(game).has(monk)).toBe(false);
+      expect(tasks(game).has(idle)).toBe(false);
+      expect(game.getEntityHealth(injured)?.currentHp).toBe(hp);
+      expect(hands(game).get(monk)).toBe(first);
+    }
+  });
+
   it.each(['monk', 'rider'] as const)('keeps the %s on delivery when asked to heal, convert or take another relic', kind => {
     const setupGame = setup();
     const { b, injured, enemy, third, home } = setupGame;

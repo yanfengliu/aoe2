@@ -113,6 +113,7 @@ export interface CreateWorldResult {
   setSelectionStance: (stance: import('../unitStance').UnitStance) => boolean;
   issueDropOffResources: () => boolean;
   issueDropRelic: () => boolean;
+  issueStop: () => boolean;
   issueSeekShelter: () => boolean;
   setSelectionFormation: (
     formation: import('../unitFormation').UnitFormation,

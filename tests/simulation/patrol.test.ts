@@ -68,6 +68,41 @@ describe('a patrolling unit', () => {
     ), 'never came back').toBe(true);
   }, 90_000);
 
+  it('Stop clears the return leg and the queued route without changing stance or formation', () => {
+    const game = createSimulationBridge('auto-aggro-idle-militia-in-vision-fixture', { renderProjection: 'on-read' });
+    const unit = militia(game)!;
+    expect(selectOwnedUnitDirect(game, 1, 'militia')).toBe(true);
+    expect(game.setSelectionStance('no-attack')).toBe(true);
+    expect(game.setSelectionFormation('box')).toBe(true);
+    expect(game.issuePatrolCommand(unit.x + 6, unit.y)).toBe(true);
+    expect(game.issueMoveCommand(10, 18, { queue: true })).toBe(true);
+    game.step(100);
+    expect(game.issueStop()).toBe(true);
+    const at = { ...game.world.getComponent(unit.id, 'position')! };
+    for (let i = 0; i < 180; i++) game.step(100);
+    expect(game.world.getComponent(unit.id, 'position')).toEqual(at);
+    expect(game.getSelectionState()).toMatchObject({ formation: 'box', stance: 'no-attack' });
+    for (const key of ['patrolRoutes', 'unitCommands', 'queuedEntityOrders']) {
+      expect(game.world.getState('aoe2.' + key)).toEqual([]);
+    }
+  });
+
+  it('Stop clears the pending guard target, then lets the chosen stance decide', () => {
+    for (const stance of ['aggressive', 'no-attack'] as const) {
+      const b = createSimulationBridge('auto-aggro-idle-militia-in-vision-fixture', { renderProjection: 'on-read' });
+      const id = militia(b)!.id;
+      b.selectUnitsByIds([id]);
+      b.step(100);
+      const pending = () => b.pendingCommands.some(c => c.type === 'unit.attack' && c.data.unitId === id);
+      expect(pending()).toBe(true);
+      expect(b.setSelectionStance(stance)).toBe(true);
+      expect(b.issueStop()).toBe(true);
+      expect(pending()).toBe(false);
+      b.step(100);
+      expect(pending()).toBe(stance === 'aggressive');
+    }
+  });
+
   it('stops patrolling the moment the player gives it another order', () => {
     const bridge = createSimulationBridge('auto-aggro-idle-militia-in-vision-fixture');
     const start = militia(bridge);

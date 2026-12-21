@@ -322,6 +322,7 @@ export async function createApp(): Promise<AoeVoxelGameView> {
       active: selection => view.armedGroundOrder(selection) === 'gather-point',
       press: id => view.pressFlag(id),
     },
+    unitOrders: { active: selection => view.armedGroundOrder(selection), press: order => view.pressUnitOrder(order) },
     issueDropOffResources: () => bridge.issueDropOffResources(),
     issueDropRelic: () => bridge.issueDropRelic(),
     issueSeekShelter: () => bridge.issueSeekShelter(),
@@ -411,7 +412,7 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     hudController.refreshSelectionPanel();
   });
   // DE's command-card keys, and A, P and G's ground orders where a card has none yet (work 142).
-  cleanupCallbacks.push(registerCommandCardHotkeys({ hotkeyRegistry, view, bridgeRef, hudRoot, syncSelectionPanel: () => hudController.refreshSelectionPanel() }));
+  cleanupCallbacks.push(registerCommandCardHotkeys({ hotkeyRegistry, bridgeRef, hudRoot, syncSelectionPanel: () => hudController.refreshSelectionPanel() }));
   const selectNextIdleVillagerAndCenter = registerSelectionRecallHotkeys(hotkeyRegistry, bridgeRef, view);
   // Audio cues (v0.3.109): horn, age-up fanfare, match stings, mute toggle.
   const gameAudio = mountGameAudio(bridgeRef, hudRoot, (text, hitTick) => hudController.toastHandle.showToast(text, { kind: 'alert', hitTick }), replayController);

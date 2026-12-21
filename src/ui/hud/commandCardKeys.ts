@@ -82,6 +82,10 @@ const UNIT_CARD_KEYS: Readonly<Record<string, GridKey>> = {
   'formation-box': 'x', // FORMATION_BOX, 19303
   'formation-staggered': 'c', // FORMATION_STAGGARD, 19305
   'formation-flank': 'v', // FORMATION_FLANK, 19306
+  patrol: 'q', // PATROL, 19312
+  'attack-move': 'r', // ATTACK_MOVE, 200008
+  'attack-ground': 't', // ATTACK_GROUND, 19220
+  stop: 'g', // STOP, 19216
   'drop-relic': 'q', // DROP_RELIC, 19233
   'seek-shelter': 'f', // SEEK_SHELTER, 400017
   'drop-off': 'a', // DROPOFF_RESOURCES, 400021
@@ -92,20 +96,6 @@ const UNIT_CARD_KEYS: Readonly<Record<string, GridKey>> = {
 export function unitCardKeyOf(command: string): GridKey | null {
   return UNIT_CARD_KEYS[command] ?? null;
 }
-
-/** The military card's orders, which this game gives by key alone (DE draws a
- *  button for each, at its key's slot): PATROL (19312) Q and ATTACK_MOVE
- *  (200008) R, and UNIT_COMMAND_HOTKEYS' ATTACK_GROUND (19220) T, which DE's
- *  card holds only for a unit that may attack the ground; T is GARRISON
- *  (19012) on the others. Not in this game, so their keys do nothing: GUARD
- *  (19313) W, FOLLOW (19314) E, STOP (19216) G or AUTO_SCOUT (19350) G on a
- *  Scout, and BUILD_MENU (19352) or SPECIAL_ABILITY (19234) B. */
-export type MilitaryOrder = 'patrol' | 'attack-move' | 'attack-ground';
-export const MILITARY_ORDER_KEYS: Readonly<Record<MilitaryOrder, GridKey>> = {
-  patrol: 'q',
-  'attack-move': 'r',
-  'attack-ground': 't',
-};
 
 /** Orders a card's buttons by their DE slots, as DE's grid draws them: the
  *  buttons that share a slot, a line's tiers, by `rankOf` (else as they come),

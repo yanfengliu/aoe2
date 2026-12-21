@@ -204,3 +204,44 @@
   }
   .hud-garrison > button { flex: none; }
 }
+
+/* A unit's keyboard rows are also its targets for the mouse. Reserve
+   all five columns so a relic or an unavailable order never shifts a key. */
+.hud-panel--selection > .hud-command-deck:has(> .hud-command-group--orders) {
+  display: grid;
+  grid-template-columns: repeat(5, var(--hud-command-tile));
+  grid-template-rows: repeat(3, var(--hud-command-tile));
+  gap: var(--hud-command-gap);
+  align-content: end;
+  justify-content: start;
+
+  & > .hud-command-group {
+    padding: 0;
+    border: none;
+    grid-column: 1 / span 4;
+    & .hud-command-list {
+      display: grid;
+      grid-template-columns: repeat(4, var(--hud-command-tile));
+      gap: var(--hud-command-gap);
+    }
+  }
+  & > .hud-command-group--orders {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    & .hud-command-list { grid-template-columns: repeat(5, var(--hud-command-tile)); }
+    & [data-command="attack-move"] { grid-column: 4; }
+    & [data-command="attack-ground"] { grid-column: 5; }
+    & [aria-pressed="true"] {
+      background: var(--hud-accent-dim);
+      color: var(--hud-accent);
+      border-color: var(--hud-accent);
+    }
+  }
+  & > .hud-command-group--stance { grid-row: 2; }
+  & > .hud-command-group--formation { grid-row: 3; }
+  & > .hud-command-group--action {
+    grid-column: 5;
+    grid-row: 2;
+    & .hud-command-list { grid-template-columns: var(--hud-command-tile); }
+  }
+}

@@ -11,6 +11,8 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { availableUnitOrders } from '../../src/game/simulation/bridge/selectionUnitOrders';
+import type { UnitType } from '../../src/game/simulation/types';
 import { registerCommandCardHotkeys } from '../../src/app/bootstrap/commandCardHotkeys';
 import type { SimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 
@@ -40,7 +42,7 @@ const CARDS: Readonly<Record<string, string>> = {
     + '<button data-command="research-bombard-tower-unlock">Bombard Tower</button>',
 };
 
-type Unit = { id: number; owner: number; unitType: string };
+type Unit = { id: number; owner: number; unitType: UnitType };
 
 function harness(initial: Selection, units: Unit[] = []) {
   let selection = initial;
@@ -49,12 +51,16 @@ function harness(initial: Selection, units: Unit[] = []) {
   hudRoot.innerHTML = '<div class="hud-panel hud-panel--selection"></div>';
   document.body.appendChild(hudRoot);
   const panel = hudRoot.querySelector('.hud-panel--selection')!;
-  const view = { armAttackMove: vi.fn(), armPatrol: vi.fn(), armAttackGround: vi.fn() };
   const pressed = vi.fn();
   // What the HUD would draw for the selection, but only when asked to.
   const draw = (): void => {
     panel.innerHTML = CARDS[cardOf(selection)]
       ?? '<button data-build-page="economic" aria-pressed="true">Eco</button>';
+    const own = units.filter(unit => unit.owner === 1 && selection.selectedEntityIds.includes(unit.id));
+    const fallbacks: UnitType[] = selection.selectedEntityType === 'scout' ? ['scout']
+      : selection.selectedEntityType === 'transport-ship' ? ['transport-ship'] : [];
+    const orders = availableUnitOrders(own.length ? own.map(unit => unit.unitType) : fallbacks);
+    for (const order of orders) panel.insertAdjacentHTML('beforeend', `<button data-command="${order}"></button>`);
     panel.querySelectorAll<HTMLElement>('[data-command]').forEach((button) => {
       button.addEventListener('click', () => { pressed(button.dataset.command); });
     });
@@ -63,7 +69,6 @@ function harness(initial: Selection, units: Unit[] = []) {
   const syncSelectionPanel = vi.fn(draw);
   registerCommandCardHotkeys({
     hotkeyRegistry: { register: (spec, handler) => { handlers.set(spec.key, handler); } },
-    view,
     bridgeRef: () => ({
       getSelectionState: () => ({
         stanceOptions: [], formationOptions: [],
@@ -84,7 +89,6 @@ function harness(initial: Selection, units: Unit[] = []) {
   return {
     press: (key: string) => handlers.get(key)!(),
     select: (next: Selection) => { selection = next; },
-    view,
     pressed,
   };
 }
@@ -111,7 +115,7 @@ describe('command-card keys read the card of the selection (work 142)', () => {
     app.press('a');
     app.press('q');
     expect(app.pressed.mock.calls).toEqual([['build-fish-trap']]);
-    expect(app.view.armAttackMove).not.toHaveBeenCalled();
+    expect(app.pressed).not.toHaveBeenCalledWith('attack-move');
   });
 
   it('sets a Scout\'s stance on S right after the Scout is selected, before the HUD redraws', () => {
@@ -125,7 +129,7 @@ describe('command-card keys read the card of the selection (work 142)', () => {
     app.press('s');
     expect(app.pressed.mock.calls).toEqual([['stance-defensive']]);
     app.press('r');
-    expect(app.view.armAttackMove).toHaveBeenCalledTimes(1);
+    expect(app.pressed).toHaveBeenCalledWith('attack-move');
   });
 
   it('keeps Patrol but omits Attack Move for a Transport Ship', () => {
@@ -134,8 +138,8 @@ describe('command-card keys read the card of the selection (work 142)', () => {
     });
     app.press('q');
     app.press('r');
-    expect(app.view.armPatrol).toHaveBeenCalledTimes(1);
-    expect(app.view.armAttackMove).not.toHaveBeenCalled();
+    expect(app.pressed.mock.calls).toEqual([['patrol']]);
+    expect(app.pressed).not.toHaveBeenCalledWith('attack-move');
   });
 
   // Work 142 M2b-2: DE's slot shows one tier of a line, the one the player can
@@ -170,12 +174,12 @@ describe('command-card keys read the card of the selection (work 142)', () => {
       { id: 4, owner: 2, unitType: 'mangonel' },
     ]);
     converted.press('t');
-    expect(converted.view.armAttackGround).not.toHaveBeenCalled();
+    expect(converted.pressed).not.toHaveBeenCalled();
     const own = harness(soldiers, [
       { id: 3, owner: 1, unitType: 'scout' },
       { id: 4, owner: 1, unitType: 'mangonel' },
     ]);
     own.press('t');
-    expect(own.view.armAttackGround).toHaveBeenCalledTimes(1);
+    expect(own.pressed.mock.calls).toEqual([['attack-ground']]);
   });
 });

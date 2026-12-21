@@ -370,15 +370,7 @@
         min-width: 212px;
         gap: 10px;
 
-        /* At the narrow end there are 192px inside the frame. Keep the
-           two stance and two formation columns fixed as a fifth column
-           appears for the orders of a carrier. */
-        @media (max-width: 740px) {
-          &:has(> .hud-command-group--stance) {
-            gap: 6px;
-            & > .hud-command-group { padding: 0; border: none; }
-          }
-        }
+        &:has(> .hud-command-group--orders) { gap: var(--hud-command-gap); }
 
         /* Leave the map live above three rows without shrinking a tile. */
         &:has(.hud-build-menu > :nth-child(11)) {
