@@ -12,8 +12,9 @@ import type { Position } from 'civ-engine';
 
 import type { GathererComponent, UnitComponent, UnitTransformComponent } from '../types';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
-import { monkTasksCodec, unitCommandsCodec } from './bridgeStateSerialize';
+import { gathererDropOffStuckSinceTickCodec, monkTasksCodec, unitCommandsCodec } from './bridgeStateSerialize';
 import { UNIT_SUBGRID_RESOLUTION, type GameWorld } from './pureHelpers';
+import { waitingForDropOffRetry } from './villagerDropOffAssignment';
 import { stationaryMonk, stationaryOrder } from './movementTrafficTarget';
 import { closedTrafficGroup } from './movementTrafficClosure';
 import { TRAFFIC_STARVATION_TICKS, electTrafficWinnerDetailed, trafficProgressClock } from './movementTrafficElection';
@@ -170,6 +171,11 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
       };
     }
     if (gatherer.task === 'to-dropoff' && gatherer.dropOffBuildingId !== null) {
+      // A load with no usable route stays in hand between path checks.
+      // Count the carrier on the retry tick, before another worker can
+      // claim the same crossing in the opposite direction.
+      const stuckSince = accessor.get(gathererDropOffStuckSinceTickCodec).get(id);
+      if (!deps.legacyReplay && waitingForDropOffRetry(stuckSince, activeWorld.tick)) return null;
       return {
         key: `gather:dropoff:${gatherer.dropOffBuildingId}`,
         target: activeWorld.getComponent<Position>(gatherer.dropOffBuildingId, 'position') ?? null,

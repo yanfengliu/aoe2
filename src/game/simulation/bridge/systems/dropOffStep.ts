@@ -29,10 +29,9 @@ import type { UnitMovementPlan } from '../movementTypes';
 import type { DropOffWalkField } from '../dropOffWalkField';
 import {
   findReachableDropOff,
+  waitingForDropOffRetry,
   type DropOffAssignmentDeps,
 } from '../villagerDropOffAssignment';
-
-const GATHER_DROPOFF_RETRY_INTERVAL = 30;
 
 export interface DropOffStepContext {
   world: GameWorld;
@@ -100,9 +99,7 @@ export interface DropOffStepContext {
     }
 
     const stuckSince = stuckMap.get(id);
-    const shouldRetry = stuckSince === undefined
-      || (activeWorld.tick - stuckSince) >= GATHER_DROPOFF_RETRY_INTERVAL;
-    if (!shouldRetry) {
+    if (waitingForDropOffRetry(stuckSince, activeWorld.tick)) {
       return 'handled';
     }
 

@@ -166,6 +166,10 @@ The first stroke was on target. After the fall the animal rolled around its feet
 
 Behind the shelter test wall, A delivered one wood on tick 51. Right-clicking the same Town Center took until 120. Repairing it took just as long. A House builder going to help at a Barracks took 133 ticks. When only two corners of a Dock touched water a Fishing Ship passed the closer corner to reach the first one in the list. Unloading took 41 ticks and shelter 49. Starting an empty site missed the issue because its footprint remains open until the first builder actually starts work. Always measure the first progress tick or actual payment. The work verb alone records the order. Compare true walks for workers on their own buildings. Leave the choice of drop-off, ordinary movement and computer routing unchanged.
 
+## Returning through a closed wall
+
+A miner had ten gold and no way back to the Town Center. Another Villager walking past stopped on (11,10) for the whole 400-tick observation. The delivery order reserved (12,10) even though there was no path and the miner could make no step. During the wait between path checks let others pass. Open the wall after the walk and check that the stockpile receives the ten gold once. Repeat through a reload. The first change hid the miner during the retry tick too. Local review caught that both it and an oncoming walker could advance in opposite directions on the same tick. Count the miner when it can next ask to walk.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

@@ -2,7 +2,7 @@ import { World, type Position } from 'civ-engine';
 import { describe, expect, it } from 'vitest';
 
 import { BridgeStateAccessor } from '../../src/game/simulation/bridge/bridgeStateAccessor';
-import { unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { gathererDropOffStuckSinceTickCodec, unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createMovementTrafficOps } from '../../src/game/simulation/bridge/movementTrafficOps';
 import type {
   GameCommands,
@@ -72,6 +72,37 @@ function resolver(
 }
 
 describe('movement traffic arbitration edge cases', () => {
+  it('does not let two workers swap through one narrow edge when a drop-off retry succeeds', () => {
+    const world = createTrafficWorld();
+    const east = { x: 3, y: 2 };
+    const west = { x: 2, y: 2 };
+    const miner = addUnit(world, east);
+    const walker = addUnit(world, west);
+    world.setComponent(miner, 'unitTransform', { fineX: 12, fineY: 10, moveCarryHundredths: 96 });
+    world.setComponent(walker, 'unitTransform', { fineX: 11, fineY: 10, moveCarryHundredths: 96 });
+    const store = world.createEntity();
+    world.setPosition(store, { x: 0, y: 2 });
+    world.addComponent(miner, 'gatherer', {
+      desiredResource: 'gold', hasExplicitGatherOrder: true, task: 'to-dropoff',
+      targetResourceId: null, dropOffBuildingId: store, carriedResource: 'gold',
+      carriedAmount: 10, carryCapacity: 10, gatherProgressTicks: 0,
+    });
+    const accessor = new BridgeStateAccessor(() => world);
+    accessor.mutate(unitCommandsCodec, commands => { commands.set(walker, { type: 'move', target: { x: 6, y: 2 } }); });
+    accessor.mutate(gathererDropOffStuckSinceTickCodec, stuck => { stuck.set(miner, world.tick); });
+    for (let tick = 0; tick < 30; tick++) world.step();
+    const resolve = resolver(world, accessor, new Set(['1,2', '2,2', '3,2', '4,2', '5,2', '6,2']));
+    // The command system asks first. The economy system then sees the restored
+    // path, calls clearStuck and asks to step through the same edge from the east.
+    const decisions = world.runMaintenance(() => {
+      const eastbound = resolve(walker, east).kind;
+      accessor.mutate(gathererDropOffStuckSinceTickCodec, stuck => { stuck.delete(miner); });
+      const westbound = resolve(miner, west).kind;
+      return [eastbound, westbound];
+    });
+    expect(decisions).toEqual(['wait', 'proceed']);
+  });
+
   it('ignores a stale opposite remembered leg after the front unit receives a new same-flow order', () => {
     const world = createTrafficWorld();
     const followerId = addUnit(world, { x: 1, y: 2 });

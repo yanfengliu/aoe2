@@ -31,6 +31,12 @@ import type { EconomyResourceKind } from '../types';
 // pathfinding to a constant. A base rarely has more than a handful of drop-off
 // buildings for one resource kind, so 8 comfortably covers every reachable one.
 const MAX_DROPOFF_PROBES = 8;
+const GATHER_DROPOFF_RETRY_INTERVAL = 30;
+
+// Traffic and the delivery leg must agree before the first move of the tick.
+export function waitingForDropOffRetry(since: number | undefined, tick: number): boolean {
+  return since !== undefined && tick - since < GATHER_DROPOFF_RETRY_INTERVAL;
+}
 
 export interface DropOffAssignmentDeps {
   findNearestDropOffBuilding: (
