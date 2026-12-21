@@ -39,7 +39,9 @@
 // presentation that coalesces ticks can only say "visible the frame before"
 // — see WHAT THIS DOES NOT COVER at the end of this header.
 //
-// A DISCONTINUITY IS A JUMP IN SPACE, NOT A JUMP IN TIME, and that is the one
+// Within a walk, a gap alone never implies a discontinuity. Only a
+// seek past the walk into actual resource work starts a new pose (work
+// 161). The distance guard for ordinary movement is the one
 // rule this module changed on 2026-09-02 (v0.3.192). A forward tick gap — a
 // frame that coalesced two or three ticks, which is every frame on a machine
 // drawing slower than 10 fps, five at double speed, or a test-API multi-tick
@@ -104,6 +106,13 @@ export const SNAP_DISTANCE_TILES = 1.5;
  *  (2.06 tiles measured at 150 ms, 3.16 at 200 ms), which is the same defect
  *  the tick-gap reset was, wearing the distance guard's clothes. */
 export const MAX_COALESCED_TICKS = 5;
+
+// Both foot placement and tool motion have to forget the old walk. A
+// build order alone does not establish that the builder has arrived.
+export function workingAfterSeek(entity: ProjectedEntityView, elapsedTicks: number): boolean {
+  return elapsedTicks > MAX_COALESCED_TICKS && entity.entityType === 'villager'
+    && !!entity.workTarget && !!entity.activeVerb && entity.activeVerb !== 'building';
+}
 
 // Samples a track can hold beyond the bound it needs. The samples that
 // matter are the one just before the render time and every later one; with
@@ -219,7 +228,7 @@ function observe(track: Track, entity: ProjectedEntityView, tick: number): void 
   // this: the leaving-rest rule below re-times it to `tick - delayTicks`,
   // which is a render time and not an observation.
   const gapTicks = Math.max(1, Math.min(tick - track.lastSeenTick, MAX_COALESCED_TICKS));
-  if (jump > track.maxTilesPerTick * gapTicks) {
+  if (workingAfterSeek(entity, tick - track.lastSeenTick) || jump > track.maxTilesPerTick * gapTicks) {
     track.head = 0;
     track.spacing = undefined;
     track.count = 0;
@@ -318,7 +327,7 @@ export function createDisplayedPositionSmoother(
       // A REWIND (replay scrub, rollback): the samples ahead of the new render
       // time belong to a timeline that is being left, so every track starts
       // over at the sim position. A forward gap is NOT a rewind and does not
-      // reset — see the module header; it is bounded by the distance guard in
+      // reset a walk. See the distance guard and work transition in
       // `observe` like any other move.
       if (lastProcessedTick >= 0 && tick < lastProcessedTick) {
         reset();

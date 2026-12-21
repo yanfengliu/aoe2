@@ -1,5 +1,6 @@
 import { footStride } from '../foundry/stride';
 import { displayedRam } from '../displayedRam';
+import { workingAfterSeek } from '../displayedPositionSmoother';
 import { unitTravelSample } from '../displayedUnitSpacing';
 import { finishingStroke, unitWorkDirection, type WorkDirection } from '../displayedWork';
 import type { ProjectedEntityView, UnitType } from '../../game/simulation/types';
@@ -258,7 +259,8 @@ function resolveMotion(
   if (!Number.isFinite(sampleTimeMs) || sampleTimeMs < 0) {
     throw new RangeError('Unit animation sample time must be a non-negative finite number.');
   }
-  if (!previous || sampleTimeMs < previous.sampleTimeMs) {
+  if (!previous || sampleTimeMs < previous.sampleTimeMs || workingAfterSeek(entity,
+    Math.floor(sampleTimeMs / MS_PER_TICK) - Math.floor(previous.sampleTimeMs / MS_PER_TICK))) {
     return initialUnitMotion(entity, identity, sampleTimeMs, workDirection);
   }
 

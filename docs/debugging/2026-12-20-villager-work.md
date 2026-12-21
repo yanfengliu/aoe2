@@ -142,6 +142,10 @@ The first open side was north even when west was two steps closer. Reusing the m
 
 A wall of four trees boxed in gold at (18,14). The crew at (15,15) still wanted gold after 120 ticks even though stone at (14,18) was accessible. In a second layout the crew chose the same deposit in range of an enemy Town Center. The mine order bypassed the visibility, enemy range and route checks that Mill builders use. Share those checks and fall through to building help when no mine works.
 
+## A knife drawn a whole tile from a sheep
+
+A direct jump from tick 1 to tick 62 left a pair drawn walking in place while cutting. Loading at tick 62 put them beside the body. Both endpoints of the short walk were inside the distance guard, so one frame after the jump still had velocity. Observe a completed approach on seeks longer than the five ticks a live frame can contain. Fixing only the feet left both tools facing the last walking direction. Start the animation from the same work pose as a fresh load as well. Keep the distance guard on walks. A build order alone proves no arrival.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.
