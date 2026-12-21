@@ -104,6 +104,16 @@ Place opposing Fishing Ships one cell apart by a fish. A boat switched from gath
 
 The old Dock accepted land workers but refused its own Fishing Ships. Ring the Town Bell with a Villager beside a Dock and a Town Center farther inland. Send loaded boats in from the water. Check for zero arrows in the Dark Age or after release, a partial crew after a Transport Ship trains inside, full crews across ages and a restored volley during reload. The first danger map also marked a Dark Age Dock as dangerous. Start avoidance in Feudal.
 
+## Distant patrols
+
+The existing playtest reports included repeated retreats. Tried marking a visible raider's four-cell warning area on automatic economic trips. This reduced a proxy for repeated retreats, the second and subsequent move orders sampled per Villager over 20,000 ticks. In one version the count fell from 202 to 31 on default-seed and from 169 to eight on aoe2-prototype.
+
+The 45,000-tick no-attack test lost one side's Castle. The first change in the match came three ticks after a Scout appeared at (37,21). A woodcutter at (15,8) had an 81-step walk to the tree at (6,15) around the back of the town. The Scout closed the only passage, at (33,21). The worker had to choose another tree. Two sides later needed the same Castle site. Reserving sites for larger buildings either lost a producer or caused more repeated moves. Restricting patrols to the worker's gathering range kept the first trip but did not restore the producer. Stopped the experiment after five failed coverage checks. Keep the current routes and all producer checks. No change to the shipped AI.
+
+## Building arrows
+
+Launch five arrows with the same recorded origin and impact. One arrow was visible in the image. At close range even that was behind the building. Check the shafts on each side, a full crew, a single crew member and the instant of impact. The first layout also made the shafts look like pairs. Compare the staggered version at play scale and close zoom.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

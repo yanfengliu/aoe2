@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ProjectedFrameView, ProjectedProjectileView } from '../../src/game/simulation/types';
 import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
+import { createAoeVoxelOverlayParts, type VoxelOverlayEntity } from '../../src/rendering/voxel/aoeVoxelOverlayParts';
 import { createProjectileParts } from '../../src/rendering/voxel/aoeVoxelProjectileParts';
 
 function frame(
@@ -206,5 +207,100 @@ describe('projectile rendering', () => {
     expect(parts[0]!.height).toBeGreaterThan(0);
     expect(parts[0]!.depth).toBeGreaterThan(0);
     expect(Number.isFinite(parts[0]!.yaw ?? 0)).toBe(true);
+  });
+});
+
+// Exercise the same visible-building list used by the production overlay.
+const clearSky = Array.from({ length: 32 * 32 }, (_, i) => i);
+const source: VoxelOverlayEntity = {
+  entity: {
+    id: 91, kind: 'building', layer: 'building', entityType: 'town-center', owner: 1,
+    x: 4, y: 4, footprintWidth: 4, footprintHeight: 4, size: 4, tint: 0xffffff,
+    visualVariant: 'complete', currentHp: 2400, maxHp: 2400, selected: false, isMemory: false,
+  },
+  identity: 'town', ground: 0, visualTop: 3.5, parts: [],
+};
+function volley(count: number, aimX = 12, aimY = 5) {
+  return Array.from({ length: count }, (_, index) => shot({ id: index + 12, fromBuilding: true, aimX, aimY }));
+}
+function arrows(
+  shots: ProjectedProjectileView[], time: number, sources = [source], visibleCells = clearSky,
+) {
+  const tick = Math.floor(time);
+  return createAoeVoxelOverlayParts(sources, {
+    frame: { ...frame(shots, tick), visibleCells },
+    placementPreview: null, projectileAlpha: time - tick, selectionPreviewEntityIds: [],
+  }).filter(part => part.surface === 'arrow');
+}
+
+describe('garrison volleys', () => {
+  it('spaces the full crew along the flight as well as across it without losing a shot', () => {
+    const full = volley(10, 12, 6);
+    const start = arrows(full, 0);
+    const middle = arrows(full, 5);
+    const fractions = middle.map((part, i) =>
+      (part.centerX - start[i]!.centerX) / (12.5 - start[i]!.centerX));
+    expect(Math.max(...fractions) - Math.min(...fractions)).toBeGreaterThan(.1);
+    for (const t of fractions) expect(t).toBeGreaterThan(.4);
+    for (const t of fractions) expect(t).toBeLessThan(.6);
+  });
+
+  it.each([1, 2, 5, 10])('launches %i distinct arrows from the facing side and converges at the recorded aim', count => {
+    const shots = volley(count);
+    for (const tick of [0, 3.5, 6, 8]) {
+      const flying = arrows(shots, tick);
+      expect(flying).toHaveLength(count);
+      expect(flying.map(p => p.key)).toEqual(shots.map(s => 'ui:projectile:' + s.id));
+      const positions = new Set(flying.map(p => [p.centerX, p.centerY, p.centerZ].join(',')));
+      expect(positions.size).toBe(count);
+      if (tick === 0) for (const p of flying) {
+        expect(p.centerX).toBeGreaterThan(6);
+        expect(p.centerX).toBeLessThanOrEqual(8);
+        expect(p.centerZ).toBeGreaterThan(4);
+        expect(p.centerZ).toBeLessThan(8);
+        expect(p.centerY).toBeGreaterThan(1.5);
+      }
+    }
+    for (const p of arrows(shots, 10)) {
+      expect(p.centerX).toBeCloseTo(12.5);
+      expect(p.centerY).toBeCloseTo(.42);
+      expect(p.centerZ).toBeCloseTo(5.5);
+    }
+  });
+
+  it('keeps each shaft tangent to its own path, even directly behind or beside the building', () => {
+    for (const [x, y] of [[1, 5], [5, 1], [6, 8], [12, 12], [12, 1]]) {
+      const shots = volley(5, x, y);
+      const a = arrows(shots, 3);
+      const b = arrows(shots, 4);
+      const c = arrows(shots, 5);
+      expect(b).toHaveLength(5);
+      for (const [i, shaft] of b.entries()) {
+        const yaw = shaft.yaw!;
+        const pitch = shaft.pitch!;
+        const heading = new Vector3(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+        const path = new Vector3(c[i]!.centerX - a[i]!.centerX, c[i]!.centerY - a[i]!.centerY, c[i]!.centerZ - a[i]!.centerZ);
+        expect(heading.dot(path.normalize())).toBeCloseTo(1, 5);
+      }
+    }
+  });
+
+  it('keeps unrelated shots independent and never reads a remembered firing position', () => {
+    const crew = volley(5);
+    const other = [shot({ id: 1 }), shot({ id: 2, fromBuilding: true, launchTick: 1 })];
+    expect(arrows([...other, ...crew], 5).slice(2)).toEqual(arrows(crew, 5));
+    const remembered = { ...source, entity: { ...source.entity, isMemory: true } };
+    expect(arrows(crew, 5, [remembered])).toEqual(arrows(crew, 5, []));
+    expect(arrows([other[0]!], 5)).toEqual(createProjectileParts(frame([other[0]!], 5)));
+  });
+
+  it('hides a port or a flight through fog even while the recorded anchor cell remains visible', () => {
+    const single = volley(1, 12, 4);
+    // The origin cell and the interpolated route have independent sight checks.
+    expect(arrows(single, 0, [source], [4 * 32 + 4])).toEqual([]);
+    expect(arrows(single, 5, [source], [4 * 32 + 8])).toEqual([]);
+    const center = arrows(single, 5.5)[0]!;
+    const display = Math.floor(center.centerZ - .5) * 32 + Math.floor(center.centerX - .5);
+    expect(arrows(single, 5.5, [source], [4 * 32 + 8, display])).toHaveLength(1);
   });
 });

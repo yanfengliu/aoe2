@@ -302,6 +302,6 @@ export function createAoeVoxelOverlayParts(
     ...hitParts(entities, input.hitEntityIdentities ?? []),
     ...(voxelFigures ? deathParts(input.frame) : []),
     // Spec §10.4: shots in the air, positioned for this frame's tick.
-    ...createProjectileParts(input.frame, input.projectileAlpha),
+    ...createProjectileParts(input.frame, input.projectileAlpha, entities),
   ];
 }
