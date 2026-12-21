@@ -294,6 +294,12 @@ The full test at 8bf920f4 found the first tower order missing in `aiBuilderWalk.
 
 At 8bf920f4 the patrol route survived a successful drop or the next healing order. The patrol system saw no walking order and restarted it. A right click through a Missionary could also skip the patient in front of the relic. End the route only once the replacement succeeds. Skip the selected carriers up to the first different object. A failed drop keeps the route and reports an occupied tile even when the other order lands on the same tick. Six assertions reproduced these issues before the change.
 
+## A shelter filling or disappearing on the way
+
+Call two groups to a five-place tower with one Archer. Existing commands were invisible to the second group. Count the walks to a current shelter and reconsider automatically chosen doors when a building disappears, a route closes or another unit takes the last place. Four checks reproduced workers stranded on the way or at the full tower. With a fallback the last forager goes to the Town Center and deposits two food. Without one the forager keeps the two food and resumes the original bush. Explicit Alt orders stay specific. An overflow of two orders gave two consecutive identical notices. Report that once per tick.
+
+After choosing a building the keyboard state and hover keys disagreed. Military Buildings still advertised W Q on Barracks after W, or suppressed F when the shortcuts had returned to the worker. Keep visibility and shortcuts together in the panel, with a separate flag for the open keys so the building pictures stay put.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

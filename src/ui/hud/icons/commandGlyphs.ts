@@ -134,6 +134,14 @@ export function gatherPointGlyph(): string {
     '<path d="M4 17c-4 2 0 4 4 4s7-2 3-4M10 6v4l5-2z" fill="currentColor"/>');
 }
 
+// A peaked roof sheltering a worker behind a shield.
+export function shelterGlyph(): string {
+  return svg('hud-build-page-glyph',
+    '<path d="M2 10 12 2l10 8M5 8v10h3" stroke-width="2"/>' +
+    '<circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M7.6 17v-2a2.5 2.5 0 0 1 3-2"/>' +
+    '<path d="M12 12q4 0 5-2 2 2 5 2c0 6-2 8-5 10-3-2-5-4-5-10Zm5 0v7"/>');
+}
+
 // A down arrow over an open delivery crate.
 export function deliveryGlyph(compact: boolean): string {
   return svg(compact ? 'hud-build-page-glyph' : 'hud-command-glyph',

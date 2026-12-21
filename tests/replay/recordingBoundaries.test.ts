@@ -32,6 +32,21 @@ function compareFoldedTick(bridge: Bridge, bundle: ReplayBundle) {
 }
 
 describe('folding tick diffs after parked human orders', () => {
+  it('replays a selected shelter call parked before the first tick', () => {
+    const bridge = createSimulationBridge('aoe2-prototype');
+    const workers = bridge.getEconomyState().units.filter(u => u.unitType === 'villager' && u.owner === 1);
+    expect(workers.length).toBeGreaterThan(2);
+    expect(bridge.selectUnitsByIds(workers.slice(0, 2).map(u => u.id))).toBe(true);
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    expect(bridge.issueSeekShelter()).toBe(true);
+    recorder.connect();
+    bridge.step(100);
+    recorder.disconnect();
+    expect(workers.map(u => !!bridge.world.getComponent(u.id, 'gatherer')?.shelter))
+      .toEqual(workers.map((_, index) => index < 2));
+    compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
+  });
+
   it('replays a paused Drop Relic at the feet of the carrier and folds the new position', () => {
     const bridge = createSimulationBridge('monk-carried-relic-fixture');
     const { units, resources } = bridge.getEconomyState();

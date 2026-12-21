@@ -56,6 +56,7 @@ const shapes = {
   },
   'monk.dropRelic': { unitId: id, unitGeneration: id, relicId: id, relicGeneration: id },
   'unit.dropOff': { unitId: id },
+  'unit.seekShelter': { unitId: id, unitGeneration: id },
   'unit.gather': { unitId: id, resourceId: id },
   'unit.stance': { unitIds: ids, stance: oneOf(UNIT_STANCES) },
   'unit.formation': { unitIds: ids, formation: oneOf(UNIT_FORMATIONS) },

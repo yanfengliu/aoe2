@@ -46,7 +46,6 @@ interface GroundOrderViewLike {
 }
 
 const SELECTION_PANEL = '.hud-panel--selection';
-const PAGE_TAB = 'button[data-build-page]';
 
 export function registerCommandCardHotkeys(deps: {
   hotkeyRegistry: HotkeyRegistryLike;
@@ -59,51 +58,18 @@ export function registerCommandCardHotkeys(deps: {
   syncSelectionPanel: () => void;
 }): () => void {
   const { hotkeyRegistry, view, bridgeRef, hudRoot, syncSelectionPanel } = deps;
-  // The open page is the PANEL's: the page the player chose on this card
-  // (`data-build-page-chosen`), which the panel itself forgets when the
-  // selection changes, so a villager selected again opens on its first page.
-  // The one thing the panel does not know is that a building was chosen from
-  // the page since, which in DE closes it; that is this flag.
-  let buildingChosen = false;
-
-  // A click on a page tab opens that page for the keys, as DE's button does,
-  // and a click on a building closes it, as choosing one by key does. Capture
-  // phase, and the panel redrawn first: a click on a panel still drawn for
-  // the selection before must land on the card of the selection now.
+  // The selection panel owns the open page for both dispatch and tooltips.
   const onPanelClick = (event: MouseEvent): void => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target?.closest(SELECTION_PANEL)) return;
     syncSelectionPanel();
-    if (target.closest('[data-command^="build-"]')) buildingChosen = true;
-    if (target.closest(PAGE_TAB)) buildingChosen = false;
   };
   hudRoot.addEventListener('click', onPanelClick, true);
 
   const openPageOf = (panel: Element): BuildPageId | null => {
     const group = panel.querySelector<HTMLElement>('[data-command-group="build"]');
     const page = group?.dataset.buildPage;
-    return !buildingChosen && group?.dataset.buildPageChosen === 'true' && isBuildPageId(page) ? page : null;
-  };
-
-  const pressVillagerKey = (panel: Element, key: GridKey): void => {
-    const page = openPageOf(panel);
-    if (!page) {
-      const opening = (Object.keys(BUILD_PAGE_KEYS) as BuildPageId[]).find((id) => BUILD_PAGE_KEYS[id] === key);
-      const tab = opening ? panel.querySelector<HTMLButtonElement>(`button[data-build-page="${opening}"]`) : null;
-      // The tab's own click makes the page the chosen one, and the click
-      // listener above clears `buildingChosen`.
-      if (tab && !tab.disabled) tab.click();
-      if (key === unitCardKeyOf('drop-off')) {
-        panel.querySelector<HTMLButtonElement>('[data-command="drop-off"]')?.click();
-      }
-      return;
-    }
-    const card = [...panel.querySelectorAll<HTMLButtonElement>('[data-command^="build-"]')].find((button) => {
-      const slot = VILLAGER_BUILD_SLOTS[button.dataset.command?.slice('build-'.length) as BuildableBuildingType];
-      return slot?.page === page && slot.key === key;
-    });
-    // An empty slot leaves the page open, as an empty slot of DE's grid does.
-    card?.click();
+    return group?.dataset.buildPageChosen === 'true' && isBuildPageId(page) ? page : null;
   };
 
   // DE's slot shows one tier of a line at a time; this card can draw several,
@@ -145,6 +111,23 @@ export function registerCommandCardHotkeys(deps: {
     const order = militaryCard ? orderOnKey(key) : undefined;
     if (!order || (order === 'attack-ground' && !selectionMayAttackGround(selectedIds))) return;
     armOrder[order]();
+  };
+
+  const pressVillagerKey = (panel: Element, key: GridKey): void => {
+    const page = openPageOf(panel);
+    if (!page) {
+      const opening = (Object.keys(BUILD_PAGE_KEYS) as BuildPageId[]).find((id) => BUILD_PAGE_KEYS[id] === key);
+      const tab = opening ? panel.querySelector<HTMLButtonElement>(`button[data-build-page="${opening}"]`) : null;
+      if (tab) tab.click();
+      else pressUnitKey(panel, key, false, []);
+      return;
+    }
+    const card = [...panel.querySelectorAll<HTMLButtonElement>('[data-command^="build-"]')].find((button) => {
+      const slot = VILLAGER_BUILD_SLOTS[button.dataset.command?.slice('build-'.length) as BuildableBuildingType];
+      return slot?.page === page && slot.key === key;
+    });
+    // An empty slot leaves the page open, as an empty slot of DE's grid does.
+    card?.click();
   };
 
   for (const key of GRID_KEYS) {

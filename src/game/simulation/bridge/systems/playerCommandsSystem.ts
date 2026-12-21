@@ -44,6 +44,7 @@ export interface PlayerCommandsSystemDeps {
   // Puts a unit INSIDE a building. The garrison command walks it there first;
   // this is the arrival half.
   garrisonUnit: (unitId: number, buildingId: number) => boolean;
+  retryShelter: (id: number, call: 'selected' | 'bell') => void;
   currentEntityId: (activeWorld: CivWorld, ref: EntityRef | null | undefined) => number | null;
   distanceToBuilding: (id: number, position: Position) => number;
   isCellPassableForUnit: (id: number, x: number, y: number, world: CivWorld) => boolean;
@@ -248,6 +249,10 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
 
         const buildingId = currentEntityId(activeWorld, command.buildingRef);
         if (buildingId === null) {
+          if (command.shelterCall) {
+            deps.retryShelter(id, command.shelterCall);
+            continue;
+          }
           // The site went before this builder got there: deleted, destroyed, or
           // cancelled at its start check (foundationStart.ts) by another
           // builder. He goes on down his build chain, as finishing it would.
@@ -267,6 +272,10 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
         const approach = alarm ? 'alarm' : command.type === 'garrison' ? 'shelter' : helping ? 'help' : true;
         const buildingApproachPlan = findBuildingApproachPlan(id, buildingId, 1, activeWorld, approach);
         if (!building || !buildingApproachPlan) {
+          if (command.shelterCall) {
+            deps.retryShelter(id, command.shelterCall);
+            continue;
+          }
           // A new obstacle can cut off automatic help. Keep a later Shift order.
           if (helping && advanceQueuedBuildCommand(activeWorld, accessor, command, markOutOfBandRenderChange)) continue;
           clearUnitCommand(id);
@@ -300,8 +309,8 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           // Walk to the building, then go in — AoE2's behaviour, and the reason
           // garrison is a command at all rather than an instant effect.
           if (isUnitAtTarget(id, buildingApproachPlan.destination, activeWorld)) {
-            garrisonUnit(id, buildingId);
-            clearUnitCommand(id);
+            if (!garrisonUnit(id, buildingId) && command.shelterCall) deps.retryShelter(id, command.shelterCall);
+            else clearUnitCommand(id);
           } else {
             moveUnitOneSubgridStep(id, buildingApproachPlan.nextStep, activeWorld);
           }

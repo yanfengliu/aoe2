@@ -83,6 +83,15 @@ describe('taking shelter on a raid', () => {
     expect(shelter()).toBe(tower);
   });
 
+  it('sends the selected worker to the closer tower on foot even when the Town Center looks nearer', () => {
+    const { b, worker, tower, step, shelter } = village(false, 'tower');
+    b.selectUnitsByIds([worker]);
+    expect(b.issueSeekShelter()).toBe(true);
+    step(75);
+    expect(tower).toBeDefined();
+    expect(shelter()).toBe(tower);
+  });
+
   it('keeps a long direct order from a player even after a save', () => {
     const { b, tc, worker, step } = village(false, 'detour');
     b.selectUnitsByIds([worker]);

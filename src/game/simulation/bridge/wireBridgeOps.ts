@@ -270,6 +270,13 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     world, accessor, legacyReplay, getEntityRef, routeUnitContextAtEntityCommandDirect, setUnitMoveCommandDirect,
   });
 
+  const townBellOps = createTownBellOps({
+    world, accessor, commands: unitCommandOps, legacyReplay,
+    clearUnitCommand, ungarrisonBuilding, isHarvestableResource,
+    findBuildingApproachPlan: movementPlanOps.findBuildingApproachPlan,
+    isLandCell: (x, y) => isTerrainPassableForUnit(x, y),
+    issueUnitMoveCommand: setUnitMoveCommandDirect,
+  });
   const finalize = registerBridgeSystems({
     selectUnitsByIds, legacyReplay,
     popQueuedEntityOrder: queuedOrders.popQueuedEntityOrder,
@@ -289,7 +296,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     currentEntityId,
     getEntityRef,
     getBuildOptions,
-    garrisonUnit,
+    garrisonUnit, retryShelter: townBellOps.retryShelter,
     ensurePlayerScoreCounters,
     clearUnitCommand,
     setUnitCommand,
@@ -369,13 +376,6 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     mapWidth: world.grid.width,
     mapHeight: world.grid.height,
   });
-  const townBellOps = createTownBellOps({
-    world, accessor, commands: unitCommandOps, legacyReplay,
-    clearUnitCommand, ungarrisonBuilding, isHarvestableResource,
-    findBuildingApproachPlan: movementPlanOps.findBuildingApproachPlan,
-    isLandCell: (x, y) => isTerrainPassableForUnit(x, y),
-    issueUnitMoveCommand: setUnitMoveCommandDirect,
-  });
   registerCommandHandlers(world, {
     accessor, clearUnitCommand, legacyReplay, markOutOfBandRenderChange,
     ...(systemMode === 'live' ? { reportRefusal: enqueueRejection } : {}),
@@ -383,7 +383,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     humanPlayerId: HUMAN_PLAYER_ID,
     destroyUnitEntity: entityDestroyOps.destroyUnitEntity,
     destroyBuildingEntity: entityDestroyOps.destroyBuildingEntity,
-    ringTownBellDirect: townBellOps.ringTownBell,
+    ringTownBellDirect: townBellOps.ringTownBell, seekShelter: townBellOps.seekShelter,
     backToWorkDirect: townBellOps.backToWork,
     // M6 control: a unit's stance is stored only when it DIFFERS from its
     // type's default, so an untouched match writes nothing to the slot.

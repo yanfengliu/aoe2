@@ -60,6 +60,7 @@ function mount(hp: Map<number, number> = new Map(), getRenderState?: () => Rende
     gatherPoint: { active: () => false, press: vi.fn() },
     issueDropOffResources: vi.fn(() => true),
     issueDropRelic: vi.fn(() => true),
+    issueSeekShelter: vi.fn(() => true),
     issueAction: vi.fn(() => true),
     setSelectionStance: vi.fn(() => true),
     setSelectionFormation: vi.fn(() => true),

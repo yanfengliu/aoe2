@@ -42,6 +42,8 @@ export interface UnitCommand {
   // Only this link was chosen by a free builder. Later Shift orders
   // remain ordinary player jobs, even across a save or interruption.
   helpSite?: EntityRef;
+  // An automatic search can try another building if this door closes.
+  shelterCall?: 'selected' | 'bell';
   buildingRef?: EntityRef;
   targetEntityRef?: EntityRef;
   targetEntityKind?: 'unit' | 'building' | 'resource';

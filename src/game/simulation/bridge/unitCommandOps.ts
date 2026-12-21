@@ -131,7 +131,7 @@ export interface UnitCommandOps extends SheepCommandOps, UnitSelectionOps {
   // is non-monk only.
   routeUnitContextCommandDirect(unitId: number, target: Position, allowGarrison: boolean): boolean;
   /** Walk-then-enter garrison order (v0.3.115 town bell reuses it). */
-  orderGarrison(unitId: number, buildingId: number, bell?: boolean): boolean;
+  orderGarrison(unitId: number, buildingId: number, call?: UnitCommand['shelterCall']): boolean;
   resumeRepair(unitId: number, targetId: number): boolean;
   // Phase 1B unit.contextAtEntity: routing helper by entity id.
   routeUnitContextAtEntityCommandDirect(unitId: number, targetEntityId: number, allowGarrison: boolean): boolean;

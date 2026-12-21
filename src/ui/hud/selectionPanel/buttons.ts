@@ -32,7 +32,7 @@ import {
   withRefusal,
 } from '../tooltips';
 import { escapeHtml } from '../../utils/escapeHtml';
-import { deliveryGlyph, dropRelicGlyph, gatherPointGlyph } from '../icons/commandGlyphs';
+import { deliveryGlyph, dropRelicGlyph, gatherPointGlyph, shelterGlyph } from '../icons/commandGlyphs';
 import { actionGlyph, marketActionGlyph, resourceGlyph } from '../icons/glyphs';
 import { unitGlyphRole, unitRoleGlyph } from '../icons/unitGlyphs';
 import { TRIBUTE_AMOUNT, tributeCost } from '../../../game/simulation/tributeRules';
@@ -114,6 +114,13 @@ export function renderDropRelicButton(): string {
   const help = 'Set one relic down beside its carrier. Drop or store it before trying to heal or convert.';
   return `<button class="hud-command-button hud-command-button--icon" type="button" data-command="drop-relic"
     ${commandMarkup(name, undefined, name + '\n' + help)}>${dropRelicGlyph()}</button>`;
+}
+
+export function renderSeekShelterButton(): string {
+  const name = 'Seek Shelter';
+  const help = 'Send only the selected Villagers to nearby shelter. Use Back to Work at a Town Center to resume their jobs.';
+  return `<button class="hud-build-page-tab" type="button" data-command="seek-shelter"
+    ${commandMarkup(name, undefined, name + '\n' + help)}>${shelterGlyph()}</button>`;
 }
 
 // Workers share the two build tabs' height, leaving the building grid in place.

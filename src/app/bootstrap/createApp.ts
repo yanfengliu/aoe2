@@ -324,6 +324,7 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     },
     issueDropOffResources: () => bridge.issueDropOffResources(),
     issueDropRelic: () => bridge.issueDropRelic(),
+    issueSeekShelter: () => bridge.issueSeekShelter(),
     issueAction: (actionType, release) => bridge.issueAction(actionType, release),
     setSelectionStance: (stance) => bridge.setSelectionStance(stance),
     setSelectionFormation: (formation: import('../../game/simulation/unitFormation').UnitFormation) =>

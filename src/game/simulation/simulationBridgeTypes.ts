@@ -191,6 +191,7 @@ export interface SimulationBridge {
   issueMoveCommand(x: number, y: number, options?: { queue?: boolean }): boolean;
   issueDropOffResources(): boolean;
   issueDropRelic(): boolean;
+  issueSeekShelter(): boolean;
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   queueTrainUnit(unitType: TrainableUnitType): boolean;
   queueResearch(technologyType: ResearchableTechnologyType): boolean;

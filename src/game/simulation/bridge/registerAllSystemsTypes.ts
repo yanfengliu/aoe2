@@ -352,6 +352,7 @@ export interface RegisterAllSystemsDeps {
   // Arrival half of the garrison command: the walk is the command, this is the
   // step that puts the unit inside once it gets there.
   garrisonUnit: import('./garrisonOps').GarrisonOps['garrisonUnit'];
+  retryShelter: (id: number, call: 'selected' | 'bell') => void;
   isMatchRunning: () => boolean;
   getOrCreateMemoryMap: (owner: number) => Map<number, MemoryEntry>;
   noteMemoryChanged: () => void;

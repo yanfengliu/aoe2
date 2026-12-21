@@ -50,6 +50,7 @@ export type GameCommands = {
   };
   'monk.dropRelic': { unitId: number; unitGeneration: number; relicId: number; relicGeneration: number };
   'unit.dropOff': { unitId: number };
+  'unit.seekShelter': { unitId: number; unitGeneration: number };
   'unit.gather': { unitId: number; resourceId: number };
   // M6 control: the player sets a unit's stance. It rides the recorded command
   // channel because it changes what the unit does on later ticks, so a replay

@@ -214,6 +214,7 @@ export interface CommandHandlerDeps {
   // BuildingActionType maps to its own helper; today only 'ungarrison'.
   ungarrisonBuildingDirect: (buildingId: number, release?: GameCommands['building.action']['release']) => boolean;
   ringTownBellDirect: (owner: number) => boolean;
+  seekShelter: (owner: number, workerId: number, checkOnly: boolean) => boolean;
   backToWorkDirect: (owner: number) => boolean;
   buildingActionValidatorDeps: BuildingActionValidatorDeps;
   // Phase 1B (trebuchet.pack / trebuchet.unpack): direct helpers wrap the
@@ -275,6 +276,23 @@ export function registerCommandHandlers(
   }));
   // Phase 1B — unit.gather
   registerDropOff(world, deps);
+  const noShelter = { code: 'no_shelter', message: 'No reachable shelter has room.' };
+  const seek = ({ unitId, unitGeneration }: GameCommands['unit.seekShelter'], checkOnly: boolean) => {
+    const unit = world.getComponent(unitId, 'unit');
+    return unit?.unitType === 'villager' && unit.owner === deps.humanPlayerId
+      && world.isCurrent({ id: unitId, generation: unitGeneration })
+      && deps.seekShelter(unit.owner, unitId, checkOnly);
+  };
+  world.registerValidator('unit.seekShelter', data => seek(data, true) || noShelter);
+  // Several orders can lose their places together between admission and
+  // arrival at the command handler. Report one refusal for that tick.
+  let lastFullNotice = -1;
+  world.registerHandler('unit.seekShelter', data => {
+    if (!seek(data, false) && lastFullNotice !== world.tick) {
+      lastFullNotice = world.tick;
+      deps.reportRefusal?.(noShelter.message);
+    }
+  });
   world.registerValidator('unit.gather', unitGatherValidator);
   world.registerHandler('unit.gather', makeUnitGatherHandler({
     setUnitGatherCommandDirect: wipeThen(deps.setUnitGatherCommandDirect),

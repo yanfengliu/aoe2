@@ -57,7 +57,7 @@ export {
   renderTributeButtons,
 } from './selectionPanel/buttons';
 import {
-  commandCostsByHook, renderDropOffButton, renderDropRelicButton, renderGatherPointButton,
+  commandCostsByHook, renderDropOffButton, renderDropRelicButton, renderGatherPointButton, renderSeekShelterButton,
   renderActionButtons,
   renderMarketButtons,
   renderResearchButtons,
@@ -84,6 +84,7 @@ export interface SelectionPanelDeps {
   gatherPoint: { active(selection: SelectionState): boolean; press(id: number): void };
   issueDropOffResources(): boolean;
   issueDropRelic(): boolean;
+  issueSeekShelter(): boolean;
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
@@ -141,14 +142,10 @@ export function createSelectionPanel(
     if (next.length === current.length && next.every((id, index) => id === current[index])) return;
     deps.keepSelected(next);
   });
-  // Which of DE's two build pages the player last chose. UI state, so it lives
-  // in the closure rather than in the simulation's selection state — but it is
-  // part of the render signature, because a page change has to redraw a
-  // selection that has not otherwise moved.
-  // Null until the player presses a page tab. A selection change resets it, so
-  // a new unit's palette opens on its own first page rather than on whatever
-  // the last one was left showing (DE opens on page 1).
+  // Keep the visible page in place after a choice. Its shortcuts close
+  // until a tab is pressed again, even if it is the same tab.
   let chosenBuildPage: BuildPageId | null = null;
+  let buildKeysOpen = false;
   let lastSelectionKey = '';
   let lastSelectionState: SelectionState | null = null;
   let lastPlayerResources: PlayerResources | null = null;
@@ -178,6 +175,7 @@ export function createSelectionPanel(
     if (selectionKey !== lastSelectionKey) {
       lastSelectionKey = selectionKey;
       chosenBuildPage = null;
+      buildKeysOpen = false;
     }
     const activeBuildPage = resolveActiveBuildPage(
       chosenBuildPage,
@@ -197,11 +195,11 @@ export function createSelectionPanel(
         ? buildAvailabilitySignature(
             selectionState.buildOptions, playerResources, costOf)
         : null,
-      activeBuildPage, chosenBuildPage, // the chosen flag is drawn too (work 142's keys read it)
+      activeBuildPage, chosenBuildPage, buildKeysOpen, // the chosen flag is drawn too (work 142's keys read it)
       queuePopulation,
     ]);
     const structureKey = JSON.stringify([
-      selectionKey, selectionState.placementMode, activeBuildPage, chosenBuildPage,
+      selectionKey, selectionState.placementMode, activeBuildPage, chosenBuildPage, buildKeysOpen,
     ]);
     // The group panel's bars follow the hit points on every frame, in place;
     // hit points are not in the signature, so a change of hit points alone
@@ -270,8 +268,10 @@ export function createSelectionPanel(
       : '';
     const dropOff = selectionState.dropOff && !selectionState.placementMode
       ? renderDropOffButton(selectionState.dropOff, !!buildButtons) : '';
+    const seek = !selectionState.placementMode && selectionState.selectedEntityType !== 'fishing-ship'
+      ? renderSeekShelterButton() : '';
     const buildPageTabs = selectionState.buildOptions.length > 0
-      ? renderBuildPageTabs(buildPages, activeBuildPage) + dropOff
+      ? renderBuildPageTabs(buildPages, activeBuildPage) + dropOff + seek
       : '';
     // Only a selection with a build palette can be placing; the fallback keeps
     // the status visible if that ever stops being true.
@@ -334,7 +334,7 @@ export function createSelectionPanel(
         activePageOptions.length,
         placementMarkup,
         buildPageTabs,
-        `data-build-page="${activeBuildPage}" data-build-page-chosen="${chosenBuildPage !== null}"`,
+        `data-build-page="${activeBuildPage}" data-build-page-chosen="${buildKeysOpen}"`,
       ),
     ].join('');
 
@@ -371,6 +371,7 @@ export function createSelectionPanel(
     el.querySelector<HTMLButtonElement>('[data-command="set-gather-point"]')?.addEventListener('click', () => {
       if (selectionState.selectedEntityId !== null) deps.gatherPoint.press(selectionState.selectedEntityId);
     });
+    el.querySelector('[data-command="seek-shelter"]')?.addEventListener('click', () => deps.issueSeekShelter());
     el.querySelector('[data-command="drop-off"]')?.addEventListener('click', () => deps.issueDropOffResources());
     el.querySelector('[data-command="drop-relic"]')?.addEventListener('click', () => deps.issueDropRelic());
     el.querySelectorAll<HTMLButtonElement>('[data-command^="action-"]').forEach((button) => {
@@ -438,6 +439,7 @@ export function createSelectionPanel(
         return;
       }
       button.addEventListener('click', () => {
+        buildKeysOpen = false;
         // A second click on the card that armed it puts it away again — DE's
         // own toggle, and one of the three ways out of placement mode this
         // panel had none of before v0.3.223.
@@ -455,9 +457,8 @@ export function createSelectionPanel(
         return;
       }
       button.addEventListener('click', () => {
-        if (chosenBuildPage === page) {
-          return;
-        }
+        if (buildKeysOpen && chosenBuildPage === page) return;
+        buildKeysOpen = true;
         chosenBuildPage = page;
         // The signature carries the page, so re-running update() with the same
         // selection redraws exactly the palette and nothing else.

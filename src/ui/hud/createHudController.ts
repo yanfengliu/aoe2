@@ -65,6 +65,7 @@ interface HudBridge {
   gatherPoint: SelectionPanelDeps['gatherPoint'];
   issueDropOffResources(): boolean;
   issueDropRelic(): boolean;
+  issueSeekShelter(): boolean;
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
@@ -153,7 +154,7 @@ export interface HudController {
 /** What the selection panel needs from the bridge. */
 export type SelectionPanelBridge = Pick<
   HudBridge,
-  | 'getEconomyState' | 'issueDropOffResources' | 'issueDropRelic' | 'issueAction' | 'setSelectionStance' | 'setSelectionFormation'
+  | 'getEconomyState' | 'issueDropOffResources' | 'issueDropRelic' | 'issueSeekShelter' | 'issueAction' | 'setSelectionStance' | 'setSelectionFormation'
   | 'queueTrainUnit' | 'queueResearch' | 'issueMarketAction' | 'sendTribute'
   | 'listTributeTargets' | 'humanTributeFeeRate' | 'beginBuildingPlacement'
   | 'getSelectionState' | 'getSelectedEntityRefs' | 'select' | 'getEntityHealth' | 'getPopulationState'
@@ -168,6 +169,7 @@ export function selectionPanelDepsFor(bridge: SelectionPanelBridge, gatherPoint:
     gatherPoint,
     issueDropOffResources: () => bridge.issueDropOffResources(),
     issueDropRelic: () => bridge.issueDropRelic(),
+    issueSeekShelter: () => bridge.issueSeekShelter(),
     issueAction: (actionType, release) => bridge.issueAction(actionType, release),
     setSelectionStance: (stance) => bridge.setSelectionStance(stance),
     setSelectionFormation: (formation) => bridge.setSelectionFormation(formation),

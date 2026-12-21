@@ -121,10 +121,12 @@ describe('villager build palette', () => {
     let economy = economyState(POOR_RESOURCES);
     const beginBuildingPlacement = vi.fn(() => true);
     const deliver = vi.fn(() => true);
+    const shelter = vi.fn(() => true);
     const panel = createSelectionPanel(host, {
       getEconomyState: () => economy,
       gatherPoint: { active: () => false, press: vi.fn() },
       issueDropRelic: vi.fn(() => true),
+      issueSeekShelter: shelter,
       issueDropOffResources: deliver,
       issueAction: vi.fn(() => true),
     setSelectionStance: vi.fn(() => true),
@@ -144,6 +146,13 @@ describe('villager build palette', () => {
 
     const deposit = () => host.querySelector<HTMLButtonElement>('[data-command="drop-off"]')!;
     panel.update({ ...selection, dropOff: 'empty' }, POOR_RESOURCES);
+    const seek = () => host.querySelector<HTMLButtonElement>('[data-command="seek-shelter"]')!;
+    expect(seek().getAttribute('aria-label')).toBe('Seek Shelter');
+    expect(seek().getAttribute('aria-keyshortcuts')).toBe('F');
+    expect(seek().textContent?.trim()).toBe('');
+    expect(seek().querySelector('svg')).not.toBeNull();
+    seek().click();
+    expect(shelter).toHaveBeenCalledOnce();
     expect(deposit().disabled).toBe(true);
     deposit().click();
     expect(deliver).not.toHaveBeenCalled();
@@ -173,9 +182,13 @@ describe('villager build palette', () => {
     host.querySelector<HTMLButtonElement>('button[data-build-page="military"]')!.click();
     const militaryGroup = host.querySelector<HTMLElement>('[data-command-group="build"]')!;
     expect(militaryGroup.dataset.buildPage).toBe('military');
+    expect(seek().hasAttribute('aria-keyshortcuts')).toBe(false);
     expect(host.querySelector('[data-command="build-house"]')).toBeNull();
 
     const before = host.querySelector<HTMLButtonElement>('[data-command="build-barracks"]')!;
+    expect(before.dataset.key).toBe('Q');
+    expect(before.getAttribute('aria-keyshortcuts')).toBe('Q');
+    expect(host.querySelector('button[data-build-page="economic"]')?.hasAttribute('data-key')).toBe(false);
     expect(before.dataset.commandAffordable).toBe('false');
     before.focus();
     before.click();
@@ -185,6 +198,9 @@ describe('villager build palette', () => {
     panel.update(selection, READY_RESOURCES);
     const after = host.querySelector<HTMLButtonElement>('[data-command="build-barracks"]')!;
     expect(after.dataset.commandAffordable).toBe('true');
+    // The visible page stays in place but choosing a building returns the keys to the worker.
+    expect(after.dataset.key).toBe('W Q');
+    expect(seek().getAttribute('aria-keyshortcuts')).toBe('F');
     expect(after.textContent).toContain('Ready');
     expect(document.activeElement).toBe(after);
 
@@ -193,6 +209,8 @@ describe('villager build palette', () => {
     panel.update(selection, surplusResources);
     expect(host.querySelector('[data-command="build-barracks"]')).toBe(after);
     expect(document.activeElement).toBe(after);
+    host.querySelector<HTMLButtonElement>('button[data-build-page="military"]')!.click();
+    expect(seek().hasAttribute('aria-keyshortcuts')).toBe(false);
   });
 
   // Placement mode is announced inside the Build group's heading. Rendered as
@@ -206,6 +224,7 @@ describe('villager build palette', () => {
       getEconomyState: () => economyState(READY_RESOURCES),
       gatherPoint: { active: () => false, press: vi.fn() },
       issueDropRelic: vi.fn(() => true),
+      issueSeekShelter: vi.fn(() => true),
       issueDropOffResources: vi.fn(() => true),
       issueAction: vi.fn(() => true),
       setSelectionStance: vi.fn(() => true),
@@ -223,6 +242,7 @@ describe('villager build palette', () => {
     });
 
     panel.update(villagerSelection({ placementMode: 'house' }), READY_RESOURCES);
+    expect(host.querySelector('[data-command="seek-shelter"]')).toBeNull();
 
     const status = host.querySelector<HTMLElement>('[data-placement-mode]')!;
     expect(status.textContent).toBe('Placing: House');

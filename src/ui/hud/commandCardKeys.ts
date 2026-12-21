@@ -83,6 +83,7 @@ const UNIT_CARD_KEYS: Readonly<Record<string, GridKey>> = {
   'formation-staggered': 'c', // FORMATION_STAGGARD, 19305
   'formation-flank': 'v', // FORMATION_FLANK, 19306
   'drop-relic': 'q', // DROP_RELIC, 19233
+  'seek-shelter': 'f', // SEEK_SHELTER, 400017
   'drop-off': 'a', // DROPOFF_RESOURCES, 400021
   'build-fish-trap': 'q', // VILLAGER_BUILD_FISH_TRAP, 19202
 };

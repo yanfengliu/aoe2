@@ -1,7 +1,7 @@
 // The town bell (spec §9.3, v0.3.115): ring it and every villager runs for
 // the nearest shelter with room; Back to Work empties the shelters of
 // VILLAGERS only, leaving deliberately-garrisoned military where it stands.
-// Both flow through `building.action`, so replays reproduce the alarm.
+// The bell is a building action. A selected worker can seek cover without ringing it.
 
 import type { Position } from 'civ-engine';
 import { currentRelease, type GarrisonRelease } from './garrisonRoster';
@@ -37,6 +37,37 @@ export function createTownBellOps(deps: RallyOrders & {
 
   function ringTownBell(owner: number): boolean {
     if (!deps.legacyReplay && hasShelteringWorkers(world, accessor, owner, true)) return backToWork(owner);
+    return assignShelters(owner, undefined, 'bell');
+  }
+
+  function seekShelter(owner: number, workerId: number, checkOnly: boolean): boolean {
+    if (accessor.get(unitCommandsCodec).get(workerId)?.type === 'garrison') return true;
+    return assignShelters(owner, workerId, 'selected', checkOnly);
+  }
+
+  function retryShelter(id: number, call: 'selected' | 'bell'): void {
+    // Work is still attached to the walk. Keep it across a change of door.
+    const owner = world.getComponent(id, 'unit')?.owner;
+    if (owner !== undefined && assignShelters(owner, id, call)) return;
+    const job = world.getComponent<GathererComponent>(id, 'gatherer')?.shelter?.job;
+    deps.clearUnitCommand(id);
+    returnToWork(world, accessor, commands, id, job);
+  }
+
+  function assignShelters(owner: number, workerId: number | undefined, call: 'selected' | 'bell', checkOnly = false): boolean {
+    const garrisonedUnits = accessor.get(garrisonedUnitToBuildingCodec);
+    const inbound = new Map<number, number>();
+    // An earlier group can still be on the road. Count real orders so a
+    // death, a changed destination or a recall frees the place immediately.
+    if (!deps.legacyReplay) {
+      for (const [id, order] of accessor.get(unitCommandsCodec)) {
+        const ref = order.buildingRef;
+        if (order.type !== 'garrison' || !ref || !world.isCurrent(ref) || garrisonedUnits.has(id)) continue;
+        if (world.getComponent(id, 'unit')?.owner !== owner || !world.getComponent(id, 'position')) continue;
+        if (workerId === id) continue;
+        inbound.set(ref.id, (inbound.get(ref.id) ?? 0) + 1);
+      }
+    }
     // Shelters: complete, owned, villager-admitting, with free room. Planned
     // occupancy fills as the bell assigns, so a full house overflows to the
     // next-nearest shelter rather than queueing twenty at one door.
@@ -50,14 +81,14 @@ export function createTownBellOps(deps: RallyOrders & {
       const construction = accessor.get(constructionStatesCodec).get(id);
       if (construction && !construction.isComplete) continue;
       const used = accessor.get(garrisonedByBuildingCodec).get(id)?.length ?? 0;
-      const free = buildingGarrisonCapacity(building.buildingType, civ, deps.legacyReplay) - used;
+      const free = buildingGarrisonCapacity(building.buildingType, civ, deps.legacyReplay) - used - (inbound.get(id) ?? 0);
       if (free > 0) shelters.push({ id, position, size: buildingFootprint(building.buildingType), free });
     }
     if (shelters.length === 0) return false;
 
-    const garrisonedUnits = accessor.get(garrisonedUnitToBuildingCodec);
-    let rang = false;
-    for (const id of world.query('unit', 'position')) {
+    let assigned = false;
+    for (const id of workerId === undefined ? world.query('unit', 'position') : [workerId]) {
+      if (!deps.legacyReplay && workerId === undefined && accessor.get(unitCommandsCodec).get(id)?.type === 'garrison') continue;
       const unit = world.getComponent<UnitComponent>(id, 'unit');
       const position = world.getComponent<Position>(id, 'position');
       if (!unit || !position || unit.owner !== owner) continue;
@@ -81,12 +112,13 @@ export function createTownBellOps(deps: RallyOrders & {
         }
       }
       if (!best) continue;
-      if (commands.orderGarrison(id, best.id, true)) {
+      if (checkOnly) return true;
+      if (commands.orderGarrison(id, best.id, call)) {
         best.free -= 1;
-        rang = true;
+        assigned = true;
       }
     }
-    return rang;
+    return assigned;
   }
 
   function backToWork(owner: number): boolean {
@@ -131,5 +163,5 @@ export function createTownBellOps(deps: RallyOrders & {
     }, requested);
   }
 
-  return { ringTownBell, backToWork, ungarrison };
+  return { ringTownBell, seekShelter, retryShelter, backToWork, ungarrison };
 }

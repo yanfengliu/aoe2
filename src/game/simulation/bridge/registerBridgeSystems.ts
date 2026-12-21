@@ -146,6 +146,7 @@ export interface RegisterBridgeSystemsDeps {
     unitType: import('../types').UnitType,
   ) => readonly import('../types').BuildableBuildingType[];
   garrisonUnit: import('./garrisonOps').GarrisonOps['garrisonUnit'];
+  retryShelter: (id: number, call: 'selected' | 'bell') => void;
 }
 
 export interface RegisterBridgeSystemsResult {
@@ -167,6 +168,7 @@ export interface RegisterBridgeSystemsResult {
   setSelectionStance: CreateWorldResult['setSelectionStance'];
   issueDropOffResources: CreateWorldResult['issueDropOffResources'];
   issueDropRelic: CreateWorldResult['issueDropRelic'];
+  issueSeekShelter: CreateWorldResult['issueSeekShelter'];
   setSelectionFormation: CreateWorldResult['setSelectionFormation'];
   issueAttackMoveCommand: CreateWorldResult['issueAttackMoveCommand'];
   issueAttackGroundCommand: CreateWorldResult['issueAttackGroundCommand'];
@@ -325,7 +327,7 @@ export function registerBridgeSystems(
     isHarvestableResource,
     shouldMaintainGatheringOrder,
     isGarrisonedUnit,
-    garrisonUnit,
+    garrisonUnit, retryShelter: deps.retryShelter,
     isMatchRunning,
     getOrCreateMemoryMap,
     noteMemoryChanged,
@@ -352,7 +354,7 @@ export function registerBridgeSystems(
     queueResearch,
     issueAction,
     setSelectionStance,
-    setSelectionFormation, issueDropOffResources, issueDropRelic,
+    setSelectionFormation, issueDropOffResources, issueDropRelic, issueSeekShelter,
     issueAttackMoveCommand,
     issueAttackGroundCommand,
     issuePatrolCommand,
@@ -431,7 +433,7 @@ export function registerBridgeSystems(
     queueResearch,
     issueAction,
     setSelectionStance,
-    setSelectionFormation, issueDropOffResources, issueDropRelic,
+    setSelectionFormation, issueDropOffResources, issueDropRelic, issueSeekShelter,
     issueAttackMoveCommand,
     issueAttackGroundCommand,
     issuePatrolCommand,

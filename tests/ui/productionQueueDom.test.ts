@@ -57,6 +57,7 @@ function mount(initial: PopulationState = { current: 4, cap: 5, rawSupply: 5 }) 
     getEconomyState: () => economy(world.population),
     gatherPoint: { active: () => false, press: vi.fn() },
     issueDropRelic: vi.fn(() => true),
+    issueSeekShelter: vi.fn(() => true),
     issueDropOffResources: vi.fn(() => true),
     issueAction: vi.fn(() => true),
     setSelectionStance: vi.fn(() => true),

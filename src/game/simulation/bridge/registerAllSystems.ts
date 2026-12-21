@@ -268,7 +268,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     accessor,
     clearUnitCommand,
     setUnitCommand,
-    garrisonUnit,
+    garrisonUnit, retryShelter: deps.retryShelter,
     currentEntityId, isCellPassableForUnit,
     distanceToBuilding,
     advanceTrebuchetTransition,

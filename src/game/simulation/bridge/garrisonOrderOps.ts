@@ -15,7 +15,7 @@ import type { UnitCommand } from './sharedTypes';
 
 export interface GarrisonOrderOps {
   isUnitAdjacentToBuilding(unitId: number, buildingId: number): boolean;
-  orderGarrison(unitId: number, buildingId: number, bell?: boolean): boolean;
+  orderGarrison(unitId: number, buildingId: number, call?: UnitCommand['shelterCall']): boolean;
 }
 
 export function createGarrisonOrderOps(deps: {
@@ -50,10 +50,10 @@ export function createGarrisonOrderOps(deps: {
   /** Garrison as an ORDER: walk to the building, go in on arrival. A unit
    *  already standing against it enters now, so a click at point-blank range
    *  still feels immediate. */
-  function orderGarrison(unitId: number, buildingId: number, bell = false): boolean {
+  function orderGarrison(unitId: number, buildingId: number, call?: UnitCommand['shelterCall']): boolean {
     // Capture only a job that was actually interrupted. Attach it after
     // admission, so a full shelter cannot clobber a villager's current order.
-    const work = deps.legacyReplay ? undefined : workBeforeShelter(world, deps.accessor, unitId, bell);
+    const work = deps.legacyReplay ? undefined : workBeforeShelter(world, deps.accessor, unitId, call === 'bell');
     if (isUnitAdjacentToBuilding(unitId, buildingId)) {
       if (!garrisonUnit(unitId, buildingId)) return false;
     } else {
@@ -61,7 +61,10 @@ export function createGarrisonOrderOps(deps: {
       const buildingRef = getEntityRef(buildingId);
       if (!buildingPosition || !buildingRef) return false;
       clearGathererOrder(unitId);
-      setUnitCommand(unitId, { type: 'garrison', target: { ...buildingPosition }, buildingRef });
+      setUnitCommand(unitId, {
+        type: 'garrison', target: { ...buildingPosition }, buildingRef,
+        ...(!deps.legacyReplay && call ? { shelterCall: call } : {}),
+      });
     }
     if (work) world.getComponent<GathererComponent>(unitId, 'gatherer')!.shelter = work;
     return true;

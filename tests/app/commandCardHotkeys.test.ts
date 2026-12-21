@@ -31,6 +31,7 @@ const cardOf = (selection: Selection): string => selection.primaryBuilding ?? se
 
 // What the HUD would draw for each selection's card.
 const CARDS: Readonly<Record<string, string>> = {
+  villager: '<button data-build-page="economic"></button><button data-command="seek-shelter"></button>',
   'town-center': '<button data-command="train-villager">Train Villager</button>',
   'fishing-ship': '<button data-command="build-fish-trap">Fish Trap</button>',
   scout: '<button data-command="stance-aggressive">Aggressive</button><button data-command="stance-defensive">Defensive</button>',
@@ -91,6 +92,13 @@ function harness(initial: Selection, units: Unit[] = []) {
 const VILLAGER: Selection = { selectedEntityIds: [5], selectedEntityType: 'villager', buildOptions: ['house'] };
 
 describe('command-card keys read the card of the selection (work 142)', () => {
+  it('sends just the selected workers for shelter with F before a build page is chosen', () => {
+    const app = harness({ selectedEntityIds: [9], selectedEntityType: 'town-center', buildOptions: [] });
+    app.select(VILLAGER);
+    app.press('f');
+    expect(app.pressed.mock.calls).toEqual([['seek-shelter']]);
+  });
+
   it('trains a Villager on Q right after the Town Center is selected, before the HUD redraws', () => {
     const app = harness(VILLAGER);
     app.select({ selectedEntityIds: [9], selectedEntityType: 'town-center', buildOptions: [] });

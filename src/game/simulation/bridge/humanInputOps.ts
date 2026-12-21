@@ -73,6 +73,7 @@ export interface HumanInputOps {
   queueResearch(technologyType: ResearchableTechnologyType): boolean;
   issueDropOffResources(): boolean;
   issueDropRelic(): boolean;
+  issueSeekShelter(): boolean;
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
@@ -398,6 +399,22 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     return isMatchRunning() && issueSelectedRelicDrop(world, accessor, getSelectedHumanUnitIds(), enqueueRejection);
   }
 
+  function issueSeekShelter(): boolean {
+    if (!isMatchRunning()) return false;
+    let accepted = false;
+    let refusal: string | undefined;
+    for (const unitId of getSelectedHumanUnitIds()) {
+      if (world.getComponent(unitId, 'unit')?.unitType !== 'villager') continue;
+      const actor = world.getEntityRef(unitId);
+      if (!actor) continue;
+      const result = admitHumanCommand(world, 'unit.seekShelter', { unitId, unitGeneration: actor.generation });
+      if (result.accepted) accepted = true;
+      else refusal = result.message;
+    }
+    if (!accepted && refusal) enqueueRejection(refusal);
+    return accepted;
+  }
+
   function issueDropOffResources(): boolean {
     if (!isMatchRunning()) return false;
     let accepted = false;
@@ -476,7 +493,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     issueContextCommandAtEntityInternal,
     queueTrainUnit, queueResearch,
     issueAction,
-    setSelectionStance, setSelectionFormation, issueDropOffResources, issueDropRelic,
+    setSelectionStance, setSelectionFormation, issueDropOffResources, issueDropRelic, issueSeekShelter,
     issueAttackMoveCommand, issueAttackGroundCommand, issuePatrolCommand,
     issueMarketAction,
   };

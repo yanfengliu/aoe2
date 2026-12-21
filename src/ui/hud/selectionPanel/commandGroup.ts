@@ -10,17 +10,20 @@ import { BUILD_PAGE_KEYS, unitCardKeyOf, usesBuildPageKeys, VILLAGER_BUILD_SLOTS
 // because the first key opens the page and the second chooses a building.
 export function labelCommandKeys(panel: Element, building: string | null, selection: SelectionState): void {
   const paged = usesBuildPageKeys(selection);
+  const open = paged && panel.querySelector('[data-build-page-chosen="true"]') !== null;
   const seen = new Set<string>();
   panel.querySelectorAll<HTMLButtonElement>('button[data-command],button[data-build-page]').forEach(button => {
     if (button.disabled) return;
     const command = button.dataset.command ?? '';
-    // The open build page takes A for the building in that slot.
-    if (paged && command === 'drop-off' && button.closest('[data-build-page-chosen="true"]')) return;
+    // An open build page owns the worker shortcuts, even in empty slots.
     const page = button.dataset.buildPage as keyof typeof BUILD_PAGE_KEYS | undefined;
-    if (!paged && page) return;
+    if ((!paged && page) || (open && (page || unitCardKeyOf(command)))) return;
     if (paged && command.startsWith('build-')) {
       const slot = VILLAGER_BUILD_SLOTS[command.slice(6) as BuildableBuildingType];
-      if (slot) button.dataset.key = (BUILD_PAGE_KEYS[slot.page] + ' ' + slot.key).toUpperCase();
+      if (slot) {
+        button.dataset.key = (open ? slot.key : BUILD_PAGE_KEYS[slot.page] + ' ' + slot.key).toUpperCase();
+        if (open) button.setAttribute('aria-keyshortcuts', button.dataset.key);
+      }
       return;
     }
     const key = page ? BUILD_PAGE_KEYS[page] : building ? buildingCardKeyOf(building, command) : unitCardKeyOf(command);

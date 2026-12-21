@@ -146,3 +146,60 @@ test('A on the build page places a farm even when the villager carries food', as
   await page.keyboard.press('a');
   await expect(page.locator('[data-placement-mode]')).toHaveText('Placing: Farm');
 });
+
+for (const [method, width, height] of [['icon', 640, 560], ['key', 1920, 1080]] as const) {
+  test('only the chosen forager seeks shelter via the ' + method + ' and then resumes work', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height });
+    const working = await startForaging(page);
+    const seek = page.locator('[data-command="seek-shelter"]');
+    await expect(seek).toBeEnabled();
+    await expect(seek).toHaveAccessibleName('Seek Shelter');
+    await expect(seek).toHaveText('');
+    await expect(seek).toHaveAttribute('aria-keyshortcuts', 'F');
+    await seek.hover();
+    const tip = page.locator('[data-hud="tooltip"]');
+    await expect(tip).toContainText('Back to Work');
+    await expect(tip.locator('kbd')).toHaveAttribute('data-key', 'F');
+    if (method === 'icon') await seek.click();
+    else await page.keyboard.press('f');
+    const walking = await advance(page, 1);
+    expect(walking.food).toBe(working.food);
+    expect(walking.carried).toBe(working.carried);
+    await page.keyboard.press('h');
+    await expect(page.locator('[data-command="action-back-to-work"]')).toBeVisible();
+    const inside = await advance(page, 160);
+    expect(inside.outside).toBe(working.outside - 1);
+    expect(inside.carried).toBe(0);
+    expect(inside.food).toBe(working.food + working.carried);
+    await page.keyboard.press('f');
+    const after = await advance(page, 180);
+    expect(after.outside).toBe(working.outside);
+    expect(after.original).toBeLessThan(working.original);
+    expect(after.flagged).toBe(working.flagged);
+  });
+}
+
+test('F follows the active worker page and the shortcut in hover help', async ({ page }) => {
+  await game.waitForPausedBootWithSeed(page, 'builder-cap-fixture');
+  await page.keyboard.press('.');
+  const seek = page.locator('[data-command="seek-shelter"]');
+  const placing = page.locator('[data-placement-mode]');
+  for (const [tab, name, key, hook] of [
+    ['military', 'Watch Tower', 'w', 'watch-tower'], ['economic', 'Monastery', 'q', 'monastery'],
+  ] as const) {
+    if (tab === 'military') await page.keyboard.press(key);
+    else await page.locator('button[data-build-page="' + tab + '"]').click();
+    await expect(seek).not.toHaveAttribute('aria-keyshortcuts', 'F');
+    const building = page.locator('[data-command="build-' + hook + '"]');
+    await building.hover();
+    await expect(page.locator('[data-hud="tooltip"] kbd')).toHaveAttribute('data-key', 'F');
+    await page.keyboard.press('f');
+    await expect(placing).toHaveText('Placing: ' + name);
+    await expect(seek).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(seek).toHaveAttribute('aria-keyshortcuts', 'F');
+    await expect(building).toHaveAttribute('data-key', key.toUpperCase() + ' F');
+    await expect(placing).toHaveCount(0);
+  }
+});
