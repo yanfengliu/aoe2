@@ -2,11 +2,12 @@ import { civMonkHealRangeMultiplier } from '../civBuildingBonuses';
 import { EMPTY_TECH_SET } from '../economyTechEffects';
 import { monkConvertRangeBonus } from '../monasteryTechEffects';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
-import { constructionStatesCodec, playerCivilizationsCodec, researchedTechnologiesCodec } from './bridgeStateSerialize';
+import { constructionStatesCodec, monkCarriedRelicCodec, playerCivilizationsCodec, researchedTechnologiesCodec } from './bridgeStateSerialize';
 import type { MonkTask } from './sharedTypes';
 
 // Check on assignment and again on execution, including restored orders.
-export function monkTaskAllowed(accessor: BridgeStateAccessor, task: MonkTask): boolean {
+export function monkTaskAllowed(accessor: BridgeStateAccessor, monkId: number, task: MonkTask): boolean {
+  if (accessor.get(monkCarriedRelicCodec).has(monkId) !== (task.kind === 'deposit')) return false;
   return task.kind !== 'deposit' || accessor.get(constructionStatesCodec).get(task.targetEntityRef.id)?.isComplete !== false;
 }
 

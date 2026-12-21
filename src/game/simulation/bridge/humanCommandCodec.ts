@@ -54,6 +54,7 @@ const shapes = {
   'unit.attack': {
     unitId: id, targetEntityId: id, targetEntityKind: oneOf(['unit', 'building', 'resource']), auto: missing,
   },
+  'monk.dropRelic': { unitId: id, unitGeneration: id, relicId: id, relicGeneration: id },
   'unit.dropOff': { unitId: id },
   'unit.gather': { unitId: id, resourceId: id },
   'unit.stance': { unitIds: ids, stance: oneOf(UNIT_STANCES) },

@@ -3,13 +3,9 @@
 // double-click behavior survives renderer or bridge replacement.
 
 import type { SimulationBridge } from '../game/simulation/createSimulationBridge';
-import {
-  HUMAN_PLAYER_ID,
-} from '../game/simulation/prototypeScenario';
+import { HUMAN_PLAYER_ID } from '../game/simulation/prototypeScenario';
 import type {
-  ProjectedEntityView,
-  SelectionState,
-  UnitType,
+  ProjectedEntityView, SelectionState, UnitType,
 } from '../game/simulation/types';
 import {
   findCommandTargetEntityAtWorldPointInEntities,
@@ -308,6 +304,8 @@ export function createVoxelSelectionController(
       : deps.getVoxelHitEntities(isoX, isoY, 'command');
     const selection = getBridge().getSelectionState();
     const x = worldX * CELL_SIZE, y = worldY * CELL_SIZE;
+    const selectedCarrier = (e: ProjectedEntityView) =>
+      (e.entityType === 'monk' || e.entityType === 'missionary') && selection.selectedEntityIds.includes(e.id);
     const groundTarget = (entities: ProjectedEntityView[]) => {
       const hit = findCommandTargetEntityAtWorldPointInEntities(entities, x, y, CELL_SIZE);
       if (hit?.kind !== 'unit' || hit.owner !== HUMAN_PLAYER_ID) return hit;
@@ -316,9 +314,17 @@ export function createVoxelSelectionController(
       const exact = findEntityAtWorldPointInEntities(entities, x, y, CELL_SIZE);
       if (exact?.kind !== 'resource' && exact?.entityType !== 'farm') return hit;
       return selection.rallyPoint !== undefined || isVillagerGroup(selection.selectedEntityIds, displayed)
+        || (exact.entityType === 'relic' && selectedCarrier(hit))
         || (selection.selectedEntityType === 'fishing-ship' && exact.entityType === 'fish') ? exact : hit;
     };
-    const targetEntity = chooseVillagerContextTarget(voxelTargets, selection, displayed)
+    // The rider's head can hide the base of a relic just put down.
+    // Only see through the selected carrier. A different friendly
+    // unit under the pointer can still be a patient.
+    const top = voxelTargets[0];
+    const under = top && selectedCarrier(top)
+      ? voxelTargets.find(e => e.entityType === 'relic') ?? findEntityAtWorldPointInEntities(displayed, x, y, CELL_SIZE)
+      : null;
+    const targetEntity = under?.entityType === 'relic' ? under : chooseVillagerContextTarget(voxelTargets, selection, displayed)
       ?? groundTarget(displayed) ?? groundTarget(getBridge().getRenderState().entities);
 
     if (

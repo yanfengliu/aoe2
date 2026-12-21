@@ -324,7 +324,7 @@ export function createMonkTaskOps(deps: MonkTaskDeps): MonkTaskOps {
     targetEntityRef: EntityRef,
   ): boolean {
     const task = { kind, targetEntityRef };
-    if (!deps.legacyReplay && !monkTaskAllowed(accessor, task)) return false;
+    if (!deps.legacyReplay && !monkTaskAllowed(accessor, monkId, task)) return false;
     // Clear any lingering combat/move command on the Monk; the behaviour
     // system will drive movement for the duration of the task.
     clearUnitCommand(monkId);

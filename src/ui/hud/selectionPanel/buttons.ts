@@ -32,7 +32,7 @@ import {
   withRefusal,
 } from '../tooltips';
 import { escapeHtml } from '../../utils/escapeHtml';
-import { deliveryGlyph, gatherPointGlyph } from '../icons/commandGlyphs';
+import { deliveryGlyph, dropRelicGlyph, gatherPointGlyph } from '../icons/commandGlyphs';
 import { actionGlyph, marketActionGlyph, resourceGlyph } from '../icons/glyphs';
 import { unitGlyphRole, unitRoleGlyph } from '../icons/unitGlyphs';
 import { TRIBUTE_AMOUNT, tributeCost } from '../../../game/simulation/tributeRules';
@@ -107,6 +107,13 @@ export function renderGatherPointButton(active: boolean, hasPoint: boolean): str
   return `<button type="button" class="hud-command-button hud-command-button--icon"
     data-command="set-gather-point" aria-pressed="${active}" ${commandMarkup(name, undefined, name + '\n' + help)}>
     ${remove ? actionGlyph('remove-gather-point') : gatherPointGlyph()}</button>`;
+}
+
+export function renderDropRelicButton(): string {
+  const name = 'Drop Relic';
+  const help = 'Set one relic down beside its carrier. Drop or store it before trying to heal or convert.';
+  return `<button class="hud-command-button hud-command-button--icon" type="button" data-command="drop-relic"
+    ${commandMarkup(name, undefined, name + '\n' + help)}>${dropRelicGlyph()}</button>`;
 }
 
 // Workers share the two build tabs' height, leaving the building grid in place.

@@ -2,6 +2,7 @@
 // admission. The HUD gets an immediate answer. Engine submission, recording
 // and the authoritative gameplay checks happen at the next eligible tick.
 
+import { issueSelectedRelicDrop } from './dropRelic';
 import { admitHumanCommand } from './humanCommandBoundary';
 import type { Position } from 'civ-engine';
 import { TRAINABLE_UNITS_BY_BUILDING } from '../buildingProductionTables';
@@ -71,6 +72,7 @@ export interface HumanInputOps {
   queueTrainUnit(unitType: TrainableUnitType): boolean;
   queueResearch(technologyType: ResearchableTechnologyType): boolean;
   issueDropOffResources(): boolean;
+  issueDropRelic(): boolean;
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
@@ -392,6 +394,10 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     return admitHumanCommand(world, 'unit.formation', { unitIds, formation }).accepted;
   }
 
+  function issueDropRelic(): boolean {
+    return isMatchRunning() && issueSelectedRelicDrop(world, accessor, getSelectedHumanUnitIds(), enqueueRejection);
+  }
+
   function issueDropOffResources(): boolean {
     if (!isMatchRunning()) return false;
     let accepted = false;
@@ -470,7 +476,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     issueContextCommandAtEntityInternal,
     queueTrainUnit, queueResearch,
     issueAction,
-    setSelectionStance, setSelectionFormation, issueDropOffResources,
+    setSelectionStance, setSelectionFormation, issueDropOffResources, issueDropRelic,
     issueAttackMoveCommand, issueAttackGroundCommand, issuePatrolCommand,
     issueMarketAction,
   };

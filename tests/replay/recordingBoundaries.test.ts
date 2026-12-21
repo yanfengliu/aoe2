@@ -32,6 +32,25 @@ function compareFoldedTick(bridge: Bridge, bundle: ReplayBundle) {
 }
 
 describe('folding tick diffs after parked human orders', () => {
+  it('replays a paused Drop Relic at the feet of the carrier and folds the new position', () => {
+    const bridge = createSimulationBridge('monk-carried-relic-fixture');
+    const { units, resources } = bridge.getEconomyState();
+    const monk = units.find(u => u.unitType === 'monk' && u.x === 32)!;
+    const relic = resources.find(r => r.resourceType === 'relic')!;
+    expect(bridge.selectUnitsByIds([monk.id])).toBe(true);
+    expect(bridge.issueContextCommandAtEntity(relic.id)).toBe(true);
+    bridge.step(100);
+    expect(bridge.getSelectionState().dropRelic).toBe(true);
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    expect(bridge.issueDropRelic()).toBe(true);
+    recorder.connect();
+    bridge.step(100);
+    recorder.disconnect();
+    expect(bridge.getSelectionState().dropRelic).toBeUndefined();
+    expect(bridge.world.getComponent(relic.id, 'position')).toMatchObject({ x: 32, y: 9 });
+    compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
+  });
+
   it('replays a parked portrait click without sending the other villagers out', () => {
     const bridge = createSimulationBridge('aoe2-prototype');
     const home = bridge.getEconomyState().buildings.find(b => b.owner === 1 && b.buildingType === 'town-center')!;

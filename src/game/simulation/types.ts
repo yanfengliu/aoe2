@@ -342,6 +342,7 @@ export interface SelectionState {
   resourceMaxAmount: number | null;
   actionOptions: UnitOrBuildingActionType[];
   garrison?: import('./bridge/garrisonRoster').GarrisonRoster;
+  dropRelic?: true;
   dropOff?: 'loaded' | 'empty' | 'unavailable';
   // M6 control: the stances offerable for this selection (empty unless the
   // player has their OWN units selected), and the one they currently share —

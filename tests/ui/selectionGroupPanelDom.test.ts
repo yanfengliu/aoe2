@@ -25,7 +25,7 @@ function sheep(id: number): EconomyState['resources'][number] {
 const ECONOMY: EconomyState = {
   ages: {}, playerResources: {}, population: {}, villagers: [],
   resources: [sheep(40), sheep(41)],
-  units: [unit(11, 'villager'), unit(12, 'villager'), unit(13, 'villager'), ...Array.from({ length: 60 }, (_, index) => unit(100 + index, 'militia'))],
+  units: [unit(9, 'monk'), unit(11, 'villager'), unit(12, 'villager'), unit(13, 'villager'), ...Array.from({ length: 60 }, (_, index) => unit(100 + index, 'militia'))],
   buildings: [],
 };
 
@@ -59,6 +59,7 @@ function mount(hp: Map<number, number> = new Map(), getRenderState?: () => Rende
     getRenderState,
     gatherPoint: { active: () => false, press: vi.fn() },
     issueDropOffResources: vi.fn(() => true),
+    issueDropRelic: vi.fn(() => true),
     issueAction: vi.fn(() => true),
     setSelectionStance: vi.fn(() => true),
     setSelectionFormation: vi.fn(() => true),
@@ -74,7 +75,7 @@ function mount(hp: Map<number, number> = new Map(), getRenderState?: () => Rende
     keepSelected,
   };
   const panel = createSelectionPanel(host, deps);
-  return { host, panel, keepSelected, hp };
+  return { host, panel, keepSelected, hp, deps };
 }
 
 const icons = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[data-selection-member]')];
@@ -370,4 +371,26 @@ describe('the group panel (work 146 M2)', () => {
     expect(icons(host).map((icon) => icon.dataset.selectionMember)).toEqual(['11', '13']);
     document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
   });
+});
+
+it('offers one Drop Relic picture and shortcut for a mixed group with a carrier', () => {
+  const { host, panel, deps } = mount();
+  try {
+    const drop = () => host.querySelector<HTMLButtonElement>('[data-command="drop-relic"]');
+    panel.update(group([11, 9], { dropRelic: true }), RESOURCES);
+    const button = drop()!;
+    expect(button).not.toBeNull();
+    expect(button.getAttribute('aria-label')).toBe('Drop Relic');
+    expect(button.getAttribute('aria-keyshortcuts')).toBe('Q');
+    expect(button.querySelector('svg')).not.toBeNull();
+    expect(button.textContent?.trim()).toBe('');
+    button.click();
+    expect(deps.issueDropRelic).toHaveBeenCalledOnce();
+    expect(deps.issueDropOffResources).not.toHaveBeenCalled();
+    panel.update(group([11, 9]), RESOURCES);
+    expect(drop()).toBeNull();
+  } finally {
+    panel.destroy();
+    host.remove();
+  }
 });

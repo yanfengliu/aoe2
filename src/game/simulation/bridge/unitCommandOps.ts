@@ -437,7 +437,7 @@ export function createUnitCommandOps(deps: UnitCommandOpsDeps): UnitCommandOps {
   });
 
   const monkContextOps = createMonkContextOps({
-    world,
+    world, legacyReplay: deps.legacyReplay,
     accessor,
     setMonkTask,
     getEntityRef,

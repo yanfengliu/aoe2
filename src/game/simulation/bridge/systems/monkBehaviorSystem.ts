@@ -144,7 +144,7 @@ export function registerMonkBehaviorSystem(deps: MonkBehaviorSystemDeps): void {
         }
 
         const targetId = currentEntityId(activeWorld, task.targetEntityRef);
-        if (targetId === null || (!deps.legacyReplay && !monkTaskAllowed(accessor, task))) {
+        if (targetId === null || (!deps.legacyReplay && !monkTaskAllowed(accessor, monkId, task))) {
           deleteMonkTask(monkId);
           continue;
         }

@@ -25,6 +25,7 @@
 //  - `{ executed: false, code: 'missing_handler' | ... }`: handler failed.
 
 import type { GameCommands } from '../commands';
+import { registerRelicDrop } from './dropRelic';
 import { registerDropOff } from '../handlers/unit/unitDropOff';
 import type { Position } from 'civ-engine';
 import {
@@ -111,6 +112,9 @@ import {
 import { makeTrebuchetUnpackHandler } from '../handlers/trebuchet/trebuchetUnpackHandler';
 
 export interface CommandHandlerDeps {
+  landing: import('./relicGround').RelicLandingDeps;
+  syncOccupancyForEntity: (id: number) => void;
+  markOutOfBandRenderChange: () => void;
   legacyReplay?: boolean;
   clearUnitCommand: (id: number) => void;
   // Phase 2D: accessor for migrated slots (currently rallyPoints; expand
@@ -330,6 +334,7 @@ export function registerCommandHandlers(
   world.registerHandler('sheep.move', makeSheepMoveHandler({
     setSheepMoveCommandDirect: deps.setSheepMoveCommandDirect,
   }));
+  registerRelicDrop(world, deps);
   // Phase 1B — monk.contextAtEntity
   world.registerValidator('monk.contextAtEntity', monkContextAtEntityValidator);
   world.registerHandler('monk.contextAtEntity', makeMonkContextAtEntityHandler({

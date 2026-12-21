@@ -190,6 +190,7 @@ export interface SimulationBridge {
   issueContextCommandAtEntity(entityId: number, options?: { garrison?: boolean; forceAttack?: boolean; queue?: boolean }): boolean;
   issueMoveCommand(x: number, y: number, options?: { queue?: boolean }): boolean;
   issueDropOffResources(): boolean;
+  issueDropRelic(): boolean;
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   queueTrainUnit(unitType: TrainableUnitType): boolean;
   queueResearch(technologyType: ResearchableTechnologyType): boolean;

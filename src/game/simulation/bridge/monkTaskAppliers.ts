@@ -416,9 +416,7 @@ export function createMonkTaskAppliers(deps: MonkTaskAppliersDeps): MonkTaskAppl
       return;
     }
     // A relic in another Monk's hands is not on the ground, whoever owns that
-    // Monk: Definitive Edition drops it only when its carrier dies, so the
-    // errand ends here (work 128, review round 0). Until then this took the
-    // relic out of the other Monk's hands.
+    // Monk. It must land first. End the errand here (work 128, review round 0).
     const holder = relicHolder(accessor, relicId);
     if (holder !== null && holder !== monkId) {
       clearMonkTask(monkId);

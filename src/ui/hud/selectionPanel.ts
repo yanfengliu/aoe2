@@ -57,7 +57,7 @@ export {
   renderTributeButtons,
 } from './selectionPanel/buttons';
 import {
-  commandCostsByHook, renderDropOffButton, renderGatherPointButton,
+  commandCostsByHook, renderDropOffButton, renderDropRelicButton, renderGatherPointButton,
   renderActionButtons,
   renderMarketButtons,
   renderResearchButtons,
@@ -83,6 +83,7 @@ export interface SelectionPanelDeps {
   getRenderState?(): import('../../game/simulation/types').RenderState;
   gatherPoint: { active(selection: SelectionState): boolean; press(id: number): void };
   issueDropOffResources(): boolean;
+  issueDropRelic(): boolean;
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
@@ -279,7 +280,7 @@ export function createSelectionPanel(
     const building = cardBuildingTypeOf(selectionState, economyState.buildings);
     const card = inBuildingCardSlotOrder(selectionState, building);
     const flag = selectionState.rallyPoint === undefined ? '' : renderGatherPointButton(settingFlag, !!selectionState.rallyPoint);
-    const extra = flag || (buildButtons ? '' : dropOff);
+    const extra = flag || (selectionState.dropRelic ? renderDropRelicButton() : buildButtons ? '' : dropOff);
     const actionButtons = renderActionButtons(card.actionOptions) + extra;
     const trainButtons = renderTrainButtons(card.trainOptions, reasons, costs);
     const marketButtons = renderMarketButtons(card.marketOptions, reasons, costs);
@@ -299,7 +300,6 @@ export function createSelectionPanel(
     );
 
     const commandGroups = [
-      renderCommandGroup('action', 'Orders', actionButtons, selectionState.actionOptions.length + Number(!!extra)),
       renderCommandGroup(
         'stance',
         'Stance',
@@ -312,6 +312,7 @@ export function createSelectionPanel(
         renderFormationButtons(selectionState.formationOptions, selectionState.formation),
         selectionState.formationOptions.length,
       ),
+      renderCommandGroup('action', 'Orders', actionButtons, selectionState.actionOptions.length + Number(!!extra)),
       renderCommandGroup('train', 'Train', trainButtons, selectionState.trainOptions.length),
       renderCommandGroup('market', 'Trade', marketButtons, selectionState.marketOptions.length),
       renderCommandGroup(
@@ -370,9 +371,8 @@ export function createSelectionPanel(
     el.querySelector<HTMLButtonElement>('[data-command="set-gather-point"]')?.addEventListener('click', () => {
       if (selectionState.selectedEntityId !== null) deps.gatherPoint.press(selectionState.selectedEntityId);
     });
-    el.querySelector<HTMLButtonElement>('[data-command="drop-off"]')?.addEventListener('click', () => {
-      deps.issueDropOffResources();
-    });
+    el.querySelector('[data-command="drop-off"]')?.addEventListener('click', () => deps.issueDropOffResources());
+    el.querySelector('[data-command="drop-relic"]')?.addEventListener('click', () => deps.issueDropRelic());
     el.querySelectorAll<HTMLButtonElement>('[data-command^="action-"]').forEach((button) => {
       const actionType = button.dataset.command?.replace('action-', '') as ActionType | undefined;
       if (!actionType) {

@@ -31,6 +31,7 @@ export type MonkContextRouteOptions = Pick<
 >;
 
 export interface MonkContextOpsDeps {
+  legacyReplay?: boolean;
   world: CivWorld;
   accessor: BridgeStateAccessor;
   setMonkTask: (
@@ -98,6 +99,11 @@ export function createMonkContextOps(deps: MonkContextOpsDeps): MonkContextOps {
       }
       return matchesIntendedTask('convert') ? setMonkTask(monkId, 'convert', targetEntityRef) : false;
     }
+
+    // An occupied hand cannot take a second relic. Falling through to
+    // a walk here would cancel a perfectly good trip to the Monastery.
+    if (!deps.legacyReplay && targetResource?.resourceType === 'relic'
+      && accessor.get(monkCarriedRelicCodec).has(monkId)) return false;
 
     if (
       targetResource

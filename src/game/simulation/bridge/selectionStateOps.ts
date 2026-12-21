@@ -364,6 +364,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       resourceMaxAmount: resource?.maxAmount ?? null,
       actionOptions,
       ...(garrison ? { garrison } : {}),
+      ...(ownedSelectedUnits.some(({ id }) => accessor.get(monkCarriedRelicCodec).has(id)) ? { dropRelic: true as const } : {}),
       ...(carriers ? { dropOff: dropOffStatus(world, accessor, humanPlayerId, selectedEntityIds) } : {}),
       stanceOptions,
       formationOptions,

@@ -1,9 +1,9 @@
 // A relic is either on the ground or in one Monk's hands (work 128; spec §6.9).
 //
 // In a Monk's hands it stands on no ground: it claims no cell (transformOps),
-// and no other Monk can take it, whoever owns that Monk. Definitive Edition
-// drops a carried relic only when its carrier dies, so a Monk sent for a relic
-// that another Monk picks up first gives up the errand. `relicHolder` is the
+// and no other Monk can take it, whoever owns that Monk. Only a deliberate
+// drop, storage or death ends the carry. A Monk sent for a relic another
+// Monk picks up first gives up the errand. `relicHolder` is the
 // one answer to "who holds this relic". It walks the carried-relic map, a few
 // entries, without building an array, because the occupancy sync asks it on
 // every step an animal or a relic takes.
@@ -11,7 +11,7 @@
 // On the ground it claims its cell, so where a relic lands matters (review
 // round 0 of work 128, SF1). `findRelicLandingCells` is the one search for it,
 // shared by the Monastery that spills its relics when destroyed and the Monk
-// that drops one when it dies. A relic lands only on a cell nothing claims: no
+// that sets one down or drops it when it dies. A relic lands only on a cell nothing claims: no
 // unit, no structure (a Farm included), no resource and
 // no blocked terrain. Landing under a unit stranded that unit, because every
 // path search refuses a blocked start. It also split live play from a replay:
@@ -25,7 +25,7 @@
 // The search is the Monastery spill's ring: search ranges from `firstRange` out
 // to the map's width plus height, each one every cell of the disc around the
 // footprint in row order, so the nearest free cells come first. A dropping
-// Monk asks its own cell first, from range 0.
+// Monk asks its own cell first only on death. Manual drops use range 1.
 
 import type { OccupancyCellStatus, Position } from 'civ-engine';
 
@@ -57,6 +57,7 @@ export function findRelicLandingCells(
   footprint: { width: number; height: number },
   count: number,
   firstRange: number,
+  maxRange = deps.mapWidth + deps.mapHeight,
 ): Position[] {
   const cells: Position[] = [];
   const free = (cell: Position): boolean => {
@@ -68,7 +69,6 @@ export function findRelicLandingCells(
   if (firstRange === 0 && footprint.width === 1 && footprint.height === 1 && count > 0 && free(anchor)) {
     cells.push({ x: anchor.x, y: anchor.y });
   }
-  const maxRange = deps.mapWidth + deps.mapHeight;
   for (let range = Math.max(1, firstRange); range <= maxRange && cells.length < count; range += 1) {
     for (const candidate of deps.getApproachCellsForFootprint(anchor, footprint.width, footprint.height, range)) {
       if (cells.length >= count) break;

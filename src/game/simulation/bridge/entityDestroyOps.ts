@@ -96,6 +96,7 @@ export interface EntityDestroyOpsDeps {
 }
 
 export interface EntityDestroyOps {
+  landing: RelicLandingDeps;
   destroyUnitEntity(id: number): void;
   destroyBuildingEntity(id: number, hit?: FinalHit): void;
   killWildlifeEntity(id: number): void;
@@ -454,7 +455,7 @@ export function createEntityDestroyOps(deps: EntityDestroyOpsDeps): EntityDestro
   }
 
   return {
-    destroyUnitEntity,
+    landing, destroyUnitEntity,
     destroyBuildingEntity,
     killWildlifeEntity,
     destroyResourceEntity,

@@ -141,3 +141,12 @@ export function deliveryGlyph(compact: boolean): string {
     '<path d="m6 10-3 4h18l-3-4M3 14v7h18v-7M7 14v7m10-7v7"/>' +
     '<path d="M9 16h6v3H9z" fill="currentColor" stroke="none"/>');
 }
+
+// A radiant orb and its pedestal with a downward arrow to the ground.
+export function dropRelicGlyph(): string {
+  return svg('hud-command-glyph',
+    '<circle cx="8" cy="9" r="3.3"/><path d="M8 2v1.4M2 9h.8M3.1 4.1l1 1m8.8-1-1 1"/>' +
+    '<path d="M8 12.3v4M6 16h4l1 2H5z" fill="currentColor"/>' +
+    '<path d="M18 5v12m-3.5-3.5L18 17l3.5-3.5" stroke-width="2.2"/>' +
+    '<path d="M3 21h18"/>');
+}

@@ -32,11 +32,7 @@ import { createSaveLoadPanel } from './saveLoadPanel';
 import { countdownChipView } from './countdownChip';
 import { formatAgeName } from './displayNames';
 import { createClockReadout } from './gameSpeedReadout';
-import {
-  drawMinimap,
-  minimapCameraSignature,
-  minimapContentSignature,
-} from './minimap';
+import { drawMinimap, minimapCameraSignature, minimapContentSignature } from './minimap';
 import { mountMinimapInput } from './minimapInput';
 import { cancelBuildingPlacement } from '../../app/cancelBuildingPlacement';
 import { createSelectionPanel, type SelectionPanelDeps } from './selectionPanel';
@@ -68,6 +64,7 @@ interface HudBridge {
   issueContextCommand(cellX: number, cellY: number, queue?: boolean): boolean;
   gatherPoint: SelectionPanelDeps['gatherPoint'];
   issueDropOffResources(): boolean;
+  issueDropRelic(): boolean;
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
@@ -156,7 +153,7 @@ export interface HudController {
 /** What the selection panel needs from the bridge. */
 export type SelectionPanelBridge = Pick<
   HudBridge,
-  | 'getEconomyState' | 'issueDropOffResources' | 'issueAction' | 'setSelectionStance' | 'setSelectionFormation'
+  | 'getEconomyState' | 'issueDropOffResources' | 'issueDropRelic' | 'issueAction' | 'setSelectionStance' | 'setSelectionFormation'
   | 'queueTrainUnit' | 'queueResearch' | 'issueMarketAction' | 'sendTribute'
   | 'listTributeTargets' | 'humanTributeFeeRate' | 'beginBuildingPlacement'
   | 'getSelectionState' | 'getSelectedEntityRefs' | 'select' | 'getEntityHealth' | 'getPopulationState'
@@ -170,6 +167,7 @@ export function selectionPanelDepsFor(bridge: SelectionPanelBridge, gatherPoint:
     getEconomyState: () => bridge.getEconomyState(),
     gatherPoint,
     issueDropOffResources: () => bridge.issueDropOffResources(),
+    issueDropRelic: () => bridge.issueDropRelic(),
     issueAction: (actionType, release) => bridge.issueAction(actionType, release),
     setSelectionStance: (stance) => bridge.setSelectionStance(stance),
     setSelectionFormation: (formation) => bridge.setSelectionFormation(formation),

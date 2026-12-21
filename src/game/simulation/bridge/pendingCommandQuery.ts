@@ -27,6 +27,7 @@ function commandTargetsUnit(cmd: PendingCommand, unitId: number): boolean {
     case 'unit.move':
     case 'unit.attackMove':
     case 'unit.attackGround':
+    case 'monk.dropRelic':
     case 'unit.dropOff':
     case 'unit.patrol':
     case 'unit.attack':

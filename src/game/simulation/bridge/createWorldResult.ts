@@ -112,6 +112,7 @@ export interface CreateWorldResult {
   issueAction: (actionType: ActionType, release?: GarrisonRelease) => boolean;
   setSelectionStance: (stance: import('../unitStance').UnitStance) => boolean;
   issueDropOffResources: () => boolean;
+  issueDropRelic: () => boolean;
   setSelectionFormation: (
     formation: import('../unitFormation').UnitFormation,
   ) => boolean;

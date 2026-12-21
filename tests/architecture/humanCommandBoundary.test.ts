@@ -92,7 +92,7 @@ describe('human order boundary', () => {
     const types = {
       'unit.move': 2, 'entity.delete': 2, 'unit.attackGround': 1, 'unit.attack': 1, 'unit.gather': 1, 'unit.dropOff': 1,
       'unit.stance': 1, 'unit.formation': 1, 'unit.attackMove': 1, 'unit.patrol': 1, 'unit.context': 1,
-      'unit.contextAtEntity': 1, 'sheep.move': 1, 'monk.contextAtEntity': 1,
+      'unit.contextAtEntity': 1, 'sheep.move': 1, 'monk.contextAtEntity': 1, 'monk.dropRelic': 1,
       'queue.train': 1, 'queue.research': 1, 'market.action': 1, 'tribute.send': 1,
       'building.placeConfirm': 1, 'building.setRallyPoint': 2, 'building.action': 1,
     } satisfies Record<HumanCommandType, number>;

@@ -48,6 +48,7 @@ export type GameCommands = {
     // not a player order, so it must not wipe the unit's shift-queued chain.
     auto?: boolean;
   };
+  'monk.dropRelic': { unitId: number; unitGeneration: number; relicId: number; relicGeneration: number };
   'unit.dropOff': { unitId: number };
   'unit.gather': { unitId: number; resourceId: number };
   // M6 control: the player sets a unit's stance. It rides the recorded command

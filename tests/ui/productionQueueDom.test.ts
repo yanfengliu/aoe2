@@ -56,6 +56,7 @@ function mount(initial: PopulationState = { current: 4, cap: 5, rawSupply: 5 }) 
   const deps: SelectionPanelDeps = {
     getEconomyState: () => economy(world.population),
     gatherPoint: { active: () => false, press: vi.fn() },
+    issueDropRelic: vi.fn(() => true),
     issueDropOffResources: vi.fn(() => true),
     issueAction: vi.fn(() => true),
     setSelectionStance: vi.fn(() => true),

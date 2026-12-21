@@ -115,6 +115,7 @@ export function createHumanCommandBoundary(deps: BoundaryDeps) {
       case 'monk.contextAtEntity':
       case 'unit.attackMove':
       case 'unit.attackGround':
+      case 'monk.dropRelic':
       case 'unit.dropOff':
       case 'unit.patrol':
         removePendingUnitCommands(ai, command.data.unitId);
