@@ -16,6 +16,15 @@ export function unitTravelSample(view: ProjectedEntityView): ProjectedEntityView
   return travel.get(view) ?? view;
 }
 
+// After the shared cell stops moving a late arrival can still have
+// several strides to a free cutting position. Only the displayed shift
+// counts here. Mixing it into the path history would add a jump on exit.
+const workSteps = new WeakMap<ProjectedEntityView, number>();
+
+export function stepToWork(view: ProjectedEntityView): number {
+  return workSteps.get(view) ?? 0;
+}
+
 interface Shift {
   time: number;
   across: number;
@@ -269,6 +278,13 @@ export function spaceDisplayedUnits(
     if (site || current.ram || x !== view.x || y !== view.y) {
       const spaced = { ...view, x, y };
       if (current.ram) markRam(spaced, current.ram);
+      const before = track.spacing!.before;
+      if (site?.stance && view.activeVerb === 'butchering' && view.strikeTick === undefined && before) {
+        const half = (current.across - before.across) / 2;
+        const depth = current.down - before.down;
+        const step = Math.hypot(depth + half, depth - half);
+        if (step > 1e-5) workSteps.set(spaced, step);
+      }
       travel.set(spaced, view);
       frame[index] = spaced;
     }

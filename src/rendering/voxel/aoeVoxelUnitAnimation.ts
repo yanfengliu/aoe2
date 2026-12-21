@@ -1,7 +1,7 @@
 import { footStride } from '../foundry/stride';
 import { displayedRam } from '../displayedRam';
 import { workingAfterSeek } from '../displayedPositionSmoother';
-import { unitTravelSample } from '../displayedUnitSpacing';
+import { stepToWork, unitTravelSample } from '../displayedUnitSpacing';
 import { finishingStroke, unitWorkDirection, type WorkDirection } from '../displayedWork';
 import type { ProjectedEntityView, UnitType } from '../../game/simulation/types';
 import { TPS } from '../../game/simulation/prototypeScenario';
@@ -290,7 +290,10 @@ function resolveMotion(
   // The movement window bridges gaps between steps. Once the displayed
   // feet stop at a visible work site, that history can hide a whole swing.
   const planted = !frameMoving && !!entity.activeVerb && !!workDirection;
-  const moving = !planted && windowDistance > MOVEMENT_EPSILON;
+  // A last stride into a cutting spot advances the legs. Keep facing
+  // the animal and keep the simulation travel anchors where they stopped.
+  const step = planted && entity.activeVerb === 'butchering' ? stepToWork(shown) : 0;
+  const moving = step > 0 || (!planted && windowDistance > MOVEMENT_EPSILON);
   const elapsedMs = Math.max(0, sampleTimeMs - previous.sampleTimeMs);
   if (elapsedMs === 0) {
     if (!frameMoving) {
@@ -321,9 +324,9 @@ function resolveMotion(
     MAX_SMOOTHING_DELTA_MS,
     elapsedMs,
   );
-  const speed = !planted && windowElapsedMs > 0
-    ? Math.min(MAX_SPEED_WORLD_UNITS_PER_SECOND, windowDistance * 1_000 / windowElapsedMs)
-    : 0;
+  const speed = Math.min(MAX_SPEED_WORLD_UNITS_PER_SECOND, step > 0
+    ? step * 1_000 / elapsedMs
+    : !planted && windowElapsedMs > 0 ? windowDistance * 1_000 / windowElapsedMs : 0);
   const attackSample = sampleUnitAttack(
     entity,
     sampleTimeMs,
@@ -349,7 +352,7 @@ function resolveMotion(
     : 0;
   const blendedWeight = previous.locomotionWeight
     + (targetWeight - previous.locomotionWeight) * blend;
-  const locomotionWeight = stationaryAttack
+  const locomotionWeight = step > 0 ? 1 : stationaryAttack
     ? previous.locomotionWeight
     : targetWeight === 0 && blendedWeight < 0.001
       ? 0
@@ -361,28 +364,18 @@ function resolveMotion(
     : footStride(entity, STRIDE_LENGTH_WORLD_UNITS[role]);
   // Even wrapping an already in-range phase can change its last bit.
   // With no displacement the same idle pose must be reusable exactly.
-  const gaitPhaseRadians = distance === 0 ? previous.gaitPhaseRadians : wrapRadians(
-    previous.gaitPhaseRadians + distance / strideLength * TAU,
+  const gaitPhaseRadians = distance + step === 0 ? previous.gaitPhaseRadians : wrapRadians(
+    previous.gaitPhaseRadians + (distance + step) / strideLength * TAU,
   );
   // Arm order matters: a frame-halted striker takes its ATTACK direction
   // before the moving-hold window gets a vote, or a unit that stops to fight
   // mid-walk keeps turning toward its stale travel heading.
   const [directionX, directionZ] = frameMoving
-    ? smoothDirection(
-      previous,
-      deltaX / distance,
-      deltaZ / distance,
-      smoothingDeltaMs,
-    )
+    ? smoothDirection(previous, deltaX / distance, deltaZ / distance, smoothingDeltaMs)
     : attackSample
       ? [attackSample.directionX, attackSample.directionZ]
-      : moving
-        ? smoothDirection(
-          previous,
-          windowDeltaX / windowDistance,
-          windowDeltaZ / windowDistance,
-          smoothingDeltaMs,
-        )
+      : moving && step === 0
+        ? smoothDirection(previous, windowDeltaX / windowDistance, windowDeltaZ / windowDistance, smoothingDeltaMs)
         : workDirection
           ? smoothDirection(previous, workDirection[0], workDirection[1], smoothingDeltaMs)
           : [previous.directionX, previous.directionZ];

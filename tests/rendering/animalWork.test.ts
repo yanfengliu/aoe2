@@ -127,3 +127,57 @@ it('keeps the same side of the sheep at impact in live play and a fresh draw', (
   }
   expect(witnessed).toBe(true);
 });
+
+it('walks the last steps to join a crew before starting a cutting stroke', () => {
+  const game = createSimulationBridge('shared-gathering-sheep-fixture', { renderProjection: 'on-read' });
+  const { units, resources } = game.getEconomyState();
+  const ids = units.filter(u => u.owner === 1 && u.unitType === 'villager').map(u => u.id).reverse().slice(0, 3);
+  const sheep = resources.find(r => r.resourceType === 'sheep')!;
+  const smoother = createDisplayedPositionSmoother();
+  const adapter = new AoeVoxelAdapter({ models: true });
+  let previous: { x: number; y: number; gait: number } | undefined;
+  let killed: number | undefined, planted: number | undefined;
+  let stride = 0, slide = 0;
+  for (let tick = 1; tick <= 102; tick++) {
+    // The third worker comes in after the sheep has fallen. The two
+    // already cutting have the nearer spots on this side.
+    const next = ids[(tick - 1) / 22];
+    if (next !== undefined) {
+      game.selectEntityById(next);
+      expect(game.issueContextCommandAtEntity(sheep.id)).toBe(true);
+    }
+    game.step(100);
+    const crew = game.getRenderState().entities.filter(e => ids.includes(e.id) || e.id === sheep.id);
+    for (let frame = 0; frame < 6; frame++) {
+      const t = tick + frame / 6;
+      const shown = smoother.apply(crew, tick, frame / 6);
+      adapter.createSnapshot(shown, t * 100);
+      const { entities } = adapter.modelFrame()!;
+      if (entities.find(e => e.entity.id === sheep.id)!.entity.wildlifeAlive === false) killed ??= tick;
+      const late = entities.find(e => e.entity.id === ids[2])!;
+      if (late.entity.activeVerb !== 'butchering') continue;
+      const { x, y } = late.entity;
+      const pose = late.animationState!;
+      if (previous) {
+        const step = Math.hypot(x - previous.x, y - previous.y);
+        if (step > .00001) {
+          if (pose.workWeight || pose.mode !== 'moving' || pose.gaitPhaseRadians === previous.gait) slide += step;
+          else stride += step;
+        }
+      }
+      if (pose.workWeight && pose.locomotionWeight < .01) {
+        planted ??= t;
+        expect([x, y]).toEqual([previous!.x, previous!.y]);
+      }
+      if (tick === 90 && frame === 0) {
+        adapter.createSnapshot(shown, t * 100);
+        expect(adapter.modelFrame()!.entities.find(e => e.entity.id === ids[2])!.animationState).toEqual(pose);
+      }
+      previous = { x, y, gait: pose.gaitPhaseRadians };
+    }
+  }
+  expect(killed).toBe(47);
+  expect(slide).toBeLessThan(.001);
+  expect(stride).toBeGreaterThan(1);
+  expect(planted).toBeLessThan(100);
+});
