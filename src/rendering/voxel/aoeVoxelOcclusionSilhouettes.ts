@@ -12,6 +12,7 @@ import {
 import { isUnitLikeView } from '../../game/simulation/liveAnimal';
 import { HUMAN_PLAYER_ID } from '../../game/simulation/prototypeScenario';
 import type { VoxelPart } from './aoeVoxelRecipeTypes';
+import { ladderCover } from '../foundry/siteLadder';
 
 export interface OccludedUnitState {
   readonly id: number;
@@ -121,9 +122,9 @@ interface OccluderRegion {
 // while the shape exists. Camera pan and zoom act after this iso transform.
 export type OccluderCache = WeakMap<readonly VoxelPart[], OccluderRegion | null>;
 
-function buildOccluderRegions(entities: readonly VoxelOverlayEntity[], cache?: OccluderCache): OccluderRegion[] {
+function buildOccluderRegions(entities: readonly VoxelOverlayEntity[], models: boolean, cache?: OccluderCache): OccluderRegion[] {
   const regions: OccluderRegion[] = [];
-  for (const { entity, parts } of entities) {
+  for (const { entity, parts, ground } of entities) {
     if (entity.kind !== 'building' || entity.isMemory) continue;
     // Compare against the far footprint corner. A wall on the high x+y
     // flank can cover a unit beyond the depth of the building origin.
@@ -144,6 +145,10 @@ function buildOccluderRegions(entities: readonly VoxelOverlayEntity[], cache?: O
         // horizontal mass may occlude.
         && Math.min(part.width, part.depth) >= MIN_OCCLUDER_HORIZONTAL_EXTENT)
       .map((part) => voxelPartIsoPolygon(part));
+    if (models && entity.visualVariant === 'construction') {
+      const ladder = ladderCover(entity, ground);
+      if (ladder) polygons.push(ladder);
+    }
     if (polygons.length === 0) {
       cache?.set(parts, null);
       continue;
@@ -263,7 +268,7 @@ export function computeOcclusionSilhouettes(
   mirrorParts = true,
   cache?: OccluderCache,
 ): OcclusionSilhouetteResult {
-  const regions = buildOccluderRegions(entities, cache);
+  const regions = buildOccluderRegions(entities, !mirrorParts, cache);
   if (regions.length === 0) return { occluded: [], parts: [] };
   const occluded: OccludedUnitState[] = [];
   const parts: VoxelPart[] = [];

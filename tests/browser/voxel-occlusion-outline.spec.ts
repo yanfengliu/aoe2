@@ -146,6 +146,20 @@ test(`a selected villager remains easy to spot through a roof of the same colour
   expect(await page.evaluate(() => window.__AOE2_TEST__!.selectEntityAtCell(7, 7))).toBe(true);
   const chosen = await capture(page);
   const scale = chosen.width / width;
+  // Only the selected worker gains a green bar. A roof used to hide
+  // the full meter while the blue silhouette stayed visible below it.
+  let longest = 0;
+  for (let y = 0; y < chosen.height; y++) {
+    let run = 0;
+    for (let x = Math.max(0, Math.floor((blue.x - 24) * scale)); x < (blue.x + 24) * scale; x++) {
+      const i = 4 * (y * chosen.width + x);
+      const r = chosen.data[i]!, g = chosen.data[i + 1]!, b = chosen.data[i + 2]!;
+      if (g > 155 && g > r * 1.2 && g > b * 1.2 && g - base.data[i + 1]! > 20) {
+        longest = Math.max(longest, ++run);
+      } else run = 0;
+    }
+  }
+  expect(longest / scale, 'one unbroken health bar above the covered worker').toBeGreaterThan(28);
   let lighter = 0, other = 0, scarlet = 0;
   // Neither a green health meter nor a gold ring can earn a blue pixel.
   // Compare identical covered poses to exclude the blue roof itself.

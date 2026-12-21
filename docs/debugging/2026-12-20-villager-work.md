@@ -192,6 +192,10 @@ A House builder joined a Barracks crew from the other side of the new House. The
 
 The worker had a full load at tick 260 with no site to deliver to. The first Mining Camp opened on 354. A traveller coming the other way had permission to cross on tick 380, when the miner got that same crossing. Local review traced the double approval to a missing drop-off id. Count a carrier due to retry even before it has chosen the first site. A different case with no retry clock also allowed a late starter to reverse a granted crossing. Honour the first grant. An older test used two such approvals to set up a jam. Start one worker with an order so the test exercises the jam without that contradiction, and cover the two late starters separately.
 
+## A builder behind the ladder
+
+In the Barracks walk at tick 311 the near ladder crossed the helper at (19.37,16.87). The old cover test missed this narrow strip outside the masonry. The helper had no silhouette and solid pieces cut through the health meter. At 2.32 zoom the Town Center hid all of a selected Villager's green bar in the roof fixture. Use the same deck and rail positions as the mesh to test for cover. Draw live unit health bars at the depth of the screen overlay. Keep the roof controls, ring and building meters unchanged.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

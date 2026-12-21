@@ -7,6 +7,7 @@ import { SiteMesh, type Point } from './SiteMesh';
 import { raiseWalls } from './raiseWalls';
 import { breakBuilding } from './breakBuilding';
 import { Finish } from './surfaceTypes';
+import { frontDeck, siteLadder } from './siteLadder';
 
 const widths = new Map(
   Object.entries(buildingModels).map(([type, key]) => [
@@ -133,10 +134,10 @@ function bank(
   mesh.beam(point(centre - 0.152, height, 0.04), point(centre + 0.152, height, 0.04), rail, rail, oak);
   // The ladder rests against the near edge with a broader stance at
   // ground level. Leave an open run beside it for a builder.
-  if (height < 0.346) return;
-  const foot = start + 0.197;
-  const rung = (y: number, x: number) => point(foot + x, y, 0.155 - (0.116 * y) / height);
-  for (const x of [-0.092, 0.092]) mesh.beam(rung(0, x), rung(height + 0.093, x), 0.024 * unit, 0.024 * unit, sawn);
+  const ladder = siteLadder(start, height);
+  if (!ladder) return;
+  const rung = (y: number, x: number) => point(ladder.foot + x, y, ladder.lean(y));
+  for (const x of [-ladder.rail, ladder.rail]) mesh.beam(rung(0, x), rung(ladder.top, x), 0.024 * unit, 0.024 * unit, sawn);
   for (let n = 0, y = 0.084; y < height; y += 0.102, n++) {
     mesh.beam(rung(y, -0.098), rung(y, 0.098), 0.022 * unit, 0.022 * rise, n % 2 ? 0xb1804b : 0xcd955b);
   }
@@ -159,10 +160,8 @@ export function raiseSite(g: BufferGeometry, key: ArtworkId, course: number, dam
   mesh.write();
 
   function addGear(mesh: SiteMesh) {
-    const deck = Math.min(height * 0.73, height - 0.257, Math.max(0.26, height * course - 0.15));
-    const reach = width / 2;
-    const near = reach - (deck < 0.346 ? 0.077 : 0.192);
-    bank(mesh, true, near, -reach * 0.836, width > 1 ? reach * 0.232 : reach * 0.702, deck, 1 / sx, 1 / sy, true);
+    const { deck, reach, near, start } = frontDeck(width, height, course);
+    bank(mesh, true, near, start, width > 1 ? reach * 0.232 : reach * 0.702, deck, 1 / sx, 1 / sy, true);
     if (width > 1) {
       bank(
         mesh,
