@@ -13,10 +13,10 @@ it('requires the right order even when a nearby AI pickup can be deposited in a 
   const home = start.getEconomyState().buildings.find((b) => b.buildingType === 'monastery')!;
   const monk = start.getEconomyState().units.find((u) => u.unitType === 'monk')!;
   const savedGame = asSchema2Blob(start.saveGame());
-  // Move only the Monastery. The Monk can pick up from here and is exactly
-  // four steps from the closest cell of its own 2x2 Monastery.
+  // Walk one cell east to reach the relic. Stand just below the east edge
+  // of the 2x2 Monastery to complete the following deposit in one tick.
   const { components } = savedGame.worldSnapshot as unknown as { components: { position: [number, Position][] } };
-  Object.assign(components.position.find(([id]) => id === home.id)![1], { x: monk.x - 5, y: monk.y - 1 });
+  Object.assign(components.position.find(([id]) => id === home.id)![1], { x: monk.x, y: monk.y - 2 });
   const bridge = createSimulationBridge(seed, { savedGame, forceAiForOwners: new Set([monk.owner]), renderProjection: 'on-read' });
   const oracle = createRelicOracle(bridge);
   // The negative control sees the same match and store changes but a
@@ -39,7 +39,7 @@ it('requires the right order even when a nearby AI pickup can be deposited in a 
       if (slot(bridge, relicsInMonasteryCodec).get(home.id) === 1) {
         expect(() => wrongOwner.observe(tick)).toThrow('matching Monastery store increment');
         expect(oracle.deliveries).toMatchObject([{
-          monk: monk.id, monastery: bridge.world.getEntityRef(home.id), tick, distanceAtPickup: 4, travel: 0,
+          monk: monk.id, monastery: bridge.world.getEntityRef(home.id), tick, distanceAtPickup: 1, travel: 0,
         }]);
         expect(oracle.transported()).toEqual([]);
         return;

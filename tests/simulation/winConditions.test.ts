@@ -296,7 +296,7 @@ describe('Slice 8 Wonder, Relic, Score win conditions', () => {
       expect(bridge.issueContextCommandAtEntity(villagerId)).toBe(true);
 
       // Wait for conversion to complete (threshold is 50 progress; the
-      // Monk is already within MONK_ACTION_RANGE so progress ticks
+      // Monk is already within conversion range so progress ticks
       // every step). Budget a generous 600 ticks.
       expect(
         stepBridgeUntil(

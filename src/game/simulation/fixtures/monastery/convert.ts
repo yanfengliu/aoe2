@@ -84,7 +84,7 @@ export function createMonkConvertHeresyFixture(seed: string): PrototypeScenario 
 }
 
 // Regression fixture for the Monk-conversion flip-flop bug (review C-1).
-// Two enemy Monks (owners 1 and 2) sit within MONK_ACTION_RANGE of a
+// Two enemy Monks (owners 1 and 2) sit within conversion range of a
 // neutral player-3 Militia. The test pre-seeds both Monk tasks via a
 // save-blob mutation; the contract is that conversion progress must
 // accumulate for the first-processed Monk's owner each tick instead of
@@ -264,11 +264,11 @@ export function createMonkFogFixture(seed: string): PrototypeScenario {
       ownedSpawn('town-center', 1, 8, 8, { vision: 1 }),
       // Slice 12 Task B: moved from (8, 10) (inside TC footprint at
       // 8..11, 8..11). (8, 12) keeps the Monk just south of the TC
-      // and still within MONK_ACTION_RANGE = 4 of the enemy militia.
+      // and still within conversion range of the enemy Militia.
       // Small vision so the adjacent enemy Militia is in fog.
       ownedSpawn('monk', 1, 8, 12, { vision: 1 }),
       // Distance 3 from the Monk at (8, 12) (manhattan, to (11, 12))
-      // → within MONK_ACTION_RANGE = 4 but outside Monk's radius-1
+      // → within conversion range but outside the Monk's radius-1
       // vision; the TC's sight does not reach either. Fog hides the
       // unit from the human.
       ownedSpawn('militia', 2, 11, 12, { vision: 3 }),

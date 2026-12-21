@@ -13,6 +13,7 @@ import { asSchema2Blob, worldStateOf } from './saveBlobTestUtils';
 
 interface Trip {
   x?: number;
+  houseX?: number;
   start?: number;
   pair?: boolean;
   vision?: number;
@@ -25,7 +26,10 @@ interface Trip {
 
 // The house sees the relic at 28,17 but stops short of the Castle.
 // The distant lookout can add that missing information for either ally.
-function journey({ start = 13, pair = false, vision = 4, x = 28, alternate = false, human = false, seatOne = false, view = 'known', unit = 'monk' }: Trip = {}) {
+function journey({
+  start = 13, pair = false, vision = 4, x = 28, houseX = 36, alternate = false,
+  human = false, seatOne = false, view = 'known', unit = 'monk',
+}: Trip = {}) {
   const seed = 'through-the-pass';
   const owner = human || seatOne ? 1 : 2, foe = owner === 1 ? 2 : 1;
   const map = () => new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
@@ -45,7 +49,7 @@ function journey({ start = 13, pair = false, vision = 4, x = 28, alternate = fal
       ownedSpawn('monastery', owner, 4, 14),
       ownedSpawn(unit, owner, start, 17, { vision }),
       ...(pair ? [ownedSpawn('monk', owner, start, 18, { vision: 4 })] : []),
-      ownedSpawn('house', owner, 36, 17, { vision: 9 }),
+      ownedSpawn('house', owner, houseX, 17, { vision: 9 }),
       ownedSpawn('house', view === 'team' ? 3 : owner, 7, 4, { vision: view === 'hidden' ? 3 : 35 }),
       gaiaSpawn('relic', x, 17, { amount: 0 }),
       ...(alternate ? [gaiaSpawn('relic', 13, 1, { amount: 0 })] : []),
@@ -100,19 +104,29 @@ describe('collectors under enemy fire', () => {
     expect(furthest).toBeGreaterThan(13);
   });
 
-  it('checks where the collector can stand, even for a relic inside the firing line', () => {
-    // At x=32 the only safe cell in reach is 36,17, occupied by a
-    // House. One cell farther east, a northern approach also works.
-    const blocked = journey({ x: 32, unit: 'missionary' });
+  it.each([
+    { x: 33, unit: 'missionary' },
+    { x: 34, unit: 'monk' },
+  ] as const)('refuses a relic at ($x,17) beyond contact for a $unit on safe ground', ({ x, unit }) => {
+    // Even with (36,17) open, the old four-cell pickup would reach across the firing line.
+    const { game } = journey({ x, unit, houseX: 37 });
+    game.step(100);
+    expect(assignments(game)).toEqual([]);
+  });
+
+  it.each(['monk', 'missionary'] as const)('sends a %s only when the House leaves the safe edge clear', unit => {
+    // The Castle guards through x=35 in this row. Only (36,17) touches
+    // the relic from safe ground. Move just the House to open that cell.
+    const blocked = journey({ x: 35, unit, houseX: 36 });
     blocked.game.step(100);
     expect(assignments(blocked.game)).toEqual([]);
-    const { game, relic } = journey({ x: 33, unit: 'missionary' });
+    const { game, relic } = journey({ x: 35, unit, houseX: 37 });
     game.step(100);
     expect(assignments(game)).toEqual([relic]);
   });
 
-  it('goes around the Castle on both legs and finishes after a load', () => {
-    const party = journey({ x: 34 });
+  it.each(['monk', 'missionary'] as const)('takes a %s around the Castle on both legs across a reload', unit => {
+    const party = journey({ x: 35, unit, houseX: 37 });
     let { game } = party;
     const { monk, home } = party;
     let reloaded = false, carried = false, returned = false;
@@ -130,8 +144,16 @@ describe('collectors under enemy fire', () => {
       }
       const key = carried ? relicsInMonasteryCodec.slot : monkCarriedRelicCodec.slot;
       const values = new Map(game.world.getState(key) as [number, number][]);
-      if (carried && values.get(home) === 1) { returned = true; break; }
-      if (values.get(monk) === party.relic) carried = true;
+      if (carried && values.get(home) === 1) {
+        // The Monastery occupies (4,14) through (5,15).
+        expect(Math.max(0, 4 - p.x, p.x - 5) + Math.max(0, 14 - p.y, p.y - 15)).toBe(1);
+        returned = true;
+        break;
+      }
+      if (!carried && values.get(monk) === party.relic) {
+        expect(p).toEqual({ x: 36, y: 17 });
+        carried = true;
+      }
     }
     expect(nearestOut).toBeGreaterThan(9);
     expect(nearestHome).toBeGreaterThan(9);
