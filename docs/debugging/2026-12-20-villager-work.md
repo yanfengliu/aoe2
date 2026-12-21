@@ -268,6 +268,10 @@ Longbowmen stood ten tiles from the centre of the town at ticks 34,000 to 37,000
 
 In the small example the first shot misses a moving woodcutter. The worker reaches a tree by (24,11) and takes the first hit at tick 67. Save on tick 68. Even after the next decision the worker kept cutting. With the Archer still firing the worker had one hit point at tick 227. Listen where damage is dealt. Reading the transient UI list would miss the call on loading. Give the injured worker the usual chance to get inside. Check the other worker is still gathering and check that both versions of the retiring woodcutter's order at tick 162 turn into a shelter order at tick 192 and admission by tick 222.
 
+## The first Villager entering moves the controls
+
+The two volley captures at 0 and 5 show Train Villager changing height. At 1920 the top of Train Villager and the two research buttons jumps from y=1011 to y=961. An unmoved click misses. At 640 the train button stays in place but the bell and flag move from 413 to 451. Keep existing buttons on the edge the deck grows from. Check the rectangles on approach, inside and on release. Click the original screen point and require a new Villager in the queue at six widths.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

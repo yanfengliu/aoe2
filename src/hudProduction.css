@@ -81,6 +81,22 @@
   }
 }
 
+/* A Villager entering or leaving must not move the buttons under the
+   player's hand. Keep the bell and the flag on the anchored row. The
+   compact bar grows down and the wide bar grows up. */
+.hud-command-list:has(> [data-command="action-ring-town-bell"]) {
+  & [data-command="action-ring-town-bell"] { grid-column: 1; }
+  & [data-command="action-ungarrison"] { grid-column: 2; }
+  @media (max-width: 1120px) {
+    & :is([data-command="action-ring-town-bell"], [data-command="set-gather-point"]) { order: -1; }
+  }
+}
+@media (min-width: 1121px) {
+  .hud-panel--selection .hud-command-deck:has([data-command="action-ring-town-bell"]) > .hud-command-group {
+    align-content: end;
+  }
+}
+
 /* The wrapped band reserves 204px for the summary, deck and queue. Keep
    the first two anchored even while the queue appears or changes. */
 @media (min-width: 640px) and (max-width: 1120px) {
