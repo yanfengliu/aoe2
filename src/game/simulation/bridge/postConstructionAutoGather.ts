@@ -23,29 +23,6 @@ import type { RegisterAllSystemsDeps } from './registerAllSystemsTypes';
 export const AUTO_MINE_GATHER_RADIUS = 7;
 const BUILD_HELP_RADIUS = 5;
 
-function findNearestHarvestableMine(world: GameWorld, anchor: Position): number | null {
-  let bestId: number | null = null;
-  let bestDistance = Infinity;
-  for (const id of world.query('resource', 'position')) {
-    const resource = world.getComponent<ResourceComponent>(id, 'resource');
-    if (!resource) continue;
-    if (resource.resourceType !== 'gold-mine' && resource.resourceType !== 'stone-mine') continue;
-    if (resource.amount <= 0) continue;
-    const position = world.getComponent<Position>(id, 'position');
-    if (!position) continue;
-    const distance = Math.hypot(position.x - anchor.x, position.y - anchor.y);
-    if (distance > AUTO_MINE_GATHER_RADIUS) continue;
-    if (
-      distance < bestDistance
-      || (distance === bestDistance && (bestId === null || id < bestId))
-    ) {
-      bestDistance = distance;
-      bestId = id;
-    }
-  }
-  return bestId;
-}
-
 type Completion = Pick<RegisterAllSystemsDeps,
   'isUnitAtTarget' | 'ensurePlayerScoreCounters' | 'pendingCommands' | 'isLandCell' | 'isHarvestableResource' | 'findResourceApproachPlan'
   | 'visibility' | 'hasQueuedEntityOrders' | 'legacyReplay' | 'findBuildingApproachPlan' | 'humanPlayerId'> & {
@@ -58,7 +35,10 @@ type Completion = Pick<RegisterAllSystemsDeps,
 
 function localResources(params: Completion, anchor: Position) {
   const { world, accessor, owner, visibility, isHarvestableResource, isLandCell } = params;
-  const defences = createEnemyDefenceLookup(accessor)(world, owner);
+  // In older replays the only automatic job was mining and the choice
+  // depended on amount and distance alone. Keep that order on playback.
+  const historical = params.legacyReplay && params.buildingType === 'mining-camp';
+  const defences = historical ? [] : createEnemyDefenceLookup(accessor)(world, owner);
   const candidates: Array<{ id: number; distance: number; farm: boolean }> = [];
   for (const id of world.query('resource', 'position')) {
     if (params.buildingType === 'farm' && id !== params.buildingId) continue;
@@ -67,7 +47,13 @@ function localResources(params: Completion, anchor: Position) {
     if (!node || !at) continue;
     const distance = Math.hypot(at.x - anchor.x, at.y - anchor.y);
     if (distance > AUTO_MINE_GATHER_RADIUS || !isHarvestableResource(id, node)) continue;
-    if (!visibility.isVisible(owner, at.x, at.y) || isInsideDefenceReach(at, defences)) continue;
+    if (!historical && (!visibility.isVisible(owner, at.x, at.y) || isInsideDefenceReach(at, defences))) continue;
+    if (params.buildingType === 'mining-camp') {
+      if (node.resourceType === 'gold-mine' || node.resourceType === 'stone-mine') {
+        candidates.push({ id, distance, farm: false });
+      }
+      continue;
+    }
     if (params.buildingType === 'lumber-camp') {
       if (node.resourceType === 'tree') candidates.push({ id, distance, farm: false });
       continue;
@@ -105,7 +91,7 @@ function localResources(params: Completion, anchor: Position) {
   return (worker: number) => {
     for (const target of candidates) {
       if (target.farm && occupied.has(target.id)) continue;
-      if (!params.findResourceApproachPlan(worker, target.id, world)) continue;
+      if (!historical && !params.findResourceApproachPlan(worker, target.id, world)) continue;
       if (target.farm) occupied.add(target.id);
       return target.id;
     }
@@ -173,8 +159,7 @@ export function continueAfterConstruction(params: Completion): void {
   if (!free && buildingType !== 'mining-camp' && (buildingType !== 'mill' || params.legacyReplay)) return;
   const anchor = world.getComponent<Position>(buildingId, 'position');
   if (!anchor) return;
-  const mine = buildingType === 'mining-camp' ? findNearestHarvestableMine(world, anchor) : null;
-  const gather = buildingType === 'mill' || buildingType === 'lumber-camp' || buildingType === 'farm'
+  const gather = buildingType === 'mill' || buildingType === 'lumber-camp' || buildingType === 'farm' || buildingType === 'mining-camp'
     ? localResources(params, anchor) : null;
   const trap = buildingType === 'fish-trap';
   let findSite: ReturnType<typeof nearbySites> | undefined;
@@ -186,7 +171,7 @@ export function continueAfterConstruction(params: Completion): void {
     // A cancelled or already completed link does not reserve this worker.
     if (command.queuedBuildRefs?.some(ref => world.isCurrent(ref)
         && accessor.get(constructionStatesCodec).get(ref.id)?.isComplete === false)) continue;
-    const resourceId = trap ? buildingId : gather ? gather(unitId) : mine;
+    const resourceId = trap ? buildingId : gather?.(unitId) ?? null;
     if (resourceId !== null) {
       pendingCommands.push({
         type: 'unit.autoGather',

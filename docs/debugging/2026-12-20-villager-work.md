@@ -138,6 +138,10 @@ The early Military page let a click on the second slot place an Outpost. The key
 
 The first open side was north even when west was two steps closer. Reusing the measured tree walk for all workers also cost one computer player its siege output. Kept the computer's other routes. A pair at (7,14) bound for (5,16) chose two sides of a sheep but both ended on (6,16) when a distance tie changed mid-walk. Using the map coordinates for that tie keeps the pair on separate sides through a reload.
 
+## Mining after construction
+
+A wall of four trees boxed in gold at (18,14). The crew at (15,15) still wanted gold after 120 ticks even though stone at (14,18) was accessible. In a second layout the crew chose the same deposit in range of an enemy Town Center. The mine order bypassed the visibility, enemy range and route checks that Mill builders use. Share those checks and fall through to building help when no mine works.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.
