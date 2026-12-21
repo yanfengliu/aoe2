@@ -8,10 +8,9 @@
 // phase read the enemy's buildings; the enemy Town Centre's reach was simply
 // more map. A human never sends a villager under an enemy Town Centre, and now
 // neither does the game: a node inside an ENEMY static defence's reach — Town
-// Centre, Watch Tower, Bombard Tower, Castle — plus one cell of margin is off
-// limits to automatic assignment (§6.4). "Enemy" is by team, so an ally's
-// Castle is just a building; a foundation under construction does not shoot
-// and does not count.
+// Centre, Feudal or later Dock, Watch Tower, Bombard Tower, Castle — with a
+// margin of one cell is off limits to automatic assignment (§6.4).
+// Ignore allied buildings and unfinished foundations.
 //
 // The reach is the building's EFFECTIVE range, techs included, computed by the
 // same function the tower combat system fires with, so the rule can never
@@ -64,10 +63,11 @@ export function effectiveStaticDefenceRange(
   civilization: string | undefined,
   age: AgeType,
 ): number {
-  // Blacksmith arrow techs (Fletching / Bodkin / Bracer) reach every arrow
-  // building; Keep reaches Watch Towers only; Yeomen and Crenellations are the
+  // Blacksmith arrow techs (Fletching / Bodkin / Bracer) reach every land
+  // arrow building; Keep reaches Watch Towers only; Yeomen and Crenellations are the
   // unique technologies that touch defensive buildings; Koreans' towers gain
   // one in the Castle Age and two in the Imperial.
+  if (buildingType === 'dock') return baseRange;
   const towerTechs = buildingType === 'watch-tower' ? ownerTechs : EMPTY_TECH_SET;
   return baseRange
     + buildingArrowRangeBonus(ownerTechs)
@@ -94,6 +94,9 @@ export function collectStaticDefences(
     const building = activeWorld.getComponent<BuildingComponent>(id, 'building');
     const anchor = activeWorld.getComponent<Position>(id, 'position');
     if (!building || !anchor) continue;
+    // Allow for the enemy sheltering a crew at any time, as for a Town
+    // Center. A Dark Age Dock cannot shoot even with all berths full.
+    if (building.buildingType === 'dock' && (ages.get(building.owner) ?? 'dark-age') === 'dark-age') continue;
     const construction = constructions.get(id);
     defences.push({
       owner: building.owner,

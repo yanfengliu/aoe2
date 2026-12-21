@@ -200,6 +200,7 @@ const BUILDING_VISION_RADIUS: Record<BuildingType, number> = {
 };
 
 const BUILDING_COMBAT_STATES = new Map<BuildingType, BuildingCombatProfile>([
+  ['dock', { attackDamage: 3, attackRange: 6, reloadTicks: 30, cooldownTicks: 0 }],
   ['town-center', { attackDamage: 5, attackRange: 6, reloadTicks: 12, cooldownTicks: 0 }],
   ['watch-tower', { attackDamage: 5, attackRange: 7, reloadTicks: 12, cooldownTicks: 0 }],
   // structures.csv: attack 120, range 8, reload 6.0s. One shot, enormous.
@@ -208,7 +209,7 @@ const BUILDING_COMBAT_STATES = new Map<BuildingType, BuildingCombatProfile>([
 ]);
 
 const BUILDING_GARRISON_CAPACITY = new Map<BuildingType, number>([
-  ['dock', 10], // structures.csv: "Garrison: 10 created units".
+  ['dock', 5], // Fishing Ships and recruits share these berths.
   ['town-center', 15], // structures.csv: "15 units (supports 5 population)".
   ['watch-tower', 5],
   ['bombard-tower', 5],
@@ -310,7 +311,8 @@ export function createBuildingCombatState(
   return profile ? { ...profile } : null;
 }
 
-export function buildingGarrisonCapacity(buildingType: BuildingType, civilization?: string): number {
+export function buildingGarrisonCapacity(buildingType: BuildingType, civilization?: string, legacyReplay = false): number {
+  if (buildingType === 'dock' && legacyReplay) return 10;
   return (BUILDING_GARRISON_CAPACITY.get(buildingType) ?? 0)
     + civHouseGarrisonCapacity(civilization, buildingType)
     + civGarrisonCapacityBonus(civilization, buildingType);
@@ -322,21 +324,19 @@ const CREATED_ONLY = new Set<BuildingType>([
   'barracks', 'archery-range', 'stable', 'monastery', 'market', 'siege-workshop',
 ]);
 
-export function productionCapacity(type: BuildingType, civ?: string): number {
-  return CREATED_ONLY.has(type) ? 10 : buildingGarrisonCapacity(type, civ);
+export function productionCapacity(type: BuildingType, civ?: string, legacyReplay = false): number {
+  return CREATED_ONLY.has(type) ? 10 : buildingGarrisonCapacity(type, civ, legacyReplay);
 }
 
-// AoE2 DE garrison rules: villagers shelter anywhere that garrisons; foot
-// soldiers (infantry, foot ranged units, monks) also fit Town Centers, towers,
-// and Castles; a Castle additionally takes mounted units. Siege, ships, and
-// trade carts never garrison. (Until v0.3.84 only villagers and castle
-// archers could - the Teuton "towers garrison 2x" line forced the honest
-// widening.)
+// Villagers and foot soldiers shelter in land defences. Castles take
+// mounted units too. A Dock is a refuge only for Fishing Ships.
 export function canGarrisonAt(
   buildingType: BuildingType,
   unitType: UnitType,
   civilization?: string,
+  legacyReplay = false,
 ): boolean {
+  if (buildingType === 'dock') return legacyReplay ? unitType === 'villager' : unitType === 'fishing-ship';
   if (buildingGarrisonCapacity(buildingType, civilization) <= 0) return false;
   // Only Khmer Houses have room, and only for villagers.
   if (buildingType === 'house') return unitType === 'villager';
@@ -359,13 +359,22 @@ export function canGarrisonAt(
   ) && isFootSoldier;
 }
 
+// Update 177723. The number of hulls and their owner's age both matter.
+const DOCK_ARROWS: Record<AgeType, number> = {
+  'dark-age': 0, 'feudal-age': 3, 'castle-age': 4, 'imperial-age': 5,
+};
+
 export function buildingArrowCount(
   buildingType: BuildingType,
   _garrisonedUnitsTotal: number,
   garrisonedArchers: number,
   garrisonedVillagers = 0,
+  fishingShips = 0,
+  age: AgeType = 'dark-age',
 ): number {
   switch (buildingType) {
+    case 'dock':
+      return Math.min(fishingShips, DOCK_ARROWS[age]);
     case 'town-center':
       // Only villagers man the Town Center, up to the structures.csv cap.
       return Math.min(10, garrisonedVillagers);

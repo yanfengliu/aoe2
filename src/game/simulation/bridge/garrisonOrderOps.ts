@@ -43,6 +43,7 @@ export function createGarrisonOrderOps(deps: {
     const dy = unitPosition.y < buildingPosition.y
       ? buildingPosition.y - unitPosition.y
       : Math.max(0, unitPosition.y - (buildingPosition.y + footprint.height - 1));
+    if (building.buildingType === 'dock' && !deps.legacyReplay) return Math.max(dx, dy) <= 1;
     return dx + dy <= 1;
   }
 

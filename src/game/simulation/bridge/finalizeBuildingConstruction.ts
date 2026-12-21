@@ -26,6 +26,7 @@ import type { GameWorld } from './pureHelpers';
 
 export function finalizeBuildingConstruction(params: {
   world: GameWorld;
+  legacyReplay?: boolean;
   accessor: BridgeStateAccessor;
   buildingId: number;
   building: BuildingComponent;
@@ -84,7 +85,7 @@ export function finalizeBuildingConstruction(params: {
   }
 
   const buildingCombatState = createBuildingCombatState(building.buildingType);
-  if (buildingCombatState) {
+  if (buildingCombatState && (!params.legacyReplay || building.buildingType !== 'dock')) {
     // A civilization's attack bonus for the building: none in current DE (the
     // Teuton Town Center's +1 is DE-dead since v0.3.144; civBuildingBonuses.ts).
     buildingCombatState.attackDamage += civBuildingBaseAttackBonus(

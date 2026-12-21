@@ -25,11 +25,11 @@ import type {
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
   buildingCombatStatesCodec,
-  garrisonedByBuildingCodec,
   combatStatesCodec,
   wildlifeStatesCodec,
 } from './bridgeStateSerialize';
 import type { GameWorld } from './pureHelpers';
+import { garrisonVolley } from './garrisonVolley';
 import { currentBuildingArmor } from './buildingHitDamage';
 
 export function getSelectionAttack(
@@ -45,9 +45,8 @@ export function getSelectionAttack(
     return accessor.get(combatStatesCodec).get(id)?.attackDamage ?? unitAttackDamage(unit.unitType);
   }
   if (building) {
-    if (building.buildingType === 'town-center'
-      && !accessor.get(garrisonedByBuildingCodec).get(id)?.some(occupant =>
-        world.getComponent<UnitComponent>(occupant, 'unit')?.unitType === 'villager')) return null;
+    if ((building.buildingType === 'town-center' || building.buildingType === 'dock')
+      && !garrisonVolley(world, accessor, id, building)) return null;
     return accessor.get(buildingCombatStatesCodec).get(id)?.attackDamage ?? null;
   }
   if (resource) {

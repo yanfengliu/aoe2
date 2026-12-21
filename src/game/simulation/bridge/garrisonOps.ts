@@ -61,6 +61,7 @@ export function changeUnitSight(
 }
 
 export interface GarrisonOpsDeps {
+  legacyReplay?: boolean;
   world: GameWorld;
   accessor: BridgeStateAccessor;
   isGarrisonedUnit: (unitId: number) => boolean;
@@ -198,13 +199,13 @@ export function createGarrisonOps(deps: GarrisonOpsDeps): GarrisonOps {
       ? accessor.get(playerCivilizationsCodec).get(building.owner)
       : undefined;
     const capacity = building
-      ? productionCapacity(building.buildingType, buildingCivilization)
+      ? productionCapacity(building.buildingType, buildingCivilization, deps.legacyReplay)
       : 0;
     if (
       !unit
       || !building
       || unit.owner !== building.owner
-      || (!trainedHere && !canGarrisonAt(building.buildingType, unit.unitType, buildingCivilization))
+      || (!trainedHere && !canGarrisonAt(building.buildingType, unit.unitType, buildingCivilization, deps.legacyReplay))
     ) {
       return false;
     }

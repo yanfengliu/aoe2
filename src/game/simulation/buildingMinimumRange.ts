@@ -1,6 +1,6 @@
 // Minimum range on defensive buildings, and the technology that removes it.
 //
-// A Tower or a Castle shoots down from arrow slits: an attacker pressed against
+// A Tower, Castle or armed Dock has a blind spot. An attacker pressed against
 // the wall is underneath them and cannot be hit. That is the whole reason
 // infantry hug a tower in Age of Empires, and the whole reason Murder Holes
 // exists — holes in the floor of the hoarding, through which the defenders can
@@ -17,12 +17,9 @@ import type { BuildingType, ResearchableTechnologyType } from './types';
 // useless against anything that reaches it.
 const DEFENSIVE_MINIMUM_RANGE = 1;
 
-// Deliberately NOT the Town Center. AoE2's minimum range is a Tower and Castle
-// rule, and a Town Center that could not defend the villagers standing under it
-// would be a trap — under it is exactly where they gather, and where they
-// garrison from when raided.
+// A Town Center can defend villagers at the foot of its walls.
 const BUILDINGS_WITH_MINIMUM_RANGE = new Set<BuildingType>([
-  'watch-tower', 'bombard-tower', 'castle',
+  'watch-tower', 'bombard-tower', 'castle', 'dock',
 ]);
 
 /** Whether this building currently cannot shoot what stands against it. */

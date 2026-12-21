@@ -7,7 +7,7 @@
 import { takesMasonry } from './buildingArmor';
 import { isWaterUnit } from './unitDomain';
 import { INCAS_TEAM_FARM_BUILD_MULTIPLIER } from './teamBonuses';
-import type { BuildingType } from './types';
+import type { AgeType, BuildingType } from './types';
 import type { ResearchableTechnologyType } from './technologyTypes';
 import type { UnitType } from './unitTypes';
 
@@ -107,6 +107,14 @@ export function buildRateMultiplier(
 export const HEATED_SHOT_MULTIPLIER = 2.25;
 
 const CAMEL_UNITS = new Set<UnitType>(['camel', 'heavy-camel', 'mameluke', 'elite-mameluke']);
+
+const DOCK_SHIP_BONUS: Record<AgeType, number> = {
+  'dark-age': 0, 'feudal-age': 2, 'castle-age': 3, 'imperial-age': 4,
+};
+export function dockAttackBonus(age: AgeType, target: UnitType): number {
+  if (isWaterUnit(target)) return DOCK_SHIP_BONUS[age];
+  return CAMEL_UNITS.has(target) ? 1 : 0;
+}
 
 /**
  * A defensive building's damage multiplier against this target.

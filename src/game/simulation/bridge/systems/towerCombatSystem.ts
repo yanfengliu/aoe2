@@ -3,14 +3,13 @@
 // the highest-priority visible enemy unit in range. Arrow count scales
 // with eligible garrisoned units. Only villagers arm Town Centers.
 
-import { heatedShotMultiplier } from '../../buildingTechEffects';
+import { dockAttackBonus, heatedShotMultiplier } from '../../buildingTechEffects';
 import { buildingMinimumRange } from '../../buildingMinimumRange';
 import { uniqueBuildingBonus } from '../../uniqueTechnologies';
 import type { Position } from 'civ-engine';
 import type { BuildingComponent, UnitComponent } from '../../types';
 import { buildingFootprint, type GameWorld } from '../pureHelpers';
-import { buildingArrowCount } from '../../prototypeBuildingRules';
-import { isArcherLineUnit } from '../../prototypeUnitRules';
+import { garrisonVolley } from '../garrisonVolley';
 import { towerAttackBonus } from '../../towerTechEffects';
 import { buildingArrowAttackBonus } from '../../buildingArrowTechEffects';
 import { EMPTY_TECH_SET } from '../../economyTechEffects';
@@ -20,7 +19,6 @@ import {
   buildingCombatStatesCodec,
   combatStatesCodec,
   constructionStatesCodec,
-  garrisonedByBuildingCodec,
   projectilesCodec,
   researchedTechnologiesCodec,
   unitCommandsCodec,
@@ -103,32 +101,10 @@ export function registerTowerCombatSystem(deps: TowerCombatSystemDeps): void {
           }
         }
 
-        const garrisonIds = accessor.get(garrisonedByBuildingCodec).get(id) ?? [];
-        let garrisonedArcherCount = 0;
-        let garrisonedVillagerCount = 0;
-        for (const garrisonedId of garrisonIds) {
-          const garrisonedUnit = activeWorld.getComponent<UnitComponent>(garrisonedId, 'unit');
-          if (garrisonedUnit && isArcherLineUnit(garrisonedUnit.unitType)) {
-            garrisonedArcherCount += 1;
-          }
-          if (garrisonedUnit?.unitType === 'villager') {
-            garrisonedVillagerCount += 1;
-          }
-        }
-
-        const arrowCount = buildingArrowCount(
-          building.buildingType,
-          garrisonIds.length,
-          garrisonedArcherCount,
-          garrisonedVillagerCount,
-        );
+        const arrowCount = garrisonVolley(activeWorld, accessor, id, building);
         if (arrowCount === 0) continue;
-        // Building fire bonuses are DERIVED from the owner's researched set at
-        // the fire site — no per-building state; un-teched owners read 0 so
-        // behaviour is identical to before. Blacksmith arrow techs (Fletching /
-        // Bodkin / Bracer, +1 atk +1 range each) boost EVERY arrow building
-        // (Tower / TC / Castle), matching AoE2; Guard Tower / Keep additionally
-        // boost Watch Towers only.
+        const age = accessor.get(playerAgesCodec).get(building.owner) ?? 'dark-age';
+        // The Dock has its own age bonuses and no Blacksmith range upgrades.
         const ownerTechs = accessor.get(researchedTechnologiesCodec).get(building.owner) ?? EMPTY_TECH_SET;
         const towerTechs = building.buildingType === 'watch-tower' ? ownerTechs : EMPTY_TECH_SET;
         // Civilization unique technologies that reach defensive buildings
@@ -144,10 +120,10 @@ export function registerTowerCombatSystem(deps: TowerCombatSystemDeps): void {
           buildingCombat.attackRange,
           ownerTechs,
           accessor.get(playerCivilizationsCodec).get(building.owner),
-          accessor.get(playerAgesCodec).get(building.owner) ?? 'dark-age',
+          age,
         );
         const effectiveAttackDamage =
-          buildingCombat.attackDamage + buildingArrowAttackBonus(ownerTechs)
+          buildingCombat.attackDamage + (building.buildingType === 'dock' ? 0 : buildingArrowAttackBonus(ownerTechs))
           + towerAttackBonus(towerTechs) + uniqueBonus.attackDamage;
         const footprint = buildingFootprint(building.buildingType);
         scan ??= createTargetScanIndex(activeWorld);
@@ -186,9 +162,9 @@ export function registerTowerCombatSystem(deps: TowerCombatSystemDeps): void {
         // the multiplier is fixed by what was aimed at, not by whatever the
         // shot happens to land on.
         const targetUnit = activeWorld.getComponent<UnitComponent>(targetId, 'unit');
+        const bonus = building.buildingType === 'dock' && targetUnit ? dockAttackBonus(age, targetUnit.unitType) : 0;
         const shotDamage = targetUnit
-          ? Math.round(effectiveAttackDamage
-            * heatedShotMultiplier(ownerTechs, targetUnit.unitType))
+          ? Math.round((effectiveAttackDamage + bonus) * heatedShotMultiplier(ownerTechs, targetUnit.unitType))
           : effectiveAttackDamage;
         for (let shotIndex = 0; shotIndex < arrowCount; shotIndex += 1) {
           launchProjectile({

@@ -331,7 +331,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
 
         if (advanced.buildProgressTicks >= advanced.totalBuildTicks) {
           finalizeBuildingConstruction({
-            world: activeWorld,
+            world: activeWorld, legacyReplay: deps.legacyReplay,
             accessor,
             buildingId,
             building,

@@ -21,7 +21,8 @@ import {
   STANDARD_STARTING_RESOURCES,
 } from './bridgeConstants';
 import { ownerHardPopCap } from './ownerPopCap';
-import { populationCodec } from './bridgeStateSerialize';
+import { buildingCombatStatesCodec, constructionStatesCodec, populationCodec } from './bridgeStateSerialize';
+import { createBuildingCombatState } from '../prototypeBuildingRules';
 import { restoreCompletedBuildingVision } from './completedBuildingVision';
 import type { GameWorld } from './pureHelpers';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
@@ -48,7 +49,7 @@ interface BootDeps {
   isTerrainPassableForUnitId: Parameters<typeof seedFreshScenario>[0]['isTerrainPassableForUnitId'];
   isCellBlockedByBuilding: Parameters<typeof seedFreshScenario>[0]['isCellBlockedByBuilding'];
   /** False for a replay world, which keeps its recording's components. */
-  repairBuildingVision?: boolean;
+  upgradeLiveSave?: boolean;
 }
 
 export function bootScenarioOrLoad(deps: BootDeps): void {
@@ -122,7 +123,18 @@ export function bootScenarioOrLoad(deps: BootDeps): void {
     // Not in a replay world: civ-engine's replayer refuses a world whose
     // component counts differ from the snapshot it was built from, so a
     // recording from before the change could not be opened at all.
-    if (deps.repairBuildingVision !== false) restoreCompletedBuildingVision(world, accessor);
+    if (deps.upgradeLiveSave !== false) {
+      restoreCompletedBuildingVision(world, accessor);
+      // A Dock completed before 0.4.84 has no combat clock. Preserve
+      // existing cooldowns, including when a crew leaves and returns.
+      const weapons = accessor.get(buildingCombatStatesCodec);
+      for (const id of world.query('building')) {
+        if (weapons.has(id) || world.getComponent(id, 'building')?.buildingType !== 'dock'
+          || accessor.get(constructionStatesCodec).get(id)?.isComplete === false) continue;
+        const profile = createBuildingCombatState('dock')!;
+        accessor.mutate(buildingCombatStatesCodec, m => m.set(id, profile));
+      }
+    }
   }
 
 }

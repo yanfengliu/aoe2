@@ -59,3 +59,33 @@ test('right-clicking fish and using A delivers just this catch and resumes the s
   expect(next.far).toBeLessThan(working.far);
   expect(next.near).toBe(200);
 });
+
+
+test('Alt and right-click shelter a Fishing Ship, then G releases it to the active fish flag', async ({ page }) => {
+  const fish = await selectDock(page);
+  await game.clickUnit(page, fish.id, 'right');
+  await page.keyboard.press('q');
+  const first = await advance(page, 512);
+  expect(first.boat.task).toBe('gathering');
+  await game.waitForRenderedFrames(page, 2);
+  await game.clickUnit(page, first.boat.id);
+  await expect(page.locator('[data-selection-name]')).toHaveText('Fishing Ship');
+  await page.keyboard.down('Alt');
+  try {
+    await game.clickWorldPosition(page, 12.5, 9.5, 'right');
+  } finally {
+    await page.keyboard.up('Alt');
+  }
+  const safe = await advance(page, 115);
+  expect(safe.boat).toBeUndefined();
+  await game.clickWorldPosition(page, 12.5, 9.5);
+  const count = page.locator('[data-selection-detail-value="inventory"]');
+  await expect(count).toHaveText('1 / 5 garrisoned');
+  expect((await game.getSelectionState(page)).attack).toBeNull(); // Dark Age
+  await page.keyboard.press('g');
+  const next = await advance(page, 110);
+  await expect(count).toHaveText('0 / 5 garrisoned');
+  expect(next.boat.id).toBe(first.boat.id);
+  expect(next.far).toBeLessThan(first.far);
+  expect(next.near).toBe(200);
+});

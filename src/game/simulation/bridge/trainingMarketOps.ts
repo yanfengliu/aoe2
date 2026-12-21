@@ -186,6 +186,7 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
   // Transport loading/unloading lives in its own module; it shares this file's
   // garrison side maps and spawn helpers but nothing else.
   const garrisonOps = createGarrisonOps({
+    legacyReplay: deps.legacyReplay,
     world,
     accessor,
     isGarrisonedUnit,

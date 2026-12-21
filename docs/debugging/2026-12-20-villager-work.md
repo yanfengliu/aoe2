@@ -100,6 +100,10 @@ On aoe2-prototype, the presentation revision stayed at one for 30 paused callbac
 
 Place opposing Fishing Ships one cell apart by a fish. A boat switched from gathering on tick one to attacking by tick three. Its attack was zero but armor guaranteed one point of damage. A transport did the same. Ctrl and right-click also admitted attacks by traders. Check the unit's weapon before taking a fight, including when resuming a game. Check that unarmed boats still have their working orders and that transports keep patrol and formation controls.
 
+## Dock shelter
+
+The old Dock accepted land workers but refused its own Fishing Ships. Ring the Town Bell with a Villager beside a Dock and a Town Center farther inland. Send loaded boats in from the water. Check for zero arrows in the Dark Age or after release, a partial crew after a Transport Ship trains inside, full crews across ages and a restored volley during reload. The first danger map also marked a Dark Age Dock as dangerous. Start avoidance in Feudal.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

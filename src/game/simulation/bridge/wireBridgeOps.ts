@@ -130,7 +130,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     isTerrainPassableForUnitId,
     isCellBlockedByBuilding,
     // A replay world keeps its recording's components (see below).
-    repairBuildingVision: systemMode !== 'replay',
+    upgradeLiveSave: systemMode !== 'replay',
   });
 
   isBootstrappingScenarioRef.current = false;

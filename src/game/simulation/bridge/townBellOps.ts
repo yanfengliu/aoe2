@@ -43,11 +43,11 @@ export function createTownBellOps(deps: RallyOrders & {
       const building = world.getComponent<BuildingComponent>(id, 'building');
       const position = world.getComponent<Position>(id, 'position');
       if (!building || !position || building.owner !== owner) continue;
-      if (!canGarrisonAt(building.buildingType, 'villager', civ)) continue;
+      if (!canGarrisonAt(building.buildingType, 'villager', civ, deps.legacyReplay)) continue;
       const construction = accessor.get(constructionStatesCodec).get(id);
       if (construction && !construction.isComplete) continue;
       const used = accessor.get(garrisonedByBuildingCodec).get(id)?.length ?? 0;
-      const free = buildingGarrisonCapacity(building.buildingType, civ) - used;
+      const free = buildingGarrisonCapacity(building.buildingType, civ, deps.legacyReplay) - used;
       if (free > 0) shelters.push({ id, position, free });
     }
     if (shelters.length === 0) return false;

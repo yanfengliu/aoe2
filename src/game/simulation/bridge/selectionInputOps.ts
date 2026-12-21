@@ -31,6 +31,7 @@ export interface SelectionRefsHolder {
 }
 
 export interface SelectionInputOpsDeps {
+  legacyReplay?: boolean;
   world: GameWorld;
   humanPlayerId: number;
   mapWidth: number;
@@ -454,6 +455,7 @@ export function createSelectionInputOps(deps: SelectionInputOpsDeps): SelectionI
   }
 
   const finders = createSelectionFinders({
+    legacyReplay: deps.legacyReplay,
     world,
     humanPlayerId,
     visibility,

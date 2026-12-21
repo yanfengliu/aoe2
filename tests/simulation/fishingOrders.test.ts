@@ -323,3 +323,23 @@ it('keeps a ship at its ordered water cell after arrival instead of redirecting 
   for (let i = 0; i < 180; ++i) game.step(100);
   expect(boat()).toMatchObject({ x: 17, y: 11, task: 'idle' });
 });
+
+it('shelters an approaching boat at a corner and releases it into the same bay', () => {
+  const game = corners();
+  const dock = game.getEconomyState().buildings.find(b => b.buildingType === 'dock')!;
+  game.selectEntityById(dock.id);
+  expect(game.queueTrainUnit('fishing-ship')).toBe(true);
+  const boat = () => game.getEconomyState().units.find(u => u.unitType === 'fishing-ship');
+  until(game, () => !!boat(), 410);
+  const id = boat()!.id;
+  game.selectEntityById(id);
+  expect(game.issueMoveCommand(18, 12)).toBe(true);
+  until(game, () => boat()?.x === 18 && boat()?.y === 12);
+  expect(game.issueContextCommandAtEntity(dock.id, { garrison: true })).toBe(true);
+  until(game, () => !boat());
+  game.selectEntityById(dock.id);
+  expect(game.getSelectionState().inventory).toBe('1 / 5 garrisoned');
+  expect(game.issueAction('ungarrison')).toBe(true);
+  game.step(100);
+  expect(boat()).toMatchObject({ id, x: 14, y: 16 });
+});

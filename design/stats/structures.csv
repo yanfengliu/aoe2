@@ -14,7 +14,7 @@
 #   the Gate and Palisade Gate (0/0) and the Fish Trap (1/1). tests/content/buildingCombatStats.test.ts holds this file to tests/content/fixtures/deBuildingCombat.json.
 name, expansion, age, cost, build_time, hit_points, line_of_sight, armor, range, reload_time, attack, special, armor_classes
 Barracks, Age of Kings, Dark, {"Wood": 175}, 50, 1200,6,0/7,,,,Garrison: 10 created units,building 0;standard building 0
-Dock, Age of Kings, Dark, {"Wood": 150}, 35, 1800,8,0/7,,,,Garrison: 10 created units,building 0;standard building 0
+Dock, Age of Kings, Dark, {"Wood": 150}, 35, 1800,8,0/7,1-6,3.0,3,Garrison 5 Fishing Ships or created units;max 0 arrows;+0 vs ships;+1 vs camels,building 0;standard building 0
 Farm, Age of Kings, Dark, {"Wood": 60},15, 480,1, 0/0,,,,Standard = 175 Food;Horse Collar = 250 Food;Heavy Plow = 375 Food;Crop Rotation = 550 Food,building 0;standard building 0
 Fish Trap, Age of Kings, Dark, {"Wood": 100},53, 50,1, 1/1,,,,Gives 715 Food,building 10;standard building 0
 House, Age of Kings, Dark, {"Wood": 25}, 25, 900,2, -2/7,,,,Supports 5 population,building 0;standard building 0
@@ -25,7 +25,7 @@ Town Center, Age of Kings, Dark, {"Wood": 275;"Stone": 100}, 150, 2400,8, 3/5,6,
 Archery Range, Age of Kings, Feudal, {"Wood": 175}, 50, 1500,6, 1/8,,,,Garrison: 10 created units,building 0;standard building 0
 Barracks, Age of Kings, Feudal, {"Wood": 175}, 50, 1500,6, 1/8,,,,Garrison: 10 created units,building 0;standard building 0
 Blacksmith, Age of Kings, Feudal, {"Wood": 150}, 40, 2100,6, 1/8,,,,,building 0;standard building 0
-Dock, Age of Kings, Feudal, {"Wood": 150}, 35, 1800,8, 1/8,,,,Garrison: 10 created units,building 0;standard building 0
+Dock, Age of Kings, Feudal, {"Wood": 150}, 35, 1800,8, 1/8,1-6,3.0,3,Garrison 5 Fishing Ships or created units;max 3 arrows;+2 vs ships;+1 vs camels,building 0;standard building 0
 House, Age of Kings, Feudal, {"Wood": 25}, 25, 900,2, -1/8,,,,Supports 5 population,building 0;standard building 0
 Lumber Camp, Age of Kings, Feudal, {"Wood": 100}, 35, 1000,6, 1/8,,,,,building 0;standard building 0
 Market, Age of Kings, Feudal, {"Wood": 175}, 60, 2100,6, 1/8,,,,,building 0;standard building 0
@@ -37,7 +37,7 @@ Archery Range, Age of Kings, Castle, {"Wood": 175}, 50, 1800,6, 2/9,,,,Garrison:
 Barracks, Age of Kings, Castle, {"Wood": 175}, 50, 1800,6, 2/9,,,,Garrison: 10 created units,building 0;standard building 0
 Blacksmith, Age of Kings, Castle, {"Wood": 150}, 40, 2100,6, 2/9,,,,,building 0;standard building 0
 Castle, Age of Kings, Castle, {"Stone": 650}, 200, 4800,11, 8/11,1-8,2.0,11,20 units (support 20 population);max 21 arrows;1st arrow +2 against spearmen;From 2nd arrow +11 damage vs ships/camels;+11 vs stone defense,building 8;standard building 0;castle 0
-Dock, Age of Kings, Castle, {"Wood": 150}, 35, 1800,8, 2/9,,,,Garrison: 10 created units,building 0;standard building 0
+Dock, Age of Kings, Castle, {"Wood": 150}, 35, 1800,8, 2/9,1-6,3.0,3,Garrison 5 Fishing Ships or created units;max 4 arrows;+3 vs ships;+1 vs camels,building 0;standard building 0
 House, Age of Kings, Castle, {"Wood": 25}, 25, 900,2, 1/9,,,,Supports 5 population,building 0;standard building 0
 Lumber Camp, Age of Kings, Castle, {"Wood": 100}, 35, 1000,6, 2/9,,,,,building 0;standard building 0
 Market, Age of Kings, Castle, {"Wood": 175}, 60, 2100,6, 2/9,,,,,building 0;standard building 0
@@ -51,7 +51,7 @@ University, Age of Kings, Castle, {"Wood": 200}, 60, 2100,6, 2/9,,,,,building 0;
 Archery Range, Age of Kings, Imperial, {"Wood": 175}, 50, 2100,6, 3/10,,,,Garrison: 10 created units,building 0;standard building 0
 Barracks, Age of Kings, Imperial, {"Wood": 175}, 50, 2100,6, 3/10,,,,Garrison: 10 created units,building 0;standard building 0
 Blacksmith, Age of Kings, Imperial, {"Wood": 150}, 40, 2100,6, 3/10,,,,,building 0;standard building 0
-Dock, Age of Kings, Imperial, {"Wood": 150}, 35, 1800, 8, 3/10,,,,Garrison: 10 created units,building 0;standard building 0
+Dock, Age of Kings, Imperial, {"Wood": 150}, 35, 1800, 8, 3/10,1-6,3.0,3,Garrison 5 Fishing Ships or created units;max 5 arrows;+4 vs ships;+1 vs camels,building 0;standard building 0
 House, Age of Kings, Imperial, {"Wood": 25}, 25, 900, 2, 3/10,,,,Supports 5 population,building 0;standard building 0
 Lumber Camp, Age of Kings, Imperial, {"Wood": 100}, 35, 1000, 6, 3/10,,,,,building 0;standard building 0
 Market, Age of Kings, Imperial, {"Wood": 175}, 60, 2100, 6, 3/10,,,,,building 0;standard building 0

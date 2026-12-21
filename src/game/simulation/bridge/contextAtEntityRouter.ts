@@ -117,7 +117,7 @@ export function createContextAtEntityRouter(deps: {
         && canGarrisonAt(
           targetBuilding.buildingType,
           unit.unitType,
-          accessor.get(playerCivilizationsCodec).get(targetBuilding.owner),
+          accessor.get(playerCivilizationsCodec).get(targetBuilding.owner), deps.legacyReplay,
         )
         && (!construction || construction.isComplete);
       // A plain click still repairs. Old replays also repaired on Alt.

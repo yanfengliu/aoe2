@@ -198,6 +198,7 @@ export function wirePostSeedOps(deps: WirePostSeedDeps): WirePostSeedResult {
     visibilityQueries;
 
   const selectionInputOps = createSelectionInputOps({
+    legacyReplay: deps.legacyReplay,
     world,
     humanPlayerId: HUMAN_PLAYER_ID,
     mapWidth: world.grid.width,

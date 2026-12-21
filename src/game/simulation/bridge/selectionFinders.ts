@@ -21,6 +21,7 @@ import { isCellSeen, readSightOwners } from './humanSight';
 import { isUnstartedFoundation } from './unstartedFoundations';
 
 export interface SelectionFindersDeps {
+  legacyReplay?: boolean;
   world: GameWorld;
   humanPlayerId: number;
   visibility: VisibilityMap;
@@ -168,7 +169,7 @@ export function createSelectionFinders(deps: SelectionFindersDeps): SelectionFin
         && canGarrisonAt(
           building.buildingType,
           unitType,
-          accessor.get(playerCivilizationsCodec).get(building.owner),
+          accessor.get(playerCivilizationsCodec).get(building.owner), deps.legacyReplay,
         )
         && buildingOccupiesCell(id, x, y)
       ) {
