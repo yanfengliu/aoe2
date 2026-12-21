@@ -80,6 +80,7 @@ export interface GatherAssignmentDeps {
     villagerId: number,
     resourceId: number,
     activeWorld: GameWorld,
+    probe?: 'automatic',
   ) => UnitMovementPlan | null;
   /** The complete static defences of the players `owner` is at war with,
    *  with their effective ranges — what the villager must keep out of. */

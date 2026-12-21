@@ -46,6 +46,8 @@ import {
 import type { GameWorld } from './pureHelpers';
 import type {
   BuildableBuildingType,
+  GathererComponent,
+  UnitComponent,
   MarketActionType,
   ResearchableTechnologyType,
   TrainableUnitType,
@@ -93,7 +95,8 @@ import {
   makeBuildingActionValidator,
   type BuildingActionValidatorDeps,
 } from '../handlers/building/buildingActionValidator';
-import { rallyPointsCodec } from './bridgeStateSerialize';
+import { isPlayerTaskedVillager } from './gatherCarryOn';
+import { aiStatesCodec, rallyPointsCodec } from './bridgeStateSerialize';
 import { makeBuildingActionHandler } from '../handlers/building/buildingActionHandler';
 import {
   makeTrebuchetPackValidator,
@@ -298,14 +301,18 @@ export function registerCommandHandlers(
   world.registerHandler('unit.formation', makeUnitFormationHandler({
     setUnitFormation: deps.setUnitFormation,
   }));
-  // Spec §6.2 — unit.autoGather (post-construction auto-mine): same handler
-  // as an explicit gather, stricter never-preempt validator.
+  // A job from a finished building persists like a player order, but
+  // follows safe routes. Wait for the validated order to take effect.
   world.registerValidator('unit.autoGather', makeUnitAutoGatherValidator({
     accessor: deps.accessor,
   }));
-  world.registerHandler('unit.autoGather', makeUnitGatherHandler({
-    setUnitGatherCommandDirect: deps.setUnitGatherCommandDirect,
-  }));
+  world.registerHandler('unit.autoGather', ({ unitId, resourceId }) => {
+    if (!deps.setUnitGatherCommandDirect(unitId, resourceId) || deps.legacyReplay) return;
+    const unit = world.getComponent<UnitComponent>(unitId, 'unit');
+    if (!unit || !isPlayerTaskedVillager(unit.owner, unit.unitType, deps.accessor.get(aiStatesCodec).has(unit.owner))) return;
+    const worker = world.getComponent<GathererComponent>(unitId, 'gatherer');
+    if (worker) worker.automaticGather = true;
+  });
   // Phase 1B — unit.context
   world.registerValidator('unit.context', unitContextValidator);
   world.registerHandler('unit.context', makeUnitContextHandler({

@@ -276,7 +276,9 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
         const playerTasked = isPlayerTaskedVillager(unit.owner, unit.unitType, aiStates.has(unit.owner))
           || playerFishing(unit.owner, unit.unitType, aiStates.has(unit.owner), deps.legacyReplay);
         const maintainIdle = (): void => {
-          if (gatherer.task !== 'idle' || !shouldMaintainGatheringOrder(unit.owner, gatherer, aiStates.has(unit.owner))) {
+          if (gatherer.task !== 'idle') return;
+          if (!shouldMaintainGatheringOrder(unit.owner, gatherer, aiStates.has(unit.owner))) {
+            if (gatherer.automaticGather) delete gatherer.automaticGather;
             return;
           }
           if (playerTasked) {

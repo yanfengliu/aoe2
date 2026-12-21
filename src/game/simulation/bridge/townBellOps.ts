@@ -62,16 +62,19 @@ export function createTownBellOps(deps: RallyOrders & {
       if (unit.unitType !== 'villager' || garrisonedUnits.has(id)) continue;
       let best: { id: number; free: number } | null = null;
       let bestDistance = Infinity;
+      let exposed = false;
       for (const shelter of shelters) {
         if (shelter.free <= 0) continue;
-        // The nearest wall can still be a very long walk. Compare the
-        // accessible entrances using the path the garrison command takes.
-        if (!deps.legacyReplay && distanceFromBuildingFootprint(shelter.position, shelter.size, position) - 1 >= bestDistance) continue;
-        const distance = deps.legacyReplay
-          ? Math.abs(shelter.position.x - position.x) + Math.abs(shelter.position.y - position.y)
-          : deps.findBuildingApproachPlan(id, shelter.id, 1, world, 'shelter')?.steps ?? Infinity;
-        if (distance < bestDistance) {
+        // A longer walk outside enemy fire beats any exposed approach.
+        if (!deps.legacyReplay && !exposed
+          && distanceFromBuildingFootprint(shelter.position, shelter.size, position) - 1 >= bestDistance) continue;
+        const route = deps.legacyReplay ? null : deps.findBuildingApproachPlan(id, shelter.id, 1, world, 'shelter');
+        if (!deps.legacyReplay && !route) continue;
+        const distance = route?.steps ?? Math.abs(shelter.position.x - position.x) + Math.abs(shelter.position.y - position.y);
+        const underFire = route?.exposed === true;
+        if (!best || (exposed && !underFire) || (underFire === exposed && distance < bestDistance)) {
           bestDistance = distance;
+          exposed = underFire;
           best = shelter;
         }
       }

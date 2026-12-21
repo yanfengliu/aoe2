@@ -72,6 +72,7 @@ export interface MovementPlanOps {
     unitId: number,
     resourceId: number,
     activeWorld?: CivWorld,
+    probe?: 'automatic',
   ): UnitMovementPlan | null;
   findBuildingApproachPlan(
     unitId: number, buildingId: number, range?: number, activeWorld?: CivWorld, approach?: boolean | 'shelter' | 'alarm',
@@ -107,9 +108,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
 
     for (const position of positions) {
       const key = `${position.x},${position.y}`;
-      if (seen.has(key)) {
-        continue;
-      }
+      if (seen.has(key)) continue;
       seen.add(key);
       unique.push(position);
     }
@@ -339,7 +338,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     if (!plan) return null;
     const destination = clonePosition(plan.destination);
     const nextStep = plan.nextStep === plan.destination ? destination : clonePosition(plan.nextStep);
-    return plan.steps !== undefined ? { destination, nextStep, steps: plan.steps } : { destination, nextStep };
+    return { ...plan, destination, nextStep };
   }
 
   function outsideFire(danger?: GatherDanger): IsPassable | undefined {
@@ -350,6 +349,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     unitId: number,
     resourceId: number,
     activeWorld: CivWorld = world,
+    probe?: 'automatic',
   ): UnitMovementPlan | null {
     const position = activeWorld.getComponent<Position>(unitId, 'position');
     const resourcePosition = activeWorld.getComponent<Position>(resourceId, 'position');
@@ -357,7 +357,7 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     const { actor, revision } = routeIdentity(unitId, activeWorld, deps.legacyReplay);
     const pair = `r${actor}:${resourceId}`;
     const danger = deps.legacyReplay ? undefined
-      : avoidOnApproach(deps.gatherDangerFor?.(activeWorld, unitId), mapWidth, position, resourcePosition);
+      : avoidOnApproach(deps.gatherDangerFor?.(activeWorld, unitId, probe), mapWidth, position, resourcePosition);
     const cacheKey = deps.legacyReplay ? pair : `${pair}:${resourcePosition.x},${resourcePosition.y}:${danger?.revision ?? 0}`;
     const reused = approachPlans.get(cacheKey, revision, position);
     if (reused) return copyPlan(reused.plan);
@@ -394,10 +394,10 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     if (!position || !buildingPosition || !building) return null;
 
     const { actor, revision } = routeIdentity(unitId, activeWorld, deps.legacyReplay);
-    const danger = building.buildingType === 'monastery'
-      && activeWorld.getComponent<UnitComponent>(unitId, 'unit')?.owner === building.owner
-      ? deps.relicDangerFor?.(activeWorld, unitId) : undefined;
     const mode = deps.legacyReplay && approach ? true : approach;
+    const danger = mode === 'shelter' ? deps.gatherDangerFor?.(activeWorld, unitId, mode)
+      : building.buildingType === 'monastery' && activeWorld.getComponent<UnitComponent>(unitId, 'unit')?.owner === building.owner
+        ? deps.relicDangerFor?.(activeWorld, unitId) : undefined;
     const cacheKey = `b${actor}:${buildingId}:${range}:${mode}:${danger?.revision ?? 0}`;
     const reused = approachPlans.get(cacheKey, revision, position);
     if (reused) return copyPlan(reused.plan);
@@ -408,13 +408,16 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     const passable: IsPassable | undefined = mode === 'alarm'
       ? (id, x, y, w) => withinTown(x, y, buildingPosition) && isCellPassableForUnit(id, x, y, w)
       : outsideFire(danger);
-    // Walk to the closest reachable side of a building, including one
-    // another builder has started. A wall can turn the nearest door
-    // on the map into the longest walk. Keep computer assignments intact.
+    // For player workers compare actual walks around obstructions.
     const worker = mode === true && !deps.legacyReplay && range === 1
       && activeWorld.getComponent<UnitComponent>(unitId, 'unit');
     const shortest = mode === 'shelter' || (!!worker && worker.owner === building.owner && deps.playerGatherer?.(worker) === true);
     let plan = findMovementPlan(unitId, position, goals, true, activeWorld, passable, shortest);
+    if (!plan && mode === 'shelter' && danger) {
+      // A surrounded worker can still reach safety through enemy fire.
+      plan = findMovementPlan(unitId, position, goals, true, activeWorld, undefined, true);
+      if (plan) plan.exposed = true;
+    }
     if (!plan && range === 1 && building.buildingType === 'dock' && !deps.legacyReplay
         && activeWorld.getComponent<UnitComponent>(unitId, 'unit')?.unitType === 'fishing-ship') {
       plan = findMovementPlan(unitId, position, shoreCorners(buildingPosition, width, height), true, activeWorld, passable, shortest);

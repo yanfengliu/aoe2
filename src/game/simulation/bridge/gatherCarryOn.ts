@@ -171,7 +171,7 @@ export function findCarryOnTarget(
     || left.id - right.id
   ));
   for (const candidate of candidates.slice(0, MAX_CARRY_ON_PROBES)) {
-    if (deps.findResourceApproachPlan(villagerId, candidate.id, world) !== null) return candidate.id;
+    if (deps.findResourceApproachPlan(villagerId, candidate.id, world, 'automatic') !== null) return candidate.id;
   }
   return null;
 }
@@ -187,6 +187,7 @@ export function carryOnTo(
   gatherer: GathererComponent,
   targetId: number,
   gatherTargetCounts: Map<number, number>,
+  player = true,
 ): void {
   const resource = world.getComponent<ResourceComponent>(targetId, 'resource');
   const position = world.getComponent<Position>(targetId, 'position');
@@ -195,6 +196,9 @@ export function carryOnTo(
   if (kind !== null) {
     gatherer.desiredResource = kind;
     setResourceOccupation(world, villagerId, kind);
+  }
+  if (player && !deps.legacyReplay && world.getComponent<UnitComponent>(villagerId, 'unit')?.unitType === 'villager') {
+    gatherer.automaticGather = true;
   }
   gatherer.targetResourceId = targetId;
   gatherer.gatherProgressTicks = 0;
@@ -243,6 +247,7 @@ export function endGatherOrder(gatherer: GathererComponent): void {
   gatherer.targetResourceId = null;
   gatherer.gatherProgressTicks = 0;
   gatherer.task = gatherer.carriedAmount > 0 ? 'to-dropoff' : 'idle';
+  if (gatherer.task === 'idle' && gatherer.automaticGather) delete gatherer.automaticGather;
 }
 
 /**
@@ -281,12 +286,11 @@ export function carryOnFromEndedNode(params: {
       if (gatherer.task !== 'to-dropoff') gatherer.task = gatherer.carriedAmount > 0 ? 'to-dropoff' : 'idle';
       continue;
     }
-    const spreadCap = boat || isPlayerTaskedVillager(unit.owner, unit.unitType, params.isAiControlled(unit.owner))
-      ? null
-      : params.computerSpreadCap;
+    const player = isPlayerTaskedVillager(unit.owner, unit.unitType, params.isAiControlled(unit.owner));
+    const spreadCap = boat || player ? null : params.computerSpreadCap;
     const next = findCarryOnTarget(deps, world, id, unit.owner, ended, gatherTargetCounts, spreadCap);
     if (next === null) endGatherOrder(gatherer);
-    else carryOnTo(deps, world, id, unit.owner, gatherer, next, gatherTargetCounts);
+    else carryOnTo(deps, world, id, unit.owner, gatherer, next, gatherTargetCounts, player);
   }
 }
 

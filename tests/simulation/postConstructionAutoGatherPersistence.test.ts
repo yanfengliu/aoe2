@@ -109,5 +109,6 @@ describe('post-construction auto-mine persistence and replay', () => {
     replayWorld.step();
     const gatherer = replayWorld.getComponent<GathererComponent>(builders[0]!, 'gatherer');
     expect(gatherer?.targetResourceId).toBe(mineId);
+    expect(gatherer?.automaticGather).toBe(true);
   });
 });

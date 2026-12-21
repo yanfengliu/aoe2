@@ -275,7 +275,7 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   // bag already spreads. Its drop-offs are exactly the ones the nearest-
   // drop-off lookup would return: complete, and the safe ones first.
   const enemyStaticDefences = createEnemyDefenceLookup(accessor);
-  const gatherDangerFor = deps.legacyReplay ? undefined : createGatherDangerLookup(accessor, enemyStaticDefences);
+  const gatherDangerFor = deps.legacyReplay ? undefined : createGatherDangerLookup(accessor, enemyStaticDefences, visibility);
   const relicDangerFor = deps.legacyReplay ? undefined : createRelicDangerLookup(accessor, visibility);
   const dropOffWalkFields = createDropOffWalkFields({
     gatherDangerFor,

@@ -313,6 +313,7 @@ export interface RegisterAllSystemsDeps {
     villagerId: number,
     resourceId: number,
     activeWorld: CivWorld,
+    probe?: 'automatic',
   ) => UnitMovementPlan | null;
   findNearestDropOffBuilding: (
     activeWorld: CivWorld,

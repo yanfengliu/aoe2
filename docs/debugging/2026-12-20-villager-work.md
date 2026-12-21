@@ -178,6 +178,12 @@ On the last substep a Villager could still be to one side of the lane. It waited
 
 A Villager going from (3,16) to a gold deposit at (57,16) stopped at (51,16) on tick 600. A Fishing Ship rounding a peninsula stopped at (53,16). Both had open routes. At the limit, read the existing movement clock and count the attempts from this cell. A worker trying to leave one cell for the full minute still tries another node or stops. If the next job is through the same gap, request that step now. Waiting until the next tick would reset the 750-tick clock on each switch. A second mine on open ground can take another first step, so pin the test to the same narrow exit for both mines.
 
+## Reaching a safe bush
+
+The bush was safe. The worker walked through (18,15) inside the Watch Tower's range and was down from 25 to 10 health on the second trip. Both the Mill order and a direct click carried the same flag to keep the worker on the job. Keep that flag and mark work the game chose. Use the known defence map in both directions and when probing candidates before the job begins. A direct click clears it.
+
+The shelter check still lost five health. The worker was already wounded inside the Town Center, before resuming work. Find a way in outside known enemy fire when possible. Compare all safe approaches before considering the shortest exposed one for the bell. The nearer shelter across a ford cost five health while a tower in the other direction had a safe entrance.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

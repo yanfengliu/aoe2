@@ -21,8 +21,9 @@ export function activeJob(world: GameWorld, accessor: BridgeStateAccessor, id: n
   if (!order && worker.task !== 'idle') {
     const target = worker.targetResourceId === null ? null : world.getEntityRef(worker.targetResourceId);
     const delivering = worker.task === 'to-dropoff';
-    if (target) return { kind: 'gather', target, delivering };
-    if (delivering) return { kind: 'deliver',
+    const route = worker.automaticGather ? { automaticGather: true as const } : {};
+    if (target) return { kind: 'gather', target, delivering, ...route };
+    if (delivering) return { kind: 'deliver', ...route,
       ...(worker.delivery ? { site: worker.delivery } : {}),
       ...(worker.afterDelivery ? { then: worker.afterDelivery } : {}),
     };
@@ -68,6 +69,7 @@ export function returnToWork(
   if (!worker) return;
   const assigned = job.kind === 'gather' && world.isCurrent(job.target)
     && commands.setUnitGatherCommandDirect(id, job.target.id);
+  if (job.automaticGather && (assigned || worker.carriedAmount > 0)) worker.automaticGather = true;
   // A full or orphaned load must still get home, even if its node vanished.
   if (worker.carriedAmount > 0 && (!assigned || (job.kind === 'gather' && job.delivering))) {
     worker.task = 'to-dropoff';

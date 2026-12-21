@@ -8,4 +8,6 @@ export interface UnitMovementPlan {
   nextStep: Position;
   /** Steps to the actual entrance for shortest-walk searches. Excludes the start cell. */
   steps?: number;
+  /** Only when shelter is reachable solely through known enemy fire. */
+  exposed?: true;
 }

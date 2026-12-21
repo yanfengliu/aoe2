@@ -1,13 +1,13 @@
 // Automatic gathering needs one definition of safe ground for both legs.
 // A target has a one-cell margin because its worker stands beside it. A
 // walker already occupies the cell being tested, so use the actual reach.
-import type { Position } from 'civ-engine';
+import type { Position, VisibilityMap } from 'civ-engine';
 
 import type { GathererComponent, UnitComponent } from '../types';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import { aiStatesCodec } from './bridgeStateSerialize';
 import type { EnemyStaticDefenceLookup } from './enemyDefenceRange';
-import type { Defence } from './visibleDefences';
+import { knownDefences, type Defence } from './visibleDefences';
 import { isPlayerTaskedVillager } from './gatherCarryOn';
 import { buildingFootprint, distanceFromBuildingFootprint, type GameWorld } from './pureHelpers';
 
@@ -15,7 +15,7 @@ export interface GatherDanger {
   readonly revision: number;
   readonly cells: Readonly<Uint8Array>;
 }
-export type GatherDangerLookup = (world: GameWorld, unitId: number) => GatherDanger | undefined;
+export type GatherDangerLookup = (world: GameWorld, unitId: number, probe?: 'automatic' | 'shelter') => GatherDanger | undefined;
 
 function coveredCells(world: GameWorld, threats: readonly Defence[]): Uint8Array {
   const { width, height } = world.grid;
@@ -49,16 +49,30 @@ interface Entry {
 export function createGatherDangerLookup(
   accessor: BridgeStateAccessor,
   enemies: EnemyStaticDefenceLookup,
+  visibility?: VisibilityMap,
 ): GatherDangerLookup {
   const danger = createDefenceMask();
-  return (world, unitId) => {
+  // Every worker of the player shares the same view this tick. The list
+  // includes remembered buildings, so a return trip can lose sight of a
+  // tower without taking a shortcut through its firing line.
+  let player: { world: GameWorld; tick: number; owner: number; mask?: GatherDanger } | undefined;
+  return (world, unitId, probe) => {
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
     if (unit?.unitType !== 'villager') return undefined;
     const gatherer = world.getComponent<GathererComponent>(unitId, 'gatherer');
-    if (!gatherer || gatherer.hasExplicitGatherOrder) return undefined;
+    if (!gatherer) return;
     const { owner } = unit;
-    if (isPlayerTaskedVillager(owner, unit.unitType, accessor.get(aiStatesCodec).has(owner))) return undefined;
-    return danger(world, owner, enemies(world, owner));
+    if (isPlayerTaskedVillager(owner, unit.unitType, accessor.get(aiStatesCodec).has(owner))) {
+      // Probe before assigning the job. A direct click on the very same
+      // resource can legitimately take another route.
+      if (!visibility || (!gatherer.automaticGather && !probe)) return;
+      if (player?.world !== world || player.tick !== world.tick || player.owner !== owner) {
+        const mask = danger(world, owner, knownDefences(world, owner, accessor, visibility));
+        player = { world, tick: world.tick, owner, mask };
+      }
+      return player.mask;
+    }
+    if (probe !== 'shelter' && !gatherer.hasExplicitGatherOrder) return danger(world, owner, enemies(world, owner));
   };
 }
 

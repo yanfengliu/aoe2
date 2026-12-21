@@ -91,7 +91,7 @@ function localResources(params: Completion, anchor: Position) {
   return (worker: number) => {
     for (const target of candidates) {
       if (target.farm && occupied.has(target.id)) continue;
-      if (!historical && !params.findResourceApproachPlan(worker, target.id, world)) continue;
+      if (!historical && !params.findResourceApproachPlan(worker, target.id, world, 'automatic')) continue;
       if (target.farm) occupied.add(target.id);
       return target.id;
     }

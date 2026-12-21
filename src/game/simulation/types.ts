@@ -151,8 +151,8 @@ export type InterruptedSite =
   | { kind: 'repair'; target: EntityRef };
 
 export type ShelterJob =
-  | { kind: 'gather'; target: EntityRef; delivering: boolean }
-  | { kind: 'deliver'; site?: EntityRef; then?: InterruptedSite }
+  | { kind: 'gather'; target: EntityRef; delivering: boolean; automaticGather?: true }
+  | { kind: 'deliver'; site?: EntityRef; then?: InterruptedSite; automaticGather?: true }
   | { kind: 'idle'; at: { x: number; y: number } }
   | InterruptedSite;
 
@@ -168,6 +168,8 @@ export interface GathererComponent {
   delivery?: EntityRef;
   // Villagers can deliver shore fish to a Dock as well as a Mill or Town Center.
   shoreCatch?: true;
+  // The game chose the node. Its worker still keeps that job across trips.
+  automaticGather?: true;
   afterDelivery?: InterruptedSite;
   desiredResource: EconomyResourceKind;
   hasExplicitGatherOrder: boolean;
