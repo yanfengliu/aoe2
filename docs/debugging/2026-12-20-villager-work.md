@@ -114,6 +114,10 @@ The 45,000-tick no-attack test lost one side's Castle. The first change in the m
 
 Launch five arrows with the same recorded origin and impact. One arrow was visible in the image. At close range even that was behind the building. Check the shafts on each side, a full crew, a single crew member and the instant of impact. The first layout also made the shafts look like pairs. Compare the staggered version at play scale and close zoom.
 
+## Foundation controls
+
+The construction checks rejected even a flag. Both the panel and command admission now recognize a producer from the training table. A House took hidden flags once built. Human clicks on non-producers now leave no command, preserving the interpretation of existing recordings. The first comparison also showed training, bell and research buttons on the unfinished card. Hide those controls through the common selection query until construction finishes.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

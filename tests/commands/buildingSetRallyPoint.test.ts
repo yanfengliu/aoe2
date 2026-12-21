@@ -106,14 +106,25 @@ describe('buildingSetRallyPointValidator', () => {
     expect(result).toEqual({ code: 'not_a_building', message: expect.any(String) });
   });
 
-  it('rejects when building is under construction', () => {
+  it('rejects a non-producing foundation', () => {
     const world = freshWorld();
-    const tcId = makeBuilding(world, 'town-center');
+    const houseId = makeBuilding(world, 'house');
     const validator = makeValidator(world, {
-      constructionStates: new Map([[tcId, { isComplete: false }]]),
+      constructionStates: new Map([[houseId, { isComplete: false }]]),
     });
-    const result = validator({ buildingId: tcId, target: { x: 0, y: 0 } }, world);
+    const result = validator({ buildingId: houseId, target: { x: 0, y: 0 } }, world);
     expect(result).toEqual({ code: 'under_construction', message: expect.any(String) });
+  });
+
+  it('accepts a flag on every training building from the foundation onward', () => {
+    for (const type of [
+      'town-center', 'barracks', 'stable', 'archery-range', 'siege-workshop', 'market', 'monastery', 'castle', 'dock',
+    ] as const) {
+      const world = freshWorld();
+      const buildingId = makeBuilding(world, type);
+      const validate = makeValidator(world, { constructionStates: new Map([[buildingId, { isComplete: false }]]) });
+      expect(validate({ buildingId, target: { x: 2, y: 12 } }, world)).toBe(true);
+    }
   });
 
   it('accepts a fully valid request', () => {

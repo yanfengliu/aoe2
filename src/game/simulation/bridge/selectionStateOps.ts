@@ -13,6 +13,7 @@ import {
 } from './selectionCombatStats';
 import type { Position } from 'civ-engine';
 import { dropOffStatus } from './dropOffBuildings';
+import { TRAINABLE_UNITS_BY_BUILDING } from '../buildingProductionTables';
 import { areAllied } from '../alliances';
 import type {
   ActionType,
@@ -245,16 +246,21 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       selectedUnits.length === selectedEntityIds.length
       && selectedUnits.every(e => e.unit.owner === humanPlayerId && e.unit.unitType === 'fishing-ship')
     );
+    // A foundation can take a flag, but training, technology, the bell
+    // and trading all require a completed building.
+    const constructionStates = accessor.get(constructionStatesCodec);
+    const readyBuilding = building?.owner === humanPlayerId
+      && constructionStates.get(selectedEntityId)?.isComplete !== false;
     const trainOptions: TrainableUnitType[] =
-      building?.owner === humanPlayerId
+      readyBuilding
         ? getTrainOptions(building.owner, building.buildingType)
         : [];
     const actionOptions: ActionType[] =
-      building?.owner === humanPlayerId
+      readyBuilding
         ? getActionOptions(building.owner, building.buildingType, selectedEntityId)
         : [];
     const marketOptions: MarketActionType[] =
-      building?.owner === humanPlayerId
+      readyBuilding
         ? getMarketOptions(building.owner, building.buildingType)
         : [];
     // M6 control: stances apply to the player's OWN units. The shared stance
@@ -272,18 +278,18 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
         ? getBuildOptions(unit.owner, unit.unitType)
         : [];
     const researchOptions: ResearchableTechnologyType[] =
-      building?.owner === humanPlayerId
+      readyBuilding
         ? getResearchOptions(building.owner, building.buildingType)
         : [];
     const visibleResearchOptions: ResearchableTechnologyType[] =
-      building?.owner === humanPlayerId
+      readyBuilding
         ? getVisibleResearchOptions(building.owner, building.buildingType)
         : [];
     // Only the HUMAN's own commands are ever drawn as buttons, so an enemy
     // building's card asks for nothing and gets nothing.
     const commandQuery = {
       owner: humanPlayerId,
-      buildingType: building?.owner === humanPlayerId ? building.buildingType : null,
+      buildingType: readyBuilding ? building.buildingType : null,
       visibleResearchOptions, researchOptions, trainOptions, marketOptions, buildOptions,
     };
     const selectedKind = unit ? 'unit' : building ? 'building' : 'resource';
@@ -299,7 +305,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       monkCarriedRelic: accessor.get(monkCarriedRelicCodec),
       trebuchetPackStates: accessor.get(trebuchetPackStatesCodec),
       productionQueues: accessor.get(productionQueuesCodec),
-      constructionStates: accessor.get(constructionStatesCodec),
+      constructionStates,
       getCurrentEntityId,
     };
 
@@ -308,8 +314,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       selectedEntityIds,
       selectedCount: selectedEntityIds.length,
       ...(selectedEntityIds.length === 1 && building?.owner === humanPlayerId
-        && (building.buildingType === 'town-center' || trainOptions.length > 0)
-        && activitySources.constructionStates.get(selectedEntityId)?.isComplete !== false
+        && TRAINABLE_UNITS_BY_BUILDING.has(building.buildingType)
         ? { rallyPoint: rallyFor(selectedEntityId, position, building.buildingType) } : {}),
       selectedKind,
       selectedEntityType:

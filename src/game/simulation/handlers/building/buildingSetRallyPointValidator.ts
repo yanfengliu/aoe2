@@ -4,6 +4,7 @@
 
 import type { World } from 'civ-engine';
 
+import { TRAINABLE_UNITS_BY_BUILDING } from '../../buildingProductionTables';
 import type { BuildingComponent } from '../../types';
 import type { GameCommands, GameEvents, GameComponents } from '../../bridge/pureHelpers';
 import type { BridgeStateAccessor } from '../../bridge/bridgeStateAccessor';
@@ -47,7 +48,8 @@ export function makeBuildingSetRallyPointValidator(
       return { code: 'not_a_building', message: 'Entity is not a building.' };
     }
     const construction = deps.accessor.get(constructionStatesCodec).get(data.buildingId);
-    if (construction && !construction.isComplete) {
+    if (construction && !construction.isComplete
+        && !TRAINABLE_UNITS_BY_BUILDING.has(building.buildingType)) {
       return { code: 'under_construction', message: 'Building is still under construction.' };
     }
     if (

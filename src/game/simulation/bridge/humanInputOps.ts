@@ -4,6 +4,7 @@
 
 import { admitHumanCommand } from './humanCommandBoundary';
 import type { Position } from 'civ-engine';
+import { TRAINABLE_UNITS_BY_BUILDING } from '../buildingProductionTables';
 import type { UnitStance } from '../unitStance';
 import type { UnitFormation } from '../unitFormation';
 import { createFormationPlanner } from './formationPlanning';
@@ -169,9 +170,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     if (selectedEntityId !== null) {
       const building = world.getComponent<BuildingComponent>(selectedEntityId, 'building');
       if (building && building.owner === humanPlayerId && getSelectedEntityIds().length === 1) {
-        const construction = accessor.get(constructionStatesCodec).get(selectedEntityId);
-        if (construction && !construction.isComplete) return false;
-
+        if (!TRAINABLE_UNITS_BY_BUILDING.has(building.buildingType)) return false;
         // The handler applies this rally point at the next live tick.
         const result = admitHumanCommand(world, 'building.setRallyPoint', {
           buildingId: selectedEntityId,
@@ -223,9 +222,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
 
     const building = world.getComponent<BuildingComponent>(selectedEntityId, 'building');
     if (building && building.owner === humanPlayerId && getSelectedEntityIds().length === 1) {
-      const construction = accessor.get(constructionStatesCodec).get(selectedEntityId);
-      if (construction && !construction.isComplete) return false;
-
+      if (!TRAINABLE_UNITS_BY_BUILDING.has(building.buildingType)) return false;
       // Phase 1B (building.setRallyPoint): same shape as the cell-based
       // rally-point branch in issueContextCommand.
       const result = admitHumanCommand(world, 'building.setRallyPoint', {
@@ -416,6 +413,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     if (!building || building.owner !== humanPlayerId) return false;
     const supported: ActionType[] = ['ungarrison', 'ring-town-bell', 'back-to-work', 'remove-gather-point'];
     if (!supported.includes(actionType)) return false;
+    if (actionType === 'remove-gather-point' && !TRAINABLE_UNITS_BY_BUILDING.has(building.buildingType)) return false;
     return admitHumanCommand(world, 'building.action', {
       buildingId: selectedEntityId,
       actionType,

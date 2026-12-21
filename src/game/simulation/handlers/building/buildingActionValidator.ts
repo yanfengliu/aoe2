@@ -5,6 +5,7 @@
 
 import type { World } from 'civ-engine';
 
+import { TRAINABLE_UNITS_BY_BUILDING } from '../../buildingProductionTables';
 import type { BuildingComponent } from '../../types';
 import type { BuildingActionType } from '../../commands';
 import type { GameCommands, GameEvents, GameComponents } from '../../bridge/pureHelpers';
@@ -46,7 +47,8 @@ export function makeBuildingActionValidator(
       return { code: 'not_a_building', message: 'Entity is not a building.' };
     }
     const construction = deps.accessor.get(constructionStatesCodec).get(data.buildingId);
-    if (construction && !construction.isComplete) {
+    if (construction && !construction.isComplete
+        && (data.actionType !== 'remove-gather-point' || !TRAINABLE_UNITS_BY_BUILDING.has(building.buildingType))) {
       return { code: 'under_construction', message: 'Building is still under construction.' };
     }
     return true;

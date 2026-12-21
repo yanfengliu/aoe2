@@ -33,7 +33,7 @@ Once an animal dies, its remaining meat loses one food every four game seconds. 
 
 The bottom command buttons show pictures. Hover or focus one for its name, shortcut where available, and help. A gold chevron marks a unit upgrade. Market arrows point down for buying and up for selling. Hover or focus a trade to see what you pay and receive at the current rate.
 
-Select a Town Center and right-click the map to set its gather point. The flag and the selection panel show where new Villagers will go. Choose a bush, sheep or other harvestable resource to put them to work. You can also click the flag or press T and then left-click the target. T twice removes a gather point. Escape cancels aiming.
+Select a Town Center and right-click the map to set its gather point. The flag and the selection panel show where new Villagers will go. Choose a bush, sheep or other harvestable resource to put them to work. You can also click the flag or press T and then left-click the target. T twice removes a gather point. Escape cancels aiming. You can set the flag as soon as you place the foundation, including on military buildings and Docks.
 
 To keep new units inside, right-click the selected building itself or press Alt+T. The panel shows Inside. Press G to release them. Set a different gather point before releasing them to send them out on that side.
 
