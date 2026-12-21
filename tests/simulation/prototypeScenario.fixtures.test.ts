@@ -160,7 +160,7 @@ describe('createPrototypeScenario — focused fixtures', () => {
     });
     expect(
       marketScenario.spawns.some(
-        (spawn) => spawn.owner === 1 && spawn.kind === 'barracks',
+        (spawn) => spawn.owner === 1 && spawn.kind === 'mill',
       ),
     ).toBe(true);
     expect(

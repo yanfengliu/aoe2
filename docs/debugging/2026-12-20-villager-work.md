@@ -122,6 +122,10 @@ The construction checks rejected even a flag. Both the panel and command admissi
 
 Shift on ground tried to move the building. Shift on a resource replaced the earlier flag. A unit sent west through two stops to an eastern tree left from the east. A ground waypoint added to the unit could then cut ahead of the tree or pull the Villager away with three wood left. Copy the route at departure, exit near its first stop and put later ground clicks at the back of the mixed queue. Verified on foot and afloat, through a save and a change of flag, and with one of two builders due to walk on. In the first browser setup the second and third clicks landed on the bottom controls. At full size both hit the map. Also exercised the minimap at 1280 × 800.
 
+## Building requirements
+
+With no Barracks the build menu hid the Blacksmith, Watch Tower and both stone defences, even after the Feudal Age. A Barracks alone offered a Market. A lost Barracks took the Stable and Archery Range with it. Compared empty bases across ages and followed each prerequisite through first placement, completion and loss. Remember completed prerequisites on removal so loading an earlier save still credits standing buildings. Keep the distinct building count for age advancement separate. The Khmer card wrongly repeated the general rule despite the exception in the simulation.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

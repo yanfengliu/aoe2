@@ -28,8 +28,8 @@ function makeWorld(): GameWorld {
 
 describe('BridgeStateAccessor', () => {
   describe('codec table', () => {
-    it('registers exactly 45 Tier-1 codecs (DESIGN §3 inventory; queuedEntityOrders v0.3.141)', () => {
-      expect(TIER_1_CODECS.length).toBe(45);
+    it('registers exactly 46 Tier-1 codecs (including prior building prerequisites)', () => {
+      expect(TIER_1_CODECS.length).toBe(46);
     });
 
     it('every codec slot is unique', () => {

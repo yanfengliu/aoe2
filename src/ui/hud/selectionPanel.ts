@@ -267,6 +267,7 @@ export function createSelectionPanel(
         selectionState.placementMode,
         costOf,
         reasons,
+        selectionState.civ,
       ) + renderBuildSlots(widestPage - activePageOptions.length)
       : '';
     const dropOff = selectionState.dropOff && !selectionState.placementMode

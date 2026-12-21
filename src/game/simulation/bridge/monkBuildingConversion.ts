@@ -11,6 +11,7 @@ import type {
   VisionSourceComponent,
 } from '../types';
 import type { GameWorld } from './pureHelpers';
+import { retainUnlock } from './buildingUnlocks';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import {
   constructionStatesCodec,
@@ -40,6 +41,7 @@ import { ownerHardPopCap } from './ownerPopCap';
 import { deriveCap } from './bridgeConstants';
 
 export function createMonkBuildingConversion(deps: {
+  legacyReplay?: boolean;
   accessor: BridgeStateAccessor;
   clearMonkTask: (monkId: number) => void;
   spendFaith: (monkId: number, owner: number, targetId: number) => void;
@@ -152,6 +154,7 @@ export function createMonkBuildingConversion(deps: {
     monkId: number,
     activeWorld: GameWorld,
   ): void {
+    if (!deps.legacyReplay) retainUnlock(accessor, targetId, targetBuilding);
     const previousOwner = targetBuilding.owner;
     targetBuilding.owner = monkUnit.owner;
     activeWorld.setComponent(targetId, 'building', targetBuilding);

@@ -210,14 +210,15 @@ describe('FU3 Stone Wall building', () => {
     expect(bridge.getSelectionState().buildOptions).toContain('stone-wall');
   });
 
-  it('Feudal-Age villager does NOT see stone-wall in build options', () => {
+  it('Feudal-Age villager can place stone walls before a Barracks', () => {
     const bridge = createSimulationBridge('feudal-blacksmith-fixture');
     const villager = bridge
       .getEconomyState()
       .units.find((u) => u.owner === 1 && u.unitType === 'villager');
     expect(villager).toBeDefined();
     expect(bridge.selectEntityAtCell(villager!.x, villager!.y)).toBe(true);
-    expect(bridge.getSelectionState().buildOptions).not.toContain('stone-wall');
+    expect(bridge.getSelectionState().buildOptions).toContain('stone-wall');
+    expect(bridge.beginBuildingPlacement('stone-wall')).toBe(true);
   });
 
   it('placed stone-wall cell is impassable to unit placement and construction', () => {

@@ -6,10 +6,8 @@
 // the Mill "Required for Farm, Market." (26157), the Barracks "Required for
 // Archery Range and Stable." (26135), the Blacksmith "Required for Siege
 // Workshop." (26131) and Chemistry "Required for Gunpowder Units (...)"
-// (28047). This game's rules differ (the Barracks opens five Feudal buildings,
-// nothing needs a Mill or a Blacksmith), and a tooltip that repeated DE's would
-// send a player to build the wrong thing, so the copy says this game's rule
-// and this test derives that rule from the simulation's own option functions:
+// (28047). Here Farms are available from the start. Check the actual
+// requirements using the simulation's own option functions:
 //   - a building is required for every building a villager may place, in some
 //     age, with every building standing, but not without it
 //     (bridge/buildOptions.ts `buildOptionsFor`, the menu the placement
@@ -146,7 +144,7 @@ function heldBehind(technology: ResearchableTechnologyType): string[] {
 }
 
 describe('"Required for" says what this game\'s rules need, no more and no less', () => {
-  it('a building names every building that needs it standing, and only those', () => {
+  it('the tooltip lists the unlocks for each building', () => {
     const wrong: string[] = [];
     for (const building of BUILDINGS) {
       const needed = buildingRequiredFor(building);
@@ -158,9 +156,10 @@ describe('"Required for" says what this game\'s rules need, no more and no less'
     expect(wrong).toEqual([]);
   });
 
-  it('the Barracks is the building this game\'s Feudal buildings wait on (the derivation sees it)', () => {
-    expect(buildingRequiredFor('barracks')).toEqual(['Archery Range', 'Blacksmith', 'Market', 'Stable', 'Watch Tower']);
-    expect(buildingRequiredFor('mill')).toEqual([]);
+  it('derives each prerequisite separately', () => {
+    expect(buildingRequiredFor('barracks')).toEqual(['Archery Range', 'Stable']);
+    expect(buildingRequiredFor('mill')).toEqual(['Market']);
+    expect(buildingRequiredFor('blacksmith')).toEqual(['Siege Workshop']);
   });
 
   it('a technology states exactly what the rules hold behind it: who makes what, or what it is required for', () => {

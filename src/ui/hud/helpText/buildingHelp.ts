@@ -8,16 +8,13 @@ import type { BuildingType } from '../../../game/simulation/types';
 // prototypeBuildingRules.ts. DE's "Required for ..." is said only where this
 // game's own build rules (bridge/buildOptions.ts) need the building, which
 // tests/ui/helpTextRequirements.test.ts checks for every building.
-export const BUILDING_HELP = {
+export const BASE_BUILDING_HELP = {
   'town-center': 'Trains Villagers, researches and advances Ages. Takes in all four resources. Fires one arrow per garrisoned Villager, up to 10. Cannot fire without Villagers inside. Supports 5 population.',
   house: 'Supports 5 population. The top bar shows your population against its limit.',
   mill: 'Villagers drop off food here, and it researches Farm upgrades. Build it close to food to shorten the walk.',
   'lumber-camp': 'Villagers drop off wood here, and it researches woodcutting upgrades. Build it beside a forest to shorten the walk.',
   'mining-camp': 'Villagers drop off gold and stone here, and it researches mining upgrades. Build it beside gold or stone to shorten the walk.',
-  // DE's 26135 says the Barracks is required for the Archery Range and Stable; here the
-  // Feudal Age's Stable, Archery Range, Blacksmith, Market and Watch Tower all need one
-  // (bridge/buildOptions.ts), and tests/ui/helpTextRequirements.test.ts holds this to it.
-  barracks: 'Trains infantry and researches their upgrades. Required for the Stable, Archery Range, Blacksmith, Market and Watch Tower.',
+  barracks: 'Trains infantry and researches their upgrades.',
   // Of the units a tower admits (no Cavalry Archer: canGarrisonAt), only Villagers and
   // ARCHER_LINE_UNITS add arrows, so the Archer line and Longbowmen and no other
   // archer (towerCombatSystem.ts; review rounds 2 and 3, held by
@@ -48,3 +45,12 @@ export const BUILDING_HELP = {
   outpost: 'Lookout post that sees far, to spot enemies nearby. It cannot attack or hold units.',
   'fish-trap': 'Food source on the water, like a Farm but built by a Fishing Ship. Holds a limited store of food, then is gone and must be built again.',
 } as const satisfies Record<BuildingType, string>;
+
+// Khmer can build without these prerequisites. Keep the description of
+// the building itself for everyone.
+export const BUILDING_HELP = {
+  ...BASE_BUILDING_HELP,
+  mill: BASE_BUILDING_HELP.mill + ' Required for the Market.',
+  barracks: BASE_BUILDING_HELP.barracks + ' Required for the Stable and Archery Range.',
+  blacksmith: BASE_BUILDING_HELP.blacksmith + ' Required for the Siege Workshop.',
+} as const;

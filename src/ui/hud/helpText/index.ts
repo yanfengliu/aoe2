@@ -10,7 +10,7 @@
 
 import type { BuildingType, ResearchableTechnologyType, UnitType } from '../../../game/simulation/types';
 import { isAgeUpTechnology } from '../../../game/simulation/prototypeBuildingRules';
-import { BUILDING_HELP } from './buildingHelp';
+import { BASE_BUILDING_HELP, BUILDING_HELP } from './buildingHelp';
 import { GENERAL_TECHNOLOGY_HELP, GENERAL_UPGRADE_VERB } from './technologyHelp';
 import { UNIT_HELP } from './unitHelp';
 import { UPGRADE_TECHNOLOGY_HELP, UPGRADE_VERB } from './upgradeHelp';
@@ -43,8 +43,8 @@ export function unitVerb(unitType: UnitType): 'Create' | 'Build' {
   return BUILT_UNITS.has(unitType) ? 'Build' : 'Create';
 }
 
-export function buildingHelp(buildingType: BuildingType): string {
-  return BUILDING_HELP[buildingType];
+export function buildingHelp(buildingType: BuildingType, civ?: string | null): string {
+  return (civ === 'Khmer' ? BASE_BUILDING_HELP : BUILDING_HELP)[buildingType];
 }
 
 export function technologyHelp(technologyType: ResearchableTechnologyType): string {

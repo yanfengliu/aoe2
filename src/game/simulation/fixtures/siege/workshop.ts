@@ -39,6 +39,7 @@ export function createSiegeWorkshopFixture(seed: string): PrototypeScenario {
       ownedSpawn('university', 1, 14, 10),
       ownedSpawn('villager', 1, 6, 10, { vision: 4 }),
       ownedSpawn('town-center', 2, 24, 8, { vision: 7 }),
+      ownedSpawn('blacksmith', 1, 5, 5),
     ],
   };
 }

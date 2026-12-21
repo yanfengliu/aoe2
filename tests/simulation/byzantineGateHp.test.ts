@@ -196,9 +196,9 @@ describe('Byzantine gates take no age-scaled hit-point bonus', () => {
     const byzantine = placedMaxHp('Byzantines', age);
     const britons = placedMaxHp('Britons', age);
     // Not vacuous: the Palisade Gate and the House are offered in every age,
-    // the Stone Gate from the Castle Age (bridge/buildOptions.ts).
+    // the Stone Gate from the Feudal Age (bridge/buildOptions.ts).
     const offered: BuildingType[] = ['house', 'palisade-gate'];
-    if (age === 'castle-age' || age === 'imperial-age') offered.push('stone-gate');
+    if (age !== 'dark-age') offered.push('stone-gate');
     offered.sort();
     expect([...britons.keys()].sort()).toEqual(offered);
     expect([...byzantine.keys()].sort()).toEqual(offered);

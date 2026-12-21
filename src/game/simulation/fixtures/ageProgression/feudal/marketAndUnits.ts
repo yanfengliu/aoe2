@@ -29,7 +29,7 @@ export function createFeudalMarketFixture(seed: string): PrototypeScenario {
     ],
     spawns: [
       ownedSpawn('town-center', 1, 8, 8, { vision: 7 }),
-      ownedSpawn('barracks', 1, FIXTURE_PRIMARY_BUILDING_POSITION.x, FIXTURE_PRIMARY_BUILDING_POSITION.y),
+      ownedSpawn('mill', 1, FIXTURE_PRIMARY_BUILDING_POSITION.x, FIXTURE_PRIMARY_BUILDING_POSITION.y),
       ownedSpawn('villager', 1, FIXTURE_NEARBY_VILLAGER_POSITION.x, FIXTURE_NEARBY_VILLAGER_POSITION.y, {
         vision: 4,
       }),

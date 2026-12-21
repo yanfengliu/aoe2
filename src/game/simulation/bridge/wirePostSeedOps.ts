@@ -246,7 +246,7 @@ export function wirePostSeedOps(deps: WirePostSeedDeps): WirePostSeedResult {
   };
 
   const entityDestroyOps = createEntityDestroyOps({
-    world,
+    world, legacyReplay: deps.legacyReplay,
     mapWidth: world.grid.width,
     mapHeight: world.grid.height,
     state,

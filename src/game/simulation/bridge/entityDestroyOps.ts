@@ -49,10 +49,12 @@ import {
   wildlifeStatesCodec,
   wonderCountdownsCodec,
 } from './bridgeStateSerialize';
+import { retainUnlock } from './buildingUnlocks';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import { findRelicLandingCells, type RelicLandingDeps } from './relicGround';
 
 export interface EntityDestroyOpsDeps {
+  legacyReplay?: boolean;
   world: GameWorld;
   mapWidth: number;
   mapHeight: number;
@@ -251,6 +253,7 @@ export function createEntityDestroyOps(deps: EntityDestroyOpsDeps): EntityDestro
 
   function destroyBuildingEntity(id: number, hit?: FinalHit): void {
     const building = world.getComponent<BuildingComponent>(id, 'building');
+    if (building && !deps.legacyReplay) retainUnlock(accessor, id, building);
     if (building && hit) recordBuildingLoss(state.recentBuildingLosses, world, accessor, visibility, id, building, hit);
     const construction = accessor.get(constructionStatesCodec).get(id);
     for (const garrisonedUnitId of accessor.get(garrisonedByBuildingCodec).get(id) ?? []) {

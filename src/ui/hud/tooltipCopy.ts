@@ -197,8 +197,10 @@ export function formatResearchTooltip(
   );
 }
 
-export function formatBuildTooltip(buildingType: BuildingType, cost: Partial<PlayerResources> | undefined): string {
-  return helpTooltip(`Build ${formatEntityName(buildingType)}`, [priceOf(cost)], [buildingHelp(buildingType)]);
+export function formatBuildTooltip(
+  buildingType: BuildingType, cost: Partial<PlayerResources> | undefined, civ?: string | null,
+): string {
+  return helpTooltip(`Build ${formatEntityName(buildingType)}`, [priceOf(cost)], [buildingHelp(buildingType, civ)]);
 }
 
 /** A tooltip with the simulation's reason a control refuses, on a line of its

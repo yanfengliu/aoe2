@@ -26,6 +26,7 @@ import { blacksmithResearchOptions } from './blacksmithTechOptions';
 import { projectileTechOptions } from './projectileTechOptions';
 
 export interface OptionsRulesDeps {
+  legacyReplay?: boolean;
   /** Nomad (§5.4): true while this owner may place their FIRST TC in any age. */
   nomadFirstTownCenter: (owner: number) => boolean;
   latestResearchedInChain: (owner: number, chain: UpgradeChainEntry) => TrainableUnitType;
@@ -426,6 +427,7 @@ export function createOptionsRules(deps: OptionsRulesDeps): OptionsRulesOps {
       // Nomad: the FIRST Town Center builds in any age (computed by the
       // bridge, which owns the match settings and the building index).
       nomadFirstTownCenter(owner),
+      deps.legacyReplay,
     );
   }
 

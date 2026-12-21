@@ -1,4 +1,4 @@
-// Per-slot codecs for the 35 Tier-1 bridge state slots. Each codec pair
+// Per-slot codecs for the Tier-1 bridge state slots. Each codec pair
 // converts a native (Map / Set / object) representation to a JsonValue-compatible
 // serialized form (typically Array<[K, V]> for Maps, or arrays for Sets) and
 // back. Maps and Sets are NOT directly storable in `world.state` — civ-engine's
@@ -13,6 +13,7 @@ import type { EntityRef, Position } from 'civ-engine';
 
 import type {
   AgeType,
+  BuildingType,
   PlayerResources,
   PopulationState,
   ProductionQueueEntry,
@@ -103,6 +104,7 @@ function mapOfMapCodec<K, K2, V>(
 
 // Player-keyed primitives.
 export const playerAgesCodec = flatMapCodec<number, AgeType>('aoe2.playerAges');
+export const priorPrerequisitesCodec = mapOfSetCodec<number, BuildingType>('aoe2.priorPrerequisites');
 export const playerCivilizationsCodec = flatMapCodec<number, string>('aoe2.playerCivilizations');
 // Owner -> team. An owner with no entry is its own team, so a free-for-all
 // stores nothing at all and a save written before teams existed loads as one.
@@ -323,7 +325,7 @@ export const projectilesCodec: SlotCodec<ProjectileSlotState, ProjectileSlotStat
 
 // ---- Codec registry ---------------------------------------------------------
 
-// Authoritative list of all 37 Tier-1 codecs (DESIGN §3 inventory). Used by
+// Authoritative list of all Tier-1 codecs (DESIGN §3 inventory). Used by
 // `BridgeStateAccessor.flush` to look up codecs by slot key, and by the
 // equivalence test (Phase 2G) to iterate every slot for round-trip verification.
 //
@@ -333,6 +335,7 @@ export const projectilesCodec: SlotCodec<ProjectileSlotState, ProjectileSlotStat
 // via JSON without going through the accessor flush path.
 export const TIER_1_CODECS: ReadonlyArray<SlotCodec<unknown, unknown>> = [
   playerAgesCodec,
+  priorPrerequisitesCodec,
   controlGroupsCodec,
   queuedEntityOrdersCodec,
   repairAccrualCodec,

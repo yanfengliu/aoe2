@@ -194,7 +194,7 @@ describe('Allied shared vision in a real match (v0.3.140: Cartography removed, s
 
 describe('The Market card after Cartography’s removal (v0.3.140)', () => {
   it('never offers cartography, and still offers Coinage from the Feudal Age', () => {
-    // This fixture has the Barracks a Market needs, and no Market — so the
+    // This fixture has the Mill a Market needs, and no Market — so the
     // test builds one, which is also how a player gets there.
     const bridge = createSimulationBridge('new-tech-reach-fixture');
     expect(selectOwnedUnitDirect(bridge, 1, 'villager')).toBe(true);

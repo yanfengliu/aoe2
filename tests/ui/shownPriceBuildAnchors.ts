@@ -9,22 +9,25 @@ import { partitionBuildOptions } from '../../src/ui/hud/selectionPanel/buildPage
 import { type Bridge, bootBlob, selectBuilding, selectUnit, standSeat } from './shownPrice.helpers';
 
 // The naval bay gives the build palette its builders: the villager, a Fishing
-// Ship launched from the Dock for the Fish Trap card, and a finished Barracks,
-// which the Stable, Archery Range, Blacksmith, Market and Watch Tower require.
+// Ship for the Fish Trap card and the three building prerequisites.
 // A placement needs ground the player has explored, and a whole palette needs
 // more of it than the base's own sight shows, so the Galley first sails the
 // bay's south and east shores and lights the land beyond them.
 const GALLEY_WAYPOINTS: ReadonlyArray<readonly [number, number]> = [[14, 16], [22, 16], [22, 5]];
 
 export function navalBlob(): string {
-  return bootBlob('naval-builders', 'naval-fixture', (boot) => {
+  return bootBlob('naval-builders', 'naval-castle-age-fixture', (boot) => {
     expect(selectBuilding(boot, 'dock'), 'the naval fixture has no Dock').toBe(true);
     expect(boot.queueTrainUnit('fishing-ship'), 'the Dock refused a Fishing Ship').toBe(true);
-    expect(selectUnit(boot, 'villager'), 'the naval fixture has no villager').toBe(true);
-    expect(boot.beginBuildingPlacement('barracks')).toBe(true);
-    const site = findAnchor(boot);
-    expect(site, 'no cell takes a Barracks').not.toBeNull();
-    expect(boot.confirmBuildingPlacement(site!.x, site!.y)).toBe(true);
+    const prerequisites = ['barracks', 'mill', 'blacksmith'] as const;
+    for (const [i, type] of prerequisites.entries()) {
+      expect(selectUnit(boot, 'villager'), 'the naval fixture has no villager').toBe(true);
+      expect(boot.beginBuildingPlacement(type)).toBe(true);
+      const site = findAnchor(boot);
+      expect(site, 'no cell takes ' + type).not.toBeNull();
+      expect(boot.confirmBuildingPlacement(site!.x, site!.y, { queue: i > 0 })).toBe(true);
+      boot.step(100);
+    }
     const galley = boot.getEconomyState().units.find((u) => u.owner === 1 && u.unitType === 'galley');
     expect(galley, 'the naval fixture has no Galley').toBeDefined();
     for (const [x, y] of GALLEY_WAYPOINTS) {
@@ -40,11 +43,11 @@ export function navalBlob(): string {
       boot.step(100);
       const economy = boot.getEconomyState();
       if (
-        economy.buildings.some((b) => b.owner === 1 && b.buildingType === 'barracks' && b.isComplete)
+        prerequisites.every(type => economy.buildings.some(b => b.owner === 1 && b.buildingType === type && b.isComplete))
         && economy.units.some((u) => u.owner === 1 && u.unitType === 'fishing-ship')
       ) return;
     }
-    throw new Error('the naval builders never finished their Barracks and Fishing Ship');
+    throw new Error('the naval builders never finished their prerequisites and Fishing Ship');
   });
 }
 

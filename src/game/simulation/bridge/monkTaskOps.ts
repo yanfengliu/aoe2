@@ -296,7 +296,7 @@ export function createMonkTaskOps(deps: MonkTaskDeps): MonkTaskOps {
   } = aiSearch;
 
   const appliers = createMonkTaskAppliers({
-    world,
+    world, legacyReplay: deps.legacyReplay,
     state,
     accessor,
     clearUnitCommand,

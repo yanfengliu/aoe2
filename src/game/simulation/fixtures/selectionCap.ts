@@ -53,7 +53,12 @@ export function createSelectionCapFixture(seed: string, kind: 'militia' | 'villa
     ],
     spawns: [
       ownedSpawn('town-center', 1, 8, 8, { vision: 8 }),
-      ...(kind === 'villager' ? [ownedSpawn('barracks', 1, 14, 13, { vision: 5 })] : []),
+      // Exercise both full build pages, including the Market and Siege Workshop.
+      ...(kind === 'villager' ? [
+        ownedSpawn('barracks', 1, 14, 13, { vision: 5 }),
+        ownedSpawn('mill', 1, 14, 8),
+        ownedSpawn('blacksmith', 1, 8, 14),
+      ] : []),
       ...units,
       ownedSpawn('town-center', 2, 50, 28, { vision: 7 }),
     ],

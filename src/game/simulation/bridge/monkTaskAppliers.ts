@@ -48,6 +48,7 @@ import { EMPTY_TECH_SET } from '../economyTechEffects';
 import { relicHolder } from './relicGround';
 
 export interface MonkTaskAppliersDeps {
+  legacyReplay?: boolean;
   world: GameWorld;
   state: BridgeState;
   // Phase 2D — accessor for migrated slots (monkHealCounters).
@@ -187,7 +188,7 @@ export function createMonkTaskAppliers(deps: MonkTaskAppliersDeps): MonkTaskAppl
   }
 
   const buildingConversion = createMonkBuildingConversion({
-    accessor,
+    accessor, legacyReplay: deps.legacyReplay,
     clearMonkTask,
     spendFaith,
     isVisibleToOwner,

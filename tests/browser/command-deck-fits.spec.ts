@@ -165,7 +165,7 @@ async function checkImperialDeck(page: Page, width: number): Promise<void> {
     if (tab === 'military') await clickCenter('button[data-build-page="military"]');
     const info = await readPage(end);
     expect(info.endVisible, `Imperial ${tab}: build-${end} visible`).toBe(true);
-    expect(info.count).toBeGreaterThan(10);
+    expect(info.count, 'all Imperial ' + tab + ' cards').toBe(tab === 'economic' ? 12 : 11);
     await expectNothingClipped(page, `Imperial ${tab} page`);
     expect(info.tabs).toEqual(first);
     expect(info.last?.inView, `Imperial ${tab}: last button in viewport`).toBe(true);

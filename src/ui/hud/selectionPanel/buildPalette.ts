@@ -101,6 +101,7 @@ export function renderBuildButtons(
   placementMode: BuildableBuildingType | null,
   costOf: BuildCostOf,
   reasons: CommandReasons = NO_BUILD_REASONS,
+  civ?: string | null,
 ): string {
   return buildOptions
     .map((buildingType) => {
@@ -126,7 +127,7 @@ export function renderBuildButtons(
       // keeps exactly the accessible status it had before this change.
       const refusal = reasons.get(`build-${buildingType}`) ?? '';
       const accessibleStatus = refusal || (affordable ? 'ready.' : `short on ${missingResources}.`);
-      const tooltip = withRefusal(formatBuildTooltip(buildingType, cost), refusal || undefined);
+      const tooltip = withRefusal(formatBuildTooltip(buildingType, cost, civ), refusal || undefined);
       const price = cost ? ` Cost: ${formatResourceCost(cost)}.` : '';
       return `
           <button

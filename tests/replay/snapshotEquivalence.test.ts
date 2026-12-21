@@ -39,6 +39,7 @@ import type {
 
 const EXPECTED_TIER_1_SLOTS = [
   'aoe2.playerAges',
+  'aoe2.priorPrerequisites',
   'aoe2.controlGroups',
   'aoe2.queuedEntityOrders',
   'aoe2.repairAccrual',

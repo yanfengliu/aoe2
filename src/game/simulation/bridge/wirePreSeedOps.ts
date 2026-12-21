@@ -8,7 +8,7 @@ import type { BuildingComponent } from '../types';
 // wireBridgeOps thin by isolating the first-half wiring.
 
 import { bonusAttackRange } from '../teamCombatBonuses';
-import { aiStatesCodec, matchSettingsCodec, playerCivilizationsCodec, playerTeamsCodec } from './bridgeStateSerialize';
+import { aiStatesCodec, matchSettingsCodec, playerCivilizationsCodec, playerTeamsCodec, priorPrerequisitesCodec } from './bridgeStateSerialize';
 import { buildingFootprint } from './pureHelpers';
 import { createTrebuchetStateOps } from './trebuchetState';
 import { createFogMemoryOps } from './fogMemoryOps';
@@ -202,7 +202,10 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
     canAdvanceToFeudalAge,
     canAdvanceToCastleAge,
     canAdvanceToImperialAge,
-    hasCompletedBuilding,
+    legacyReplay: deps.legacyReplay,
+    hasCompletedBuilding: (owner, type) =>
+      (!deps.legacyReplay && !!accessor.get(priorPrerequisitesCodec).get(owner)?.has(type))
+      || hasCompletedBuilding(owner, type),
     hasOwnedWonder,
     // Nomad (§5.4): the owner may place their FIRST Town Center in any age —
     // only while they own none at all, standing or under construction.

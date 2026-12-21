@@ -24,6 +24,7 @@ export function buildOptionsFor(
   hasTechnology: (owner: number, tech: ResearchableTechnologyType) => boolean,
   /** Nomad (§5.4): the owner may place their FIRST Town Center in any age. */
   nomadFirstTownCenter = false,
+  legacyReplay = false,
 ): BuildableBuildingType[] {
   if (unitType === 'fishing-ship') {
     // The one build that is not a villager's: a Fish Trap goes on open water,
@@ -54,12 +55,17 @@ export function buildOptionsFor(
     'outpost',
   ];
 
-  if (getPlayerAge(owner) !== 'dark-age' && hasCompletedBuilding(owner, 'barracks')) {
-    options.push('stable');
-    options.push('archery-range');
-    options.push('blacksmith');
-    options.push('market');
-    options.push('watch-tower');
+  const age = getPlayerAge(owner);
+  if (age !== 'dark-age') {
+    const barracks = hasCompletedBuilding(owner, 'barracks');
+    if (barracks) options.push('stable', 'archery-range');
+    // Older replays used a Barracks for every Feudal building.
+    if (!legacyReplay || barracks) {
+      options.push('blacksmith');
+      if (legacyReplay || hasCompletedBuilding(owner, 'mill')) options.push('market');
+      options.push('watch-tower');
+    }
+    if (!legacyReplay) options.push('stone-wall', 'stone-gate');
   }
 
   // Nomad: the landless opening's one exception — the first Town Center is
@@ -68,17 +74,16 @@ export function buildOptionsFor(
     options.push('town-center');
   }
 
-  if (getPlayerAge(owner) === 'castle-age' || getPlayerAge(owner) === 'imperial-age') {
+  if (age === 'castle-age' || age === 'imperial-age') {
     if (!nomadFirstTownCenter) options.push('town-center');
-    options.push('siege-workshop');
+    if (legacyReplay || hasCompletedBuilding(owner, 'blacksmith')) options.push('siege-workshop');
     options.push('monastery');
     options.push('university'); // Castle Age (structures.csv); researches Ballistics.
     options.push('castle');
-    options.push('stone-wall');
-    options.push('stone-gate');
+    if (legacyReplay) options.push('stone-wall', 'stone-gate');
   }
 
-  if (getPlayerAge(owner) === 'imperial-age' && !hasOwnedWonder(owner)) {
+  if (age === 'imperial-age' && !hasOwnedWonder(owner)) {
     options.push('wonder');
   }
 

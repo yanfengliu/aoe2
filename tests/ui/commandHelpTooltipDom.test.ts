@@ -114,7 +114,7 @@ describe('every command on the card says what it does', () => {
     mounted.host.querySelector<HTMLButtonElement>('[data-build-page="military"]')!.click();
     mounted.refresh();
     expect(tooltipOf(mounted, 'build-barracks').split('\n')[1])
-      .toMatch(/Required for the Stable, Archery Range, Blacksmith, Market and Watch Tower\.$/);
+      .toMatch(/Required for the Stable and Archery Range\.$/);
   });
 });
 
@@ -132,4 +132,18 @@ describe('the tooltip draws the help text\'s first line as its title', () => {
     controller.destroy();
     element.remove();
   });
+});
+
+it('does not send Khmer builders to a prerequisite they can skip', () => {
+  const bridge = createSimulationBridge('feudal-market-fixture', {
+    civilizationsByOwner: new Map([[1, 'Khmer']]),
+  });
+  expect(selectOwnedUnitDirect(bridge, 1, 'villager')).toBe(true);
+  mounted = mountSelectionPanel(bridge);
+  mounted.refresh();
+  expect(tooltipOf(mounted, 'build-mill')).not.toContain('Required for');
+  expect(tooltipOf(mounted, 'build-blacksmith')).not.toContain('Required for');
+  mounted.host.querySelector<HTMLButtonElement>('[data-build-page="military"]')!.click();
+  mounted.refresh();
+  expect(tooltipOf(mounted, 'build-barracks')).not.toContain('Required for');
 });
