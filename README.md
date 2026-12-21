@@ -41,6 +41,8 @@ Select a Town Center and right-click the map to set its gather point. The flag a
 
 Hold Shift and right-click to add up to eight more stops, including on the minimap. Follow the numbers to the flag. Each unit takes a copy when it leaves. To send a worker somewhere after the current job, select the worker and Shift+right-click the destination. The worker visits each stop in order even when someone else takes the last berry. If the first resource is out of reach or a Farm or Fish Trap is taken, the worker delivers any load and follows your next order. The worker skips a missing target, even a second click on the resource that just ran out. With no orders left, the worker looks for similar work nearby.
 
+Hold Shift when placing a building to put it after your builder's current job and earlier orders. For example, queue a House while cutting a tree and the worker will finish that tree first. Place without Shift to replace the route. A rejected placement leaves the route intact.
+
 Shift+right-click on the ground also adds a move after an attack, an attack-move, a Monk task or a walk to shelter. For a Villager in shelter, F resumes work and queued moves. G replaces them with the building's route.
 
 To keep new units inside, right-click the selected building itself or press Alt+T. The panel shows Inside. Press G to release them. Set a different gather point before releasing them to send them out on that side.

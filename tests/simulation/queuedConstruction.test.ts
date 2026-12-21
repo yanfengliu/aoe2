@@ -5,10 +5,144 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { codecSlotValue } from './saveBlobTestUtils';
+import { queuedEntityOrdersCodec, unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { stepBridgeUntil } from './createSimulationBridge.helpers';
 
 describe('shift-queued construction', () => {
+  it.each(['replace', 'rejected', 'queue'])('a new foundation keeps only deliberate Shift orders (%s)', mode => {
+    const b = createSimulationBridge('multi-villager-construction-fixture', { renderProjection: 'on-read' });
+    const crew = b.getEconomyState().units.filter(u => u.unitType === 'villager' && u.owner === 1).slice(0, 2);
+    expect(crew).toHaveLength(2);
+    b.selectUnitsByIds(crew.map(u => u.id));
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(12, 18)).toBe(true);
+    b.step(100);
+    expect(b.issueMoveCommand(5, 15, { queue: true })).toBe(true);
+    b.step(100);
+    const before = new Map(codecSlotValue(b.saveGame(), queuedEntityOrdersCodec));
+    for (const unit of crew) expect(before.get(unit.id)).toHaveLength(1);
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    const accepted = b.confirmBuildingPlacement(mode === 'rejected' ? 12 : 16, 18, { queue: mode === 'queue' });
+    expect(accepted).toBe(mode !== 'rejected');
+    const savedGame = b.saveGame();
+    for (const game of [b, createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' })]) {
+      game.step(100);
+      const chain = new Map(codecSlotValue(game.saveGame(), queuedEntityOrdersCodec));
+      const orders = new Map(codecSlotValue(game.saveGame(), unitCommandsCodec));
+      for (const unit of crew) {
+        const current = orders.get(unit.id)!;
+        if (mode === 'replace') {
+          expect(current).toMatchObject({ type: 'build', target: { x: 16, y: 18 } });
+          expect(chain.has(unit.id)).toBe(false);
+        } else {
+          expect(current).toMatchObject({ type: 'build', target: { x: 12, y: 18 } });
+          expect(chain.get(unit.id)?.[0]).toEqual(before.get(unit.id)?.[0]);
+          if (mode === 'queue') {
+            const target = game.getEconomyState().buildings.find(e => e.x === 16 && e.y === 18)!;
+            expect(chain.get(unit.id)?.[1]).toMatchObject({ target: { id: target.id } });
+          }
+        }
+      }
+    }
+  });
+
+  it('lets the crew finish the chosen tree before starting a Shift House', () => {
+    const b = createSimulationBridge('shared-gathering-tree-fixture', { renderProjection: 'on-read' });
+    const crew = b.getEconomyState().units.filter(u => u.owner === 1 && u.unitType === 'villager');
+    const tree = b.getEconomyState().resources.find(r => r.resourceType === 'tree' && r.y === 16)!;
+    b.selectUnitsByIds(crew.map(u => u.id));
+    expect(b.issueContextCommandAtEntity(tree.id)).toBe(true);
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(11, 16, { queue: true })).toBe(true);
+    b.step(100);
+    const site = b.getEconomyState().buildings.find(h => h.buildingType === 'house')!;
+    for (const worker of crew) {
+      expect(b.world.getComponent(worker.id, 'gatherer')?.targetResourceId).toBe(tree.id);
+    }
+    let movedOn = false;
+    expect(stepBridgeUntil(b, () => {
+      const state = b.getEconomyState();
+      const house = state.buildings.find(h => h.id === site.id)!;
+      if ((house.buildProgressTicks ?? 0) > 0 && state.resources.some(r => r.id === tree.id && r.amount > 0)) movedOn = true;
+      return house.isComplete;
+    }, { maxSteps: 2000 })).toBe(true);
+    expect(movedOn).toBe(false);
+    expect(b.getEconomyState().resources.every(r => r.id !== tree.id || !r.amount)).toBe(true);
+  });
+
+  it('does not charge for a Shift House when no builder has room in the chain', () => {
+    const b = createSimulationBridge('auto-mine-camp-fixture', { renderProjection: 'on-read' });
+    const crew = b.getEconomyState().units.filter(u => u.owner === 1 && u.unitType === 'villager');
+    b.selectUnitsByIds([crew[0]!.id]);
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(10, 14)).toBe(true);
+    for (let i = 0; i < 8; i++) expect(b.issueMoveCommand(5, 15 + i, { queue: true })).toBe(true);
+    b.step(100);
+    const stock = b.getHudState().playerResources.wood;
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(13, 14, { queue: true })).toBe(false);
+    b.step(100);
+    expect(b.getHudState().playerResources.wood).toBe(stock);
+    expect(b.getEconomyState().buildings.filter(h => h.buildingType === 'house')).toHaveLength(1);
+    b.selectUnitsByIds(crew.map(u => u.id));
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(13, 14, { queue: true })).toBe(true);
+    b.step(100);
+    const chain = new Map(codecSlotValue(b.saveGame(), queuedEntityOrdersCodec));
+    expect(chain.get(crew[0]!.id)).toHaveLength(8);
+    const orders = new Map(codecSlotValue(b.saveGame(), unitCommandsCodec));
+    for (const worker of crew.slice(1)) {
+      expect(orders.get(worker.id)).toMatchObject({ type: 'build', target: { x: 13, y: 14 } });
+    }
+  });
+
+  it('keeps a queued House behind a walk and skips it when another worker finishes first', () => {
+    const b = createSimulationBridge('auto-mine-camp-fixture', { renderProjection: 'on-read' });
+    const [worker, helper] = b.getEconomyState().units.filter(u => u.owner === 1 && u.unitType === 'villager');
+    b.selectUnitsByIds([worker!.id]);
+    expect(b.issueMoveCommand(4, 35)).toBe(true);
+    expect(b.issueMoveCommand(21, 35, { queue: true })).toBe(true);
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(10, 14, { queue: true })).toBe(true);
+    b.step(100);
+    const building = b.getEconomyState().buildings.find(u => u.buildingType === 'house')!;
+    const order = () => new Map(codecSlotValue(b.saveGame(), unitCommandsCodec)).get(worker!.id);
+    expect(order()?.type).toBe('move');
+    expect(b.issueMoveCommand(24, 35, { queue: true })).toBe(true);
+    b.selectUnitsByIds([helper!.id]);
+    expect(b.issueContextCommandAtEntity(building.id)).toBe(true);
+    expect(stepBridgeUntil(b, () => b.getEconomyState().buildings.some(h => h.id === building.id && h.isComplete), { maxSteps: 405 })).toBe(true);
+    // A context click on this finished building would turn the worker
+    // around. A queued construction must advance to the later stop.
+    const passed = stepBridgeUntil(b, () => {
+      const p = b.world.getComponent(worker!.id, 'position');
+      return p?.x === 24 && p.y === 35;
+    }, { maxSteps: 500 });
+    expect(passed).toBe(true);
+    expect(new Map(codecSlotValue(b.saveGame(), queuedEntityOrdersCodec)).has(worker!.id)).toBe(false);
+  });
+
+  it('rechecks capacity before spending when the eighth and ninth stops arrive in one tick', () => {
+    const b = createSimulationBridge('auto-mine-camp-fixture', { renderProjection: 'on-read' });
+    const worker = b.getEconomyState().units.find(u => u.owner === 1 && u.unitType === 'villager')!;
+    b.selectUnitsByIds([worker.id]);
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(10, 14)).toBe(true);
+    for (let i = 0; i < 7; i++) expect(b.issueMoveCommand(5, 15 + i, { queue: true })).toBe(true);
+    b.step(100);
+    const stock = b.getHudState().playerResources.wood;
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(13, 14, { queue: true })).toBe(true);
+    expect(b.confirmBuildingPlacement(10, 17, { queue: true })).toBe(true);
+    b.step(100);
+    expect(b.getEconomyState().buildings.filter(h => h.buildingType === 'house').map(h => h.x)).toEqual([10, 13]);
+    expect(b.getHudState().playerResources.wood).toBe(stock - 25);
+    const chain = new Map(codecSlotValue(b.saveGame(), queuedEntityOrdersCodec));
+    expect(chain.get(worker.id)).toHaveLength(8);
+  });
+
   it('chains the second site after the first completes, one builder', () => {
     const bridge = createSimulationBridge('single-villager-construction-fixture');
     const villager = bridge

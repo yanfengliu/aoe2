@@ -3,9 +3,8 @@
 // construction sites (on the build command); this chains CONTEXT orders
 // across command types: gather after gather, kill after kill, repair after
 // walk. The chain lives per unit in its own serialized codec (refs are
-// generation-safe), a plain order wipes it, and each entry is routed through
-// the SAME context router a live right-click uses, so the queued click can do
-// everything the plain click could.
+// generation-safe). A plain order replaces it. Run the same context check
+// a live click uses, after skipping finished or cancelled construction.
 //
 // Completion detection: the generic watcher below fires the next order for
 // any unit whose whole order stack emptied (attack target dead, move arrived,
@@ -26,11 +25,12 @@ import {
   queuedEntityOrdersCodec,
   unitCommandsCodec,
 } from './bridgeStateSerialize';
+import { canFollowOrder, hasActiveOrder, QUEUED_ENTITY_ORDER_CAP } from './queuedOrderRules';
 import type { QueuedOrder } from './sharedTypes';
 import type { GathererComponent, UnitComponent } from '../types';
 
 // A click storm cannot grow an unbounded save field (the v0.3.125 rule).
-export const QUEUED_ENTITY_ORDER_CAP = 8;
+export { QUEUED_ENTITY_ORDER_CAP } from './queuedOrderRules';
 
 export interface QueuedEntityOrderOps {
   /** True while the unit is executing anything a queued order should wait on. */
@@ -63,21 +63,17 @@ export function createQueuedEntityOrderOps(deps: {
   const { world, accessor, getEntityRef, routeUnitContextAtEntityCommandDirect } = deps;
 
   function unitHasActiveOrder(unitId: number): boolean {
-    if (!deps.legacyReplay && accessor.get(garrisonedUnitToBuildingCodec).has(unitId)) return true;
-    if (accessor.get(unitCommandsCodec).has(unitId)) return true;
-    if (accessor.get(monkTasksCodec).has(unitId)) return true;
-    const gatherer = world.getComponent<GathererComponent>(unitId, 'gatherer');
-    return gatherer !== undefined && gatherer.task !== 'idle';
+    return hasActiveOrder(world, accessor, unitId, deps.legacyReplay);
   }
 
-  function survives(next: QueuedOrder, endingId?: number): boolean {
-    return deps.legacyReplay || 'move' in next || (next.target.id !== endingId && world.isCurrent(next.target));
+  function survives(id: number, next: QueuedOrder, endingId?: number): boolean {
+    return deps.legacyReplay || canFollowOrder(world, accessor, id, next, endingId);
   }
 
   // A deleted target cannot take the next turn, suppress work nearby
   // or use up a space when another order is appended.
   function hasQueuedEntityOrders(unitId: number, endingId?: number): boolean {
-    return accessor.get(queuedEntityOrdersCodec).get(unitId)?.some(order => survives(order, endingId)) ?? false;
+    return accessor.get(queuedEntityOrdersCodec).get(unitId)?.some(order => survives(unitId, order, endingId)) ?? false;
   }
 
   function appendQueuedEntityOrder(
@@ -109,7 +105,7 @@ export function createQueuedEntityOrderOps(deps: {
 
   function append(unitId: number, next: QueuedOrder): void {
     accessor.mutate(queuedEntityOrdersCodec, (map) => {
-      const chain = map.get(unitId)?.filter(order => survives(order)) ?? [];
+      const chain = map.get(unitId)?.filter(order => survives(unitId, order)) ?? [];
       if (chain.length >= QUEUED_ENTITY_ORDER_CAP) return;
       chain.push(next);
       map.set(unitId, chain);
@@ -138,6 +134,7 @@ export function createQueuedEntityOrderOps(deps: {
         if (chain.length === 0) map.delete(unitId);
         return true;
       }
+      if (next.build && !survives(unitId, next)) continue;
       const targetId = currentEntityId(world, next.target);
       if (targetId === null) continue; // the target died before its turn
       if (routeUnitContextAtEntityCommandDirect(unitId, targetId, next.garrison, next.forceAttack)) {

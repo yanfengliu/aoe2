@@ -12,7 +12,9 @@ import type { GameWorld } from './pureHelpers';
 import { canAfford, spendResources } from '../prototypeEconomyRules';
 import { ownerConstructionCost } from './ownerCosts';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
-import { playerResourcesCodec, unitCommandsCodec } from './bridgeStateSerialize';
+import { planQueuedSite } from './queuedOrderRules';
+import { endPatrol } from './patrolCommandOps';
+import { garrisonedUnitToBuildingCodec, playerResourcesCodec, queuedEntityOrdersCodec, unitCommandsCodec } from './bridgeStateSerialize';
 import type { UnitCommand } from './sharedTypes';
 
 function clamp(value: number, low: number, high: number): number {
@@ -21,6 +23,7 @@ function clamp(value: number, low: number, high: number): number {
 
 export function createConstructionStart(deps: {
   world: GameWorld;
+  legacyReplay?: boolean;
   accessor: BridgeStateAccessor;
   mapWidth: number;
   mapHeight: number;
@@ -64,7 +67,17 @@ export function createConstructionStart(deps: {
     // has one, so re-asking after `addBuildingEntity` rejected every builder for
     // the Wonder they had just started and left it standing at zero progress
     // forever (the AI wonder-victory test hung on exactly that).
+    const plans = new Map<number, NonNullable<ReturnType<typeof planQueuedSite>>>();
     const eligibleBuilderIds = builderIds.filter((id) => {
+      if (!deps.legacyReplay) {
+        if (accessor.get(garrisonedUnitToBuildingCodec).has(id)) return false;
+        if (queue) {
+          const plan = planQueuedSite(world, accessor, id);
+          // Recheck after earlier commands in this tick, before spending.
+          if (!plan) return false;
+          plans.set(id, plan);
+        }
+      }
       const unit = world.getComponent<UnitComponent>(id, 'unit');
       return unit !== undefined
         && unit.owner === primary.owner
@@ -108,9 +121,22 @@ export function createConstructionStart(deps: {
       throw new Error(`Expected a current EntityRef for new ${buildingType} construction.`);
     }
     for (const id of eligibleBuilderIds) {
-      // Shift-queue (v0.3.126): a builder already mid-BUILD keeps his site and
-      // takes this one as the next link in the chain instead.
-      if (queue) {
+      if (!deps.legacyReplay) {
+        const plan = plans.get(id);
+        if (plan?.kind === 'mixed') {
+          plan.chain.push({ target: buildingRef, garrison: false, forceAttack: false, build: true });
+          accessor.mutate(queuedEntityOrdersCodec, m => m.set(id, plan.chain));
+          continue;
+        }
+        if (plan?.kind === 'build') {
+          plan.standing.queuedBuildRefs = [...plan.sites, buildingRef];
+          accessor.markDirty(unitCommandsCodec);
+          continue;
+        }
+        // Only an accepted replacement can retire an existing route.
+        if (accessor.get(queuedEntityOrdersCodec).delete(id)) accessor.markDirty(queuedEntityOrdersCodec);
+        endPatrol(accessor, id);
+      } else if (queue) {
         const standing = accessor.get(unitCommandsCodec).get(id);
         if (standing?.type === 'build') {
           const queued = standing.queuedBuildRefs ?? [];

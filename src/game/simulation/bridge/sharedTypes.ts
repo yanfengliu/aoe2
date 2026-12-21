@@ -14,7 +14,7 @@ export interface RallyPoint extends Position {
 }
 
 export type QueuedOrder =
-  | { target: EntityRef; garrison: boolean; forceAttack: boolean }
+  | { target: EntityRef; garrison: boolean; forceAttack: boolean; build?: true }
   | { move: Position };
 
 export interface UnitCommand {

@@ -15,6 +15,42 @@ async function step(page: Page, count: number) {
   await page.evaluate(n => window.__AOE2_TEST__!.stepTicks(n, 100), count);
 }
 
+for (const queue of [false, true]) {
+  test((queue ? 'Shift placement follows' : 'new placement replaces') + ' a waypoint between two houses', async ({ page }) => {
+    const [first] = await open(page, 'auto-mine-camp-fixture');
+    await game.clickUnit(page, first!.id);
+    const house = page.locator('[data-command="build-house"]');
+    await house.click();
+    await game.clickCell(page, 10, 14);
+    await step(page, 2);
+    await page.keyboard.down('Shift');
+    try { await game.clickCell(page, 5, 15, 'right'); }
+    finally { await page.keyboard.up('Shift'); }
+    await step(page, 2);
+    await house.click();
+    if (queue) await page.keyboard.down('Shift');
+    try { await game.clickCell(page, 13, 14); }
+    finally { if (queue) await page.keyboard.up('Shift'); }
+    const events = await page.evaluate(id => {
+      const api = window.__AOE2_TEST__!;
+      const seen = new Set<string>();
+      for (let tick = 0; tick < 900; tick += 3) {
+        api.stepTicks(3, 100);
+        const { units, buildings } = api.getEconomyState();
+        const worker = units.find(u => u.id === id)!;
+        if (worker.x === 5 && worker.y === 15) seen.add('waypoint');
+        for (const site of buildings) {
+          if (site.buildingType === 'house' && site.isComplete) seen.add('house-' + site.x);
+        }
+      }
+      return [...seen];
+    }, first!.id);
+    expect(events).toEqual(queue
+      ? ['house-10', 'waypoint', 'house-13']
+      : ['house-13', 'house-10']);
+  });
+}
+
 test('two separate house orders end with both villagers building the second house', async ({ page }) => {
   const [first, , second] = await open(page, 'auto-mine-camp-fixture');
   await game.clickUnit(page, first!.id);

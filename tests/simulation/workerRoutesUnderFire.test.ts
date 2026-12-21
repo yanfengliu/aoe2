@@ -175,6 +175,7 @@ it('keeps the safe route and pays for the final berries on entering shelter', ()
 it.each([
   ['bell', 'open', 'none'], ['selected', 'open', 'none'], ['direct', 'open', 'none'],
   ['bell', 'door', 'none'], ['selected', 'door', 'none'], ['direct', 'door', 'none'],
+  ['selected', 'door', 'build'], ['direct', 'door', 'build'],
   ['bell', 'door', 'stop'], ['selected', 'door', 'stop'], ['direct', 'door', 'stop'],
   ['bell', 'open', 'walk'], ['selected', 'door', 'walk'], ['direct', 'door', 'target'],
 ] as const)('shelters on the Mill completion tick then resumes foraging (%s, %s, %s)', (call, from, next) => {
@@ -192,7 +193,11 @@ it.each([
     expect(call === 'direct' ? game.issueContextCommandAtEntity(town, { garrison: true }) : game.issueSeekShelter()).toBe(true);
   }
   if (typeof food !== 'number') throw Error('Missing resource id');
-  if (next === 'stop') {
+  if (next === 'build') {
+    game.selectUnitsByIds([worker]);
+    expect(game.beginBuildingPlacement('house')).toBe(true);
+    expect(game.confirmBuildingPlacement(16, 20, { queue: true })).toBe(true);
+  } else if (next === 'stop') {
     game.selectUnitsByIds([worker]);
     expect(game.issueStop()).toBe(true);
   } else if (next !== 'none') {
@@ -205,6 +210,9 @@ it.each([
   for (const b of [game, createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' })]) {
     b.step(100);
     expect(!!b.world.getComponent(worker, 'position')).toBe(from === 'open');
+    if (next === 'build') {
+      expect(b.getEconomyState().buildings.some(h => h.buildingType === 'house')).toBe(false);
+    }
     expect(gathererOf(b, worker).shelter?.job).toMatchObject({
       kind: 'gather', target: { id: food }, automaticGather: true,
     });

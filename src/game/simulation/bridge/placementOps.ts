@@ -19,6 +19,7 @@
 // Note: the move is strictly logic-preserving; behavior matches the
 // pre-extraction bridge byte-for-byte.
 
+import { planQueuedSite } from './queuedOrderRules';
 import { admitHumanCommand } from './humanCommandBoundary';
 import { ownerConstructionCost } from './ownerCosts';
 import type {
@@ -102,9 +103,7 @@ export function createPlacementOps(deps: PlacementDeps): PlacementOps {
     return getBuildOptions(unit.owner, unit.unitType).includes(buildingType);
   }
 
-  /** Every selected unit that can build `buildingType` — exactly the crew
-   *  `confirmBuildingPlacement` enlists, so the preview and the confirm judge
-   *  the same builders. */
+  /** Select the crew by type before checking Shift queue capacity at confirmation. */
   function buildersForPendingType(buildingType: BuildableBuildingType): number[] {
     return getSelectedHumanBuilderIds().filter((id) => canBuild(id, buildingType));
   }
@@ -185,7 +184,14 @@ export function createPlacementOps(deps: PlacementDeps): PlacementOps {
     }
     // Only builders that can put up THIS building help with it: a villager in a
     // mixed selection must not be enlisted onto a Fish Trap out at sea.
-    const selectedVillagerIds = buildersForPendingType(placementMode.current);
+    const eligible = buildersForPendingType(placementMode.current);
+    const selectedVillagerIds = options?.queue
+      ? eligible.filter(id => planQueuedSite(world, accessor, id) !== null)
+      : eligible;
+    if (eligible.length && !selectedVillagerIds.length) {
+      enqueueRejection('All selected builders have full queues.');
+      return false;
+    }
     const primaryId = selectedVillagerIds[0];
     if (primaryId === undefined) {
       return false;

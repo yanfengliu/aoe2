@@ -33,6 +33,26 @@ function compareFoldedTick(bridge: Bridge, bundle: ReplayBundle) {
 }
 
 describe('folding tick diffs after parked human orders', () => {
+  it('replays two placements with an intervening waypoint in the order clicked', () => {
+    const bridge = createSimulationBridge('auto-mine-camp-fixture', { renderProjection: 'on-read' });
+    const [worker] = villagerIdsOf(bridge, 1);
+    bridge.selectUnitsByIds([worker!]);
+    expect(bridge.beginBuildingPlacement('house')).toBe(true);
+    expect(bridge.confirmBuildingPlacement(10, 14)).toBe(true);
+    expect(bridge.issueMoveCommand(5, 15, { queue: true })).toBe(true);
+    expect(bridge.beginBuildingPlacement('house')).toBe(true);
+    expect(bridge.confirmBuildingPlacement(13, 14, { queue: true })).toBe(true);
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    recorder.connect();
+    bridge.step(100);
+    recorder.disconnect();
+    const site = bridge.getEconomyState().buildings.find(h => h.x === 13 && h.buildingType === 'house')!;
+    expect(bridge.world.getState('aoe2.queuedEntityOrders')).toMatchObject([
+      [worker, [{ move: { x: 5, y: 15 } }, { target: { id: site.id }, build: true }]],
+    ]);
+    compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
+  });
+
   it('replays shelter and automatic mining on the same tick without losing either', () => {
     const bridge = createSimulationBridge('auto-mine-camp-fixture', { renderProjection: 'on-read' });
     const crew = villagerIdsOf(bridge, 1);

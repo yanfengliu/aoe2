@@ -91,7 +91,8 @@ function gatherIntent(queue: PendingCommandsQueue, index: number, id: number) {
   const command = queue[index]!;
   if (requestsShelter(command, id)) return 'keep';
   if (!queue.some((prior, i) => i < index && requestsShelter(prior, id))) return 'replace';
-  const queued = (command.type === 'unit.move' || command.type === 'unit.contextAtEntity') && command.data.queue;
+  const queued = (command.type === 'unit.move' || command.type === 'unit.contextAtEntity'
+    || command.type === 'building.placeConfirm') && command.data.queue;
   return queued ? 'keep' : 'sheltered';
 }
 
@@ -147,8 +148,10 @@ export function createHumanCommandBoundary(deps: BoundaryDeps) {
         }
         break;
       case 'building.placeConfirm':
-        removePendingUnitCommands(ai, command.data.builderId);
-        for (const id of command.data.additionalBuilderIds ?? []) removePendingUnitCommands(ai, id);
+        if (!ai.length) break;
+        for (const id of [command.data.builderId, ...(command.data.additionalBuilderIds ?? [])]) {
+          removePendingUnitCommands(ai, id, gatherIntent(queue, index, id));
+        }
         break;
     }
   }

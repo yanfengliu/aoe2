@@ -363,6 +363,7 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
 
 
   const startConstructionWithBuildersDirect = createConstructionStart({
+    legacyReplay: deps.legacyReplay,
     world, accessor, mapWidth, mapHeight,
     getBuildOptions, isPlacementBlocked, addBuildingEntity, getEntityRef,
     clearGathererOrder, setUnitCommand, markOutOfBandRenderChange,

@@ -318,6 +318,12 @@ At Mill completion a shelter gesture kept the pending job but a later Shift clic
 
 A converted Militia retained its previous patrol. A Monk's Patrol button disappeared on pickup but its cursor survived. A fresh right-click on the minimap left Attack Move armed, or moved an armed gather point. Clear each old order where it ends. Two unchanged pickup frames illustrate why the browser also has to check the armed order.
 
+## The waypoint between Houses
+
+Building placement kept a separate list of sites. A plain placement left an earlier mixed queue intact. A Shift placement jumped over that queue, and a logging crew abandoned its tree. Reproduced all three at the bridge, plus a charge for a site beyond the order limit. In the browser the ordinary replacement left one House unfinished. With Shift both roofs went up before the worker visited the waypoint.
+
+Keep runs of adjacent build orders on the current construction command and enqueue later mixed orders in click order. Recheck capacity before charging. An earlier shelter order can put the builder inside within that tick. Do not take away a paused harvest in that case. After the change the worker who took a new job returns to the first roof, and a Shift placement follows the waypoint. At 125 ticks all eight woodcutters are still working their chosen tree. At 900 the House is finished and only that tree is gone.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.
