@@ -290,6 +290,10 @@ The mounted unit picked up the original relic and set it down, but a right-click
 
 The full test at 8bf920f4 found the first tower order missing in `aiBuilderWalk.test.ts`. The rider at (44,16) is seven cells from the corrected Town Center centre. It no longer qualified as the distant sighting this test used before 0.4.115. A passing Scout should stay out of the alarm record. That filter also hid a visible rider from the Watch Tower planner. Keep that rider available to the builder on the current decision while the workers stay outside. Leave the original fixture and expected builder, site and timing intact. Both cases failed before the fix and 56 scouting and building checks passed after it.
 
+## Interrupted patrol and three overlapping targets
+
+At 8bf920f4 the patrol route survived a successful drop or the next healing order. The patrol system saw no walking order and restarted it. A right click through a Missionary could also skip the patient in front of the relic. End the route only once the replacement succeeds. Skip the selected carriers up to the first different object. A failed drop keeps the route and reports an occupied tile even when the other order lands on the same tick. Six assertions reproduced these issues before the change.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

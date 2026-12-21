@@ -2,15 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
-import { monkCarriedRelicCodec, monkTasksCodec, queuedEntityOrdersCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import {
+  combatStatesCodec, monkCarriedRelicCodec, monkTasksCodec, patrolRoutesCodec,
+  queuedEntityOrdersCodec, researchedTechnologiesCodec, TIER_3_SLOTS,
+} from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createGrassFixtureTerrain, gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
 import { MAP_HEIGHT, MAP_WIDTH, type PrototypeScenario } from '../../src/game/simulation/prototypeScenario';
 import { stepBridgeUntil } from './createSimulationBridge.helpers';
-import { codecSlotValue } from './saveBlobTestUtils';
+import { codecSlotValue, worldStateOf } from './saveBlobTestUtils';
+import { createReplayWorldOnly } from '../../src/game/simulation/replay/createReplayWorldOnly';
+import type { CombatState } from '../../src/game/simulation/bridge/systems/systemTypes';
 
 type Game = ReturnType<typeof createSimulationBridge>;
 const hands = (game: Game) => new Map(codecSlotValue(game.saveGame(), monkCarriedRelicCodec));
 const tasks = (game: Game) => new Map(codecSlotValue(game.saveGame(), monkTasksCodec));
+const patrolling = (game: Game, id: number) => new Map(codecSlotValue(game.saveGame(), patrolRoutesCodec)).has(id);
 const reload = (game: Game) => createSimulationBridge(game.saveGame().seed, { savedGame: game.saveGame(), renderProjection: 'on-read' });
 
 function setup(mode: 'open' | 'blocked' | 'shared' = 'open') {
@@ -31,6 +37,7 @@ function setup(mode: 'open' | 'blocked' | 'shared' = 'open') {
       ownedSpawn('monk', 1, 20, 13, { vision: 11 }),
       ownedSpawn('villager', 1, shared ? 22 : 20, 10, { vision: 4, startHp: 10 }),
       ownedSpawn('villager', 2, 21, 13, { vision: 4 }),
+      ownedSpawn('house', 2, 20, 16),
       ownedSpawn('town-center', 2, 40, 8, { vision: 7 }),
       gaiaSpawn('relic', 19, 10, { amount: 0 }),
       gaiaSpawn('relic', shared ? 21 : 23, 10, { amount: 0 }),
@@ -107,6 +114,65 @@ describe('putting a relic down', () => {
     }
   });
 
+  it('keeps a carrier on delivery when a Monk with free hands can convert that same House', () => {
+    const { b, monk, idle, home } = setup();
+    const savedGame = b.saveGame();
+    worldStateOf(savedGame)[researchedTechnologiesCodec.slot] = [[1, ['redemption']]];
+    const game = createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' });
+    const house = game.getEconomyState().buildings.find(entry => entry.buildingType === 'house')!.id;
+    game.selectUnitsByIds([monk]);
+    expect(game.issueContextCommandAtEntity(home)).toBe(true);
+    game.step(100);
+    game.selectUnitsByIds([monk, idle]);
+    expect(game.issueContextCommandAtEntity(house)).toBe(true);
+    game.step(100);
+    expect(tasks(game).get(idle)).toMatchObject({ kind: 'convert', targetEntityRef: { id: house } });
+    expect(tasks(game).get(monk)).toMatchObject({ kind: 'deposit', targetEntityRef: { id: home } });
+  });
+
+  it('drops an incompatible task on load and keeps the historical behavior in old recordings', () => {
+    const { b, monk, injured, first } = setup();
+    const savedGame = b.saveGame();
+    worldStateOf(savedGame)[monkTasksCodec.slot] = [[monk, { kind: 'heal', targetEntityRef: b.world.getEntityRef(injured) }]];
+    const current = createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' });
+    for (let tick = 0; tick < 20; tick++) current.step(100);
+    expect(tasks(current).has(monk)).toBe(false);
+    expect(current.getEntityHealth(injured)?.currentHp).toBe(10);
+    expect(hands(current).get(monk)).toBe(first);
+    delete worldStateOf(savedGame)[TIER_3_SLOTS.pendingHumanCommands];
+    const world = createReplayWorldOnly(savedGame.worldSnapshot, { seed: savedGame.seed });
+    for (let tick = 0; tick < 20; tick++) world.step();
+    const health = combatStatesCodec.deserialize(world.getState(combatStatesCodec.slot) as Array<[number, CombatState]>);
+    expect(health.get(injured)!.currentHp).toBeGreaterThan(10);
+  });
+
+  it('stands still after putting down a relic while on patrol', () => {
+    const { b, monk, first } = setup();
+    b.selectUnitsByIds([monk]);
+    expect(b.issuePatrolCommand(30, 10)).toBe(true);
+    expect(b.issueDropRelic()).toBe(true);
+    b.step(100);
+    expect(hands(b).has(monk)).toBe(false);
+    expect(b.world.getComponent(first, 'position')).not.toMatchObject({ x: 18, y: 10 });
+    expect(patrolling(b, monk)).toBe(false);
+    for (let i = 0; i < 40; i++) b.step(100);
+    expect(b.world.getComponent(monk, 'position')).toMatchObject({ x: 18, y: 10 });
+  });
+
+  it('ends a patrol when explicitly sent to heal someone on the spot', () => {
+    const { b, idle, injured } = setup();
+    b.selectUnitsByIds([idle]);
+    expect(b.issuePatrolCommand(30, 10)).toBe(true);
+    b.step(100);
+    expect(patrolling(b, idle)).toBe(true);
+    expect(b.issueContextCommandAtEntity(injured)).toBe(true);
+    for (const game of [b, reload(b)]) {
+      game.step(100);
+      expect(patrolling(game, idle)).toBe(false);
+      expect(stepBridgeUntil(game, () => game.getEntityHealth(injured)!.currentHp > 10, { maxSteps: 60 })).toBe(true);
+    }
+  });
+
   it('can heal immediately after a drop ordered in the same paused tick', () => {
     const { b, monk, injured } = setup();
     b.selectUnitsByIds([monk]);
@@ -146,11 +212,13 @@ describe('putting a relic down', () => {
     expect(b.issueMoveCommand(19, 10)).toBe(true);
     expect(stepBridgeUntil(b, () => b.world.getComponent(injured, 'position')!.x === 19, { maxSteps: 80 })).toBe(true);
     b.selectUnitsByIds([monk]);
+    expect(b.issuePatrolCommand(30, 10)).toBe(true);
     expect(b.issueDropRelic()).toBe(false);
     expect(b.consumeCommandRejection()).toMatch(/room/i);
     b.selectUnitsByIds([monk, rider]);
     expect(b.issueDropRelic()).toBe(true);
     b.step(100);
+    expect(patrolling(b, monk)).toBe(true);
     expect(hands(b)).toEqual(new Map([[monk, first]]));
   });
 
@@ -168,6 +236,7 @@ describe('putting a relic down', () => {
       expect(hands(game)).toEqual(new Map([[rider, second]]));
       expect(game.world.getComponent(first, 'position')).toMatchObject({ x: 19, y: 10 });
       expect(game.world.getComponent(second, 'position')).toMatchObject({ x: 20, y: 10 });
+      expect(game.consumeCommandRejection()).toMatch(/room/i);
     }
   });
 

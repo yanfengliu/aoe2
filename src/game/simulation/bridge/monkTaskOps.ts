@@ -16,6 +16,7 @@
 // factories; the shape is named (`MonkTaskDeps`) so readers can navigate it
 // in one jump.
 
+import { endPatrol } from './patrolCommandOps';
 import { admitHumanCommand } from './humanCommandBoundary';
 import { canCarryRelics, isMonasticUnit } from '../monasticUnits';
 import type { EntityRef, Position } from 'civ-engine';
@@ -327,6 +328,7 @@ export function createMonkTaskOps(deps: MonkTaskDeps): MonkTaskOps {
     if (!deps.legacyReplay && !monkTaskAllowed(accessor, monkId, task)) return false;
     // Clear any lingering combat/move command on the Monk; the behaviour
     // system will drive movement for the duration of the task.
+    if (!deps.legacyReplay) endPatrol(accessor, monkId);
     clearUnitCommand(monkId);
     accessor.mutate(monkTasksCodec, (m) => m.set(monkId, task));
     return true;

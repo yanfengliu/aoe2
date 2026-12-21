@@ -129,6 +129,7 @@ export interface CommandHandlerDeps {
   destroyBuildingEntity: (id: number) => void;
   // M6 control (unit.stance): who is issuing, and the direct writer.
   humanPlayerId: number;
+  reportRefusal?: (message: string) => void;
   setUnitStance: (unitId: number, stance: import('../unitStance').UnitStance) => void;
   setUnitFormation: (
     unitId: number,

@@ -31,5 +31,8 @@ describe('commands through the mounted carrier', () => {
     // A click on a different friendly unit is still the healing route.
     controller.issueContextCommandAtWorldPosition(x, y, 0, 0);
     expect(route.mock.calls.at(-1)?.[0]).toBe(ally.id);
+    hits.unshift(byId(rider.id));
+    controller.issueContextCommandAtWorldPosition(x, y, 0, 0);
+    expect(route.mock.calls.at(-1)?.[0]).toBe(ally.id);
   });
 });

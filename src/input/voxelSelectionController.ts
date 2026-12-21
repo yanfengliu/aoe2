@@ -321,10 +321,11 @@ export function createVoxelSelectionController(
     // Only see through the selected carrier. A different friendly
     // unit under the pointer can still be a patient.
     const top = voxelTargets[0];
-    const under = top && selectedCarrier(top)
-      ? voxelTargets.find(e => e.entityType === 'relic') ?? findEntityAtWorldPointInEntities(displayed, x, y, CELL_SIZE)
-      : null;
-    const targetEntity = under?.entityType === 'relic' ? under : chooseVillagerContextTarget(voxelTargets, selection, displayed)
+    const throughCarrier = top && selectedCarrier(top);
+    const behind = throughCarrier ? voxelTargets.find(e => !selectedCarrier(e)) : undefined;
+    const base = throughCarrier && !behind ? findEntityAtWorldPointInEntities(displayed, x, y, CELL_SIZE) : null;
+    const under = behind ?? (base?.entityType === 'relic' ? base : null);
+    const targetEntity = under ?? chooseVillagerContextTarget(voxelTargets, selection, displayed)
       ?? groundTarget(displayed) ?? groundTarget(getBridge().getRenderState().entities);
 
     if (

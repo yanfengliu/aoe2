@@ -24,13 +24,17 @@ export interface PatrolCommandOpsDeps {
   submitPatrol: (unitId: number, target: Position) => boolean;
 }
 
+/** An accepted replacement order retires the whole patrol, including its next leg. */
+export function endPatrol(accessor: BridgeStateAccessor, id: number): void {
+  if (accessor.get(patrolRoutesCodec).delete(id)) accessor.markDirty(patrolRoutesCodec);
+}
+
 export function createPatrolCommandOps(deps: PatrolCommandOpsDeps) {
   const { world, accessor, mapWidth, mapHeight, setWalkCommandDirect, submitPatrol } = deps;
 
   /** Drop this unit's standing patrol, if it has one. */
   function clearPatrolRoute(unitId: number): void {
-    const routes = accessor.get(patrolRoutesCodec);
-    if (routes.delete(unitId)) accessor.markDirty(patrolRoutesCodec);
+    endPatrol(accessor, unitId);
   }
 
   /**

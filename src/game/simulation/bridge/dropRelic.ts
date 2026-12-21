@@ -1,5 +1,6 @@
 // The Drop Relic key acts on one selected carrier. A second press while
 // paused should reach the next carrier, even in a mixed group.
+import { endPatrol } from './patrolCommandOps';
 import type { Position } from 'civ-engine';
 import { currentHumanGesture } from '../commandTransfer';
 import { canCarryRelics } from '../monasticUnits';
@@ -38,6 +39,7 @@ export function issueSelectedRelicDrop(
 interface DropDeps {
   accessor: BridgeStateAccessor;
   humanPlayerId: number;
+  reportRefusal?: (message: string) => void;
   landing: RelicLandingDeps;
   clearUnitCommand(id: number): void;
   queuedOrders: Pick<QueuedEntityOrderOps, 'wipeQueuedEntityOrders'>;
@@ -71,9 +73,14 @@ export function registerRelicDrop(world: GameWorld, deps: DropDeps): void {
   world.registerHandler('monk.dropRelic', data => {
     // An earlier order can take the last free cell. Preserve the old
     // errand, its Shift route and the carried object on every failed drop.
-    const { cell } = destination(data);
-    if (!cell) return;
+    const result = destination(data);
+    const { cell } = result;
+    if (!cell) {
+      if (result.code === 'no_room') deps.reportRefusal?.(result.message);
+      return;
+    }
     const { unitId, relicId } = data;
+    endPatrol(accessor, unitId);
     deps.clearUnitCommand(unitId);
     deps.queuedOrders.wipeQueuedEntityOrders(unitId);
     accessor.mutate(monkTasksCodec, tasks => tasks.delete(unitId));
