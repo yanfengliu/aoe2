@@ -74,6 +74,27 @@ for (const key of ['f', 'b', 'g']) {
   });
 }
 
+test('a right-click on berries from the west stops the Villager on the near edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await game.waitForPausedBootWithSeed(page, 'shared-gathering-berry-bush-fixture');
+  await centerOnBushes(page, 12, 15);
+  const worker = (await game.getEconomyState(page)).units.find(u => u.owner === 1 && u.unitType === 'villager')!;
+  const location = async () => (await game.getEconomyState(page)).units.find(u => u.id === worker.id);
+  await game.clickUnit(page, worker.id);
+  await game.clickCell(page, 10, 16, 'right');
+  await advance(page, 130);
+  expect(await location()).toMatchObject({ x: 10, y: 16 });
+  await game.clickCell(page, 14, 16, 'right');
+  const approaching = await advance(page, 39);
+  expect(await location()).toMatchObject({ x: 13, y: 16 });
+  expect(approaching.carried).toBe(0);
+  const working = await advance(page, 36);
+  expect(await location()).toMatchObject({ x: 13, y: 16 });
+  expect(working.carried).toBe(1);
+  expect(working.original).toBe(approaching.original - 1);
+  expect(working.flagged).toBe(approaching.flagged);
+});
+
 test('right-clicking the Town Center banks a partial load exactly once', async ({ page }) => {
   const working = await startForaging(page);
   await game.clickCell(page, 9, 9, 'right');

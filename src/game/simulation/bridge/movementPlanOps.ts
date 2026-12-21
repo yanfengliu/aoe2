@@ -7,7 +7,7 @@ import { shoreCorners } from '../shoreFishing';
 import { findGridPath, type Position } from 'civ-engine';
 
 import { avoidOnApproach, type GatherDanger, type GatherDangerLookup } from './gatherRouteSafety';
-import { orderApproachCandidates, orderHuntingApproach } from './approachOrdering';
+import { orderApproachCandidates, orderGatheringApproach } from './approachOrdering';
 import { buildingFootprint, clonePosition, type GameWorld } from './pureHelpers';
 import type { BuildingComponent, ResourceComponent, UnitComponent } from '../types';
 import type { UnitMovementPlan } from './movementTypes';
@@ -24,7 +24,7 @@ interface ResolvedMovementPath {
 type IsPassable = MoveDestinationSearchDeps['isCellPassableForUnit'];
 
 export interface MovementPlanOpsDeps extends MoveDestinationSearchDeps {
-  playerVillager?: (unit: UnitComponent) => boolean;
+  playerGatherer?: (unit: UnitComponent) => boolean;
   gatherDangerFor?: GatherDangerLookup;
   relicDangerFor?: GatherDangerLookup;
   world: GameWorld;
@@ -371,16 +371,16 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     const reused = approachPlans.get(cacheKey, revision, position);
     if (reused) return copyPlan(reused.plan);
     const cells = getApproachCellsForFootprint(resourcePosition, 1, 1, 1);
-    // Put woodcutters on the near edge. A walk around the trunk also
-    // adds distance to every trip home. Keep a worker already in range.
+    // Compare actual walk lengths for human orders and for all woodcutters.
+    // Keep the computer's approach order for its other gathering crews.
     const kind = activeWorld.getComponent<ResourceComponent>(resourceId, 'resource')?.resourceType;
-    const hunter = !deps.legacyReplay && (kind === 'sheep' || kind === 'deer' || kind === 'boar')
-      && activeWorld.getComponent<UnitComponent>(unitId, 'unit');
     const tree = !deps.legacyReplay && kind === 'tree';
+    const worker = !deps.legacyReplay && !tree && activeWorld.getComponent<UnitComponent>(unitId, 'unit');
+    const player = !!worker && deps.playerGatherer?.(worker) === true;
     const candidates = tree ? orderApproachCandidates(position, cells)
-      : hunter && deps.playerVillager?.(hunter) ? orderHuntingApproach(unitId, position, cells) : cells;
+      : player ? orderGatheringApproach(unitId, position, cells) : cells;
     let plan = findMovementPlan(
-      unitId, position, candidates, true, activeWorld, outsideFire(danger), tree,
+      unitId, position, candidates, true, activeWorld, outsideFire(danger), tree || player,
     );
     if (!plan && !deps.legacyReplay && kind === 'fish') {
       plan = findMovementPlan(unitId, position, shoreCorners(resourcePosition), true, activeWorld, outsideFire(danger), true);

@@ -1,4 +1,4 @@
-import { isPlayerTaskedVillager } from './gatherCarryOn';
+import { isPlayerTaskedVillager, playerFishing } from './gatherCarryOn';
 import type { BuildingComponent } from '../types';
 // Pre-seed factory wireup. Runs before the scenario has been seeded /
 // hydrated; constructs the read/query/geometry ops (trebuchet state, fog
@@ -291,7 +291,10 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   const { fieldFor: findDropOffWalkField } = dropOffWalkFields;
   walkFieldStats = dropOffWalkFields.stats;
   const planOps = createMovementPlanOps({
-      playerVillager: unit => isPlayerTaskedVillager(unit.owner, unit.unitType, accessor.get(aiStatesCodec).has(unit.owner)),
+      playerGatherer: unit => {
+        const ai = accessor.get(aiStatesCodec).has(unit.owner);
+        return isPlayerTaskedVillager(unit.owner, unit.unitType, ai) || playerFishing(unit.owner, unit.unitType, ai);
+      },
       gatherDangerFor, relicDangerFor,
       world,
       legacyReplay: deps.legacyReplay,

@@ -134,6 +134,10 @@ Two Mills, two Blacksmiths or two Monasteries each opened the next age. Count di
 
 The early Military page let a click on the second slot place an Outpost. The key for that slot, W, is for an Archery Range. The buttons were sorted by key, then all empty positions were removed. Use the same key table to lay out the Villager pages with gaps. Keep the original counts for tooltips and the Fishing Ship card small. At three desktop sizes compare real mouse positions with keys, including a Dark Age gap and an Imperial Range.
 
+## Taking the long way around a resource
+
+The first open side was north even when west was two steps closer. Reusing the measured tree walk for all workers also cost one computer player its siege output. Kept the computer's other routes. A pair at (7,14) bound for (5,16) chose two sides of a sheep but both ended on (6,16) when a distance tie changed mid-walk. Using the map coordinates for that tie keeps the pair on separate sides through a reload.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

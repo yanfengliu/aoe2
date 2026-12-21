@@ -21,10 +21,9 @@
 // 162 before and after, Feudal at 14,100/13,800 both with the cap and with it
 // disabled — so it was reverted. The cause was the resource ordering alone.
 //
-// The nearest-first rule stays where the finding that motivated it lives:
-// BUILDING approaches (see `approachOrdering.ts` and the F2 gate in
-// `buildApproachNearestEdge.test.ts`). Making the gather path nearest-first is
-// its own change and needs its own measurement.
+// Building approaches, woodcutters and player gathering now choose a near
+// edge. The computer retains its other gathering order. Widening that rule
+// also needs the self-play production census (work 161).
 
 import { describe, expect, it } from 'vitest';
 

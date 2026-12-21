@@ -1,6 +1,6 @@
 // Which edge of a thing a unit walks to (2026-09-02, play-test finding F2).
 //
-// The approach search returns the FIRST candidate cell it can reach, so the
+// The building search returns the FIRST candidate cell it can reach, so the
 // ORDER of the candidate list is the choice. Unsorted, it took whatever cell
 // the footprint enumeration named first: a villager two tiles west of a House
 // site walked around to the EAST edge — 22 s of game time before the first
@@ -12,26 +12,21 @@
 // walking a lap of a 4x4 building to reach the cell an enumeration happened to
 // name first is wrong whatever the errand is.
 //
-// Two callers deliberately do NOT sort, and the second is the expensive one:
-//
-//  - A plain MOVE's candidate list is arrival SLOTS, where the caller's order
-//    IS the allocation. Sorting it broke 99 tests at once.
-//  - Trees take the shortest safe walk. Player-directed meat orders split
-//    equal approaches. Other RESOURCE approaches keep their enumeration
-//    order because sorting it DEADLOCKED the gather economy: on the boot map
-//    all nine of owner 2's villagers ended stacked on one cell (51,28), every
-//    one latched in `to-resource` and motionless across a 60-tick trace, its
-//    stockpile byte-identical from tick 8,000, and it never left the Dark Age.
-//    Reintroducing it still fails `aiEconomyKeepsMoving` (stockpile moves 19
-//    over 6,000 ticks). Making the gather path nearest-first is its own change
-//    and needs its own measurement.
+// A plain MOVE's candidate list is arrival slots, where order is allocation.
+// Resources use three policies. Trees always compare the actual four-way
+// walk. Other player gathering orders do that too and split tied approaches.
+// The computer keeps its other crews in enumeration order. Sorting all
+// approaches once stopped nine villagers cold on (51,28). More recently,
+// shortening every computer route kept one Siege Workshop from producing
+// and doubled long waits on default-seed (work 161). Check both economies
+// and the production census before widening that rule again.
 //
 // `findUnitRangePlan` is a third approach shape (cells within a RANGE of a
 // point, for a unit target) and is also unsorted; nobody has measured it.
 //
 // HISTORY worth keeping: this rule first shipped scoped to construction walks
 // only, on the reasoning that the drop-off path was implicated in the deadlock
-// too. A critic tested that by restoring the ordering on every building
+// too. A reviewer tested that by restoring the ordering on every building
 // approach: `aiEconomyKeepsMoving` and the full `playtest:corpus` (two seeds,
 // 20,000 ticks, progression gates) both stayed green. The drop-off half had
 // been asserted, never measured — only the RESOURCE path reproduces.
@@ -64,14 +59,11 @@ export function orderApproachCandidates(
 }
 
 // Split a group across the two near edges when they cost the same number
-// of grid steps. A worker already beside the animal always keeps its cell.
-export function orderHuntingApproach(id: number, start: Position, cells: Position[]): Position[] {
-  const ordered = orderApproachCandidates(start, cells);
-  const [first, second] = ordered;
+// of grid steps. A worker already beside the resource always keeps its cell.
+export function orderGatheringApproach(id: number, start: Position, cells: Position[]): Position[] {
+  // Straight-line distance changes as workers round a corner. Break ties by
+  // the same map coordinates on every tick so both do not switch sides.
   const steps = (p: Position) => Math.abs(start.x - p.x) + Math.abs(start.y - p.y);
-  if (first && second && (id & 1) && steps(first) === steps(second)) {
-    ordered[0] = second;
-    ordered[1] = first;
-  }
-  return ordered;
+  const direction = (id & 1) ? -1 : 1;
+  return [...cells].sort((a, b) => steps(a) - steps(b) || direction * (a.x - b.x || a.y - b.y));
 }
