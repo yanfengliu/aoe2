@@ -35,6 +35,8 @@ import type {
 import type {
   ConstructionState,
   MonkTask,
+  QueuedOrder,
+  RallyPoint,
   TrebuchetPackState,
   UnitCommand,
 } from './sharedTypes';
@@ -110,7 +112,7 @@ export const playerTeamsCodec = flatMapCodec<number, number>('aoe2.playerTeams')
 export const controlGroupsCodec = flatMapCodec<number, import('civ-engine').EntityRef[]>('aoe2.controlGroups');
 // Shift-queued ENTITY orders (v0.3.141): per-unit chains of context orders,
 // fired as each current order completes. Refs are generation-safe.
-export const queuedEntityOrdersCodec = flatMapCodec<number, Array<{ target: EntityRef; garrison: boolean; forceAttack: boolean }>>('aoe2.queuedEntityOrders');
+export const queuedEntityOrdersCodec = flatMapCodec<number, QueuedOrder[]>('aoe2.queuedEntityOrders');
 // Continuous repair charging (v0.3.122): per-target fractional cost accrual
 // in HUNDREDTHS of a resource unit, charged as whole units fall due. Keyed by
 // the repaired entity id; a sub-unit remainder survives an abandoned repair.
@@ -264,7 +266,7 @@ export const gathererDropOffStuckSinceTickCodec = flatMapCodec<number, number>(
 );
 
 // Building-keyed.
-export const rallyPointsCodec = flatMapCodec<number, Position>('aoe2.rallyPoints');
+export const rallyPointsCodec = flatMapCodec<number, RallyPoint>('aoe2.rallyPoints');
 export const relicsInMonasteryCodec = flatMapCodec<number, number>('aoe2.relicsInMonastery');
 export const productionQueuesCodec = flatMapCodec<number, ProductionQueueEntry[]>(
   'aoe2.productionQueues',

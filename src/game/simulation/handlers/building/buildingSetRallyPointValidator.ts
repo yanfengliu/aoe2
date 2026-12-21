@@ -40,6 +40,9 @@ export function makeBuildingSetRallyPointValidator(
     ) {
       return { code: 'invalid_target', message: 'Target coordinates must be integers.' };
     }
+    if (data.queue !== undefined && typeof data.queue !== 'boolean') {
+      return { code: 'invalid_queue', message: 'Queue must be a boolean.' };
+    }
     if (!world.isAlive(data.buildingId)) {
       return { code: 'building_not_found', message: 'Building no longer exists.' };
     }

@@ -1,5 +1,9 @@
 import type { Position } from 'civ-engine';
 
+import type { BridgeStateAccessor } from './bridgeStateAccessor';
+import { queuedEntityOrdersCodec } from './bridgeStateSerialize';
+import { QUEUED_ENTITY_ORDER_CAP } from './queuedEntityOrderOps';
+import type { QueuedOrder, RallyPoint } from './sharedTypes';
 import { canWorkNode } from '../gatherDomain';
 import { resourceKindToEconomyResource } from '../prototypeEconomyRules';
 import { setResourceOccupation } from '../resourceWorkerCounts';
@@ -17,8 +21,24 @@ export function rallyInside(
   return point.x < at.x + width && point.y < at.y + height;
 }
 
+const cell = ({ x, y }: Position): Position => ({ x, y });
+
+// Apply the same operation to the pending flag shown by the panel and the
+// simulation's recorded route. A rally inside trains in place, never in a chain.
+export function setRallyPoint(
+  current: RallyPoint | undefined, next: Position, queue: boolean | undefined,
+  at: Position | undefined, type: BuildingComponent['buildingType'] | undefined,
+): RallyPoint {
+  if (!queue || !current || !at || !type
+    || rallyInside(current, at, type) || rallyInside(next, at, type)) return cell(next);
+  const via = current.via ?? [];
+  if (via.length >= QUEUED_ENTITY_ORDER_CAP) return current;
+  return { ...cell(next), via: [...via, cell(current)] };
+}
+
 export interface RallyOrders {
   world: GameWorld;
+  accessor: BridgeStateAccessor;
   legacyReplay?: boolean;
   issueUnitMoveCommand: (unitId: number, target: Position) => boolean;
   isHarvestableResource: (resourceId: number, resource: ResourceComponent) => boolean;
@@ -67,15 +87,28 @@ function rallyResource(
 // A new recruit and a released unit obey the same flag. Stay in the
 // recorded command or system, without submitting another command.
 export function followRallyPoint(
-  orders: RallyOrders, id: number, owner: number, type: UnitType, point: Position,
+  orders: RallyOrders, id: number, owner: number, type: UnitType, point: RallyPoint,
 ): void {
   const { world, isHarvestableResource, isLandCell } = orders;
-  const node = type === 'villager' || (!orders.legacyReplay && type === 'fishing-ship')
-    ? rallyResource(world, point, owner, type, isHarvestableResource, isLandCell, orders.legacyReplay)
+  const resolve = (p: Position) => type === 'villager' || (!orders.legacyReplay && type === 'fishing-ship')
+    ? rallyResource(world, p, owner, type, isHarvestableResource, isLandCell, orders.legacyReplay)
     : null;
+  const first = point.via?.[0] ?? point;
+  if (point.via?.length) {
+    // Take a copy at departure. Entity references cannot transfer the
+    // harvest order to a new occupant when a resource is depleted.
+    const stops = [...point.via.slice(1), point];
+    const remaining = stops.map((p): QueuedOrder => {
+      const job = resolve(p);
+      const target = job && world.getEntityRef(job.id);
+      return target ? { target, garrison: false, forceAttack: false } : { move: cell(p) };
+    });
+    orders.accessor.mutate(queuedEntityOrdersCodec, map => map.set(id, remaining));
+  }
+  const node = resolve(first);
   const worker = node ? world.getComponent<GathererComponent>(id, 'gatherer') : null;
   if (!node || !worker) {
-    orders.issueUnitMoveCommand(id, point);
+    orders.issueUnitMoveCommand(id, first);
     return;
   }
   worker.desiredResource = node.kind;

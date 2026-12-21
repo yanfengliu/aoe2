@@ -74,7 +74,7 @@ const shapes = {
     builderId: id, buildingType: isBuildableBuildingType, position, queue: flag,
     additionalBuilderIds: (value) => missing(value) || ids(value),
   },
-  'building.setRallyPoint': { buildingId: id, target: position },
+  'building.setRallyPoint': { buildingId: id, target: position, queue: flag },
   'building.action': { buildingId: id, actionType: oneOf(['ungarrison', 'ring-town-bell', 'back-to-work', 'remove-gather-point']) },
 } satisfies CommandShapes;
 

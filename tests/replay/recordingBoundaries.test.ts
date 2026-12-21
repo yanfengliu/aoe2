@@ -71,6 +71,23 @@ describe('folding tick diffs after parked human orders', () => {
     compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
   });
 
+  it('replays a paused gather route across the save boundary', () => {
+    const bridge = createSimulationBridge('rally-gather-eligibility-fixture', { renderProjection: 'on-read' });
+    expect(bridge.selectEntityAtCell(4, 4)).toBe(true);
+    bridge.setPaused(true);
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    recorder.connect();
+    expect(bridge.issueContextCommand(3, 9)).toBe(true);
+    expect(bridge.issueContextCommand(6, 13, false, true)).toBe(true);
+    bridge.saveGame();
+    expect(bridge.issueContextCommand(12, 12, false, true)).toBe(true);
+    bridge.setPaused(false);
+    bridge.step(100);
+    recorder.disconnect();
+    expect(bridge.getSelectionState().rallyPoint?.via).toEqual([{ x: 3, y: 9 }, { x: 6, y: 13 }]);
+    compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
+  });
+
   it('replays a paused gather point removal without recreating the point', () => {
     const bridge = createSimulationBridge('aoe2-prototype', { renderProjection: 'on-read' });
     const town = bridge.getEconomyState().buildings.find(b => b.owner === 1 && b.buildingType === 'town-center')!;

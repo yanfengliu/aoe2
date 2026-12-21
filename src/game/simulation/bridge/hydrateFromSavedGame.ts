@@ -159,7 +159,7 @@ export function hydrateFromSavedGame(deps: SaveLoadHydrationDeps): void {
   });
   accessor.mutate(rallyPointsCodec, (m) => {
     for (const [id, pos] of blob.rallyPoints) {
-      m.set(id, { x: pos.x, y: pos.y });
+      m.set(id, { x: pos.x, y: pos.y, ...(pos.via && { via: pos.via.map(({ x, y }) => ({ x, y })) }) });
     }
   });
   accessor.mutate(monkTasksCodec, (m) => {

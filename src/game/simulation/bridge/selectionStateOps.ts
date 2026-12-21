@@ -27,7 +27,7 @@ import type {
   UnitComponent,
   UnitType,
 } from '../types';
-import { rallyInside } from './rallyOrders';
+import { rallyInside, setRallyPoint } from './rallyOrders';
 import { cloneQueue, type GameWorld } from './pureHelpers';
 import {
   rallyPointsCodec,
@@ -156,15 +156,14 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
   ) => selectionPierceArmor(accessor, unit, building, resource, id);
 
   function rallyFor(id: number, at: Position, type: BuildingComponent['buildingType']): SelectionState['rallyPoint'] {
-    // Admission is immediate even when paused. The last accepted click wins
-    // until the next tick drains it into the building's recorded position.
+    // Preview the pending route in admission order, including while paused.
     const pending = world.getState(TIER_3_SLOTS.pendingHumanCommands);
     let point = accessor.get(rallyPointsCodec).get(id);
     if (Array.isArray(pending)) {
       for (const command of pending) {
         if (!isHumanCommand(command)) continue;
         if (command.type === 'building.setRallyPoint' && command.data.buildingId === id) {
-          point = command.data.target as Position;
+          point = setRallyPoint(point, command.data.target as Position, command.data.queue === true, at, type);
         } else if (command.type === 'building.action' && command.data.buildingId === id
           && command.data.actionType === 'remove-gather-point') {
           point = undefined;
@@ -174,11 +173,12 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     if (!point) return null;
     const { x, y } = point;
     if (rallyInside(point, at, type)) return { x, y, inside: true };
+    const destination = { x, y, ...(point.via && { via: point.via.map(p => ({ ...p })) }) };
     for (const candidate of getSelectableEntitiesAtCell(x, y)) {
       const node = world.getComponent<ResourceComponent>(candidate.id, 'resource');
-      if (node && node.amount > 0 && node.resourceType !== 'relic') return { x, y, resourceType: node.resourceType };
+      if (node && node.amount > 0 && node.resourceType !== 'relic') return { ...destination, resourceType: node.resourceType };
     }
-    return { x, y };
+    return destination;
   }
 
   function getSelectionState(): SelectionState {

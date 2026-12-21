@@ -35,6 +35,8 @@ The bottom command buttons show pictures. Hover or focus one for its name, short
 
 Select a Town Center and right-click the map to set its gather point. The flag and the selection panel show where new Villagers will go. Choose a bush, sheep or other harvestable resource to put them to work. You can also click the flag or press T and then left-click the target. T twice removes a gather point. Escape cancels aiming. You can set the flag as soon as you place the foundation, including on military buildings and Docks.
 
+Hold Shift and right-click to add up to eight more stops, including on the minimap. Follow the numbers to the flag. Each unit takes a copy when it leaves. To send a worker somewhere after the current job, select the worker and Shift+right-click the destination.
+
 To keep new units inside, right-click the selected building itself or press Alt+T. The panel shows Inside. Press G to release them. Set a different gather point before releasing them to send them out on that side.
 
 Town Centers fire only while Villagers are inside. Use the Town Bell to call them to shelter or Alt+right-click to send selected Villagers inside. Each sheltered Villager adds one arrow, up to ten. Watch the arrows leave the side facing the target and converge on the same point. A flash marks a hit.

@@ -66,7 +66,7 @@ export interface HumanInputOps {
   selectNextIdleVillager(): boolean;
   countIdleMilitary(): number; selectNextIdleMilitary(): boolean;
   issueMoveCommand(x: number, y: number, options?: { queue?: boolean }): boolean;
-  issueContextCommand(x: number, y: number, garrison?: boolean): boolean;
+  issueContextCommand(x: number, y: number, garrison?: boolean, queue?: boolean): boolean;
   issueContextCommandAtEntityInternal(entityId: number, garrison?: boolean, forceAttack?: boolean, queue?: boolean): boolean;
   queueTrainUnit(unitType: TrainableUnitType): boolean;
   queueResearch(technologyType: ResearchableTechnologyType): boolean;
@@ -163,7 +163,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     return didIssue;
   }
 
-  function issueContextCommand(x: number, y: number, garrison = false): boolean {
+  function issueContextCommand(x: number, y: number, garrison = false, queue = false): boolean {
     if (!isMatchRunning()) return false;
 
     const selectedEntityId = getSelectedEntityId();
@@ -174,6 +174,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
         // The handler applies this rally point at the next live tick.
         const result = admitHumanCommand(world, 'building.setRallyPoint', {
           buildingId: selectedEntityId,
+          ...(queue && { queue }),
           target: {
             x: clamp(x, 0, mapWidth - 1),
             y: clamp(y, 0, mapHeight - 1),
@@ -187,6 +188,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
       }
     }
 
+    if (queue) return issueMoveCommand(x, y, { queue });
     const ownedSheepIds = getSelectedOwnedSheepIds();
     const selectedUnitIds = getSelectedHumanUnitIds();
     if (ownedSheepIds.length === 0 && selectedUnitIds.length === 0) return false;
@@ -227,6 +229,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
       // rally-point branch in issueContextCommand.
       const result = admitHumanCommand(world, 'building.setRallyPoint', {
         buildingId: selectedEntityId,
+        ...(queue && { queue }),
         target: {
           x: clamp(targetPosition.x, 0, mapWidth - 1),
           y: clamp(targetPosition.y, 0, mapHeight - 1),

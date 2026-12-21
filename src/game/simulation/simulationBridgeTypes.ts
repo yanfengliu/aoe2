@@ -186,7 +186,7 @@ export interface SimulationBridge {
   removeFromSelection(ids: number[]): boolean;
   selectUnitsInBox(minX: number, minY: number, maxX: number, maxY: number): boolean;
   clearSelection(): void;
-  issueContextCommand(x: number, y: number, garrison?: boolean): boolean;
+  issueContextCommand(x: number, y: number, garrison?: boolean, queue?: boolean): boolean;
   issueContextCommandAtEntity(entityId: number, options?: { garrison?: boolean; forceAttack?: boolean; queue?: boolean }): boolean;
   issueMoveCommand(x: number, y: number, options?: { queue?: boolean }): boolean;
   issueDropOffResources(): boolean;

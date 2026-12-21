@@ -118,6 +118,10 @@ Launch five arrows with the same recorded origin and impact. One arrow was visib
 
 The construction checks rejected even a flag. Both the panel and command admission now recognize a producer from the training table. A House took hidden flags once built. Human clicks on non-producers now leave no command, preserving the interpretation of existing recordings. The first comparison also showed training, bell and research buttons on the unfinished card. Hide those controls through the common selection query until construction finishes.
 
+## Multiple gather points
+
+Shift on ground tried to move the building. Shift on a resource replaced the earlier flag. A unit sent west through two stops to an eastern tree left from the east. A ground waypoint added to the unit could then cut ahead of the tree or pull the Villager away with three wood left. Copy the route at departure, exit near its first stop and put later ground clicks at the back of the mixed queue. Verified on foot and afloat, through a save and a change of flag, and with one of two builders due to walk on. In the first browser setup the second and third clicks landed on the bottom controls. At full size both hit the map. Also exercised the minimap at 1280 × 800.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

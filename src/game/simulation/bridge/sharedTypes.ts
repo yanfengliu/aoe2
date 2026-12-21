@@ -7,6 +7,16 @@
 
 import type { EntityRef, Position } from 'civ-engine';
 
+// A single flag remains a plain cell in older matches. The last point
+// always names the destination. Earlier stops are in travel order.
+export interface RallyPoint extends Position {
+  via?: Position[];
+}
+
+export type QueuedOrder =
+  | { target: EntityRef; garrison: boolean; forceAttack: boolean }
+  | { move: Position };
+
 export interface UnitCommand {
   // 'build' constructs an in-progress building; 'repair' restores a COMPLETE
   // damaged one (spec §8.1). They are distinct so a stale builder command left

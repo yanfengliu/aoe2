@@ -28,7 +28,7 @@ export interface MinimapInputDeps {
    * meaning a right-click on the world has (move / gather / attack), decided
    * by the simulation rather than here.
    */
-  issueContextCommand(cellX: number, cellY: number): boolean;
+  issueContextCommand(cellX: number, cellY: number, queue?: boolean): boolean;
 }
 
 export interface MinimapInputHandle {
@@ -108,7 +108,7 @@ export function mountMinimapInput(
         return;
       }
       event.preventDefault();
-      deps.issueContextCommand(Math.floor(cell.cellX), Math.floor(cell.cellY));
+      deps.issueContextCommand(Math.floor(cell.cellX), Math.floor(cell.cellY), event.shiftKey);
       return;
     }
     if (event.button !== 0) {

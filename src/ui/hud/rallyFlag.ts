@@ -31,10 +31,34 @@ export function createRallyFlag(root: HTMLElement) {
   // The map has its own letterboxed viewport. Share its origin, clipping
   // and fullscreen container instead of using the full-window HUD.
   const map = root.ownerDocument.getElementById('game-root') ?? root;
-  map.append(flag);
+  const route = root.ownerDocument.createElement('div');
+  route.dataset.rallyRoute = '';
+  route.hidden = true;
+  route.setAttribute('aria-hidden', 'true');
+  map.append(route, flag);
+
+  let previous = '';
+  function showRoute(stops: string[]) {
+    const points = stops.join(' ');
+    if (route.hidden) route.hidden = false;
+    if (previous === points) return;
+    previous = points;
+    // Only projected, rounded numbers enter the SVG. The large flag marks
+    // the destination. Small numbered pins distinguish the earlier stops.
+    const pins = stops.slice(0, -1).map((at, i) => `<g transform="translate(${at})">
+      <circle r="11" fill="var(--hud-solid)" stroke="var(--hud-gold)" stroke-width="2"/>
+      <text text-anchor="middle" y="4.5" fill="var(--hud-text)" font-size="13" font-weight="bold">${i + 1}</text>
+    </g>`).join('');
+    route.innerHTML = `<svg width="100%" height="100%" fill="none" stroke-linejoin="round">
+      <polyline points="${points}" stroke="var(--hud-solid)" stroke-width="4" opacity=".75"/>
+      <polyline points="${points}" stroke="var(--hud-gold)" stroke-width="2" stroke-dasharray="6 4"/>
+      ${pins}
+    </svg>`;
+  }
   const update = (point: SelectionState['rallyPoint'], camera: Camera | null, entities: readonly ProjectedEntityView[]) => {
     if (!camera || !point) {
       if (!flag.hidden) flag.hidden = true;
+      if (!route.hidden) route.hidden = true;
       return;
     }
     // Livestock can stand off-centre. Keep the flag at its feet while
@@ -48,6 +72,13 @@ export function createRallyFlag(root: HTMLElement) {
     const at = 'translate(' + x + 'px, ' + y + 'px)';
     if (flag.style.transform !== at) flag.style.transform = at;
     if (flag.hidden) flag.hidden = false;
+    if (point.via?.length) {
+      const stops = point.via.map(p => {
+        const v = worldToIso(p.x + .5, p.y + .5);
+        return [Math.round((v.x - camera.viewX) * camera.zoom), Math.round((v.y - camera.viewY) * camera.zoom)].join(',');
+      });
+      showRoute([...stops, [x + 18, y + 58].join(',')]);
+    } else if (!route.hidden) route.hidden = true;
   };
-  return { update, destroy: () => flag.remove() };
+  return { update, destroy: () => { route.remove(); flag.remove(); } };
 }

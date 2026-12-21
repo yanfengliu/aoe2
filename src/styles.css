@@ -140,6 +140,13 @@ body:has(.timeline-panel:not([hidden])) #game-root {
   padding: 12px;
 }
 
+[data-rally-route] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
 [data-rally-point] {
   position: absolute;
   z-index: 1;

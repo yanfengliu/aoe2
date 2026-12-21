@@ -305,8 +305,9 @@ export function createVoxelSelectionController(
     const voxelTargets = isoX === undefined || isoY === undefined
       ? []
       : deps.getVoxelHitEntities(isoX, isoY, 'command');
+    const selection = getBridge().getSelectionState();
     const displayedTargetEntity = (
-      chooseVillagerContextTarget(voxelTargets, getBridge().getSelectionState(), displayed)
+      chooseVillagerContextTarget(voxelTargets, selection, displayed)
     ) ?? findCommandTargetEntityAtWorldPointInEntities(
       displayed,
       worldX * CELL_SIZE,
@@ -338,6 +339,9 @@ export function createVoxelSelectionController(
     // roof resolves to the cell behind it (walk behind it), because the iso
     // projection maps higher screen points to deeper ground.
     // Shift (v0.3.125): a held Shift makes the ground click a QUEUED waypoint.
+    if (queueMove && selection.rallyPoint !== undefined) {
+      return getBridge().issueContextCommand(clampedCellX, clampedCellY, false, true);
+    }
     if (queueMove) {
       return getBridge().issueMoveCommand(clampedCellX, clampedCellY, { queue: true });
     }

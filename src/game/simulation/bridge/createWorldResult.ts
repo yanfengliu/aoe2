@@ -97,7 +97,7 @@ export interface CreateWorldResult {
   getSelectedEntityRefs: () => readonly EntityRef[];
   selectByRefs: (refs: readonly EntityRef[]) => boolean;
   clearSelection: () => void;
-  issueContextCommand: (x: number, y: number, garrison?: boolean) => boolean;
+  issueContextCommand: (x: number, y: number, garrison?: boolean, queue?: boolean) => boolean;
   issueContextCommandAtEntity: (entityId: number, garrison?: boolean, forceAttack?: boolean, queue?: boolean) => boolean;
   countIdleVillagers: () => number;
   countIdleMilitary: () => number;

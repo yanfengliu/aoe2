@@ -313,7 +313,7 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     // Both of these reach the LIVE bridge through `bridgeRef` rather than the
     // captured `bridge`, because a minimap order or a placement cancel can
     // arrive after a save-load has swapped it.
-    issueContextCommand: (cellX, cellY) => bridgeRef().issueContextCommand(cellX, cellY),
+    issueContextCommand: (cellX, cellY, queue) => bridgeRef().issueContextCommand(cellX, cellY, false, queue),
     getSelectedEntityRefs: () => bridgeRef().getSelectedEntityRefs(),
     select: (refs) => { bridgeRef().select(refs); },
     getEntityHealth: (id) => bridgeRef().getEntityHealth(id),

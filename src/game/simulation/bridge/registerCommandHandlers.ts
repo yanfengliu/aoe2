@@ -252,7 +252,11 @@ export function registerCommandHandlers(
   }));
   world.registerHandler('unit.move', makeUnitMoveHandler({
     setUnitMoveCommandDirect: wipeThen(deps.setUnitMoveCommandDirect),
-    appendMoveWaypointDirect: deps.appendMoveWaypointDirect,
+    // A ground-only walk keeps its own waypoint list. After an entity
+    // order, appending there would silently jump ahead of that job.
+    appendMoveWaypointDirect: (id, point) =>
+      (!deps.legacyReplay && deps.queuedOrders.appendAfterWork(id, point))
+      || deps.appendMoveWaypointDirect(id, point),
   }));
   // Phase 1B — unit.attack
   world.registerValidator('unit.attack', (data, activeWorld) => unitAttackValidator(data, activeWorld, deps.legacyReplay));

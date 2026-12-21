@@ -267,7 +267,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
 
   // Shift-queued entity orders (v0.3.141); registers its own watcher system.
   const queuedOrders = createQueuedEntityOrderOps({
-    world, accessor, getEntityRef, routeUnitContextAtEntityCommandDirect,
+    world, accessor, getEntityRef, routeUnitContextAtEntityCommandDirect, setUnitMoveCommandDirect,
   });
 
   const finalize = registerBridgeSystems({

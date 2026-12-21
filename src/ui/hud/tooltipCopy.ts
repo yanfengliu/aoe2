@@ -62,7 +62,7 @@ export const SELECTION_DETAIL_TOOLTIPS: Record<
   'pierce-armor': 'Pierce armor: subtracted from every pierce hit, base plus upgrades. Top-tier armor and Loom add +2.',
   faction: 'Group the entity belongs to (player, ally, enemy, neutral).',
   civ: 'Civilization bonuses and unique units that apply.',
-  rally: 'Right-click the ground to send new units there. Right-click a resource to send new Villagers to gather.',
+  rally: 'Right-click the ground to send new units there. Right-click a resource to send new Villagers to gather. Shift+right-click adds up to eight more stops.',
   inventory: 'Resources currently carried by the unit.',
 };
 

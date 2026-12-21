@@ -163,7 +163,7 @@ export function createVoxelPointerInputController(
         deps.clearRecentSelectionClicks();
         const { width, height } = deps.getBridge().getMapSize();
         if (cell.x >= 0 && cell.y >= 0 && cell.x < width && cell.y < height) {
-          deps.issueContextCommandAtWorldPosition(cell.x, cell.y, cell.isoX, cell.isoY);
+          deps.issueContextCommandAtWorldPosition(cell.x, cell.y, cell.isoX, cell.isoY, false, false, event.shiftKey);
         }
         return;
       }

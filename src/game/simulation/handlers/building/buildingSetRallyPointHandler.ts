@@ -3,10 +3,12 @@
 // re-check needed — rally points have no resource cost or shared-state
 // race condition.
 
-import type { World } from 'civ-engine';
+import type { Position, World } from 'civ-engine';
 
 import type { GameCommands, GameEvents, GameComponents } from '../../bridge/pureHelpers';
 import type { BridgeStateAccessor } from '../../bridge/bridgeStateAccessor';
+import type { BuildingComponent } from '../../types';
+import { setRallyPoint } from '../../bridge/rallyOrders';
 import { rallyPointsCodec } from '../../bridge/bridgeStateSerialize';
 
 export interface BuildingSetRallyPointHandlerDeps {
@@ -22,9 +24,12 @@ export type BuildingSetRallyPointHandler = (
 export function makeBuildingSetRallyPointHandler(
   deps: BuildingSetRallyPointHandlerDeps,
 ): BuildingSetRallyPointHandler {
-  return (data) => {
+  return (data, world) => {
     deps.accessor.mutate(rallyPointsCodec, (m) => {
-      m.set(data.buildingId, { x: data.target.x, y: data.target.y });
+      const { buildingId, target, queue } = data;
+      const at = queue ? world.getComponent<Position>(buildingId, 'position') : undefined;
+      const type = queue ? world.getComponent<BuildingComponent>(buildingId, 'building')?.buildingType : undefined;
+      m.set(buildingId, setRallyPoint(m.get(buildingId), target, queue, at, type));
     });
   };
 }

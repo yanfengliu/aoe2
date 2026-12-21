@@ -225,6 +225,25 @@ describe('voxel selection controller', () => {
     expect(bridge.getSelectionState().selectedEntityType).toBe('militia');
   });
 
+  it('adds ground and resource stops to the flag when Shift is held', () => {
+    const bridge = createSimulationBridge('rally-gather-eligibility-fixture');
+    const displayed = bridge.getRenderState().entities;
+    const tree = findEntity(displayed, 'tree');
+    const controller = createVoxelSelectionController({
+      isActive: () => true, getBridge: () => bridge, getDisplayedEntities: () => displayed,
+      getVoxelHitEntities: () => [tree], getViewIsoBounds: () => WHOLE_FIXTURE_ON_SCREEN,
+      getDrawnPolygons: stillPolygons(displayed),
+    });
+    expect(bridge.selectEntityAtCell(4, 4)).toBe(true);
+    const point = controller.issueContextCommandAtWorldPosition;
+    expect(point(2, 10)).toBe(true);
+    expect(point(3, 15, undefined, undefined, false, false, true)).toBe(true);
+    expect(point(12, 12, 0, 0, false, false, true)).toBe(true);
+    expect(bridge.getSelectionState().rallyPoint).toEqual({
+      via: [{ x: 2, y: 10 }, { x: 3, y: 15 }], x: 12, y: 12, resourceType: 'tree',
+    });
+  });
+
   it('targets a boar through an overlapping friendly villager for a group command', () => {
     const bridge = createSimulationBridge('boar-hunt-fixture');
     const displayed = bridge.getRenderState().entities;

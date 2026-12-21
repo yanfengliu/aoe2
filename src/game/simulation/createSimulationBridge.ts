@@ -453,8 +453,8 @@ export function createSimulationBridge(
     addUnitsToSelection, removeFromSelection,
     selectUnitsInBox,
     clearSelection,
-    issueContextCommand: gesture((x: number, y: number, garrison?: boolean) => {
-      const didIssue = ack(issueContextCommand(x, y, garrison));
+    issueContextCommand: gesture((x: number, y: number, garrison?: boolean, queue?: boolean) => {
+      const didIssue = ack(issueContextCommand(x, y, garrison, queue));
       flushOutOfBandRenderChange();
       return didIssue;
     }),

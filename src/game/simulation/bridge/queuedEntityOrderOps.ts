@@ -15,7 +15,7 @@
 // watcher (pinned to run before the economy system) fires the chain next
 // tick; the economy system's own idle-time pops are a second line only.
 
-import type { EntityRef } from 'civ-engine';
+import type { EntityRef, Position } from 'civ-engine';
 
 import type { GameWorld } from './pureHelpers';
 import { currentEntityId } from './pureHelpers';
@@ -25,6 +25,7 @@ import {
   queuedEntityOrdersCodec,
   unitCommandsCodec,
 } from './bridgeStateSerialize';
+import type { QueuedOrder } from './sharedTypes';
 import type { GathererComponent, UnitComponent } from '../types';
 
 // A click storm cannot grow an unbounded save field (the v0.3.125 rule).
@@ -37,6 +38,8 @@ export interface QueuedEntityOrderOps {
   hasQueuedEntityOrders(unitId: number): boolean;
   /** Append to the unit's chain (silently full at the cap). */
   appendQueuedEntityOrder(unitId: number, targetEntityId: number, garrison: boolean, forceAttack: boolean): void;
+  /** A ground stop after a worker job or a mixed chain goes at the tail. */
+  appendAfterWork(unitId: number, point: Position): boolean;
   /** A plain order replaces the whole chain, as in AoE2. */
   wipeQueuedEntityOrders(unitId: number): void;
   /** Fire the next surviving entry; false when none routes. */
@@ -46,6 +49,7 @@ export interface QueuedEntityOrderOps {
 export function createQueuedEntityOrderOps(deps: {
   world: GameWorld;
   accessor: BridgeStateAccessor;
+  setUnitMoveCommandDirect: (id: number, point: Position) => boolean;
   getEntityRef: (id: number) => EntityRef | null;
   routeUnitContextAtEntityCommandDirect: (
     unitId: number,
@@ -75,10 +79,24 @@ export function createQueuedEntityOrderOps(deps: {
   ): void {
     const ref = getEntityRef(targetEntityId);
     if (ref === null) return;
+    append(unitId, { target: ref, garrison, forceAttack });
+  }
+
+  function appendAfterWork(unitId: number, point: Position): boolean {
+    if (!hasQueuedEntityOrders(unitId)) {
+      const command = accessor.get(unitCommandsCodec).get(unitId);
+      const job = world.getComponent<GathererComponent>(unitId, 'gatherer');
+      if (command ? command.type !== 'build' && command.type !== 'repair' : !job || job.task === 'idle') return false;
+    }
+    append(unitId, { move: { x: point.x, y: point.y } });
+    return true;
+  }
+
+  function append(unitId: number, next: QueuedOrder): void {
     accessor.mutate(queuedEntityOrdersCodec, (map) => {
       const chain = map.get(unitId) ?? [];
       if (chain.length >= QUEUED_ENTITY_ORDER_CAP) return;
-      chain.push({ target: ref, garrison, forceAttack });
+      chain.push(next);
       map.set(unitId, chain);
     });
   }
@@ -98,6 +116,13 @@ export function createQueuedEntityOrderOps(deps: {
     while (chain.length > 0) {
       const next = chain.shift()!;
       accessor.markDirty(queuedEntityOrdersCodec);
+      // A gather point can have ground stops before or after a resource.
+      // Use the same order watcher, so a new player order clears both.
+      if ('move' in next) {
+        if (!deps.setUnitMoveCommandDirect(unitId, next.move)) continue;
+        if (chain.length === 0) map.delete(unitId);
+        return true;
+      }
       const targetId = currentEntityId(world, next.target);
       if (targetId === null) continue; // the target died before its turn
       if (routeUnitContextAtEntityCommandDirect(unitId, targetId, next.garrison, next.forceAttack)) {
@@ -140,6 +165,7 @@ export function createQueuedEntityOrderOps(deps: {
     unitHasActiveOrder,
     hasQueuedEntityOrders,
     appendQueuedEntityOrder,
+    appendAfterWork,
     wipeQueuedEntityOrders,
     popQueuedEntityOrder,
   };

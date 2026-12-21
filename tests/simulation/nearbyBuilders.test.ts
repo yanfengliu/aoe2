@@ -41,6 +41,21 @@ function finish(b: Bridge, first: number) {
 }
 
 describe('free builders carry on nearby', () => {
+
+  it('finishes before walking a queued waypoint and leaves the free builder to help', () => {
+    const { b, ids, first, second } = setup();
+    const [walker, helper] = ids;
+    expect(b.selectUnitsByIds([walker!])).toBe(true);
+    expect(b.issueMoveCommand(6, 21, { queue: true })).toBe(true);
+    finish(b, first);
+    expect(workingOn(b, first)).toEqual([]);
+    expect(stepUntil(b, () => workingOn(b, second).includes(helper!), 80)).toBe(true);
+    expect(workingOn(b, second)).not.toContain(walker!);
+    expect(stepUntil(b, () => b.getEconomyState().units.some(u =>
+      u.id === walker && u.x === 6 && u.y === 21), 300)).toBe(true);
+    finish(b, second);
+  });
+
   it('moves the entire finished crew to help and finishes the second site through a save', () => {
     const { b, ids, first, second } = setup();
     finish(b, first);

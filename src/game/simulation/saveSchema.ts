@@ -132,7 +132,7 @@ export interface SerializedSideMaps {
   unitCommands: SerializedEntityKeyedSideMap<SerializedUnitCommand>;
   pendingCommands?: PendingCommand[];
   sheepMoveOrders: SerializedEntityKeyedSideMap<{ x: number; y: number }>;
-  rallyPoints: SerializedEntityKeyedSideMap<{ x: number; y: number }>;
+  rallyPoints: SerializedEntityKeyedSideMap<import('./bridge/sharedTypes').RallyPoint>;
   monkTasks: SerializedEntityKeyedSideMap<SerializedMonkTask>;
   conversionState: SerializedEntityKeyedSideMap<{ byOwner: number; progress: number }>;
   monkCarriedRelic: SerializedEntityKeyedSideMap<number>;

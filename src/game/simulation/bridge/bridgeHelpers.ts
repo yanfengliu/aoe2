@@ -211,7 +211,7 @@ export function createBridgeHelpers(deps: BridgeHelpersDeps): BridgeHelpers {
 export type FindBuildingSpawnPosition = (
   anchor: Position,
   buildingType: import('../types').BuildingType,
-  options?: { releasedUnitId?: number; rally?: Position; domain?: import('../unitDomain').UnitDomain },
+  options?: { releasedUnitId?: number; rally?: import('./sharedTypes').RallyPoint; domain?: import('../unitDomain').UnitDomain },
 ) => Position | null;
 
 // Spawn-finder helpers. Live here because their three callers
@@ -292,7 +292,8 @@ export function createSpawnFinders(deps: {
     // the door nearest the requested spot, subject to the usual egress check.
     const exits = (cells: Position[]) => {
       if (rally && !deps.legacyReplay && !rallyInside(rally, anchor, buildingType)) {
-        const distance = (p: Position) => (p.x - rally.x) ** 2 + (p.y - rally.y) ** 2;
+        const first = rally.via?.[0] ?? rally;
+        const distance = (p: Position) => (p.x - first.x) ** 2 + (p.y - first.y) ** 2;
         cells.sort((a, b) => distance(a) - distance(b));
       }
       return cells;

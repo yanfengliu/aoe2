@@ -65,7 +65,7 @@ interface HudBridge {
   centerCameraOnWorldPosition(worldX: number, worldY: number): void;
   // v0.3.223: a RIGHT click on the minimap is an order at that cell, the same
   // meaning the world's right-click has. See minimapInput.ts.
-  issueContextCommand(cellX: number, cellY: number): boolean;
+  issueContextCommand(cellX: number, cellY: number, queue?: boolean): boolean;
   gatherPoint: SelectionPanelDeps['gatherPoint'];
   issueDropOffResources(): boolean;
   issueAction(actionType: ActionType): boolean;
@@ -360,7 +360,7 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
       centerCameraOnWorldPosition: (cellX, cellY) => {
         bridge.centerCameraOnWorldPosition(cellX, cellY);
       },
-      issueContextCommand: (cellX, cellY) => bridge.issueContextCommand(cellX, cellY),
+      issueContextCommand: (cellX, cellY, queue) => bridge.issueContextCommand(cellX, cellY, queue),
     });
     teardownCallbacks.push(() => { minimapInput.dispose(); });
   }
