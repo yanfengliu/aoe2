@@ -208,6 +208,10 @@ Two trees and the newly finished House leave one way out through the next House.
 
 With workers ordered 22 ticks apart, jump from 86 to 92 on the last approach. At both ticks the same three workers are on the same simulation cells. The worker joining the group was still stepping round the body when the clock jumped. The animation forgot the step but the spacing check returned early because the raw coordinates matched. The knife came out and the worker resumed walking a frame later. With a twenty tick jump the workers ended up in different places from a fresh draw. Apply the same fresh sighting rule to every gathering member of the crew before testing for movement. Measure all three poses after the jump, paused, and as playback resumes.
 
+## A queued job can lose to an automatic choice
+
+Right-click an interior tree at (21,21) and Shift+right-click the tree at (20,25). The first has no work spot. On tick 220 the tree at (20,21) had lost five wood and the chosen tree was untouched. The same detour happens when another worker gets the Farm or Fish Trap first or when a worker waits a full minute in one cell. Finishing a resource checked for a queued order but giving up on the approach skipped the check. Let the normal end of the order deliver any partial load, then run the queue. Check both the destination and the amount left on the free alternative. Include a reload during the approach and a control with no queue.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

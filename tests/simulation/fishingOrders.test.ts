@@ -214,6 +214,21 @@ describe('a trap by the beach', () => {
     expect(cargo(game, unit(13)).targetResourceId).toBeNull();
   });
 
+  it('takes a queued water stop before free fish when a trap is already worked', () => {
+    const { game, unit, node } = coast(true, false, 120, true);
+    load(game, unit(15), node(14));
+    until(game, () => cargo(game, unit(15)).carriedAmount > 0);
+    const next = unit(18);
+    load(game, next, node(14));
+    expect(game.issueMoveCommand(21, 10, { queue: true })).toBe(true);
+    until(game, () => {
+      const at = game.world.getComponent(next, 'position');
+      return at?.x === 21 && at.y === 10;
+    }, 230);
+    expect(cargo(game, next)).toMatchObject({ targetResourceId: null, carriedAmount: 0 });
+    expect(cargo(game, unit(15)).targetResourceId).toBe(node(14));
+  });
+
   it('lets one boat work it and sends the next to free fish nearby', () => {
     const { game, unit, node } = coast(true, false, 120, true);
     load(game, unit(15), node(14));

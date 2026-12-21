@@ -7,6 +7,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { SHARED_FARM_SEED, SHARED_PILE_SEED } from '../../src/game/simulation/fixtures/economyBasics/sharedGathering';
+import type { GathererComponent } from '../../src/game/simulation/types';
 
 type Bridge = ReturnType<typeof createSimulationBridge>;
 
@@ -184,4 +186,61 @@ describe('critic regressions (the multi-unit world)', () => {
     );
     expect(survivors).toHaveLength(0);
   }, 60_000);
+});
+
+describe('Shift orders before automatic replacements', () => {
+  it.each([false, true])('follows the queued move when a Farm is occupied (carrying: %s)', carrying => {
+    const game = createSimulationBridge(SHARED_FARM_SEED, { renderProjection: 'on-read' });
+    const { units, resources } = game.getEconomyState();
+    const farmer = units.find(u => u.x === 14)!.id;
+    const worker = units.find(u => u.x === 15)!.id;
+    const taken = resources.find(r => r.x === 14)!.id;
+    const other = resources.find(r => r.x === 16)!.id;
+    const read = (b: Bridge, id: number) => b.world.getComponent<GathererComponent>(id, 'gatherer')!;
+    game.selectEntityById(farmer);
+    expect(game.issueContextCommandAtEntity(taken)).toBe(true);
+    game.selectEntityById(worker);
+    if (carrying) expect(game.issueContextCommandAtEntity(other)).toBe(true);
+    const load = carrying ? 1 : 0;
+    for (let i = 0; i < 150; i++) {
+      game.step(100);
+      if (read(game, farmer).task === 'gathering' && read(game, worker).carriedAmount === load) break;
+    }
+    expect(read(game, farmer)).toMatchObject({ task: 'gathering', targetResourceId: taken });
+    expect(read(game, worker).carriedAmount).toBe(load);
+    if (carrying) {
+      // Step away from the shared work tile before giving the order.
+      expect(game.issueMoveCommand(15, 14)).toBe(true);
+      run(game, 30);
+    }
+    const bank = game.getHudState().playerResources.food;
+    const food = resourceAmount(game, other);
+    expect(game.issueContextCommandAtEntity(taken)).toBe(true);
+    expect(game.issueMoveCommand(12, 13, { queue: true })).toBe(true);
+    game.step(100);
+    expect(read(game, worker)).toMatchObject({ task: 'to-resource', targetResourceId: taken });
+    const saved = createSimulationBridge(SHARED_FARM_SEED, { savedGame: game.saveGame(), renderProjection: 'on-read' });
+    for (const b of [game, saved]) {
+      run(b, 200);
+      expect(b.world.getComponent(worker, 'position')).toEqual({ x: 12, y: 13 });
+      expect(read(b, worker)).toMatchObject({ targetResourceId: null, task: 'idle', carriedAmount: 0 });
+      expect(b.getHudState().playerResources.food - bank).toBe(load);
+      expect(resourceAmount(b, other)).toBe(food);
+    }
+  });
+
+  it('works the tree the player picked next if the first tree is enclosed', () => {
+    const game = createSimulationBridge(SHARED_PILE_SEED, { renderProjection: 'on-read' });
+    const { units, resources } = game.getEconomyState();
+    const worker = units.find(u => u.x === 17 && u.y === 21)!.id;
+    const inside = resources.find(r => r.x === 21 && r.y === 21)!.id;
+    const chosen = resources.find(r => r.x === 20 && r.y === 25)!;
+    const edge = resources.find(r => r.x === 20 && r.y === 21)!;
+    game.selectEntityById(worker);
+    expect(game.issueContextCommandAtEntity(inside)).toBe(true);
+    expect(game.issueContextCommandAtEntity(chosen.id, { queue: true })).toBe(true);
+    run(game, 220);
+    expect(resourceAmount(game, chosen.id)).toBeLessThan(chosen.amount);
+    expect(resourceAmount(game, edge.id)).toBe(edge.amount);
+  });
 });

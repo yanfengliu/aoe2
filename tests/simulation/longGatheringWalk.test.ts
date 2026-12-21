@@ -13,7 +13,7 @@ import { worldStateOf } from './saveBlobTestUtils';
 
 const seed = 'naval-fixture';
 
-function longWalk(boat: boolean, anotherMine = false) {
+function longWalk(boat: boolean, anotherMine = false, queued = false) {
   const base = createNavalFixture(seed);
   const terrain = createGrassFixtureTerrain();
   if (anotherMine) {
@@ -49,6 +49,7 @@ function longWalk(boat: boolean, anotherMine = false) {
   const target = resources.find(r => r.x === 57)!.id;
   game.selectEntityById(worker);
   expect(game.issueContextCommand(57, 16)).toBe(true);
+  if (queued) expect(game.issueMoveCommand(47, 16, { queue: true })).toBe(true);
   for (let i = 0; i < 599; i++) game.step(100);
   return { game, worker, target };
 }
@@ -79,8 +80,8 @@ it('replays a long order and keeps the old time limit in historical recordings',
   expect(old.getComponent<GathererComponent>(worker, 'gatherer')?.task).toBe('idle');
 });
 
-it.each([false, true])('after a full minute in one cell, tries nearby work without missing its turn (another mine: %s)', more => {
-  const { game, worker } = longWalk(false, more);
+it.each(['alone', 'another mine', 'queued move'])('resolves a full minute stuck in one cell (%s)', scenario => {
+  const { game, worker } = longWalk(false, scenario !== 'alone', scenario === 'queued move');
   const { world } = game;
   world.runMaintenance(() => {
     const transform = world.getComponent<UnitTransformComponent>(worker, 'unitTransform')!;
@@ -93,7 +94,13 @@ it.each([false, true])('after a full minute in one cell, tries nearby work witho
   const b = createSimulationBridge(seed, { savedGame: game.saveGame(), renderProjection: 'on-read' });
   b.step(100);
   const order = b.world.getComponent<GathererComponent>(worker, 'gatherer')!;
-  if (!more) {
+  if (scenario === 'queued move') {
+    for (let t = 0; t < 90; t++) b.step(100);
+    expect(b.world.getComponent(worker, 'position')).toEqual({ x: 47, y: 16 });
+    expect(b.world.getComponent(worker, 'gatherer')).toMatchObject({ task: 'idle', targetResourceId: null });
+    return;
+  }
+  if (scenario === 'alone') {
     expect(order).toMatchObject({ task: 'idle', targetResourceId: null });
     return;
   }

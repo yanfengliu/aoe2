@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   SHARED_GATHERING_SEED,
   SHARED_OPENING,
+  SHARED_PILE_SEED,
 } from '../../src/game/simulation/fixtures/economyBasics/sharedGathering';
 import * as game from './helpers/gameTestHelpers';
 
@@ -174,4 +175,36 @@ test('right-click a standing tree and continue gathering at its own stump', asyn
   await step(page, 105);
   expect((await read()).workers.sort()).toEqual(villagers.slice(0, 2).map(v => v.id).sort());
   expect((await game.getEconomyState(page)).resources.find(r => r.id === tree.id)?.amount).toBeLessThan(97);
+});
+
+test('a Shift click picks the next tree even when the first is inside a dense forest', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await game.waitForPausedBootWithSeed(page, SHARED_PILE_SEED);
+  await page.evaluate(() => {
+    const api = window.__AOE2_TEST__!;
+    api.centerCameraOnWorldPosition(20, 22);
+    api.setCameraZoom(1.75);
+  });
+  await game.waitForRenderedFrames(page, 2);
+  const { units, resources } = await game.getEconomyState(page);
+  const worker = units.find(u => u.unitType === 'villager' && u.x === 17 && u.y === 21)!;
+  const tree = (x: number, y: number) => resources.find(r => r.resourceType === 'tree' && r.x === x && r.y === y)!;
+  const first = tree(21, 21), chosen = tree(20, 25), nearest = tree(20, 21);
+  await game.clickUnit(page, worker.id);
+  await expect(page.locator('[data-selection-name]')).toHaveText('Villager');
+  const inside = await game.getUnitClickPoint(page, first.id);
+  expect(inside.onTop).toBe(true);
+  await game.clickCanvasAtPoint(page, inside, 'right');
+  await page.keyboard.down('Shift');
+  try {
+    await game.clickUnit(page, chosen.id, 'right');
+  } finally {
+    await page.keyboard.up('Shift');
+  }
+  await step(page, 220);
+  const after = await game.getEconomyState(page);
+  const remaining = (id: number) => after.resources.find(r => r.id === id)?.amount;
+  expect(remaining(first.id)).toBe(first.amount);
+  expect(remaining(nearest.id)).toBe(nearest.amount);
+  expect(remaining(chosen.id)).toBeLessThan(chosen.amount);
 });

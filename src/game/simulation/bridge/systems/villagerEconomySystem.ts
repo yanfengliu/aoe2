@@ -317,8 +317,11 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
             moveUnitOneSubgridStep,
             assignResource,
             enemyStaticDefences,
+            // A blocked job ends just like an exhausted one. Bank any
+            // partial load and let the next Shift order take priority.
             playerCarryOn: playerTasked
-              ? (from) => carryOnFromUnworkable(assignmentDeps, activeWorld, id, unit.owner, gatherer, from, gatherTargetCounts)
+              ? from => (deps.legacyReplay || !hasQueuedEntityOrders(id))
+                && carryOnFromUnworkable(assignmentDeps, activeWorld, id, unit.owner, gatherer, from, gatherTargetCounts)
               : null,
           });
         }
