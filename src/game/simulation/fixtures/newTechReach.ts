@@ -45,10 +45,12 @@ export function createNewTechReachFixture(seed: string): PrototypeScenario {
       ownedSpawn('town-center', 1, 8, 8, { vision: 7 }),
       ownedSpawn('archery-range', 1, 14, 6),
       ownedSpawn('monastery', 1, 18, 6, { vision: 8 }),
-      // The Mill unlocks the Market, which the player must still build.
-      ownedSpawn('mill', 1, 22, 6),
+      // Both military buildings count toward the Slavs' team bonus.
+      ownedSpawn('barracks', 1, 22, 6),
       ownedSpawn('villager', 1, 10, 12, { vision: 4 }),
       ownedSpawn('town-center', 2, 40, 8, { vision: 7 }),
+      // The Mill unlocks the Market, which the player must still build.
+      ownedSpawn('mill', 1, 26, 6),
     ],
   };
 }
