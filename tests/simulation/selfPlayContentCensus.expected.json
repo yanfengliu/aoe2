@@ -43,6 +43,7 @@
       ],
       "technologies": [
         "arbalest-upgrade",
+        "blast-furnace",
         "bodkin-arrow",
         "bracer",
         "capped-ram-upgrade",
@@ -133,7 +134,6 @@
         "villager"
       ],
       "technologies": [
-        "bearded-axe",
         "blast-furnace",
         "bodkin-arrow",
         "capped-ram-upgrade",
@@ -151,7 +151,6 @@
         "fletching",
         "forging",
         "halberdier-upgrade",
-        "heavy-cavalry-archer-upgrade",
         "heavy-plow",
         "hoardings",
         "horse-collar",
@@ -239,7 +238,6 @@
   ],
   "technologies": [
     "arbalest-upgrade",
-    "bearded-axe",
     "blast-furnace",
     "bodkin-arrow",
     "bracer",
@@ -258,7 +256,6 @@
     "fletching",
     "forging",
     "halberdier-upgrade",
-    "heavy-cavalry-archer-upgrade",
     "heavy-plow",
     "hoardings",
     "horse-collar",

@@ -329,7 +329,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   });
 
   registerMonkBehaviorSystem({
-    world,
+    world, legacyReplay: deps.legacyReplay,
     accessor,
     monkConvertProcessedThisTick,
     distanceToBuilding,

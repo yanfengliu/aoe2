@@ -256,6 +256,12 @@ A Militia four cells east of the Town Center met no resistance and killed a work
 
 The returning woodcutter escaped a Militia to the perimeter but started a fresh job while there was room inside. The shelter check excluded all standing orders, including this retreat. The woodcutter still walked outside at (25,13) on tick 222. Pass only an inbound move to the alarm. Do not interrupt a garrison order on the next decision.
 
+## Pickup from a distance and the walk around a relic
+
+The old rule gave an empty Monk three cells of open space to pick up a relic in the test and a carrier four cells to deliver it. The rule used the same range as healing. Move pickup and delivery to contact for human and computer orders. Give traffic and the computer’s search the same answer. A separate walk from (28,26) to collect at (30,26) went north and then east twice, taking until tick 35. Searching all usable edges for a shortest path reduced the walk to (29,26), pickup to tick 13 and delivery to tick 64. The saved pending order starts the same walk on tick two as a live one.
+
+The same test could deliver to the outline of an unstarted Monastery at (27,9). The computer rejected unfinished targets during planning, but the player could fill one and get income. Check completion when assigning and executing the order. A saved pending click still leaves the sphere with its Monk.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

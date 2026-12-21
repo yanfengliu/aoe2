@@ -42,7 +42,7 @@ import { ramGoalInputs, ramToTrain } from './aiSiegePhase';
 import { RAM_LINE, type RamGoalInputs } from '../../aiSiege';
 import { runTownCenterPhase } from './aiTownCenterPhase';
 import { withdrawCollectors } from './aiCollectorWithdrawal';
-import { MONK_ACTION_RANGE } from './monkBehaviorSystem';
+import { relicReach } from '../monkActionRange';
 
 const addCosts = (a: Partial<PlayerResources>, b: Partial<PlayerResources>): Partial<PlayerResources> => ({
   food: (a.food ?? 0) + (b.food ?? 0),
@@ -482,10 +482,11 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   // entityDestroyOps, and monkTaskAppliers.flipConvertedUnit.
   if ((monksByOwner.get(owner)?.size ?? 0) > 0) {
     if (!deps.legacyReplay) withdrawCollectors(deps, ctx);
+    const reach = relicReach(deps.legacyReplay);
     pushAiMonkTaskIntentions(owner, pushMonkContextAtEntityIntention, (unitId, target) => (
-      canUnitReachRange(unitId, target, MONK_ACTION_RANGE, activeWorld)
+      canUnitReachRange(unitId, target, reach, activeWorld)
     ), (unitId, buildingId) => (
-      findBuildingApproachPlan(unitId, buildingId, MONK_ACTION_RANGE, activeWorld) !== null
+      findBuildingApproachPlan(unitId, buildingId, reach, activeWorld) !== null
     ));
   }
 }

@@ -20,7 +20,7 @@ import {
   monkTasksCodec,
   researchedTechnologiesCodec,
 } from '../bridgeStateSerialize';
-import { monkActionRange } from '../monkActionRange';
+import { monkActionRange, monkTaskAllowed } from '../monkActionRange';
 import { monkFaithRegenPerTick } from '../../monasteryTechEffects';
 import { EMPTY_TECH_SET } from '../../economyTechEffects';
 import { MONK_FAITH_MAX } from '../bridgeConstants';
@@ -28,9 +28,8 @@ import { relicHolder } from '../relicGround';
 
 type CivWorld = GameWorld;
 
-export { MONK_ACTION_RANGE } from '../monkActionRange';
-
 export interface MonkBehaviorSystemDeps {
+  legacyReplay?: boolean;
   world: GameWorld;
   monkConvertProcessedThisTick: Map<number, number>;
   // Phase 2D: monkTasks + monkCarriedRelic migrated to world.state.aoe2.* via accessor.
@@ -145,7 +144,7 @@ export function registerMonkBehaviorSystem(deps: MonkBehaviorSystemDeps): void {
         }
 
         const targetId = currentEntityId(activeWorld, task.targetEntityRef);
-        if (targetId === null) {
+        if (targetId === null || (!deps.legacyReplay && !monkTaskAllowed(accessor, task))) {
           deleteMonkTask(monkId);
           continue;
         }
@@ -171,7 +170,7 @@ export function registerMonkBehaviorSystem(deps: MonkBehaviorSystemDeps): void {
           ? distanceToBuilding(targetId, monkPosition)
           : manhattanDistance(monkPosition, targetPosition);
 
-        const actionRange = monkActionRange(accessor, monkUnit.owner, task.kind);
+        const actionRange = monkActionRange(accessor, monkUnit.owner, task.kind, deps.legacyReplay);
 
         if (distance > actionRange) {
           const plan = targetIsBuilding
@@ -208,8 +207,7 @@ export function registerMonkBehaviorSystem(deps: MonkBehaviorSystemDeps): void {
       if (monkTasksDirty) accessor.markDirty(monkTasksCodec);
 
       // Carried-relic follow: every Monk carrying a relic this tick moves the
-      // relic entity to the Monk's current cell so the rendered position
-      // tracks. A relic in a Monk's hands claims no cell (transformOps, work
+      // relic entity to the Monk's current cell for simulation and drops. A relic in a Monk's hands claims no cell (transformOps, work
       // 128), so the sync only moves it.
       const monkCarriedRelic = accessor.get(monkCarriedRelicCodec);
       let carriedDirty = false;

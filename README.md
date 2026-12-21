@@ -97,7 +97,7 @@ Selection:
 Orders:
 
 - Right click to issue a context-sensitive order to the current selection
-- Right-click a relic with a Monk or Missionary, then right-click your Monastery to store it. Look for the brass sphere in the carrier’s hand.
+- Right-click a relic with a Monk or Missionary, then right-click your Monastery to store it. The carrier takes the brass sphere into one hand beside the relic and hands it over at the Monastery wall.
 - Villagers and Fishing Ships take the shorter route around obstacles to reach a resource. They keep the target on long trips. After a minute trying to leave the same tile they look for similar work nearby. Builders, repairers and workers delivering to a building you pick also take the shortest open route to its edge. When two sides are equally close, workers can split up and stay on their side.
 - Villagers can walk past builders, repairers, Monks and ranged units working in a narrow passage. A worker waiting for a blocked route home lets others pass and delivers the load when a route opens. A ram at the only opening keeps its place. Workers queue up to the gap and take turns entering from opposite sides. Your workers line up while waiting so they can enter as soon as the way is clear. Even when constant deliveries fill a corner, workers waiting on the side path get a turn. Builders wait until they reach the site to swing their hammers. If construction would seal their last exit, they walk across the open foundation before starting work.
 - The computer keeps wood for a House before buying a Dark Age Mining Camp when Villagers in training will need the space.

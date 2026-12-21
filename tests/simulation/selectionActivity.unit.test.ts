@@ -225,7 +225,7 @@ describe('selection activity — owned unit', () => {
 
   it('monk retrieving a relic reports Retrieving relic', () => {
     // monk-relic-fixture: monk at (14,8), relic at (15,8), monastery at (18,8).
-    // MONK_ACTION_RANGE=4, distance(monk, relic)=1, so a single step would
+    // The Monk is already beside the relic, so a single step would
     // both queue the pickup task AND apply it (relic gets carried). To keep
     // the 'retrieving' verb observable, push the monk to (10,8) first so
     // distance to relic becomes 5 (> action range), and the pickup task

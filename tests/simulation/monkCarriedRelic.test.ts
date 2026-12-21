@@ -233,6 +233,51 @@ describe('a relic in a Monk\'s hands stands on no ground (work 128)', () => {
     expect(shown(game, relic.id)).toBeUndefined();
   });
 
+  it.each([
+    [MONK_CARRIED_RELIC_SEED, 'monk'],
+    [MISSIONARY_CARRIED_RELIC_SEED, 'missionary'],
+  ] as const)('%s comes alongside a relic and the Monastery, including after a save', (seed, type) => {
+    const b = createSimulationBridge(seed, { renderProjection: 'on-read' });
+    const monk = ownUnitAt(b, type, CARRIED_MONK_CELL);
+    const relic = theRelic(b);
+    const home = b.getEconomyState().buildings.find(site => site.owner === OWNER && site.buildingType === 'monastery')!;
+    expect(walkTo(b, monk.id, { x: relic.x - 3, y: relic.y }, false)).toBe(true);
+    expect(b.issueContextCommandAtEntity(relic.id)).toBe(true);
+    expect(stepBridgeUntil(b, () => carriedRelics(b).has(monk.id), { maxSteps: 100 })).toBe(true);
+    expect.soft(unitById(b, monk.id)).toMatchObject({ x: relic.x - 1, y: relic.y });
+    expect(b.issueContextCommandAtEntity(home.id)).toBe(true);
+    for (let i = 0; i < 85; i++) b.step(100);
+    expect(carriedRelics(b).get(monk.id)).toBe(relic.id);
+    const loaded = createSimulationBridge(seed, { savedGame: b.saveGame(), renderProjection: 'on-read' });
+    expect(stepBridgeUntil(loaded, () => storedRelics(loaded).get(home.id) === 1, { maxSteps: 900 })).toBe(true);
+    const here = unitById(loaded, monk.id)!;
+    const distance = (d: number) => Math.max(-d, d - 1, 0);
+    expect(distance(here.x - home.x) + distance(here.y - home.y)).toBe(1);
+  });
+
+  it('keeps the relic when sent to an unfinished Monastery, including across a save', () => {
+    const b = createSimulationBridge(MONK_CARRIED_RELIC_SEED, { renderProjection: 'on-read' });
+    const builder = ownUnitAt(b, 'villager', CARRIED_VILLAGER_CELL);
+    expect(b.selectEntityById(builder.id)).toBe(true);
+    expect(b.beginBuildingPlacement('monastery')).toBe(true);
+    expect(b.confirmBuildingPlacement(27, 9)).toBe(true);
+    b.step(100);
+    const site = b.getEconomyState().buildings.find(s => s.buildingType === 'monastery' && s.x === 27)!;
+    expect(site.isComplete).toBe(false);
+    expect(b.issueMoveCommand(29, 16)).toBe(true);
+    b.step(100);
+    const { monkId, relicId } = pickUp(b);
+    expect(b.issueContextCommandAtEntity(site.id)).toBe(true);
+    const saved = createSimulationBridge(MONK_CARRIED_RELIC_SEED, { savedGame: b.saveGame(), renderProjection: 'on-read' });
+    for (const game of [b, saved]) {
+      for (let tick = 0; tick < 200; tick++) game.step(100);
+      expect(game.getEconomyState().buildings.find(s => s.id === site.id)?.isComplete).toBe(false);
+      expect.soft(storedRelics(game).has(site.id)).toBe(false);
+      expect.soft(carriedRelics(game).get(monkId)).toBe(relicId);
+      expect.soft(monkTaskKind(game, monkId)).toBeUndefined();
+    }
+  });
+
   it('picks up the relic before walking to a Shift point and replays the chain', () => {
     const game = createSimulationBridge(MONK_CARRIED_RELIC_SEED, { renderProjection: 'on-read' });
     const monk = ownUnitAt(game, 'monk', CARRIED_MONK_CELL);

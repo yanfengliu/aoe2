@@ -1,6 +1,6 @@
 // Which edge of a thing a unit walks to (2026-09-02, play-test finding F2).
 //
-// For shelter and work on the player’s own buildings, compare walking
+// For shelter, relics and work on the player’s own buildings, compare walking
 // distances and use the list to settle ties. Other searches take the
 // first reachable cell. Unsorted, the search took whatever cell
 // the footprint enumeration named first: a villager two tiles west of a House
@@ -23,7 +23,8 @@
 // and the production census before widening that rule again.
 //
 // `findUnitRangePlan` is a third approach shape (cells within a RANGE of a
-// point, for a unit target) and is also unsorted; nobody has measured it.
+// point). A relic pickup compares actual walks too. In open ground on the
+// west side it took three steps to reach the north instead of one to the west.
 //
 // HISTORY worth keeping: this rule first shipped scoped to construction walks
 // only, on the reasoning that the drop-off path was implicated in the deadlock

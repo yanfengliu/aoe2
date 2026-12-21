@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { stepBridgeUntil } from './createSimulationBridge.helpers';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import {
   monkCarriedRelicCodec,
@@ -25,6 +26,20 @@ import {
   codecSlotValue,
   stateSlot,
 } from './saveBlobTestUtils';
+
+// The fixture leaves one free tile between the Monk and the relic. The
+// handler must preserve its intended target and start the walk on tick two.
+function expectAssignedPickup(b: ReturnType<typeof createSimulationBridge>, monkId: number, relicId: number): void {
+  const saved = b.saveGame();
+  expect(codecSlotValue(saved, monkTasksCodec)).toMatchObject([
+    [monkId, { kind: 'pickup', targetEntityRef: { id: relicId } }],
+  ]);
+  expect(codecSlotValue(saved, monkCarriedRelicCodec)).toEqual([]);
+  expect(stepBridgeUntil(b, () => {
+    const state = b.world.getState(monkCarriedRelicCodec.slot) as Array<[number, number]>;
+    return monkCarriedRelicCodec.deserialize(state).get(monkId) === relicId;
+  }, { maxSteps: 30 })).toBe(true);
+}
 
 describe('FU4 AI Monks', () => {
   it('defers AI Monk task assignment through the command queue', () => {
@@ -50,11 +65,7 @@ describe('FU4 AI Monks', () => {
 
     bridge.step(100);
 
-    expect(
-      codecSlotValue(bridge.saveGame(), monkCarriedRelicCodec).some(
-        ([monkId, relicId]) => monkId === monk.id && relicId === relic.id,
-      ),
-    ).toBe(true);
+    expectAssignedPickup(bridge, monk.id, relic.id);
   }, 120_000);
 
   it('preserves queued AI Monk assignment across save/load before the handler tick', () => {
@@ -92,11 +103,7 @@ describe('FU4 AI Monks', () => {
         PENDING_COMMANDS_STATE_SLOT,
       ),
     ).toEqual([]);
-    expect(
-      codecSlotValue(loaded.saveGame(), monkCarriedRelicCodec).some(
-        ([monkId, relicId]) => monkId === monk.id && relicId === relic.id,
-      ),
-    ).toBe(true);
+    expectAssignedPickup(loaded, monk.id, relic.id);
   }, 120_000);
 
   it('keeps saved pending AI Monk intentions isolated from the live queue', () => {
@@ -121,11 +128,7 @@ describe('FU4 AI Monks', () => {
     queued.data.targetEntityId = -1;
     bridge.step(100);
 
-    expect(
-      codecSlotValue(bridge.saveGame(), monkCarriedRelicCodec).some(
-        ([monkId, relicId]) => monkId === monk.id && relicId === relic.id,
-      ),
-    ).toBe(true);
+    expectAssignedPickup(bridge, monk.id, relic.id);
   }, 120_000);
 
   it('no-ops queued AI Monk assignments whose intended task no longer matches', () => {

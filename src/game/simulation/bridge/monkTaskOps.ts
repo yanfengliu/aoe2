@@ -30,6 +30,7 @@ import type {
 import type { MonkTask } from './sharedTypes';
 import type { GameWorld } from './pureHelpers';
 import { createMonkAiSearchHelpers } from './monkAiSearchHelpers';
+import { monkTaskAllowed } from './monkActionRange';
 import { createMonkTaskAppliers } from './monkTaskAppliers';
 import {
   combatStatesCodec,
@@ -322,10 +323,12 @@ export function createMonkTaskOps(deps: MonkTaskDeps): MonkTaskOps {
     kind: MonkTask['kind'],
     targetEntityRef: EntityRef,
   ): boolean {
+    const task = { kind, targetEntityRef };
+    if (!deps.legacyReplay && !monkTaskAllowed(accessor, task)) return false;
     // Clear any lingering combat/move command on the Monk; the behaviour
     // system will drive movement for the duration of the task.
     clearUnitCommand(monkId);
-    accessor.mutate(monkTasksCodec, (m) => m.set(monkId, { kind, targetEntityRef }));
+    accessor.mutate(monkTasksCodec, (m) => m.set(monkId, task));
     return true;
   }
 

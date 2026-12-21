@@ -12,8 +12,8 @@ import type { createSimulationBridge } from '../../src/game/simulation/createSim
 import type { BuildingComponent, ResourceComponent, UnitComponent } from '../../src/game/simulation/types';
 
 export type Bridge = ReturnType<typeof createSimulationBridge>;
-// Independent contract value: spec §6.9 gives pickup/deposit reach four.
-const DEPOSIT_RANGE = 4;
+// A deposit must reach one edge of the Monastery (§6.9).
+const DEPOSIT_RANGE = 1;
 export function slot<T>(bridge: Bridge, codec: { slot: string; deserialize: (json: never) => T }): T {
   return codec.deserialize(bridge.world.getState(codec.slot) as never);
 }

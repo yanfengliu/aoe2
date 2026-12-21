@@ -2,20 +2,29 @@ import { civMonkHealRangeMultiplier } from '../civBuildingBonuses';
 import { EMPTY_TECH_SET } from '../economyTechEffects';
 import { monkConvertRangeBonus } from '../monasteryTechEffects';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
-import { playerCivilizationsCodec, researchedTechnologiesCodec } from './bridgeStateSerialize';
+import { constructionStatesCodec, playerCivilizationsCodec, researchedTechnologiesCodec } from './bridgeStateSerialize';
 import type { MonkTask } from './sharedTypes';
 
-// Healing, picking up and depositing normally use the same range.
-export const MONK_ACTION_RANGE = 4;
+// Check on assignment and again on execution, including restored orders.
+export function monkTaskAllowed(accessor: BridgeStateAccessor, task: MonkTask): boolean {
+  return task.kind !== 'deposit' || accessor.get(constructionStatesCodec).get(task.targetEntityRef.id)?.isComplete !== false;
+}
+
+const MONK_HEAL_RANGE = 4;
+// A carrier has to reach the object or the wall of the Monastery.
+// Old recordings used healing distance for both jobs.
+export function relicReach(legacyReplay = false): number {
+  return legacyReplay ? 4 : 1;
+}
 const MONK_CONVERT_RANGE = 9;
 
 // Traffic and the actual task must agree on when the Monk stops walking.
-export function monkActionRange(accessor: BridgeStateAccessor, owner: number, kind: MonkTask['kind']): number {
+export function monkActionRange(accessor: BridgeStateAccessor, owner: number, kind: MonkTask['kind'], legacyReplay = false): number {
   if (kind === 'convert') {
     return MONK_CONVERT_RANGE + monkConvertRangeBonus(accessor.get(researchedTechnologiesCodec).get(owner) ?? EMPTY_TECH_SET);
   }
   if (kind === 'heal') {
-    return MONK_ACTION_RANGE * civMonkHealRangeMultiplier(accessor.get(playerCivilizationsCodec).get(owner));
+    return MONK_HEAL_RANGE * civMonkHealRangeMultiplier(accessor.get(playerCivilizationsCodec).get(owner));
   }
-  return MONK_ACTION_RANGE;
+  return relicReach(legacyReplay);
 }

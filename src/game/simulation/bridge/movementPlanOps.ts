@@ -3,6 +3,7 @@
 // walk order reuses a shortest path until the order or passability changes.
 // See moveDestinationSearch for the tie rule that makes a reload agree.
 
+import { isMonasticUnit } from '../monasticUnits';
 import { shoreCorners } from '../shoreFishing';
 import { findGridPath, type Position } from 'civ-engine';
 
@@ -409,10 +410,11 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     const passable: IsPassable | undefined = mode === 'alarm'
       ? (id, x, y, w) => withinTown(x, y, buildingPosition) && isCellPassableForUnit(id, x, y, w)
       : outsideFire(danger);
-    // For player workers compare actual walks around obstructions.
+    // Compare actual walks for workers and both ends of a relic trip.
     const worker = mode === true && !deps.legacyReplay && range === 1
       && activeWorld.getComponent<UnitComponent>(unitId, 'unit');
-    const shortest = mode === 'shelter' || mode === 'help' || (!!worker && worker.owner === building.owner && deps.playerGatherer?.(worker) === true);
+    const shortest = mode === 'shelter' || mode === 'help' || (!!worker && worker.owner === building.owner
+      && (deps.playerGatherer?.(worker) === true || (building.buildingType === 'monastery' && isMonasticUnit(worker.unitType))));
     let plan = findMovementPlan(unitId, position, goals, true, activeWorld, passable, shortest);
     if (!plan && mode === 'shelter' && danger) {
       // A surrounded worker can still reach safety through enemy fire.
@@ -436,21 +438,19 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     pickup = false,
   ): UnitMovementPlan | null {
     const position = activeWorld.getComponent<Position>(unitId, 'position');
-    if (!position) {
-      return null;
-    }
+    if (!position) return null;
 
     const { actor, revision } = routeIdentity(unitId, activeWorld);
-    // Monks can lift a relic from outside the tower's reach. Keep the
-    // target cell distinct from where the collector will stand.
+    // The cell beside a relic can be safe even when the relic itself is under fire.
     const danger = pickup ? deps.relicDangerFor?.(activeWorld, unitId) : undefined;
-    const key = `${actor}:${targetPosition.x},${targetPosition.y}:${range}:${danger?.revision ?? 0}`;
+    const shortest = pickup && !deps.legacyReplay;
+    const key = `${actor}:${shortest}:${targetPosition.x},${targetPosition.y}:${range}:${danger?.revision ?? 0}`;
     const cached = rangePlans.get(key, revision, position);
     if (cached) return copyPlan(cached.plan);
 
     const candidates = getCellsWithinRange(targetPosition, range)
       .filter((candidate) => !(candidate.x === targetPosition.x && candidate.y === targetPosition.y));
-    const plan = findMovementPlan(unitId, position, candidates, true, activeWorld, outsideFire(danger));
+    const plan = findMovementPlan(unitId, position, candidates, true, activeWorld, outsideFire(danger), shortest);
     if (revision === undefined) return plan;
     rangePlans.set(key, revision, position, plan);
     return copyPlan(plan);

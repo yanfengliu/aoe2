@@ -38,8 +38,8 @@ import { createGrassFixtureTerrain, gaiaSpawn, ownedSpawn } from './common';
 // villager keeps the AI's attack-group threshold in force, so the Militia stays.
 //
 // 'ai-monk-unreachable-relic-fixture' sets the nearest relic the seat knows of
-// in a lake: water on every cell within five of it, past a Monk's reach of
-// four. A farther relic on open grass is the one the Monk can fetch. In the
+// in a lake: water on every cell within five of it. A farther relic on open
+// grass is the one the Monk can fetch. In the
 // '-heal-' variant the lake relic is the only one, and a wounded Militia waits
 // beside the Monk (review round 0, SF2: the reviewer's probes, made fixtures).
 //
@@ -90,7 +90,7 @@ export const ROUTE_MONK_CELL: Position = { x: 22, y: 16 };
 export const LAKE_RELIC_CELL: Position = { x: 40, y: 16 };
 export const LAKE_LOOKOUT_CELL: Position = { x: 34, y: 16 };
 export const FAR_RELIC_CELL: Position = { x: 8, y: 28 };
-/** Water this far from the lake relic, a Monk's reach of four plus one. */
+/** Water keeps the lake relic out of reach in current and historical play. */
 const LAKE_RADIUS = 5;
 
 /** The ally-sight fixture: the computer's seat, and the player's (its ally's) villager beside relic A. */
