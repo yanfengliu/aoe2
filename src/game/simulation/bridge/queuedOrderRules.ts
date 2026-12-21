@@ -21,9 +21,11 @@ export function hasActiveOrder(world: GameWorld, accessor: BridgeStateAccessor, 
 }
 
 export function canFinishSite(world: GameWorld, accessor: BridgeStateAccessor, id: number, site: EntityRef): boolean {
-  return world.isCurrent(site)
-    && accessor.get(constructionStatesCodec).get(site.id)?.isComplete === false
-    && world.getComponent(site.id, 'building')?.owner === world.getComponent(id, 'unit')?.owner;
+  if (!world.isCurrent(site) || accessor.get(constructionStatesCodec).get(site.id)?.isComplete !== false) return false;
+  const siteBuilding = world.getComponent(site.id, 'building');
+  const builder = world.getComponent(id, 'unit');
+  return !!siteBuilding && !!builder && siteBuilding.owner === builder.owner
+    && builder.unitType === (siteBuilding.buildingType === 'fish-trap' ? 'fishing-ship' : 'villager');
 }
 
 export function canFollowOrder(

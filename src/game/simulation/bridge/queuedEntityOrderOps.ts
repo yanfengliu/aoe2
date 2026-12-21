@@ -25,7 +25,7 @@ import {
   queuedEntityOrdersCodec,
   unitCommandsCodec,
 } from './bridgeStateSerialize';
-import { canFollowOrder, hasActiveOrder, QUEUED_ENTITY_ORDER_CAP } from './queuedOrderRules';
+import { canFinishSite, canFollowOrder, hasActiveOrder, QUEUED_ENTITY_ORDER_CAP } from './queuedOrderRules';
 import type { QueuedOrder } from './sharedTypes';
 import type { GathererComponent, UnitComponent } from '../types';
 
@@ -84,7 +84,11 @@ export function createQueuedEntityOrderOps(deps: {
   ): void {
     const ref = getEntityRef(targetEntityId);
     if (ref === null) return;
-    append(unitId, { target: ref, garrison, forceAttack });
+    // Keep the original construction intent, just like Shift placement.
+    // Someone else can finish or capture the site before our turn.
+    if (!deps.legacyReplay && canFinishSite(world, accessor, unitId, ref)) {
+      append(unitId, { target: ref, garrison, forceAttack, build: true });
+    } else append(unitId, { target: ref, garrison, forceAttack });
   }
 
   function appendAfterWork(unitId: number, point: Position): boolean {

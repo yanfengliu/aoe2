@@ -332,6 +332,10 @@ Ownership changes leave the target reference valid. In four tests builders conti
 
 The first complete 0.4.124 run found seven failures. The replay and minimap doubles lacked current command controls. The cargo test ordered both Mills with Shift while still gathering berries, so the first job waited correctly. Redirect the worker to the first Mill with a plain click, queue the second and keep both three-food assertions. Confirm one Escape exits replay in Chromium with the live Military shortcuts open at entry.
 
+## Crew orders at a missing House
+
+After a queued House was deleted, six out of eight Mill builders stood idle. The final builder ran the completion callback before the stale order had been cleared for everyone. Repeated at different sites so different workers finished the roof. Recheck each pending site for ownership, construction and the type of the worker. Also preserve a Shift-click on an existing Lumber Camp as construction. Otherwise a villager with ten wood and nowhere to deliver can never finish it. Both scenarios work on reload.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

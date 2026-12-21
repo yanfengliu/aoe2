@@ -111,6 +111,30 @@ describe('a completed Mill', () => {
       expect(stepUntil(restored, () => restored.getRenderState().entities.some(e => e.activeVerb === verb), 180)).toBe(true);
     });
   }
+  it('sends the entire crew for berries when a later House is cancelled', () => {
+    const seed = 'shared-gathering-berry-bush-fixture';
+    const b = createSimulationBridge(seed, { renderProjection: 'on-read' });
+    const crew = villagerIdsOf(b, 1);
+    // At this site the second builder finishes the roof. The first
+    // builder has already taken a turn and still holds both sites.
+    placeCampWithVillagers(b, crew, { x: 10, y: 16 }, 'mill');
+    b.step(100);
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(8, 14, { queue: true })).toBe(true);
+    b.step(100);
+    expect(b.selectEntityAtCell(8, 14)).toBe(true);
+    expect(b.deleteSelectedEntity()).toBe(true);
+    expect(stepUntil(b, () => b.getEconomyState().buildings.some(s =>
+      s.buildingType === 'mill' && s.isComplete), 600)).toBe(true);
+
+    const bush = b.getEconomyState().resources.find(r => r.resourceType === 'berry-bush')!;
+    for (const game of [b, reload(b, seed)]) {
+      game.step(100);
+      expect(crew.map(id => gathererOf(game, id).targetResourceId)).toEqual(crew.map(() => bush.id));
+      expect(stepUntil(game, () => crew.every(id => gathererOf(game, id).task === 'gathering'), 240)).toBe(true);
+    }
+  });
+
   it('reserves a different farm for each farmer and leaves excess builders free', () => {
     const b = createSimulationBridge('shared-gathering-farm-fixture');
     const builders = completeMill(b, 11, 16);

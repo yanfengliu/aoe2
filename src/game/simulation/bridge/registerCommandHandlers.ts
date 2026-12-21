@@ -98,6 +98,7 @@ import {
   makeBuildingActionValidator,
   type BuildingActionValidatorDeps,
 } from '../handlers/building/buildingActionValidator';
+import { canFinishSite } from './queuedOrderRules';
 import { isPlayerTaskedVillager } from './gatherCarryOn';
 import { aiStatesCodec, garrisonedUnitToBuildingCodec, rallyPointsCodec, unitCommandsCodec } from './bridgeStateSerialize';
 import { makeBuildingActionHandler } from '../handlers/building/buildingActionHandler';
@@ -366,7 +367,8 @@ export function registerCommandHandlers(
     // Keep this job unless a new assignment or chain actually took over.
     if (!deps.legacyReplay && (canAutoGather(data, world) !== true
       || deps.queuedOrders.hasQueuedEntityOrders(unitId)
-      || deps.accessor.get(unitCommandsCodec).get(unitId)?.queuedBuildRefs?.length)) return;
+      || deps.accessor.get(unitCommandsCodec).get(unitId)?.queuedBuildRefs?.some(ref =>
+        canFinishSite(world, deps.accessor, unitId, ref)))) return;
     if (!deps.setUnitGatherCommandDirect(unitId, resourceId) || deps.legacyReplay) return;
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
     if (!unit || !isPlayerTaskedVillager(unit.owner, unit.unitType, deps.accessor.get(aiStatesCodec).has(unit.owner))) return;
