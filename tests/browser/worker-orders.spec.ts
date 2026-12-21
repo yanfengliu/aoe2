@@ -203,3 +203,27 @@ test('F follows the active worker page and the shortcut in hover help', async ({
     await expect(placing).toHaveCount(0);
   }
 });
+
+for (const [key, tab] of [['q', 'economic'], ['w', 'military']] as const) {
+  test('Escape closes the ' + tab + ' shortcuts and F shelters the same worker', async ({ page }) => {
+    const working = await startForaging(page);
+    const seek = page.locator('[data-command="seek-shelter"]');
+    const group = page.locator('[data-command-group="build"]');
+    const before = (await game.getSelectionState(page)).selectedEntityIds;
+    if (key === 'q') await page.keyboard.press(key);
+    else await page.locator('button[data-build-page="military"]').click();
+    await expect(group).toHaveAttribute('data-build-page-chosen', 'true');
+    await expect(seek).not.toHaveAttribute('aria-keyshortcuts', 'F');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-hud="game-menu"]')).toBeHidden();
+    await expect(group).toHaveAttribute('data-build-page', tab);
+    await expect(group).toHaveAttribute('data-build-page-chosen', 'false');
+    await expect(seek).toHaveAttribute('aria-keyshortcuts', 'F');
+    expect((await game.getSelectionState(page)).selectedEntityIds).toEqual(before);
+    await page.keyboard.press('f');
+    await expect(page.locator('[data-placement-mode]')).toHaveCount(0);
+    const inside = await advance(page, 160);
+    expect(inside.outside).toBe(working.outside - 1);
+    expect(inside.food).toBe(working.food + working.carried);
+  });
+}

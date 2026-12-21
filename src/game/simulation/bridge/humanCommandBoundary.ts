@@ -119,7 +119,10 @@ export function createHumanCommandBoundary(deps: BoundaryDeps) {
       case 'unit.dropOff':
       case 'unit.seekShelter':
       case 'unit.patrol':
-        removePendingUnitCommands(ai, command.data.unitId);
+        // A shelter gesture suspends the worker's new job. Its handler
+        // will know which workers actually found a place.
+        removePendingUnitCommands(ai, command.data.unitId, command.type === 'unit.seekShelter'
+          || ((command.type === 'unit.context' || command.type === 'unit.contextAtEntity') && command.data.garrison === true));
         if (command.type === 'unit.move' && !command.data.queue) {
           deps.clearMonkTask(command.data.unitId);
         }

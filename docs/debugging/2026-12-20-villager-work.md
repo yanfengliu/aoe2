@@ -300,6 +300,12 @@ Call two groups to a five-place tower with one Archer. Existing commands were in
 
 After choosing a building the keyboard state and hover keys disagreed. Military Buildings still advertised W Q on Barracks after W, or suppressed F when the shortcuts had returned to the worker. Keep visibility and shortcuts together in the panel, with a separate flag for the open keys so the building pictures stay put.
 
+## Two orders on the same tick
+
+The edge case was the end of construction while the new gathering assignment was still in the queue. With a bell the pending berries overrode shelter. With F or Alt+right-click the pending job vanished. The failure reproduced for all three at the Town Center door and on a longer walk. On another map a nearby Militia provoked a pending attack that beat the bell. Recheck the active job after handling the player orders. Pause an incoming job if the builder actually found shelter. The selected builder now shelters while the other builders mine, including across a folded replay tick.
+
+Move orders held their remaining waypoints in a different place from mixed Shift orders. Saving the walk and each leg restores their order on recall. An enemy Monk taking the tower changes its owner without changing the entity reference. Check the owner before taking a step. Two browser checks showed that the open page still owned F after Escape. Added a layer for build shortcuts below placement and armed orders.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

@@ -3,7 +3,8 @@
 // recorded, and replayed exactly like a player order. An explicit order issued
 // in the same window wins through three layers: every human issue path — move,
 // context, AND accepted chain-build placement (review iter-1) — evicts pending
-// intentions for its units (removePendingUnitCommands, full-review M3);
+// intentions for its units. A shelter order can pause an assignment until
+// Back to Work, including instant entry on the same tick. Other
 // agent/AI intention pushes land after the auto-order in FIFO so their
 // handlers write last; and the autoGather validator refuses any unit that is
 // no longer idle-from-build at its own submit time. Other free builders

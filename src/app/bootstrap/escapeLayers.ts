@@ -65,6 +65,7 @@ export interface EscapeLayerStack {
 export interface EscapeLayerHotkeyDeps {
   hotkeyRegistry: { register(binding: { key: string }, handler: () => void): void };
   hudController: {
+    buildShortcuts: Pick<EscapeLayer, 'isOpen' | 'dismiss'>;
     isMatchResultOpen(): boolean;
     dismissMatchResult(): void;
     isGameMenuOpen(): boolean;
@@ -86,7 +87,8 @@ export interface EscapeLayerHotkeyDeps {
  *  3. a reference panel (technology tree, civilizations) above the game menu;
  *  4. the game menu;
  *  5. an armed building placement — cancelling it leaves the villagers selected;
- *  6. a ground order waiting for its target, then replay mode.
+ *  6. a ground order waiting for its target,
+ *  7. the active build shortcuts, then replay mode.
  *
  * With none of them up, Escape opens the game menu, which is what it has meant
  * since v0.1.95.
@@ -123,6 +125,7 @@ export function registerEscapeLayerHotkey(deps: EscapeLayerHotkeyDeps): EscapeLa
         isOpen: () => deps.view.armedGroundOrder() !== null,
         dismiss: () => { deps.view.cancelGroundOrder(); },
       },
+      { name: 'build-shortcuts', ...deps.hudController.buildShortcuts },
       {
         name: 'replay',
         isOpen: () => deps.replayController.mode === 'replay',

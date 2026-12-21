@@ -8,7 +8,8 @@
 // (removePendingUnitCommands), agent/AI pushes land after the auto-order in
 // FIFO so their handlers write last, and this validator is the state-based
 // backstop that refuses any unit no longer "idle from the completed build"
-// at its own submit time. Only two states count as idle-from-build: no unit
+// at submit and again on execution. Shelter pauses the job instead.
+// Only two states count as idle-from-build: no unit
 // command at all, or the stale build command still referencing the SAME camp
 // (loop order can leave it uncleared for one tick after completion).
 

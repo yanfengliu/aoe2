@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
-import { garrisonedUnitToBuildingCodec, queuedEntityOrdersCodec, unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { conversionStateCodec, monkTasksCodec, researchedTechnologiesCodec, garrisonedUnitToBuildingCodec, queuedEntityOrdersCodec, unitCommandsCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { createGrassFixtureTerrain, gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
 import { MAP_HEIGHT, MAP_WIDTH, type PrototypeScenario } from '../../src/game/simulation/prototypeScenario';
 import { stepBridgeUntil } from './createSimulationBridge.helpers';
-import { codecSlotValue } from './saveBlobTestUtils';
+import { codecSlotValue, worldStateOf } from './saveBlobTestUtils';
 
 type Game = ReturnType<typeof createSimulationBridge>;
 const indoors = (b: Game) => new Map(codecSlotValue(b.saveGame(), garrisonedUnitToBuildingCodec));
@@ -17,7 +17,7 @@ function reload(b: Game) {
   return createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' });
 }
 
-function setup(withTown = true) {
+function setup(withTown = true, convert = false, threat = false) {
   const seed = 'two-groups-and-a-tower';
   const scenario: PrototypeScenario = {
     seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(),
@@ -29,6 +29,8 @@ function setup(withTown = true) {
       ...(withTown ? [ownedSpawn('town-center', 1, 25, 10, { vision: 8 })] : []),
       ownedSpawn('watch-tower', 1, 12, 10, { vision: 8 }),
       ...Array.from({ length: 7 }, (_, n) => ownedSpawn('villager', 1, 16, 7 + n, { vision: 5 })),
+      ...(threat ? [ownedSpawn('militia', 2, 17, 7, { vision: 4 })] : []),
+      ...(convert ? [ownedSpawn('monk', 2, 11, 10, { vision: 9 })] : []),
       ownedSpawn('archer', 1, 13, 10, { vision: 4 }),
       gaiaSpawn('berry-bush', 17, 13, { amount: 125 }),
       ownedSpawn('town-center', 2, 42, 14, { vision: 7 }),
@@ -240,6 +242,88 @@ describe('Seek Shelter for the selected workers', () => {
       expect(state(b).targetResourceId).toBe(food);
       expect(state(b).carriedAmount).toBe(backup ? 0 : 2);
       expect(stepBridgeUntil(b, () => state(b).carriedAmount > 2, { maxSteps: 320 })).toBe(true);
+    }
+  });
+
+  it.each(['inside', 'walking', 'bell', 'release'])('keeps a ground route ahead of later work through recall (%s)', when => {
+    const { game, workers, food, tower, home } = setup();
+    const worker = workers.at(-1)!;
+    game.selectUnitsByIds([worker]);
+    expect(game.issueMoveCommand(16, 19)).toBe(true);
+    expect(game.issueMoveCommand(22, 19, { queue: true })).toBe(true);
+    expect(game.issueContextCommandAtEntity(food, { queue: true })).toBe(true);
+    game.step(100);
+    const moving = orders(game).get(worker)!;
+    expect(moving).toMatchObject({ type: 'move', target: { x: 16, y: 19 }, queuedTargets: [{ x: 22, y: 19 }] });
+    const after = queued(game, worker);
+    expect(after).toHaveLength(1);
+    if (when === 'bell') {
+      game.selectEntityById(home!);
+      expect(game.issueAction('ring-town-bell')).toBe(true);
+    } else {
+      expect(game.issueSeekShelter()).toBe(true);
+    }
+    game.step(100);
+    if (when !== 'walking') expect(stepBridgeUntil(game, () => !game.world.getComponent(worker, 'position'),
+      { maxSteps: 280 })).toBe(true);
+    for (const b of [game, reload(game)]) {
+      b.selectEntityById(when === 'release' ? tower : home!);
+      expect(b.issueAction(when === 'release' ? 'ungarrison' : 'back-to-work')).toBe(true);
+      b.step(100);
+      if (when === 'release') {
+        expect(orders(b).has(worker)).toBe(false);
+        expect(queued(b, worker)).toBeUndefined();
+        continue;
+      }
+      expect(orders(b).get(worker)).toMatchObject(moving);
+      expect(queued(b, worker)).toEqual(after);
+      for (const point of [moving.target, ...moving.queuedTargets!]) {
+        expect(stepBridgeUntil(b, () => {
+          const at = b.world.getComponent(worker, 'position');
+          return at?.x === point.x && at.y === point.y;
+        }, { maxSteps: 320 })).toBe(true);
+      }
+      expect(stepBridgeUntil(b, () => b.world.getComponent(worker, 'gatherer')?.targetResourceId === food, { maxSteps: 90 })).toBe(true);
+    }
+  });
+
+  it('turns away as soon as a Monk converts the tower on the way in', () => {
+    const { game, workers, tower, home, food } = setup(true, true);
+    const worker = workers.at(-1)!;
+    game.selectUnitsByIds([worker]);
+    expect(game.issueContextCommandAtEntity(food)).toBe(true);
+    game.step(100);
+    expect(game.issueSeekShelter()).toBe(true);
+    game.step(100);
+    expect(orders(game).get(worker)?.buildingRef?.id).toBe(tower);
+    const savedGame = game.saveGame();
+    const monk = game.getEconomyState().units.find(u => u.unitType === 'monk')!.id;
+    const state = worldStateOf(savedGame);
+    state[researchedTechnologiesCodec.slot] = [[2, ['redemption']]];
+    state[monkTasksCodec.slot] = [[monk, { kind: 'convert', targetEntityRef: game.world.getEntityRef(tower) }]];
+    state[conversionStateCodec.slot] = [[tower, { byOwner: 2, progress: 49 }]];
+    const turned = createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' });
+    turned.step(100);
+    expect(turned.world.getComponent(tower, 'building')?.owner).toBe(2);
+    for (const b of [turned, reload(turned)]) {
+      b.step(100);
+      expect(orders(b).get(worker)?.buildingRef?.id).toBe(home);
+      expect(b.world.getComponent(worker, 'gatherer')?.shelter?.job).toMatchObject({ kind: 'gather', target: { id: food } });
+    }
+  });
+
+  it('turns away from a pending fight when the bell rings', () => {
+    const { game, workers, home, tower } = setup(true, false, true);
+    const worker = workers[0]!;
+    game.step(100);
+    expect(game.pendingCommands).toContainEqual(expect.objectContaining({
+      type: 'unit.attack', data: expect.objectContaining({ unitId: worker, auto: true }),
+    }));
+    game.selectEntityById(home!);
+    expect(game.issueAction('ring-town-bell')).toBe(true);
+    for (const b of [game, reload(game)]) {
+      b.step(100);
+      expect(orders(b).get(worker)).toMatchObject({ type: 'garrison', buildingRef: { id: tower } });
     }
   });
 

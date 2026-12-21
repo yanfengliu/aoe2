@@ -18,10 +18,7 @@ import type {
 } from '../../game/simulation/types';
 
 import { createPortraitPainter } from './selectionPanel/portraitOwner';
-import {
-  formatEntityName,
-  formatSelectionName,
-} from './displayNames';
+import { formatEntityName, formatSelectionName } from './displayNames';
 import {
   renderFormationButtons,
   renderStanceButtons,
@@ -108,6 +105,7 @@ export interface SelectionPanelDeps {
 }
 
 export interface SelectionPanelHandle {
+  buildShortcuts: { isOpen(): boolean; dismiss(): void };
   /** One HUD frame. `force` draws the selection now even under a press: a key
    *  that acts on the card must find the card of the selection now (work 142),
    *  whatever the mouse is doing (review round 1 of work 146 M2). */
@@ -121,7 +119,7 @@ export function createSelectionPanel(
   deps: SelectionPanelDeps,
 ): SelectionPanelHandle {
   if (!selectionPanel) {
-    return { update: () => {}, destroy: () => {} };
+    return { update: () => {}, destroy: () => {}, buildShortcuts: { isOpen: () => false, dismiss: () => {} } };
   }
 
   const paintPortraits = createPortraitPainter(selectionPanel, deps.getRenderState);
@@ -453,18 +451,12 @@ export function createSelectionPanel(
 
     el.querySelectorAll<HTMLButtonElement>('button[data-build-page]').forEach((button) => {
       const page = button.dataset.buildPage;
-      if (!isBuildPageId(page)) {
-        return;
-      }
+      if (!isBuildPageId(page)) return;
       button.addEventListener('click', () => {
         if (buildKeysOpen && chosenBuildPage === page) return;
         buildKeysOpen = true;
         chosenBuildPage = page;
-        // The signature carries the page, so re-running update() with the same
-        // selection redraws exactly the palette and nothing else.
-        if (lastSelectionState && lastPlayerResources) {
-          update(lastSelectionState, lastPlayerResources);
-        }
+        if (lastSelectionState && lastPlayerResources) update(lastSelectionState, lastPlayerResources);
       });
     });
 
@@ -488,6 +480,13 @@ export function createSelectionPanel(
 
   return {
     update,
+    buildShortcuts: {
+      isOpen: () => buildKeysOpen,
+      dismiss() {
+        buildKeysOpen = false;
+        if (lastSelectionState && lastPlayerResources) update(lastSelectionState, lastPlayerResources, { force: true });
+      },
+    },
     destroy() {
       garrison.destroy();
       press.dispose();

@@ -82,13 +82,15 @@ export function hasPendingUnitCommand(
 // classes of system intention pending — an auto-aggression `unit.attack` and,
 // since spec §6.2 auto-mine, a post-construction `unit.autoGather` (aiSystem
 // strategic intentions still target AI-owned units only) — and BOTH are
-// design-intended evictees. The shared input boundary handles accepted
+// normally evicted. Shelter can pause the new job instead. The shared input boundary handles accepted
 // moves, context commands and all builders of a placement in one place.
 export function removePendingUnitCommands(
   pendingCommands: PendingCommand[],
   unitId: number,
+  keepGather = false,
 ): void {
   for (let i = pendingCommands.length - 1; i >= 0; i -= 1) {
+    if (keepGather && pendingCommands[i]!.type === 'unit.autoGather') continue;
     if (commandTargetsUnit(pendingCommands[i]!, unitId)) {
       pendingCommands.splice(i, 1);
     }

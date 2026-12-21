@@ -2,15 +2,25 @@
 // shelter. Never replay a context click on a destroyed or converted target.
 import type { GathererComponent, ShelterJob, ShelterWork, UnitComponent } from '../types';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
-import { garrisonedByBuildingCodec, unitCommandsCodec } from './bridgeStateSerialize';
+import { isPlayerTaskedVillager } from './gatherCarryOn';
+import { aiStatesCodec, garrisonedByBuildingCodec, unitCommandsCodec } from './bridgeStateSerialize';
 import type { GameWorld } from './pureHelpers';
 import type { UnitCommandOps } from './unitCommandOps';
 
-type WorkCommands = Pick<UnitCommandOps, 'setUnitGatherCommandDirect' | 'setUnitBuildCommandDirect' | 'resumeRepair' | 'setUnitMoveCommandDirect'>;
+type WorkCommands = Pick<UnitCommandOps, 'setUnitGatherCommandDirect' | 'setUnitBuildCommandDirect' | 'resumeRepair' | 'setUnitMoveCommandDirect' | 'appendMoveWaypointDirect'>;
 
 export function activeJob(world: GameWorld, accessor: BridgeStateAccessor, id: number, worker: GathererComponent): ShelterJob | undefined {
   const order = accessor.get(unitCommandsCodec).get(id);
   if (order?.type === 'garrison') return worker.shelter?.job;
+  if (order?.type === 'move') {
+    const unit = world.getComponent<UnitComponent>(id, 'unit');
+    if (unit && isPlayerTaskedVillager(unit.owner, unit.unitType, accessor.get(aiStatesCodec).has(unit.owner))) {
+      return {
+        kind: 'move', target: { ...order.target },
+        ...(order.queuedTargets ? { queuedTargets: order.queuedTargets.map(point => ({ ...point })) } : {}),
+      };
+    }
+  }
   if (order?.type === 'build' && order.buildingRef) {
     return {
       kind: 'build', sites: [order.buildingRef, ...(order.queuedBuildRefs ?? [])],
@@ -52,6 +62,12 @@ export function returnToWork(
   // A delivery interrupted by the alarm can finish on entry to the
   // Town Center. Resume its construction or repair order directly.
   if (job.kind === 'deliver' && job.then && worker?.carriedAmount === 0) job = job.then;
+  if (job.kind === 'move') {
+    if (commands.setUnitMoveCommandDirect(id, job.target)) {
+      for (const point of job.queuedTargets ?? []) commands.appendMoveWaypointDirect(id, point);
+    }
+    return;
+  }
   if (job.kind === 'idle') {
     commands.setUnitMoveCommandDirect(id, job.at);
     return;

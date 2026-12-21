@@ -35,7 +35,7 @@ import { createClockReadout } from './gameSpeedReadout';
 import { drawMinimap, minimapCameraSignature, minimapContentSignature } from './minimap';
 import { mountMinimapInput } from './minimapInput';
 import { cancelBuildingPlacement } from '../../app/cancelBuildingPlacement';
-import { createSelectionPanel, type SelectionPanelDeps } from './selectionPanel';
+import { createSelectionPanel, type SelectionPanelDeps, type SelectionPanelHandle } from './selectionPanel';
 import { createGameMenu } from './gameMenu';
 
 interface HudCameraState {
@@ -131,15 +131,12 @@ export interface HudController {
   // v0.3.223: the Escape stack (`escapeLayers.ts`) needs to ask whether the
   // menu is the topmost layer and to close it WITHOUT toggling — a toggle
   // reopens it when something above it has already taken the key.
+  buildShortcuts: SelectionPanelHandle['buildShortcuts'];
   isMatchResultOpen(): boolean;
   dismissMatchResult(): void;
   isGameMenuOpen(): boolean;
   closeGameMenu(): void;
-  // Spec 2 (annotation-ui v0.1.5) AO-5: expose the toast handle so
-  // RecordingService.onPersistenceError can surface IDB failures (quota
-  // exceeded, transaction abort) and MarkerListPanel can toast on
-  // stale-ref clicks. The toast queue / DOM is private to this
-  // controller; only the showToast entry point is exported.
+  // Recording and marker panels share the HUD toast queue.
   toastHandle: ToastHandle;
   // Iter-3 V3-11 / iter-2 M2-6 / iter-1 H-7: tear-down hook so HMR,
   // browser-test teardown, or any future "reset to title" path can
@@ -461,6 +458,7 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
   return {
     getDebugOverlayMode: debugOverlayController.getMode,
     cycleDebugOverlayMode: debugOverlayController.cycleMode,
+    buildShortcuts: selectionPanelHandle.buildShortcuts,
     isMatchResultOpen: postGameSummary.isOpen,
     dismissMatchResult: postGameSummary.dismiss,
     toggleGameMenu: gameMenu.toggle,

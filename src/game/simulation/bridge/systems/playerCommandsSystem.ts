@@ -263,6 +263,13 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
         }
 
         const building = activeWorld.getComponent<BuildingComponent>(buildingId, 'building');
+        // A converted building keeps its identity. Stop before taking
+        // another step toward a door now controlled by another player.
+        if (!deps.legacyReplay && command.type === 'garrison' && building?.owner !== unit.owner) {
+          if (command.shelterCall) deps.retryShelter(id, command.shelterCall);
+          else clearUnitCommand(id);
+          continue;
+        }
         const construction = accessor.get(constructionStatesCodec).get(buildingId);
         // A fresh plan after a blockage or a load must respect the same
         // town boundary that admitted an automatic shelter order.

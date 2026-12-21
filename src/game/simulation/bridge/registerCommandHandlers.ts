@@ -98,7 +98,7 @@ import {
   type BuildingActionValidatorDeps,
 } from '../handlers/building/buildingActionValidator';
 import { isPlayerTaskedVillager } from './gatherCarryOn';
-import { aiStatesCodec, rallyPointsCodec } from './bridgeStateSerialize';
+import { aiStatesCodec, garrisonedUnitToBuildingCodec, rallyPointsCodec, unitCommandsCodec } from './bridgeStateSerialize';
 import { makeBuildingActionHandler } from '../handlers/building/buildingActionHandler';
 import {
   makeTrebuchetPackValidator,
@@ -270,10 +270,19 @@ export function registerCommandHandlers(
   }));
   // Phase 1B — unit.attack
   world.registerValidator('unit.attack', (data, activeWorld) => unitAttackValidator(data, activeWorld, deps.legacyReplay));
-  world.registerHandler('unit.attack', makeUnitAttackHandler({
+  // A bell can reach an idle worker after the simulation has submitted
+  // a reaction for it. Check again at execution, including instant entry.
+  const takingCover = (id: number) => !deps.legacyReplay && (
+    deps.accessor.get(unitCommandsCodec).get(id)?.type === 'garrison'
+    || deps.accessor.get(garrisonedUnitToBuildingCodec).has(id)
+  );
+  const attack = makeUnitAttackHandler({
     setUnitAttackCommandDirect: deps.setUnitAttackCommandDirect,
     wipeQueuedEntityOrders: deps.queuedOrders.wipeQueuedEntityOrders,
-  }));
+  });
+  world.registerHandler('unit.attack', (data, activeWorld) => {
+    if (!data.auto || !takingCover(data.unitId)) attack(data, activeWorld);
+  });
   // Phase 1B — unit.gather
   registerDropOff(world, deps);
   const noShelter = { code: 'no_shelter', message: 'No reachable shelter has room.' };
@@ -327,10 +336,27 @@ export function registerCommandHandlers(
   }));
   // A job from a finished building persists like a player order, but
   // follows safe routes. Wait for the validated order to take effect.
-  world.registerValidator('unit.autoGather', makeUnitAutoGatherValidator({
-    accessor: deps.accessor,
-  }));
-  world.registerHandler('unit.autoGather', ({ unitId, resourceId }) => {
+  const canAutoGather = makeUnitAutoGatherValidator({ accessor: deps.accessor });
+  world.registerValidator('unit.autoGather', canAutoGather);
+  world.registerHandler('unit.autoGather', data => {
+    const { unitId, resourceId, campBuildingId } = data;
+    if (takingCover(unitId)) {
+      // A second builder can still hold the completed site for a tick.
+      // Pause the job even when the worker entered from the doorway.
+      const worker = world.getComponent<GathererComponent>(unitId, 'gatherer');
+      const target = world.getEntityRef(resourceId);
+      const prior = worker?.shelter?.job;
+      if (worker?.shelter && target && (prior?.kind === 'idle'
+        || (prior?.kind === 'build' && prior.sites[0]?.id === campBuildingId))) {
+        worker.shelter = {
+          bell: worker.shelter.bell,
+          job: { kind: 'gather', target, delivering: false, automaticGather: true },
+        };
+      }
+      return;
+    }
+    // An explicit Alt+click may have resolved to another job.
+    if (!deps.legacyReplay && canAutoGather(data, world) !== true) return;
     if (!deps.setUnitGatherCommandDirect(unitId, resourceId) || deps.legacyReplay) return;
     const unit = world.getComponent<UnitComponent>(unitId, 'unit');
     if (!unit || !isPlayerTaskedVillager(unit.owner, unit.unitType, deps.accessor.get(aiStatesCodec).has(unit.owner))) return;

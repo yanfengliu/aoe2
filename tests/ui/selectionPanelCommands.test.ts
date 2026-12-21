@@ -185,6 +185,12 @@ describe('villager build palette', () => {
     expect(seek().hasAttribute('aria-keyshortcuts')).toBe(false);
     expect(host.querySelector('[data-command="build-house"]')).toBeNull();
 
+    expect(panel.buildShortcuts.isOpen()).toBe(true);
+    panel.buildShortcuts.dismiss();
+    expect(panel.buildShortcuts.isOpen()).toBe(false);
+    expect(seek().getAttribute('aria-keyshortcuts')).toBe('F');
+    expect(host.querySelector('[data-command="build-barracks"]')?.getAttribute('data-key')).toBe('W Q');
+    host.querySelector<HTMLButtonElement>('button[data-build-page="military"]')!.click();
     const before = host.querySelector<HTMLButtonElement>('[data-command="build-barracks"]')!;
     expect(before.dataset.key).toBe('Q');
     expect(before.getAttribute('aria-keyshortcuts')).toBe('Q');

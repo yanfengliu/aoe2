@@ -11,7 +11,7 @@ import {
   gathererOf, placeCampWithVillagers, stepUntil, villagerIdsOf,
 } from './postConstructionAutoGatherTestKit';
 
-function finishMill(setup: 'open' | 'tree' | 'ford' | 'depleted' | 'shelter' | 'bell' | 'hidden' | 'last' = 'open') {
+function finishMill(setup: 'open' | 'tree' | 'ford' | 'depleted' | 'shelter' | 'bell' | 'hidden' | 'last' | 'door' = 'open', atCompletion = false) {
   const seed = 'naval-fixture';
   const scene = createNavalFixture(seed);
   const visibility = new LayeredVisibilityMap(scene.width, scene.height);
@@ -27,7 +27,7 @@ function finishMill(setup: 'open' | 'tree' | 'ford' | 'depleted' | 'shelter' | '
   const savedGame = createWorld(seed, visibility, undefined, 'live', { scenario: {
     ...scene, terrain,
     spawns: [
-      ownedSpawn('town-center', 1, shelter ? 22 : 5, shelter ? 19 : 8, { vision: 10 }),
+      ownedSpawn('town-center', 1, setup === 'door' ? 11 : shelter ? 22 : 5, setup === 'door' ? 15 : shelter ? 19 : 8, { vision: 10 }),
       ...(setup === 'tree' ? [gaiaSpawn('tree', 15, 15, { amount: 100 })] : []),
       ownedSpawn('villager', 1, 15, 16, { vision: setup === 'hidden' ? 7 : 9 }),
       ...(setup === 'bell' ? [ownedSpawn('watch-tower', 1, 1, 16, { vision: 4 })] : []),
@@ -44,7 +44,7 @@ function finishMill(setup: 'open' | 'tree' | 'ford' | 'depleted' | 'shelter' | '
   const initial = hp();
   placeCampWithVillagers(game, [worker], { x: 16, y: 16 }, 'mill');
   const task = () => gathererOf(game, worker).task;
-  const ready = () => depleted
+  const ready = () => depleted || atCompletion
     ? game.getEconomyState().buildings.some(b => b.buildingType === 'mill' && b.isComplete)
     : task() === 'to-resource';
   expect(stepUntil(game, ready, 450)).toBe(true);
@@ -168,4 +168,39 @@ it('keeps the safe route and pays for the final berries on entering shelter', ()
   expect(b.getEntityHealth(worker)?.currentHp).toBe(initial);
   expect(b.getHudState().playerResources.food).toBe(before + 10);
   expect(gathererOf(b, worker).automaticGather).toBeUndefined();
+});
+
+it.each([
+  ['bell', 'open'], ['selected', 'open'], ['direct', 'open'],
+  ['bell', 'door'], ['selected', 'door'], ['direct', 'door'],
+] as const)('shelters on the Mill completion tick then resumes foraging (%s, %s)', (call, from) => {
+  const { game, worker, initial } = finishMill(from, true);
+  const town = game.getEconomyState().buildings.find(b => b.owner === 1 && b.buildingType === 'town-center')!.id;
+  const pending = game.pendingCommands.find(c => c.type === 'unit.autoGather');
+  expect(pending?.type).toBe('unit.autoGather');
+  if (pending?.type !== 'unit.autoGather') throw Error('Missing berry order');
+  const food = pending.data.resourceId;
+  if (call === 'bell') {
+    game.selectEntityById(town);
+    expect(game.issueAction('ring-town-bell')).toBe(true);
+  } else {
+    game.selectUnitsByIds([worker]);
+    expect(call === 'direct' ? game.issueContextCommandAtEntity(town, { garrison: true }) : game.issueSeekShelter()).toBe(true);
+  }
+  const savedGame = game.saveGame();
+  for (const b of [game, createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' })]) {
+    b.step(100);
+    expect(!!b.world.getComponent(worker, 'position')).toBe(from === 'open');
+    expect(gathererOf(b, worker).shelter?.job).toMatchObject({
+      kind: 'gather', target: { id: food }, automaticGather: true,
+    });
+    expect(gathererOf(b, worker).targetResourceId).toBeNull();
+    expect(stepUntil(b, () => !b.world.getComponent(worker, 'position'), 330)).toBe(true);
+    b.selectEntityById(town);
+    expect(b.issueAction('back-to-work')).toBe(true);
+    b.step(100);
+    expect(gathererOf(b, worker)).toMatchObject({ targetResourceId: food, automaticGather: true });
+    expect(stepUntil(b, () => gathererOf(b, worker).task === 'gathering', 440)).toBe(true);
+    expect(b.getEntityHealth(worker)?.currentHp).toBe(initial);
+  }
 });

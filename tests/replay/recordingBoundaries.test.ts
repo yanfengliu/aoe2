@@ -5,6 +5,7 @@ import type { ReplayBundle } from '../../src/game/replay/ReplayController';
 import { createReplayAdvance } from '../../src/game/replay/createReplayAdvance';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { createReplayWorldOnly } from '../../src/game/simulation/replay/createReplayWorldOnly';
+import { CAMP_NEAREST_ANCHOR, placeCampWithVillagers, stepUntilCampComplete, villagerIdsOf } from '../simulation/postConstructionAutoGatherTestKit';
 import { worldStateOf } from '../simulation/saveBlobTestUtils';
 import { findOwnedUnit } from './replayCommandHelpers';
 
@@ -32,6 +33,24 @@ function compareFoldedTick(bridge: Bridge, bundle: ReplayBundle) {
 }
 
 describe('folding tick diffs after parked human orders', () => {
+  it('replays shelter and automatic mining on the same tick without losing either', () => {
+    const bridge = createSimulationBridge('auto-mine-camp-fixture', { renderProjection: 'on-read' });
+    const crew = villagerIdsOf(bridge, 1);
+    placeCampWithVillagers(bridge, crew, CAMP_NEAREST_ANCHOR);
+    stepUntilCampComplete(bridge, CAMP_NEAREST_ANCHOR);
+    bridge.selectUnitsByIds([crew[0]!]);
+    const recorder = new SessionRecorder({ world: bridge.world, snapshotInterval: null, terminalSnapshot: false });
+    expect(bridge.issueSeekShelter()).toBe(true);
+    recorder.connect();
+    bridge.step(100);
+    recorder.disconnect();
+    expect(bridge.world.getComponent(crew[0]!, 'gatherer')?.shelter?.job).toMatchObject({
+      kind: 'gather', automaticGather: true,
+    });
+    expect(bridge.world.getComponent(crew[1]!, 'gatherer')?.automaticGather).toBe(true);
+    compareFoldedTick(bridge, recorder.toBundle() as unknown as ReplayBundle);
+  });
+
   it('replays a selected shelter call parked before the first tick', () => {
     const bridge = createSimulationBridge('aoe2-prototype');
     const workers = bridge.getEconomyState().units.filter(u => u.unitType === 'villager' && u.owner === 1);

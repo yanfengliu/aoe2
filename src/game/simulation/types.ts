@@ -1,4 +1,4 @@
-import type { EntityRef } from 'civ-engine';
+import type { EntityRef, Position } from 'civ-engine';
 export type { GarrisonRelease } from './bridge/garrisonRoster';
 import type { ActivityPayload } from './activityTypes';
 import type { UnitMovementPersistence } from './movementPersistenceTypes';
@@ -154,7 +154,8 @@ export type InterruptedSite =
 export type ShelterJob =
   | { kind: 'gather'; target: EntityRef; delivering: boolean; automaticGather?: true }
   | { kind: 'deliver'; site?: EntityRef; then?: InterruptedSite; automaticGather?: true }
-  | { kind: 'idle'; at: { x: number; y: number } }
+  | { kind: 'move'; target: Position; queuedTargets?: Position[] }
+  | { kind: 'idle'; at: Position }
   | InterruptedSite;
 
 export interface ShelterWork {
