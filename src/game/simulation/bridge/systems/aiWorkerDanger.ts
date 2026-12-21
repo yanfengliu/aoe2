@@ -6,10 +6,16 @@ import type { GathererComponent, UnitComponent } from '../../types';
 import { combatStatesCodec, playerTeamsCodec } from '../bridgeStateSerialize';
 import { manhattanDistanceToFootprint } from '../footprintDistance';
 import { buildingFootprint, manhattanDistance } from '../pureHelpers';
-import { SHELTER_RADIUS } from '../approachOrdering';
+import { withinTown } from '../approachOrdering';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
 const WORKER_WARNING_DISTANCE = 4;
+
+// The retreat order ends one step from the Town Center. Recognize the
+// same destination when reserving workers and when calling them inside.
+export function retreatDestination(target: Position, home: Position): boolean {
+  return manhattanDistanceToFootprint(target, home, buildingFootprint('town-center')) === 1;
+}
 
 // A far wood line cannot ring the bell for the whole town. Give only the
 // workers in immediate danger a normal walk back to the town perimeter.
@@ -19,9 +25,8 @@ export function withdrawExposedWorkers(deps: AiPhaseDeps, ctx: AiOwnerContext): 
   if (!home || town === null) return;
   // Claims expire every decision. Keep a return to this perimeter
   // reserved even after sight is lost. The move clears on arrival.
-  const footprint = buildingFootprint('town-center');
   for (const [id, order] of ctx.unitCommands) {
-    if (order.type !== 'move' || manhattanDistanceToFootprint(order.target, home, footprint) !== 1) continue;
+    if (order.type !== 'move' || !retreatDestination(order.target, home)) continue;
     const worker = world.getComponent<UnitComponent>(id, 'unit');
     if (worker?.owner === owner && worker.unitType === 'villager') ctx.claimedVillagers.add(id);
   }
@@ -45,7 +50,7 @@ export function withdrawExposedWorkers(deps: AiPhaseDeps, ctx: AiOwnerContext): 
     const job = world.getComponent<GathererComponent>(id, 'gatherer')!;
     if (job.hasExplicitGatherOrder || job.task === 'to-dropoff') continue;
     const p = world.getComponent<Position>(id, 'position')!;
-    if (manhattanDistance(p, home) <= SHELTER_RADIUS) continue;
+    if (withinTown(p.x, p.y, home)) continue;
     if (!nearby.some(enemy => manhattanDistance(p, enemy) <= WORKER_WARNING_DISTANCE)) continue;
     const path = deps.findBuildingApproachPlan(id, town, 1, world, true);
     if (path && deps.submitUnitMoveIntention(id, path.destination)) ctx.claimedVillagers.add(id);

@@ -16,7 +16,7 @@ import { asSchema2Blob, codecSlotValue } from './saveBlobTestUtils';
 // exact price, so checking the purse also catches purchases the orders miss.
 function tradeMap(
   divide: 'water' | 'wall' | 'open' | 'corner',
-  { cart = false, farther = false, ally = false, gateOwner = 0, extraHome = false, cartBudget = 1, cartX = 14 } = {},
+  { cart = false, farther = false, ally = false, gateOwner = 0, extraHome = false, cartBudget = 1, cartX = 14, ambush = false } = {},
 ) {
   const seed = 'ai-cart-route';
   const terrain = createGrassFixtureTerrain();
@@ -48,6 +48,8 @@ function tradeMap(
       ...(farther ? [ownedSpawn('market', 1, 10, 24)] : []),
       ...(extraHome ? [ownedSpawn('market', 2, 19, 24)] : []),
       ...(cart ? [ownedSpawn('trade-cart', 2, cartX, 11, { vision: 7 })] : []),
+      ...(ambush ? [ownedSpawn('castle', 1, 18, 14, { vision: 10 }),
+        ownedSpawn('trade-cart', 2, 15, 12, { vision: 7 })] : []),
       ...(divide === 'wall' ? Array.from({ length: MAP_HEIGHT }, (_, y) =>
         gateOwner && y === 13 ? ownedSpawn('stone-gate', gateOwner, 18, y) : ownedSpawn('stone-wall', 1, 18, y)) : []),
     ],
@@ -112,6 +114,26 @@ describe('computer land trade requires a walk between Markets', () => {
     expect(homes.map(b => [b.x, b.queue.filter(entry => entry.unitType === 'trade-cart').length]))
       .toEqual([[10, left], [19, right]]);
     expect(playerResources[2]).toMatchObject({ wood: 200, gold: 100 });
+  });
+
+  it('lets a raided route cool down for one training interval, including after loading', () => {
+    const { game, step, seed } = tradeMap('open', { cart: true, ambush: true, cartBudget: 3 });
+    const cartAlive = () => game.getEconomyState().units.some(u => u.unitType === 'trade-cart');
+    expect(game.getEconomyState().units.filter(u => u.unitType === 'trade-cart')).toHaveLength(2);
+    for (let t = 0; t < 800 && cartAlive(); t++) step(1);
+    expect(cartAlive()).toBe(false);
+    const saved = game.saveGame();
+    for (const b of [game, createSimulationBridge(seed, { savedGame: saved, renderProjection: 'on-read' })]) {
+      const carts = () => b.getEconomyState().buildings.find(s => s.owner === 2 && s.buildingType === 'market')!
+        .queue.filter(entry => entry.unitType === 'trade-cart');
+      for (let t = 0; t < 509; t++) b.step(100);
+      expect.soft(carts()).toHaveLength(0);
+      const money = b.getEconomyState().playerResources[2]!;
+      expect.soft(money.wood).toBe(300);
+      expect.soft(money.gold).toBeGreaterThan(150); // surviving cart kept trading until it too fell
+      for (let t = 0; t < 35; t++) b.step(100);
+      expect(carts().length).toBeGreaterThan(0);
+    }
   });
 
   it('preserves historical commands for schema 2 replays', () => {

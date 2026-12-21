@@ -138,12 +138,13 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   // Completed types only, matching `countCompletedAgePrerequisites`, which is
   // what the age-advance rule itself counts — a foundation is not a
   // prerequisite and must not release the reserve.
-  // Recover the same small guard the Feudal wood reserve protects. Count
-  // troops still training so two deep queues cannot double that guard.
+  // Match a visible raid with at most one group. Keep the normal
+  // three defenders otherwise and count troops still training.
+  const guard = Math.max(AGE_PREREQUISITE_MILITARY_FLOOR, Math.min(ctx.baseAttackers, attackGroupSize(currentAge)));
   const shortOfImperial = currentAge === 'castle-age' && qualifiesForNextAge
     && !!stockpile && !canAfford(stockpile, ageUpReserve);
   let replacements = !deps.legacyReplay && !ctx.populationBlocked && !savingForAgeUp && shortOfImperial
-    ? AGE_PREREQUISITE_MILITARY_FLOOR - militaryCount : 0;
+    ? guard - militaryCount : 0;
   const ownedQualifying = new Set<string>();
   for (const id of activeWorld.query('building')) {
     const building = activeWorld
@@ -307,7 +308,7 @@ export function runProductionPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void
   // so while a villager is due each soldier is priced on top of those asked
   // before it (work 141 review round 0, F0: a Spearman and a Scout each passed
   // with 130 food and left the villager 15). Also count orders against the
-  // three-soldier guard, even when no villager is due.
+  // guard, even when no villager is due.
   let soldiersAsked: Partial<PlayerResources> = {};
   let afterGuard: PlayerResources | undefined;
   // v0.1.92: pause military growth when stuck short of the next age → frees pop/wood for the 2nd Feudal-prereq building (see helper).

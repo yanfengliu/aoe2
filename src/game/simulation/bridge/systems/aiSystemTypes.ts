@@ -187,6 +187,8 @@ export interface AiOwnerContext {
    */
   lastResortTargetId: number | null;
   lastResortTargetPosition: Position | null | undefined;
+  /** Armed non-villagers in sight around our own town this decision. */
+  baseAttackers: number;
   currentAge: AgeType;
   stockpile: PlayerResources | undefined;
   populationBlocked: boolean;

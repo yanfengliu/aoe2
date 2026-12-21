@@ -7,7 +7,9 @@
 // untouched. The economy fixes that made the AI play at all are what exposed
 // this: a frozen AI never gets raided.
 
-import { SHELTER_RADIUS } from '../approachOrdering';
+import { retreatDestination } from './aiWorkerDanger';
+import { footprintCentre } from '../footprintDistance';
+import { SHELTER_RADIUS, withinTown } from '../approachOrdering';
 import type { Position } from 'civ-engine';
 
 import type { AiState } from '../../ai';
@@ -27,8 +29,9 @@ const RAID_RADIUS = 8;
 // enough that the economy restarts promptly once it leaves.
 const ALL_CLEAR_INTERVALS = 4;
 
-export function inRaidRadius(position: Position, townCenter: Position): boolean {
-  return manhattanDistance(position, townCenter) <= RAID_RADIUS;
+export function inRaidRadius(position: Position, townCenter: Position, legacyReplay = false): boolean {
+  const centre = legacyReplay ? townCenter : footprintCentre(townCenter, buildingFootprint('town-center'));
+  return manhattanDistance(position, centre) <= RAID_RADIUS;
 }
 
 // A lone Scout brushing past the town edge sent nine villagers into
@@ -77,7 +80,7 @@ export function runDefensePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     ? currentTick - state.lastEnemySightingTick
     : Number.POSITIVE_INFINITY;
   const sighting = state.lastEnemySightingPosition;
-  const nearby = sighting !== null && inRaidRadius(sighting, ownerTownCenterPosition);
+  const nearby = sighting !== null && inRaidRadius(sighting, ownerTownCenterPosition, deps.legacyReplay);
   const raidOnTheBase = sinceSighting <= interval * 2 && nearby;
   const allClear = sinceSighting > interval * ALL_CLEAR_INTERVALS || (!deps.legacyReplay && !nearby);
 
@@ -116,10 +119,12 @@ export function runDefensePhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     const unit = activeWorld.getComponent<UnitComponent>(id, 'unit');
     const position = activeWorld.getComponent<Position>(id, 'position');
     if (!unit || !position || unit.owner !== owner || unit.unitType !== 'villager') continue;
-    // A villager already walking to the Town Center is already answering;
-    // re-ordering it every decision tick would restart the walk.
-    if (unitCommands.has(id)) continue;
-    if (manhattanDistance(position, ownerTownCenterPosition) > SHELTER_RADIUS) continue;
+    // A woodcutter fleeing to the perimeter has no place reserved yet.
+    // Once inside town, let the alarm take that walk over exactly once.
+    const order = unitCommands.get(id);
+    if (order && (deps.legacyReplay || order.type !== 'move' || !retreatDestination(order.target, ownerTownCenterPosition))) continue;
+    if (deps.legacyReplay ? manhattanDistance(position, ownerTownCenterPosition) > SHELTER_RADIUS
+      : !withinTown(position.x, position.y, ownerTownCenterPosition)) continue;
     if (!deps.legacyReplay && !deps.findBuildingApproachPlan(id, ownerTownCenterId, 1, activeWorld, 'alarm')) continue;
     pushUnitContextAtEntityIntention(id, ownerTownCenterId, true);
     if (!deps.legacyReplay) ctx.claimedVillagers.add(id);

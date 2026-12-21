@@ -13,7 +13,9 @@ import { observeBuilderOrders } from './builderWalkProbe';
 import { asSchema2Blob, codecSlotValue, worldStateOf } from './saveBlobTestUtils';
 
 const home = { x: 20, y: 12 };
-const outer = { x: 28, y: 14 };
+// From (21.5,13.5), x=29 is eight cells away and x=30 is nine.
+// Both cells are visible. The old outer point at x=28 is now inside.
+const outer = { x: 30, y: 14 };
 const near = { x: 26, y: 14 };
 
 // More workers than places, most several cells away. A second decision
@@ -111,6 +113,14 @@ describe('computer shelter orders', () => {
     const historic = new Map(codecSlotValue(old.saveGame(), unitCommandsCodec));
     expect(historic.get(worker)?.type).toBe('repair');
   });
+
+  it.each([[13, 0], [14, 15], [28, 15], [29, 15], [30, 0]])(
+    'sets the same boundary eight cells either side of the centre at x=%i', (x, places) => {
+      const { bridge, advance } = village([{ x, y: 14 }]);
+      expect(bridge.isCellVisibleForOwner(2, x, 14)).toBe(true);
+      expect(advance(2).total).toBe(places);
+    },
+  );
 
   it('sees the raid inside the alarm radius even with an earlier distant visitor', () => {
     const { bridge, advance } = village([outer, near]);

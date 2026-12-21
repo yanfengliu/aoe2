@@ -38,6 +38,7 @@ import { createFerryRoutes, runFerryPhase } from './aiFerryPhase';
 import { runAttackPhase } from './aiSystemAttackPhase';
 import { runScoutPhase } from './aiScoutPhase';
 import { runHuntPhase } from './aiSystemHuntPhase';
+import { unitCanAttack } from '../../prototypeUnitRules';
 import { isEnemyOwner } from '../../alliances';
 import type { BridgeStateAccessor } from '../bridgeStateAccessor';
 import { isUnstartedFoundation } from '../unstartedFoundations';
@@ -168,10 +169,12 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
         // / pendingResearchKeys / pendingBuildsByOwner gates prevent duplicate spam.
         const stockpile = accessor.get(playerResourcesCodec).get(owner);
 
+        let baseAttackers = 0;
         if (ownerTownCenterId !== null && ownerTownCenterPosition) {
-          const sighting = findBaseSighting(
+          const { sighting, attackers } = scanBase(
             activeWorld, visibility, owner, ownerTownCenterId, ownerTownCenterPosition, teams, deps.legacyReplay,
           );
+          baseAttackers = attackers;
           if (sighting) {
             rememberBaseSighting(state, ownerTownCenterPosition, sighting, currentTick, interval, deps.legacyReplay);
           }
@@ -202,6 +205,7 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
           currentTick,
           ownerTownCenterId,
           ownerTownCenterPosition,
+          baseAttackers,
           targetOwner,
           targetTownCenterId,
           targetTownCenterPosition,
@@ -288,7 +292,11 @@ function lowestIdStartedTownCenter(world: GameWorld, accessor: BridgeStateAccess
  * top-left cell, which missed what the Town Center saw past its south-east
  * corner and took in ground past its north-west corner that it did not.
  */
-export function findBaseSighting(
+export function findBaseSighting(...args: Parameters<typeof scanBase>): Position | null {
+  return scanBase(...args).sighting;
+}
+
+function scanBase(
   world: GameWorld,
   visibility: Pick<VisibilityMap, 'isVisible'>,
   owner: number,
@@ -296,9 +304,9 @@ export function findBaseSighting(
   townCenterPosition: Position,
   teams: ReadonlyMap<number, number> = new Map(),
   legacyReplay = false,
-): Position | null {
+): { sighting: Position | null; attackers: number } {
   const building = world.getComponent<BuildingComponent>(townCenterId, 'building');
-  if (!building) return null;
+  if (!building) return { sighting: null, attackers: 0 };
   const scan = footprintVisionSources(
     townCenterPosition,
     buildingFootprint(building.buildingType),
@@ -309,6 +317,8 @@ export function findBaseSighting(
   for (const cell of scan.cells) {
     for (const id of world.queryInRadius(cell.x, cell.y, scan.radius, 'position', 'unit')) candidates.add(id);
   }
+  let raid: Position | null = null;
+  let attackers = 0;
   let outer: Position | null = null;
   let passingScout: Position | null = null;
   for (const id of [...candidates].sort((a, b) => a - b)) {
@@ -316,18 +326,22 @@ export function findBaseSighting(
     if (!unit || !isEnemyOwner(teams, owner, unit.owner)) continue;
     const position = world.getComponent<Position>(id, 'position');
     if (!position || !visibility.isVisible(owner, position.x, position.y)) continue;
-    if (legacyReplay) return { x: position.x, y: position.y };
+    if (legacyReplay) return { sighting: { x: position.x, y: position.y }, attackers: 0 };
+    // Keep counting troops after finding the first alarm. A passing cart
+    // or woodcutter is a sighting but never a reason to enlarge the guard.
+    if (unit.unitType !== 'villager' && unitCanAttack(unit.unitType)) attackers++;
+    if (raid) continue;
     if (inRaidRadius(position, townCenterPosition)) {
       // A second visible intruder makes this a raid. Keep the first id.
-      if (passingScout) return passingScout;
       const here = { x: position.x, y: position.y };
-      if (unit.unitType !== 'scout' || scoutThreatensTown(world, owner, position, townCenterPosition)) return here;
-      passingScout = here;
+      if (passingScout) raid = passingScout;
+      else if (unit.unitType !== 'scout' || scoutThreatensTown(world, owner, position, townCenterPosition)) raid = here;
+      else passingScout = here;
       continue;
     }
     outer ??= { x: position.x, y: position.y };
   }
-  return outer;
+  return { sighting: raid ?? outer, attackers };
 }
 
 /**

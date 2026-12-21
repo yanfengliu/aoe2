@@ -55,7 +55,7 @@ Alt+right-click your Dock to shelter Fishing Ships. Its five berths are shared w
 
 Press B to ring the bell. Each Villager heads for the closest available shelter by walking distance. A direct garrison order also takes the shortest open route to the building. Press B again or F to send Villagers back to their previous jobs with their queued orders, even while they are walking to shelter. G empties the selected building and sends those units to its current gather point, replacing their earlier orders.
 
-Computer Scouts explore different parts of the map and return to patrol the village when wounded. Computer players check both legs of a trade route, keep a working partner until other reachable buildings fall, bring troops through wall openings and search for survivors at the end of a match.
+Computer Scouts explore different parts of the map and return to patrol the village when wounded. Computer players check both legs of a trade route, pause replacement purchases after a cart is lost, keep a working partner until other reachable buildings fall, bring troops through wall openings and search for survivors at the end of a match. The Town Center sounds the same alarm from either side. Returning woodcutters can run straight inside, and a Castle Age player saving for Imperial can reinforce its guard against a visible raid.
 
 ## Renderer and artwork
 

@@ -248,6 +248,14 @@ The mixed-order capture at tick 161 showed a pedestal travelling beside the Monk
 
 One worker takes the last berry while another approaches with empty hands. The second Villager becomes idle part way through the economy pass. When processed later in that pass it takes a queued walk. Walking uses the unit command and leaves the gathering task idle, so the same worker immediately took another job. Reversing the workers hid the bug. Once the first dispatch starts a non-gathering order, let that order finish. Verify both directions in the original queued orders fixture, with and without a reload. The worker must reach (11,16) before working on the second bush.
 
+## Responding to a raid
+
+In a test of shorter relic reach, a player bought 19 carts that died. During a raid by six Knights, it stopped at three soldiers. On open ground a Castle killed both carts, yet by tick 605 both replacements were already on order. Limit a new purchase after a raid, carry the delay across a save and keep other carts trading. Count only visible attackers around the base for the guard and keep its existing age and villager reserves.
+
+A Militia four cells east of the Town Center met no resistance and killed a worker by tick 78. From the west both workers were inside and the Militia was dead. The eight-cell alarm and ten-cell walk were both measured from the north-west corner. Use the centre for the first and the nearest edge for the second. Across the new centre the final inside cells are x=14 and x=29 at y=14. Both x=13 and x=30 are visible but outside. The old outside visitor at (28,14) is seven cells away.
+
+The returning woodcutter escaped a Militia to the perimeter but started a fresh job while there was room inside. The shelter check excluded all standing orders, including this retreat. The woodcutter still walked outside at (25,13) on tick 222. Pass only an inbound move to the alarm. Do not interrupt a garrison order on the next decision.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

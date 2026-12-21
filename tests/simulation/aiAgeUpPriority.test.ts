@@ -77,7 +77,7 @@ describe('AI age-up priority — end-to-end (campaign-11 finding c)', () => {
 function castleDecision({
   food = 78, gold = 845, wood = 801, villagers = 40, soldiers = 0, monks = 3,
   houses = 5, enemyMonastery = false, eliteSkirmisher = true, skirmisher = false,
-  market = false, foodRate = 0, woodRate = 100,
+  market = false, foodRate = 0, woodRate = 100, attackers = 0, far = false, civilians = false,
 } = {}) {
   const seed = 'ai-escrow-monk-fixture';
   const scenario = createAiEscrowMonkFixture(seed, { food, gold, siegeWorkshop: true, relics: 0, enemyMonastery });
@@ -98,6 +98,10 @@ function castleDecision({
   for (let i = 0; i < houses; i++) scenario.spawns.push(ownedSpawn('house', 2, 32 + 3 * i, 3, { vision: 3 }));
   for (let i = 0; i < monks; i++) scenario.spawns.push(ownedSpawn('monk', 2, 22 + i, 19, { vision: 5 }));
   for (let i = 0; i < soldiers; i++) scenario.spawns.push(ownedSpawn('spearman', 2, 22 + i, 29, { vision: 4 }));
+  for (let i = 0; i < attackers; i++) {
+    const x = (far ? 2 : 33) + i % 4;
+    scenario.spawns.push(ownedSpawn(civilians ? 'villager' : 'knight', 1, x, 17 + Math.floor(i / 4), { vision: 4 }));
+  }
   const visibility = new LayeredVisibilityMap(scenario.width, scenario.height);
   const world = createWorld(seed, visibility, undefined, 'live', { scenario });
   const savedGame = world.saveGame();
@@ -236,6 +240,19 @@ describe('rebuilding a Castle Age guard while saving for Imperial', () => {
     // A second Monk may train in the routine phase after the army.
     expect(afterMonk(944)).toEqual(['monk', 'monk']);
     expect(afterMonk(945)).toEqual(['crossbowman', 'monk', 'monk']);
+  });
+
+  it('matches a larger visible raid, up to a normal Castle Age group, without spending Imperial gold', () => {
+    const raid = { soldiers: 3, attackers: 4 };
+    const { game, queued } = castleDecision(raid);
+    expect.soft(queued()).toEqual(['crossbowman']);
+    expect.soft(game.getEconomyState().playerResources[2]?.gold).toBe(800);
+    expect.soft(castleDecision({ ...raid, gold: 844 }).queued()).toEqual([]);
+    expect.soft(castleDecision({ ...raid, attackers: 3 }).queued()).toEqual([]);
+    expect.soft(castleDecision({ ...raid, civilians: true }).queued()).toEqual([]);
+    expect.soft(castleDecision({ ...raid, far: true }).queued()).toEqual([]);
+    expect.soft(castleDecision({ attackers: 8, soldiers: 6 }).queued()).toEqual(['crossbowman']);
+    expect.soft(castleDecision({ attackers: 8, soldiers: 7 }).queued()).toEqual([]);
   });
 
   it('counts the queued replacement in the three-soldier floor', () => {

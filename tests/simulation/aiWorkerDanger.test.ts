@@ -66,6 +66,17 @@ describe('computer villagers working far from town', () => {
     expect(b.getEconomyState().units.find(v => v.id === worker)!.x).toBeGreaterThan(crew.x);
   });
 
+  it('takes cover when the militia follows the retreating woodcutter into town', () => {
+    const { step, worker, b } = woodLine('danger');
+    expect(step(2).get(worker)?.type).toBe('move');
+    expect(step(160).get(worker)?.type).toBe('move');
+    // The Militia reaches (21,13) on the next decision. The worker
+    // still has several cells to walk and can claim a place now.
+    expect.soft(step(30).get(worker)?.type).toBe('garrison');
+    step(30);
+    expect(new Map(codecSlotValue(b.saveGame(), garrisonedUnitToBuildingCodec)).has(worker)).toBe(true);
+  });
+
   it('reserves the only worker until the walk ends, even after losing sight', () => {
     const { step, worker, b } = woodLine('last');
     const orders = observeBuilderOrders(b);

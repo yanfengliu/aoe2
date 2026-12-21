@@ -49,6 +49,8 @@ export interface AiState {
   // entity-id-keyed side-map pattern; stale ids are filtered every loop.
   attackGroup: number[];
   lastDecisionTick: number;
+  // Last loss on an active route. Wait before paying for a replacement.
+  lastCartLossTick?: number;
   // Tick at which the AI last sighted an enemy unit near its base. Used
   // by the Watch Tower response to decide whether to place a tower.
   lastEnemySightingTick: number;

@@ -35,6 +35,8 @@ import {
   inFlightTechByOwnerCodec,
   buildingCombatStatesCodec,
   buildingHealthStatesCodec,
+  aiStatesCodec,
+  unitCommandsCodec,
   combatStatesCodec,
   monkCarriedRelicCodec,
   monkHealCountersCodec,
@@ -210,6 +212,13 @@ export function createEntityDestroyOps(deps: EntityDestroyOpsDeps): EntityDestro
       if (populationState) {
         populationState.current = Math.max(0, populationState.current - 1);
         accessor.markDirty(populationCodec);
+      }
+      if (!deps.legacyReplay && unit.unitType === 'trade-cart' && accessor.get(unitCommandsCodec).get(id)?.type === 'trade') {
+        const ai = accessor.get(aiStatesCodec).get(unit.owner);
+        if (ai) {
+          ai.lastCartLossTick = world.tick;
+          accessor.markDirty(aiStatesCodec);
+        }
       }
       if (isMonasticUnit(unit.unitType)) {
         const monkSet = monksByOwner.get(unit.owner);

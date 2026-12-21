@@ -7,7 +7,7 @@
 
 import type { Position } from 'civ-engine';
 import type { BuildingComponent, UnitComponent } from '../../types';
-import { canAfford, trainingCost } from '../../prototypeEconomyRules';
+import { canAfford, trainingCost, trainingTimeTicks } from '../../prototypeEconomyRules';
 import { reachableGroundFrom } from '../aiWalkableGround';
 import { constructionStatesCodec, unitCommandsCodec } from '../bridgeStateSerialize';
 import { openFootprintBorder } from '../placementSearch';
@@ -119,6 +119,10 @@ function trainCart(
   // While DE's escrow holds or has bought anything, the cart goes through the
   // decision's budget like every purchase before it, so it cannot spend the
   // gold held for a Monk or Conscription (work 141 review round 6).
+  // Keep carts already on the road or in training. After a raid,
+  // give other purchases one cart's training interval before replacing it.
+  const lost = ctx.state.lastCartLossTick;
+  if (!deps.legacyReplay && lost !== undefined && ctx.currentTick - lost < trainingTimeTicks('trade-cart')) return;
   const cost = trainingCost('trade-cart');
   if (!stockpile || !canAfford(stockpile, cost)) return;
   if (!getTrainOptions(owner, 'market').includes('trade-cart')) return;

@@ -19,8 +19,7 @@
         "monastery",
         "siege-workshop",
         "stable",
-        "town-center",
-        "watch-tower"
+        "town-center"
       ],
       "units": [
         "arbalest",
@@ -65,6 +64,7 @@
         "man-at-arms-upgrade",
         "padded-archer-armor",
         "pikeman-upgrade",
+        "plate-barding",
         "plate-mail-armor",
         "scale-barding-armor",
         "scale-mail-armor",
@@ -116,6 +116,7 @@
         "crossbowman",
         "elite-skirmisher",
         "elite-throwing-axeman",
+        "halberdier",
         "knight",
         "light-cavalry",
         "long-swordsman",
@@ -149,6 +150,8 @@
         "feudal-age",
         "fletching",
         "forging",
+        "halberdier-upgrade",
+        "heavy-cavalry-archer-upgrade",
         "heavy-plow",
         "hoardings",
         "horse-collar",
@@ -206,8 +209,7 @@
     "monastery",
     "siege-workshop",
     "stable",
-    "town-center",
-    "watch-tower"
+    "town-center"
   ],
   "units": [
     "arbalest",
@@ -218,6 +220,7 @@
     "crossbowman",
     "elite-skirmisher",
     "elite-throwing-axeman",
+    "halberdier",
     "knight",
     "light-cavalry",
     "long-swordsman",
@@ -254,6 +257,8 @@
     "feudal-age",
     "fletching",
     "forging",
+    "halberdier-upgrade",
+    "heavy-cavalry-archer-upgrade",
     "heavy-plow",
     "hoardings",
     "horse-collar",
