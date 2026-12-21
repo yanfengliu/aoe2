@@ -6,12 +6,14 @@ import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVi
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { createGrassFixtureTerrain, gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
 import { MAP_HEIGHT, MAP_WIDTH, type PrototypeScenario } from '../../src/game/simulation/prototypeScenario';
+import type { GathererComponent } from '../../src/game/simulation/types';
 import { codecSlotValue } from './saveBlobTestUtils';
 
 const town = { x: 20, y: 14 };
 
-function village(computer: boolean, layout: 'detour' | 'tower' | 'corner' | 'open') {
+function village(computer: boolean, layout: 'detour' | 'tower' | 'corner' | 'open', job?: 'help' | 'repair') {
   const seed = 'shelter-walk';
+  const home = job === 'help' ? { x: 7, y: 8 } : town;
   const owner = computer ? 2 : 1;
   const rival = 3 - owner;
   const far = { x: 48, y: 28 };
@@ -21,15 +23,18 @@ function village(computer: boolean, layout: 'detour' | 'tower' | 'corner' | 'ope
   const scenario: PrototypeScenario = {
     seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(),
     starts: [
-      { owner: 1, townCenter: computer ? far : town, disableAi: true },
+      { owner: 1, townCenter: computer ? far : home, disableAi: true,
+        ...(job && { startingResources: { wood: 300, stone: 200, gold: 100, food: 100 } }) },
       { owner: 2, townCenter: computer ? town : far, difficulty: 'standard', disableAi: !computer,
         startingResources: { food: 0, wood: 0, gold: 0, stone: 0 } },
     ],
     spawns: [
       ownedSpawn('town-center', rival, far.x, far.y, { vision: 4 }),
-      ownedSpawn('town-center', owner, town.x, town.y, { vision: 10 }),
+      ownedSpawn('town-center', owner, home.x, home.y, { vision: 10, ...(job === 'repair' && { startHp: 1000 }) }),
       ownedSpawn('villager', owner, 17, 15, { vision: 4 }),
-      gaiaSpawn('tree', 16, 15, { amount: 100 }),
+      job === 'help'
+        ? ownedSpawn('villager', owner, 23, 15, { vision: 7 })
+        : gaiaSpawn('tree', 16, 15, { amount: 100 }),
       ...fence.map(([x, y]) => ownedSpawn('stone-wall', owner, x!, y!, { vision: 1 })),
       ...(layout === 'tower' ? [ownedSpawn('watch-tower', owner, 12, 15, { vision: 5 })] : []),
       ...(computer ? [
@@ -96,5 +101,56 @@ describe('taking shelter on a raid', () => {
     expect(b.issueContextCommandAtEntity(tc, { garrison: true })).toBe(true);
     step(56);
     expect(shelter()).toBe(tc);
+  });
+});
+
+
+describe('working around the same corner', () => {
+  it('carries a partial load to the short side of the chosen Town Center', () => {
+    const { b, worker, tc, step } = village(false, 'corner');
+    const wood = b.getHudState().playerResources.wood;
+    b.selectUnitsByIds([worker]);
+    expect(b.issueContextCommand(16, 15)).toBe(true);
+    for (let t = 0; t < 200 && !b.world.getComponent<GathererComponent>(worker, 'gatherer')?.carriedAmount; t++) b.step(100);
+    expect(b.world.getComponent<GathererComponent>(worker, 'gatherer')?.carriedAmount).toBe(1);
+    expect(b.issueContextCommandAtEntity(tc)).toBe(true);
+    step(56);
+    expect(b.getHudState().playerResources.wood).toBe(wood + 1);
+  });
+
+  it('walks four steps to repair the near side of a damaged Town Center', () => {
+    const { b, worker, tc, step } = village(false, 'corner', 'repair');
+    b.selectUnitsByIds([worker]);
+    const hp = b.getEntityHealth(tc)!.currentHp;
+    expect(b.issueContextCommandAtEntity(tc)).toBe(true);
+    step(56);
+    expect(b.getEntityHealth(tc)!.currentHp).toBeGreaterThan(hp);
+  });
+
+  it('takes the short route when another builder needs help, even after a reload', () => {
+    const { b, worker, step } = village(false, 'corner', 'help');
+    const other = b.getEconomyState().units.find(u => u.x === 23)!.id;
+    b.selectUnitsByIds([other]);
+    expect(b.beginBuildingPlacement('barracks')).toBe(true);
+    expect(b.confirmBuildingPlacement(20, 15)).toBe(true);
+    b.selectUnitsByIds([worker]);
+    expect(b.beginBuildingPlacement('house')).toBe(true);
+    expect(b.confirmBuildingPlacement(15, 15)).toBe(true);
+    step(1);
+    const house = () => b.getEconomyState().buildings.find(v => v.buildingType === 'house');
+    for (let t = 0; t < 300 && !house()?.isComplete; t++) b.step(100);
+    expect(house()?.isComplete).toBe(true);
+    step(12);
+    const savedGame = b.saveGame();
+    const resumed = createSimulationBridge(savedGame.seed, { savedGame, renderProjection: 'on-read' });
+    for (let t = 12; t < 56; t++) resumed.step(100);
+    const site = resumed.getEconomyState().buildings.find(v => v.buildingType === 'barracks')!;
+    expect(site.isComplete).toBe(false);
+    expect(resumed.getRenderState().entities.find(e => e.id === worker)?.workTarget?.id).toBe(site.id);
+    expect(resumed.getEconomyState().units.find(u => u.id === worker)).toMatchObject({ x: 19, y: 17 });
+    // A helper earns more than the original builder's twelve ticks of work.
+    for (let i = 0; i < 12; i++) resumed.step(100);
+    const later = resumed.getEconomyState().buildings.find(v => v.id === site.id)!;
+    expect(later.buildProgressTicks - site.buildProgressTicks).toBeGreaterThan(12);
   });
 });

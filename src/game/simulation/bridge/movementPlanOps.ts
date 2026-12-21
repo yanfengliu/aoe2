@@ -258,19 +258,12 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
       }
     }
 
-    // First reachable candidate wins, so a start that reaches few of them used
-    // to pay one failed A* per candidate: a boxed-in sheep ordered across
-    // aoe2-prototype ran 1,756-2,731 a tick (work 123). A* here steps
-    // orthogonally and refuses a blocked start, so it can never reach a goal
-    // outside the start's 4-connected passable region. After the first
-    // failure that region is flooded once and every candidate outside it is
-    // skipped. Every candidate inside it still goes to findGridPath, whose
-    // 10,000-iteration cap (civ-engine's default; builderReachability.ts has
-    // the same boundary) can still turn it down on a map past about 8,000
-    // cells, exactly as before. So the candidate chosen and its path are the
-    // ones the search-per-candidate loop chose (tests/simulation/
-    // movementPlanCandidateReach.test.ts). A candidate the flood cannot index
-    // also goes to findGridPath, which judges it as before.
+    // A boxed sheep once triggered 1,756 to 2,731 failed searches per
+    // tick (work 123). On the first failure flood the four-way passable
+    // region once. Skip only goals known to be outside it. Keep A* for
+    // everything else, including unindexable candidates, so its 10,000
+    // iteration cap, path and tie order still decide the walk. See
+    // movementPlanCandidateReach.test.ts and builderReachability.ts.
     // The unit's own cell counts as open (work 145): a sheep that stops on a
     // villager's cell blocked it, and A* refuses a blocked start, so every
     // order from there failed. A unit can always walk off the cell it is on.
@@ -415,10 +408,16 @@ export function createMovementPlanOps(deps: MovementPlanOpsDeps): MovementPlanOp
     const passable: IsPassable | undefined = mode === 'alarm'
       ? (id, x, y, w) => withinTown(x, y, buildingPosition) && isCellPassableForUnit(id, x, y, w)
       : outsideFire(danger);
-    let plan = findMovementPlan(unitId, position, goals, true, activeWorld, passable, mode === 'shelter');
+    // Walk to the closest reachable side of a building, including one
+    // another builder has started. A wall can turn the nearest door
+    // on the map into the longest walk. Keep computer assignments intact.
+    const worker = mode === true && !deps.legacyReplay && range === 1
+      && activeWorld.getComponent<UnitComponent>(unitId, 'unit');
+    const shortest = mode === 'shelter' || (!!worker && worker.owner === building.owner && deps.playerGatherer?.(worker) === true);
+    let plan = findMovementPlan(unitId, position, goals, true, activeWorld, passable, shortest);
     if (!plan && range === 1 && building.buildingType === 'dock' && !deps.legacyReplay
         && activeWorld.getComponent<UnitComponent>(unitId, 'unit')?.unitType === 'fishing-ship') {
-      plan = findMovementPlan(unitId, position, shoreCorners(buildingPosition, width, height), true, activeWorld);
+      plan = findMovementPlan(unitId, position, shoreCorners(buildingPosition, width, height), true, activeWorld, passable, shortest);
     }
     if (revision === undefined) return plan;
     approachPlans.set(cacheKey, revision, position, plan);

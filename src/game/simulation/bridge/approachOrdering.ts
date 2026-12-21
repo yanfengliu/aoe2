@@ -1,7 +1,8 @@
 // Which edge of a thing a unit walks to (2026-09-02, play-test finding F2).
 //
-// Most building searches take the first reachable cell. Player shelter
-// orders compare actual lengths and use the list to settle ties. Unsorted, it took whatever cell
+// For shelter and work on the player’s own buildings, compare walking
+// distances and use the list to settle ties. Other searches take the
+// first reachable cell. Unsorted, the search took whatever cell
 // the footprint enumeration named first: a villager two tiles west of a House
 // site walked around to the EAST edge — 22 s of game time before the first
 // hammer blow — and a 37-villager AI crew all queued for that one cell while
@@ -47,8 +48,8 @@ export function withinTown(x: number, y: number, home: Position): boolean {
 /**
  * Orders approach candidates nearest-first from `start`.
  *
- * Chebyshev distance keeps the established ordering for buildings.
- * Trees compare actual four-way walks and use this order for ties.
+ * Keep the established ordering for computer builders. Player workers
+ * and tree orders use it to settle ties between equal walks.
  * Here, squared straight-line distance
  * breaks a Chebyshev tie toward the cell that is genuinely closer; the x then
  * y comparison breaks what is left, so two equidistant cells always resolve

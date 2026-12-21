@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
-import { gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
-import { createTerrainCell } from '../../src/game/simulation/mapGeneration/sharedTerrainHelpers';
+import { createGrassFixtureTerrain, gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
+import { createTerrainCell, setTerrainKind } from '../../src/game/simulation/mapGeneration/sharedTerrainHelpers';
 import { createNavalFixture } from '../../src/game/simulation/fixtures/naval';
 import type { GathererComponent } from '../../src/game/simulation/types';
 
@@ -342,4 +342,45 @@ it('shelters an approaching boat at a corner and releases it into the same bay',
   expect(game.issueAction('ungarrison')).toBe(true);
   game.step(100);
   expect(boat()).toMatchObject({ id, x: 14, y: 16 });
+});
+
+
+it.each(['unload', 'shelter'])('takes the near corner of the Dock to %s', job => {
+  const seed = 'naval-fixture';
+  const base = createNavalFixture(seed);
+  const visibility = new LayeredVisibilityMap(base.width, base.height);
+  const terrain = createGrassFixtureTerrain();
+  for (let x = 10; x <= 14; x++) setTerrainKind(terrain, x, 15, 'water');
+  for (const x of [10, 14]) setTerrainKind(terrain, x, 16, 'water');
+  setTerrainKind(terrain, 14, 14, 'water');
+  const savedGame = createWorld(seed, visibility, undefined, 'live', { scenario: {
+    ...base, terrain,
+    spawns: [
+      ownedSpawn('town-center', 1, 5, 8, { vision: 10 }),
+      ownedSpawn('dock', 1, 11, 17, { vision: 8 }),
+      ownedSpawn('fishing-ship', 1, 14, 15, { vision: 5 }),
+      gaiaSpawn('fish', 14, 14, { amount: 100 }),
+      ownedSpawn('town-center', 2, 30, 24, { vision: 4 }),
+    ],
+  } }).saveGame();
+  const game = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
+  const { units, buildings, resources } = game.getEconomyState();
+  const ship = units.find(u => u.unitType === 'fishing-ship')!.id;
+  const dock = buildings.find(b => b.buildingType === 'dock')!.id;
+  const before = game.getHudState().playerResources.food;
+  if (job === 'unload') {
+    load(game, ship, resources.find(r => r.resourceType === 'fish')!.id);
+    until(game, () => cargo(game, ship).carriedAmount === 1, 120);
+  }
+  game.selectEntityById(ship);
+  expect(game.issueContextCommandAtEntity(dock, { garrison: job === 'shelter' })).toBe(true);
+  // One tile to the right corner, five to the left one.
+  for (let i = 0; i < 24; i++) game.step(100);
+  if (job === 'shelter') {
+    expect(game.getEconomyState().units.some(u => u.id === ship)).toBe(false);
+  } else {
+    expect(cargo(game, ship).carriedAmount).toBe(0);
+    expect(game.getHudState().playerResources.food).toBe(before + 1);
+    expect(game.world.getComponent(ship, 'position')).toEqual({ x: 14, y: 16 });
+  }
 });

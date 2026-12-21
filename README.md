@@ -95,7 +95,7 @@ Selection:
 Orders:
 
 - Right click to issue a context-sensitive order to the current selection
-- Villagers and Fishing Ships take the shorter route around obstacles to reach a resource. When two sides are equally close, workers can split up and stay on their side.
+- Villagers and Fishing Ships take the shorter route around obstacles to reach a resource. Builders, repairers and workers delivering to a building you pick also take the shortest open route to its edge. When two sides are equally close, workers can split up and stay on their side.
 - Villagers can walk past builders, repairers, Monks and ranged units working in a narrow passage. A ram at the only opening keeps its place. Workers queue up to the gap and take turns entering from opposite sides. Even when constant deliveries fill a corner, workers waiting on the side path get a turn. Builders wait until they reach the site to swing their hammers. If construction would seal their last exit, they walk across the open foundation before starting work.
 - The computer keeps wood for a House before buying a Dark Age Mining Camp when Villagers in training will need the space.
 - Builders without a queued order help at nearby unfinished buildings. They look for work at the new building first. One builder stays to tend a Farm, and Lumber Camp builders start on nearby trees. A Mining Camp crew skips deposits it cannot reach and avoids mines in range of enemy defences.
