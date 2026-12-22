@@ -221,6 +221,7 @@ export class WorldModels {
         if (loss) dray.premultiply(loss.pivot);
         const rig = this.actors.put('dray', dray, dye, light, this.actorDetail('dray'))!;
         this.atlas.write(this.actors.count - 1, rig, ambient * 0.5, step * 2, moving, 0, 0, false);
+        if (!loss && !e.isMemory) this.contacts.feet(dray, rig, this.atlas, this.actors.count - 1, ground, yaw);
         this.cue('dray', occlusionSilhouetteTint(e.owner), e.selected);
       }
       const model = place(bx, ground - draft, bz, yaw, sx, sy, sz);
@@ -275,6 +276,7 @@ export class WorldModels {
       if (loss) horse.premultiply(loss.pivot);
       const rig = this.actors.put(mount, horse, dye, loss?.shade, this.actorDetail(mount))!;
       this.atlas.write(this.actors.count - 1, rig, ambient * 0.42, step, moving, 0, 0, false);
+      if (!loss && !e.isMemory) this.contacts.feet(horse, rig, this.atlas, this.actors.count - 1, ground, yaw);
       const tack = artwork[mount].saddle!;
       carrier = fitSaddle(this.atlas, this.actors.count - 1, tack, artwork[key].rider!, fit, strike, step).premultiply(horse);
       this.cue(mount, e.owner === null ? dye : occlusionSilhouetteTint(e.owner), e.selected);
@@ -327,8 +329,7 @@ export class WorldModels {
     }
     const strike = sampleUnitAttack(e, time);
     const heading = animal?.heading ?? yaw;
-    const step = animal?.step ?? 0;
-    const moving = animal?.moving ?? 0;
+    const step = animal?.step ?? 0, moving = animal?.moving ?? 0;
     const dead = e.wildlifeAlive === false;
     const fall = dead ? fallProgress(time, e.strikeTick) : 0;
     const roll = Math.PI * .5 * fall;
@@ -339,9 +340,7 @@ export class WorldModels {
       ground + fall * FLANK_RISE,
       z + shove * Math.cos(heading) - side * Math.sin(heading),
       heading,
-      sx,
-      sy,
-      sz,
+      sx, sy, sz,
     );
     if (!dead && !e.isMemory) {
       this.contacts.put(m.elements[12], ground, m.elements[14], heading, 0.65 * sy * model.size[1] + 0.62 * METRE, sz * model.size[2]);
@@ -354,6 +353,7 @@ export class WorldModels {
     const stopped = dead || e.isMemory;
     this.atlas.write(this.actors.count - 1, rig, stopped ? 0 : time / 5900 + e.id * 0.29,
       step, stopped ? 0 : moving, 0, 0, false);
+    if (!stopped) this.contacts.feet(m, rig, this.atlas, this.actors.count - 1, ground, heading);
     this.cue(key, e.owner === null ? 0xf8d698 : teamColor(e), e.selected);
   }
 

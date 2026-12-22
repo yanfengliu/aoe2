@@ -22,8 +22,8 @@ At first light the red roof and lapis flags hold the middle. The selected worker
 - [ ] At 1920 by 1080 with debug off, check the normal view and the 2.4× view at tick 108. Gold must be distinct from stone and addressable by a click. Inspect the outcrop against overlapping trees and look for repeated gold stripes.
 - [ ] Watch a 20-second run at 2×. Locate the pick at the striking face on consecutive frames, check the feet for skating, and verify that a loaded return is different from the empty trip. Compare first credit, last stroke and deposit to the simulation.
 - [ ] At ticks 342 and 373 test cargo, reserve and treasury, with zero tolerance for lost or early gold. Repeat at 30, 60 and 120 Hz and test a change of mine, early delivery and reset.
-- [ ] Compare grass under the army and across the opening at near and far zoom. Check the same landmarks at different camera positions, limit repeat contrast and avoid drifting texture, seams, hidden ground and obscured silhouettes.
-- [ ] Inspect the actual icon sheet and selections on the 1920, 1280 and 800 pixel layouts. Icons must retain distinct shapes, visual weight and legible states using only the existing button area.
+- [x] Compare grass under the army and across the opening at near and far zoom. Check the same landmarks at different camera positions, limit repeat contrast and avoid drifting texture, seams, hidden ground and obscured silhouettes.
+- [x] Inspect the actual icon sheet and selections on the 1920, 1280 and 800 pixel layouts. Icons must retain distinct shapes, visual weight and legible states using only the existing button area.
 - [ ] Target a median under 16.7 ms and p95 under 25 ms for at least 150 moving frames at 1080p on the RTX 4090. Measure first playable frame and warm motion separately from encoding. Inspect the alternate software tier and reserve a different seed and a late extraction for delivery.
 
 ## Implementation steps
@@ -36,3 +36,5 @@ At first light the red roof and lapis flags hold the middle. The selected worker
 ## Outcome
 
 Baseline at d64f5203. The primary comparison is on aoe2-prototype. The normal ground in the boot shot has a cloudy yellow-green motif even around unrelated objects. The gold target under the crown at (5,12) required a click 14 pixels to the right and 15 pixels above its projected centre. At tick 108 the tip is near the lip of an outcrop whose crown reads as a broad stripe. Several commands look flat or interchangeable beside the model portraits.
+
+First comparison and field correction completed through 0.4.141. See [the blind review](reviews/0_implementation.md) and [field notes](design.md). The full contact sheet exposes thinner secondary study pictures and low contrast in compact unit portraits. Follow those through in the next picture pass. Keep the gold seam and mouse contact as the deciding interaction.

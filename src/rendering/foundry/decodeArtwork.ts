@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three';
+import { footPads, type FootPad } from './footPads';
 import { solePoints, type Sole } from './soleContact';
 import { excavate, type QuarryDetail } from './quarry';
 import type { ConstructionStage } from './constructionStage';
@@ -13,6 +14,7 @@ type BindFrames = Readonly<Record<Socket, readonly number[]>>;
 
 export interface AnimationFrames {
   readonly sole?: Sole;
+  readonly feet?: readonly FootPad[];
   readonly sockets?: BindFrames;
   readonly joints: number;
   readonly idle: Float32Array;
@@ -231,6 +233,8 @@ export function decodeArtwork(
   if (detail === 'inHand') liftRelic(geometry);
   if (!source.rig || !skin) return { geometry };
   const rig = decodeRig(source.rig);
+  const feet = footPads(finishFor, positions, skin);
+  if (feet) return { geometry, rig: { ...rig, feet } };
   if (!source.sole) return { geometry, rig };
   return { geometry, rig: { ...rig, sole: solePoints(source.sole, positions, skin) } };
 }

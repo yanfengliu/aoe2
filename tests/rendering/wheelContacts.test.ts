@@ -6,6 +6,7 @@ import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
 import { resolveUnitAnimationState } from '../../src/rendering/voxel/aoeVoxelUnitAnimation';
 import { WorldModels } from '../../src/rendering/foundry/WorldModels';
 import { artwork } from '../../src/rendering/foundry/artwork';
+import { horseDrawn } from '../../src/rendering/foundry/rolling';
 import { modelFor } from '../../src/rendering/foundry/modelSelection';
 import { unit } from './helpers/voxelUnitAnimationFixtures';
 
@@ -32,7 +33,8 @@ it.each(wheeled)('keeps a contact under each %s tyre as the axle turns', entityT
       models.update({ ...frame, entities: [{ ...body, animationState }] }, true);
       const patches = scene.getObjectByName('Foundry contacts') as InstancedMesh;
       const units = scene.getObjectByName('Foundry rigid units') as BatchedMesh;
-      expect(patches.count).toBe(5);
+      const drawn = horseDrawn(modelFor(view)!);
+      expect(patches.count).toBe(drawn ? 9 : 5);
       const contacts = Array.from({ length: patches.count }, (_, i) => {
         const matrix = new Matrix4();
         patches.getMatrixAt(i, matrix);

@@ -111,14 +111,20 @@ vec2 dePastureUv( vec2 uv, vec4 macro ) {
 // and sunlight carry across many swatches of grass. Tufts interrupt the
 // boundary between the short green turf and the taller straw on dry ground.
 vec3 dePasture( vec3 texel, vec4 field, float hill ) {
-	float dry = dot( field, vec4( .60, .14, .37, -.17 ) ) + .03 + .18 * hill;
+	// A raised tile already has lighter soil. Use the same moisture as
+	// the surrounding slopes, broken by pockets of sheltered growth.
+	float ridge = .035 + .31 * ( field.b - field.a );
+	float dry = dot( field, vec4( .60, .14, .37, -.17 ) ) + .03 + ridge * hill;
 	float bank = dot( field, vec4( .30, .43, -.37, .34 ) ) + .15;
 	float stem = texel.g - .176 - .05 * hill;
-	float straw = smoothstep( .56, .82, dry + .95 * stem );
+	float straw = smoothstep( .55, .84, dry + .27 * stem );
 	vec3 lush = mix( vec3( .58, .79, .97 ), vec3( 1.14, 1.08, .84 ), smoothstep( .08, .8, bank ) );
-	vec3 rye = mix( vec3( 1.65, 1.04, .75 ), vec3( 1.4, 1.04, .9 ), hill );
+	vec3 rye = mix( vec3( 1.65, 1.04, .75 ), vec3( 1.32, 1.04, .9 ), hill );
 	vec3 dye = mix( lush, rye, straw );
-	return texel * dye * ( .86 + .24 * field.g + .14 * field.a );
+	// Let blade light vary without turning every bright blade into a
+	// different crop. The grazed grass between patches stays quieter.
+	vec3 turf = texel * ( 1. - .67 * stem );
+	return turf * dye * ( .865 + .22 * field.g + .14 * field.a );
 }
 
 // Shallow water lightens as it approaches known land.
@@ -382,7 +388,7 @@ vec4 deGround( vec2 p, vec2 gx, vec2 gy, vec2 cut, vec2 cx, vec2 cy ) {
 				float focus = 1.0 - smoothstep( 1.06, 2.65, footprint );
 				vec4 fine = deSurface( layer, thatch * pasture, thatch * gx, thatch * gy );
 				texel = mix( broad, fine, .39 * focus );
-				texel.rgb *= 1.0 + focus * .36 * ( fine.a - .5 );
+				texel.rgb *= 1.0 + focus * .26 * ( fine.a - .5 );
 			}
 		} else {
 			texel = deSurface( layer, uv, gx, gy );

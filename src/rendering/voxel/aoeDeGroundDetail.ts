@@ -224,6 +224,7 @@ export function bakeDeGroundMacro(): Uint8Array {
   const size = DE_GROUND_MACRO_SIZE;
   const hue = new TileFbm(4, 3, 7601);
   const light = new TileFbm(6, 3, 7611);
+  const grain = new TileFbm(5, 2, 7613);
   const wanderA = new TileFbm(24, 2, 7621);
   const wanderB = new TileFbm(24, 2, 7631);
   const bytes = new Uint8Array(size * size * 4);
@@ -232,8 +233,13 @@ export function bakeDeGroundMacro(): Uint8Array {
       const s = u / size;
       const t = v / size;
       const offset = (v * size + u) * 4;
-      bytes[offset] = byte(smoothstep(0.2, 0.8, hue.at(s, t)) * 255);
-      bytes[offset + 1] = byte(smoothstep(0.2, 0.8, light.at(s, t)) * 255);
+      // Break the round lattice islands into long runs with uneven
+      // margins. Both grain coordinates continue through the map seam.
+      const sun = light.at(s, t);
+      const streak = grain.at(s + t, t + 0.113 * (sun - .5));
+      const moisture = hue.at(s + .19 * (streak - .5), t + .145 * (sun - .5));
+      bytes[offset] = byte(smoothstep(.24, .76, .68 * moisture + .32 * streak) * 255);
+      bytes[offset + 1] = byte(smoothstep(.2, .8, sun) * 255);
       bytes[offset + 2] = byte(wanderA.at(s, t) * 255);
       bytes[offset + 3] = byte(wanderB.at(s, t) * 255);
     }

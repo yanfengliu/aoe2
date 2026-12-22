@@ -123,7 +123,7 @@ it('grounds a near tree in the existing contact batch only while it is visible a
   }
 });
 
-it('anchors one soft contact per visible land unit only while real sunlight is active', () => {
+it('anchors a broad contact per visible unit and one under each scout hoof in direct sun', () => {
   const units = createSimulationBridge('aoe2-prototype').getRenderState().entities.filter(e => e.layer === 'unit');
   expect(units.length).toBeGreaterThan(1);
   const scene = new Scene();
@@ -134,7 +134,9 @@ it('anchors one soft contact per visible land unit only while real sunlight is a
   const frame = adapter.modelFrame();
   models.update(frame, true);
   const patches = scene.getObjectByName('Foundry contacts') as InstancedMesh;
-  expect(patches.count).toBe(units.length);
+  const riders = units.filter(unit => unit.entityType === 'scout');
+  expect(riders).toHaveLength(1);
+  expect(patches.count).toBe(units.length + riders.length * 4);
   expect(patches.castShadow).toBe(false);
   const m = new Matrix4();
   patches.getMatrixAt(0, m);

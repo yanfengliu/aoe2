@@ -51,6 +51,13 @@ const resourceHeight: Partial<Record<ArtworkId, number>> = {
   wolf: 1.01 * METRE,
 };
 
+// Herd members are spawned together. Space their initial headings around
+// a turn with the golden angle and a little deterministic variation. Once
+// an animal walks or attacks the displayed direction takes precedence.
+function herdFacing(id: number): number {
+  return (id * .38196601125 + .08 * hash01(id, 2, 64)) % 1;
+}
+
 export interface AnimalMotion {
   readonly x: number;
   readonly z: number;
@@ -65,7 +72,7 @@ export function resourceFit(key: ArtworkId, view: ProjectedEntityView) {
   const height = resourceHeight[key] ?? 1;
   const sy = (height * (model.rig ? 1 : 0.913 + 0.169 * seed)) / model.size[1];
   const width = resourceWidth[key] ?? 1;
-  const angle = model.rig ? hash01(view.id, 2, 64) : hash01(view.x, view.y, 963);
+  const angle = model.rig ? herdFacing(view.id) : hash01(view.x, view.y, 963);
   // A whole turn sometimes hid the final log behind the stump. Lay the
   // stack to either side, angled so one freshly sawn end faces the camera.
   const yaw = view.woodPile && !view.isMemory
@@ -263,7 +270,7 @@ export class ModelContext {
       ? Math.atan2(strike.directionX, strike.directionZ)
       : distance > 1e-5
         ? Math.atan2(dx, dz)
-        : (before?.heading ?? hash01(view.id, 2, 64) * turn);
+        : (before?.heading ?? herdFacing(view.id) * turn);
     const moving = distance > 1e-5 ? 1 : Math.max(0, (before?.moving ?? 0) - this.dt / 154);
     const step = ((before?.step ?? 0) + distance / (0.766 * (resourceHeight[key] ?? 1))) % 1;
     const next = { x, z, heading, step, moving };

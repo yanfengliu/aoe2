@@ -22,6 +22,8 @@
 
 **2026-12-22, work 163 command pictures.** The deck, shortcuts and menu use original coloured illustrations. The bell, worker, cart and armours have distinct silhouettes at play size. All three independent reviewers preferred the new controls. The equipment test removes colour and round rank marks before comparing the drawing paths.
 
+**2026-12-22, work 163 field review.** The grass now has quieter blade lighting, especially on the larger hills. The scout and wild animals have individual foot contacts that follow the submitted pose and fade on lift. Checked a 32-phase gait, both model detail levels, five moments on a ride past the steps and re-entry after a seek.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.
