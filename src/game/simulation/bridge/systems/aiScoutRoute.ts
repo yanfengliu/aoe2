@@ -108,36 +108,78 @@ function inPatrol(p: Position, box: WanderBoundsComponent, from?: Position): boo
     && p.y >= Math.min(box.minY, from?.y ?? box.minY) && p.y <= Math.max(box.maxY, from?.y ?? box.maxY);
 }
 
-// A scout can turn indefinitely between two riverbank cells even when
-// there is a way out behind it. Try one visible leg back toward the box,
-// or along its outskirts if already inside. Leave open ground to wander.
+function patrolDistance({ x, y }: Position, box: WanderBoundsComponent): number {
+  return Math.max(0, box.minX - x, x - box.maxX) + Math.max(0, box.minY - y, y - box.maxY);
+}
+
+// A scout at a blocked edge can be free to move inside a small pocket
+// while the only way past the obstruction lies just outside the patrol.
+// Prefer a longer displacement, using a shorter post if a full leg won't
+// fit. On a tie stay in the box, then favour the way back to its interior.
 export function scoutPatrolLeg(
   grid: Grid, at: Position, radius: number, box: WanderBoundsComponent,
   available: CellQuery, dangerous: CellQuery,
 ): Position | null {
   const leg = Math.floor(radius);
   if (leg < 3) return null;
-  const outside = !inPatrol(at, box);
+  const outside = patrolDistance(at, box);
   const centre = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
   let nearby = 0;
   let best: Stop | undefined;
-  let bestScore = -Infinity;
+  function prefer(a: Position, b: Position): boolean {
+    const closer = patrolDistance(b, box) - patrolDistance(a, box);
+    if (outside && closer) return closer > 0;
+    const farther = manhattanDistance(at, a) - manhattanDistance(at, b);
+    if (farther) return farther > 0;
+    if (closer) return closer > 0;
+    return manhattanDistance(centre, a) < manhattanDistance(centre, b);
+  }
   visit(grid, at, (x, y) => available(x, y) && !dangerous(x, y), stop => {
     if (stop.steps > leg) return true;
     // Four neighbours and eight more at distance two make an open patch.
     if (stop.steps <= 2 && ++nearby === 12) return true;
-    if (stop.steps < leg || manhattanDistance(at, stop) <= 2) return false;
-    if (!outside && !inPatrol(stop, box)) return false;
-    const score = outside
-      ? -Math.max(0, box.minX - stop.x, stop.x - box.maxX) - Math.max(0, box.minY - stop.y, stop.y - box.maxY)
-      : manhattanDistance(centre, stop);
-    if (score > bestScore) {
-      bestScore = score;
-      best = stop;
-    }
+    if (manhattanDistance(at, stop) <= 2) return false;
+    // Once outside, keep going home. From inside, an excursion has to
+    // gain more ground than any safe move within the normal patrol.
+    if (outside && patrolDistance(stop, box) >= outside) return false;
+    if (best && !prefer(stop, best)) return false;
+    // Check all shortest walks before ranking. Shortening a risky leg
+    // after the choice could send the scout to another nearby dead end.
+    if (exposedScoutWalk(grid, at, stop, dangerous, stop.steps)) return false;
+    best = stop;
     return false;
   });
-  return safeLeg(grid, at, leg, best, dangerous);
+  return best ? { x: best.x, y: best.y } : null;
+}
+
+// After a short excursion, re-entering the first reachable cell can put
+// the rider back behind the same row of workshops. Look for a clear way
+// into the interior of the patrol instead. Only the first visible leg
+// becomes an order. Beyond sight use the same explored ground as scouting.
+export function scoutPatrolReturn(
+  grid: Grid, at: Position, radius: number, box: WanderBoundsComponent,
+  available: CellQuery, known: CellQuery, dangerous: CellQuery,
+): Position | null {
+  const leg = Math.floor(radius);
+  const gap = patrolDistance(at, box);
+  if (leg < 3 || !gap || gap > leg) return null;
+  const margin = Math.floor(leg / 2);
+  const inner = {
+    minX: box.minX + margin, maxX: box.maxX - margin,
+    minY: box.minY + margin, maxY: box.maxY - margin,
+  };
+  const direct = patrolDistance(at, inner);
+  let target: Stop | undefined;
+  visit(grid, at, (x, y) => !dangerous(x, y)
+    && ((at.x - x) ** 2 + (at.y - y) ** 2 <= radius ** 2 ? available(x, y) : known(x, y)), stop => {
+    if (stop.steps > longestDetour) return true;
+    if (!inPatrol(stop, inner)) return false;
+    // An unobstructed approach needs no order. Here the ordinary
+    // walk back into the box already covers the distance directly.
+    if (stop.steps > direct) target = stop;
+    return true;
+  });
+  return safeLeg(grid, at, leg, target, dangerous);
 }
 
 /** Prefer a broad frontier to a tiny gap. Beyond a local walk keep

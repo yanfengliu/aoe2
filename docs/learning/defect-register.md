@@ -6,6 +6,12 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — A scout could circle the same pocket beside a river for thousands of ticks (FIXED and gated)
+
+In the Granary skirmish one rider had 870 of 906 moves concentrated in seven cells. Another was ordered to the same post six times. The route check required a full leg ending inside the patrol and a direct return could send the scout back to the pocket it had just left.
+
+Allow a shorter safe leg or an excursion past the blocked edge. If a straight return is blocked, find an open path back into the patrol. tests/simulation/aiScoutingBoundary.test.ts checks both banks for 1,500 live ticks, obstacles, direct returns and continuity after loading. Three older match positions continued with at least 74 distinct cells per rider and no consecutive repeated post.
+
 ## 2026-12-22 — Rapid training could replace the button between clicks (FIXED and gated)
 
 A pending order changes the queue readout before a tick. Redrawing the command deck as well detached Train Villager in three of the four tested window sizes. A second click could lose its target despite a fixed position.
@@ -59,12 +65,6 @@ Check both axes when a step crosses a corner. Use actual wander steps to test he
 The manual playtester acquired the preview after polling a fixed port. An interrupt during startup had no handle to release. It requested a browser close without waiting, then exited.
 
 Own the server before awaiting readiness, use the bound address, close the context and browser in order and cancel current and future provider calls. Tests cover a late browser launch, interrupted startup, match and cleanup failures. Played on an ephemeral preview and interrupted a live dev match, then checked both ports and browser connections.
-
-## 2026-12-22 — An ally finishing a Wonder gave its surviving partner a defeat (FIXED and gated)
-
-The resolver compared the holder with the human seat. The Relic clock also required a single owner. The match report based its verdict on surviving armies even after a Wonder win. A wall or empty boat could keep a side alive by itself.
-
-One roster applies conquest eligibility and counts occupants. The result reads the team and the first completed clock. Cover tied deadlines, death on the final tick, individual score victories, shared relics, garrisons, the last wall, a lost transport, pre-team recordings and old terminal saves. Check the host against the actual match result.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

@@ -3165,3 +3165,9 @@ Keep the rechecked next step during an automatic reversal. Let waiting carriers 
 The click respected sight but an existing selection continued reporting health, cargo and location. A visible enemy building could expose its queue. Filtering individual reads also revealed a mixed control group with an unavailable member could lose its entire card.
 
 Check selection projections in live play and after a replay seek. Move a scout away from a selected Castle and check both its memory and the missing health meter. Recall, append, issue orders and recall again before and after a passenger or sheltered Villager comes out.
+
+## 2026-12-22 — An ally finishing a Wonder gave its surviving partner a defeat (FIXED and gated)
+
+The resolver compared the holder with the human seat. The Relic clock also required a single owner. The match report based its verdict on surviving armies even after a Wonder win. A wall or empty boat could keep a side alive by itself.
+
+One roster applies conquest eligibility and counts occupants. The result reads the team and the first completed clock. Cover tied deadlines, death on the final tick, individual score victories, shared relics, garrisons, the last wall, a lost transport, pre-team recordings and old terminal saves. Check the host against the actual match result.

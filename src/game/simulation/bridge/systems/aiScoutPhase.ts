@@ -4,7 +4,7 @@ import { combatStatesCodec, patrolRoutesCodec } from '../bridgeStateSerialize';
 import { isCellSeen, readSightOwners } from '../humanSight';
 import { scoutClearance } from './aiScoutDanger';
 import { manhattanDistance } from '../pureHelpers';
-import { exposedScoutWalk, scoutPatrolLeg, scoutWaypoint, scoutWithdrawal } from './aiScoutRoute';
+import { exposedScoutWalk, scoutPatrolLeg, scoutPatrolReturn, scoutWaypoint, scoutWithdrawal } from './aiScoutRoute';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
 interface Lookout { at: Position; radius: number }
@@ -67,16 +67,23 @@ export function runScoutPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
       }, post);
     // Stagger the patrol check by rider. Once every 30 game seconds is
     // enough to break a short orbit without constantly redirecting scouts.
-    if (!next && patrol && ctx.currentTick >= 300 && (ctx.currentTick + id * 60) % 300 < ctx.interval) {
+    if (!next && patrol) {
+      const due = ctx.currentTick >= 300 && (ctx.currentTick + id * 60) % 300 < ctx.interval;
+      const outside = at.x < patrol.minX || at.x > patrol.maxX || at.y < patrol.minY || at.y > patrol.maxY;
+      if (!due && !outside) continue;
       const occupied = new Set<number>();
       for (const other of world.query('unit', 'position')) {
         if (other === id || world.getComponent<UnitComponent>(other, 'unit')?.owner !== owner) continue;
         const p = world.getComponent<Position>(other, 'position')!;
         occupied.add(p.y * world.grid.width + p.x);
       }
-      next = scoutPatrolLeg(world.grid, at, radius, patrol,
-        (x, y) => isCellSeen(visibility, sight, x, y) && deps.isCellPassableForUnit(id, x, y, world)
-          && !occupied.has(y * world.grid.width + x), dangerous);
+      const available = (x: number, y: number) => isCellSeen(visibility, sight, x, y)
+        && deps.isCellPassableForUnit(id, x, y, world) && !occupied.has(y * world.grid.width + x);
+      if (outside) {
+        next = scoutPatrolReturn(world.grid, at, radius, patrol, available,
+          (x, y) => explored(x, y) && passable(x, y), dangerous);
+      }
+      if (!next && due) next = scoutPatrolLeg(world.grid, at, radius, patrol, available, dangerous);
     }
     if (next && (next.x !== target?.x || next.y !== target.y)
       && deps.submitUnitMoveIntention(id, next)) reserved.push({ at: next, radius });
