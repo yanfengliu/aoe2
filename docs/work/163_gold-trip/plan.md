@@ -38,3 +38,9 @@ At first light the red roof and lapis flags hold the middle. The selected worker
 Baseline at d64f5203. The primary comparison is on aoe2-prototype. The normal ground in the boot shot has a cloudy yellow-green motif even around unrelated objects. The gold target under the crown at (5,12) required a click 14 pixels to the right and 15 pixels above its projected centre. At tick 108 the tip is near the lip of an outcrop whose crown reads as a broad stripe. Several commands look flat or interchangeable beside the model portraits.
 
 First comparison and field correction completed through 0.4.141. See [the blind review](reviews/0_implementation.md) and [field notes](design.md). The full contact sheet exposes thinner secondary study pictures and low contrast in compact unit portraits. Follow those through in the next picture pass. Keep the gold seam and mouse contact as the deciding interaction.
+
+## Idle villagers and audio
+
+The owner found the person and number ambiguous and asked for the speaker to move into the menu. The game needs one live idle count with a readable name. Preserve the 44 px mouse target, next and all actions, disabled state at zero and existing keyboard shortcuts. Hover and keyboard focus should describe the actions. An idle button should never cover the minimap. The Settings switch in the game menu controls the master output and the existing Music level stays independent. A new player still starts muted. Remove the second per-frame positioning loop.
+
+Compare identical idle, hover, selected and menu views on the prototype map at tick 1, including the compact and software-rendered layouts. Exercise the real Escape, Enter and pointer paths, initial silence, audio graph release, reload and a change of selection. Existing match saves and recorded commands stay unchanged.

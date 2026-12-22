@@ -61,6 +61,7 @@ interface FloatingLayout {
 }
 
 const VIEWPORTS = [
+  { width: 640, height: 600 },
   { width: 800, height: 600 },
   { width: 1280, height: 720 },
   { width: 1440, height: 900 },
@@ -76,9 +77,7 @@ function fmt(rect: Rect): string {
 }
 
 async function measureFloatingLayout(page: Page): Promise<FloatingLayout> {
-  // Three frames: the HUD renders the selection, the bell's own rAF loop takes
-  // its position from the rendered bar, and the speaker toggle's loop takes
-  // its position from the bell.
+  // Let the selection render and the idle button track the measured bar.
   await page.evaluate(
     () => new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -146,11 +145,10 @@ function assertClearOfTheBar(layout: FloatingLayout, where: string): void {
     layout.bar.top - layout.bell.bottom,
     `${where}: idle bell ${fmt(layout.bell)} must sit within 16px above the bottom bar ${fmt(layout.bar)}`,
   ).toBeLessThanOrEqual(16);
-  // Both floating controls are present in every state (an absent one would
-  // pass the pairwise checks vacuously).
+  // The idle shortcut belongs on the map. Audio belongs in Settings.
   const keys = layout.floating.map(({ key }) => key);
   expect.soft(keys, `${where}: floating controls present`).toContain('idle-villager-bell');
-  expect.soft(keys, `${where}: floating controls present`).toContain('audio-mute');
+  expect.soft(keys, `${where}: floating controls present`).not.toContain('audio-mute');
   // The class: nothing floating over the bar's heading, and floating controls
   // never stack onto each other or leave the screen on any side.
   for (const { key, rect } of layout.floating) {
@@ -185,8 +183,12 @@ test.describe('floating HUD controls stay clear of the command bar', () => {
       await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
       await expect(page.locator('[data-selection-name]')).toHaveText('No selection');
       assertClearOfTheBar(await measureFloatingLayout(page), `${size} empty`);
-      const buttons = page.locator('[data-hud="audio-mute"], [data-hud="idle-villager-bell"], [data-hud="menu-button"]');
-      await expect(buttons).toHaveCount(3);
+      const buttons = page.locator('[data-hud="idle-villager-bell"], [data-hud="menu-button"]');
+      await expect(buttons).toHaveCount(2);
+      const idle = page.locator('[data-hud="idle-villager-bell"]');
+      await expect(idle.getByText('Idle villagers', { exact: true })).toBeVisible();
+      await expect(idle.locator('[data-idle-count]')).toHaveText('3');
+      await expect(page.locator('[data-hud="menu-sound"]')).toBeHidden();
       const sizes = await buttons.evaluateAll(elements => elements.map(element => {
         const glyph = element.querySelector('svg')?.getBoundingClientRect();
         const box = element.getBoundingClientRect();

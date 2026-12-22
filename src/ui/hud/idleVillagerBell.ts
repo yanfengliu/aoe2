@@ -21,10 +21,7 @@ export interface IdleVillagerBell {
   dispose(): void;
 }
 
-// Gap between the bar's top edge and the bell's bottom edge. Exported so the
-// speaker toggle (mountGameAudio.ts) stacks on the bell from the SAME bar
-// measurement, in the same frame, whichever rAF loop happens to run first.
-export const IDLE_BELL_BAR_GAP_PX = 8;
+const IDLE_BELL_BAR_GAP_PX = 8;
 // Where the bell sits when the mount root has no bottom bar to anchor to.
 const FALLBACK_BOTTOM = '190px';
 
@@ -32,7 +29,7 @@ export function createIdleVillagerBell(deps: IdleVillagerBellDeps): IdleVillager
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.hud = 'idle-villager-bell';
-  button.title = 'Next idle villager (.)\nShift-click to select all idle villagers (Shift+.)';
+  button.dataset.key = '.';
   button.setAttribute('aria-label', 'Select next idle villager');
   button.className = 'hud-shortcut';
   button.style.bottom = FALLBACK_BOTTOM;
@@ -40,7 +37,7 @@ export function createIdleVillagerBell(deps: IdleVillagerBellDeps): IdleVillager
   button.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"
     fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
     ${workerBust}
-  </svg><span data-idle-count>0</span>`;
+  </svg><span class="hud-idle-label">Idle villagers</span><span data-idle-count>0</span>`;
   const count = button.querySelector('[data-idle-count]') as HTMLElement;
 
   let rafHandle: number | null = null;
@@ -68,7 +65,9 @@ export function createIdleVillagerBell(deps: IdleVillagerBellDeps): IdleVillager
     if (idle !== lastShown) {
       lastShown = idle;
       count.textContent = String(idle);
-      button.setAttribute('aria-description', `${idle} idle villager${idle === 1 ? '' : 's'}`);
+      const label = `${idle} idle villager${idle === 1 ? '' : 's'}`;
+      button.setAttribute('aria-description', label);
+      button.dataset.tooltip = `${label}\nClick to find the next villager.\nShift-click to select all.`;
       button.disabled = idle === 0;
     }
     rafHandle = requestAnimationFrame(refresh);

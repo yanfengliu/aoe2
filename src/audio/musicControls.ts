@@ -1,3 +1,5 @@
+import { soundArt } from '../ui/hud/icons/shortcutArt';
+
 const MUSIC_KEY = 'aoe2.audio.music';
 
 export function audioStorage(): Pick<Storage, 'getItem' | 'setItem'> {
@@ -53,9 +55,13 @@ export function bindMusicControls(root: HTMLElement, toggle: () => void) {
   slider?.addEventListener('keydown', navigate);
   return {
     volume: () => volume,
-    updateSound(muted: boolean, glyph: string): void {
+    updateSound(muted: boolean): void {
       if (!sound) return;
       sound.setAttribute('aria-pressed', String(!muted));
+      const glyph = `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"
+        fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        ${soundArt(muted)}
+      </svg>`;
       sound.innerHTML = glyph + (muted ? 'Sound off' : 'Sound on');
     },
     dispose(): void {

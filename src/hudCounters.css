@@ -163,7 +163,7 @@
   .hud-bar [data-hud-chip="stone"] .hud-label { color: var(--hud-stone); }
 }
 
-/* The top menu and the two shortcuts above the command bar. */
+/* The top menu and idle villager shortcut above the command bar. */
 .hud-shortcut {
   position: absolute;
   left: 12px;
@@ -172,19 +172,30 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  min-width: 54px;
   height: 44px;
-  padding: 4px 7px;
-  gap: 4px;
+  padding: 4px 8px;
+  gap: 7px;
   border: 1px solid;
   font: 500 15px/1 var(--font-ui);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.hud-shortcut:disabled { opacity: .25; cursor: default; }
+.hud-shortcut:disabled { pointer-events: none; }
 .hud-shortcut:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
 .hud-shortcut:has([data-idle-count]) svg { color: var(--hud-accent); }
-.hud-shortcut[aria-pressed="false"] svg path:last-child { stroke: var(--hud-danger); }
+.hud-idle-label {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.hud-shortcut [data-idle-count] {
+  min-width: 3ch;
+  line-height: 24px;
+  color: var(--hud-shine);
+  background: var(--hud-surface-sunken);
+  border-radius: 5px;
+  box-shadow: inset 0 1px 3px var(--hud-ink), 0 1px var(--hud-rim-light);
+}
 
 .hud-shortcut,
 .hud-bar .hud-menu-button {

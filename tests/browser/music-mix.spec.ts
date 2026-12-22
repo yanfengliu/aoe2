@@ -18,7 +18,7 @@ for (const size of [{ width: 800, height: 600 }, { width: 1280, height: 720 }]) 
     const menu = page.locator('[data-hud="game-menu"]');
     const master = menu.getByRole('button', { name: /^Sound (on|off)$/ });
     const level = menu.getByRole('slider', { name: 'Music volume' });
-    const speaker = page.getByRole('button', { name: 'Toggle sound' });
+    await expect(page.locator('[data-hud="audio-mute"]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(master).toHaveAccessibleName('Sound off');
     await expect(level).toHaveValue('60');
@@ -33,7 +33,7 @@ for (const size of [{ width: 800, height: 600 }, { width: 1280, height: 720 }]) 
     await expect(level).toHaveAttribute('aria-valuetext', 'Off');
     await master.click();
     await expect(master).toHaveAccessibleName('Sound on');
-    await expect(speaker).toHaveAttribute('aria-pressed', 'true');
+    await expect(master).toHaveAttribute('aria-pressed', 'true');
     await expect(graph).not.toHaveAttribute('data-hall');
     await level.focus();
     await page.keyboard.press('ArrowRight');
@@ -44,7 +44,11 @@ for (const size of [{ width: 800, height: 600 }, { width: 1280, height: 720 }]) 
     const value = await level.inputValue();
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
-    await speaker.click();
+    await expect(graph).toHaveAttribute('data-hall', 'running');
+    await page.keyboard.press('Escape');
+    await expect(master).toHaveAccessibleName('Sound on');
+    await master.click();
+    await expect(master).toHaveAttribute('aria-pressed', 'false');
     await expect(graph).toHaveAttribute('data-hall', 'closed');
     await page.reload();
     await page.waitForFunction(() => window.__AOE2_TEST__?.isBooted() === true);

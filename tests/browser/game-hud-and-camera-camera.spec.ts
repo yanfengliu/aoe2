@@ -35,8 +35,8 @@ test.describe('browser gameplay smoke tests - game-hud-and-camera (camera)', () 
     expect(canvasBox).not.toBeNull();
 
     // The wheel zooms at the pointer, so any bare canvas point serves. The
-    // left edge carries the speaker toggle and the idle bell, which stand
-    // above the bar and rise with it (v0.3.186), so the probe walks inward
+    // left edge carries the idle villager button, which stands
+    // above the bar and rises with it (v0.3.186), so the probe walks inward
     // from the edge until it finds canvas — and names what covered the rest.
     const zoomPoint = await gameCanvas.evaluate((canvas) => {
       const rect = canvas.getBoundingClientRect();

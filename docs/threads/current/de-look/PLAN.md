@@ -24,6 +24,8 @@
 
 **2026-12-22, work 163 field review.** The grass now has quieter blade lighting, especially on the larger hills. The scout and wild animals have individual foot contacts that follow the submitted pose and fade on lift. Checked a 32-phase gait, both model detail levels, five moments on a ride past the steps and re-entry after a seek.
 
+**2026-12-22, work 163 controls.** Sound now lives in the game menu beside Music. The only button left over the lower-left map reads **Idle villagers** and shows the count, with a hint for selecting one or all of them. The 44 px target stays clear of the command bar at 640, 800, 1280 and 1440 pixels. Matched the opening at 1920 by 1080. All changes were within x 3–178 and y 783–898.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.

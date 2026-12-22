@@ -282,7 +282,7 @@ export function createGameAudioController(deps: GameAudioControllerDeps): GameAu
 
 // The game starts MUTED (the owner, 2026-11-05: "I dont want the game to be
 // making any sound", then "Yes, start muted"; spec §14.5). Only the player's
-// own choice turns the sound on: the speaker toggle stores '0' when they
+// own choice turns the sound on: the Sound setting stores '0' when they
 // unmute and '1' when they mute again. A missing value, any other value and a
 // storage that throws all mean muted. Until then a missing value meant sound.
 function readStoredMute(storage: Pick<Storage, 'getItem'>): boolean {

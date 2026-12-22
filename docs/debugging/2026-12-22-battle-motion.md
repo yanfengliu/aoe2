@@ -37,3 +37,7 @@ For the 45,000-tick non-attacking lab both owners reached Imperial. The changed 
 ## Guarded work
 
 A controlled pair moved the opposing rider from (11,19) to (38,19), leaving all other inputs unchanged. With the rider stationary near the fish, food stayed at 23 between ticks 14,000 and 17,000. Sending new jobs beyond visible danger raised it to 211 at 17,000. With the rider away the original isolated town reached Castle Age. The revised conquest check on the normal seed ended at tick 48,113. Deaths within the census margin fell from four to two. A first attempt added one cell beyond actual weapon range and disrupted a second worker in the test where a single archer shoots into town. Use the actual reach or the alert distance, whichever is greater.
+
+## Idle villager shortcut
+
+The old control had a farmer and a number without a label. A second, equally prominent button toggled Sound, duplicating a switch in the game menu. On the old build the tests found the duplicate, failed to find a label at 640 pixels and received no in-game tooltip. Keep the one menu switch. Let its existing input handler open or close the audio graph and report the stored choice. The map shows the idle count with a fixed number field. Focus or hover shows what a click and Shift-click do. Check an actual walk onto the map to release the tooltip. Do not rely on a browser title delay or hover alone for the meaning of the button.

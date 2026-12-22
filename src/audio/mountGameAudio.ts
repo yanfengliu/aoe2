@@ -1,8 +1,8 @@
 // App-side audio mount (v0.3.109): builds the controller over the live
 // bridge, defers AudioContext creation to the first user gesture (the
 // browser autoplay rule — a context made earlier starts suspended and the
-// first cue plays late or never), polls once per animation frame, and mounts
-// the speaker toggle beside the idle-villager bell. One call from createApp.
+// first cue plays late or never), polls once per animation frame, and wires
+// the Sound switch and Music slider in Settings. One call from createApp.
 // v0.3.229: it is also handed the HUD's toast, because the decision that
 // sounds the horn is the one that shows the attack warning's words.
 // It is also handed the replay controller's mode changes, because entering
@@ -18,19 +18,11 @@ import { playProceduralCue } from './proceduralVoices';
 import { startAmbience, type AmbienceHandle } from './proceduralAmbience';
 import { primarySelectionRole } from './primarySelectionRole';
 import type { UnitComponent } from '../game/simulation/types';
-import { soundArt } from '../ui/hud/icons/shortcutArt';
-import { IDLE_BELL_BAR_GAP_PX } from '../ui/hud/idleVillagerBell';
 
 export interface MountedGameAudio {
   getLastHomeAttackPosition(): { x: number; y: number } | null;
   dispose(): void;
 }
-
-// The speaker toggle stacks this far above the idle-villager bell's top edge.
-const BELL_GAP_PX = 10;
-// Where it sits until the bell exists to stack on (the bell's own fallback is
-// 190px, so this is where both sat when they were fixed viewport offsets).
-const FALLBACK_BOTTOM = '244px';
 
 /** Dispatched on the HUD root when a save has been loaded (createApp's load
  *  path). The audio controller forgets the old world on it (v0.3.229). */
@@ -135,59 +127,14 @@ export function mountGameAudio(
   window.addEventListener('pointerdown', unlock);
   window.addEventListener('keydown', unlock);
 
-  // Speaker toggle, styled like the idle-villager bell and stacked ABOVE it:
-  // its `bottom` is measured every frame from the bottom bar plus the bell's
-  // height (the bell follows the bar the same way — idleVillagerBell.ts),
-  // because a fixed viewport offset collided with the bell once the bell
-  // moved with the bar.
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.dataset.hud = 'audio-mute';
-  button.setAttribute('aria-label', 'Toggle sound');
-  button.className = 'hud-shortcut';
-  button.style.bottom = FALLBACK_BOTTOM;
+  const mix = bindMusicControls(hudRoot, toggle);
   function toggle(): void {
     controller.setMuted(!controller.isMuted());
     if (controller.isMuted()) releaseContext();
     else ensureContext();
-    refreshButton();
+    mix.updateSound(controller.isMuted());
   }
-  const mix = bindMusicControls(hudRoot, toggle);
-  function refreshButton(): void {
-    const muted = controller.isMuted();
-    button.setAttribute('aria-pressed', String(!muted));
-    button.title = muted ? 'Sound off — click to unmute' : 'Sound on — click to mute';
-    // A cross also distinguishes the muted state without colour.
-    button.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"
-      fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      ${soundArt(muted)}
-    </svg>`;
-    mix.updateSound(muted, button.innerHTML);
-  }
-  refreshButton();
-  button.addEventListener('click', toggle);
-  hudRoot.appendChild(button);
-
-  let bell: HTMLElement | null = null;
-  let bar: HTMLElement | null = null;
-  let lastBottom = FALLBACK_BOTTOM;
-  function stackAboveBell(): void {
-    // The bell mounts after the audio does, so both are looked up lazily —
-    // and again if the HUD was rebuilt under a cached, now-detached one.
-    if (!bell?.isConnected) bell = hudRoot.querySelector<HTMLElement>('[data-hud="idle-villager-bell"]');
-    if (!bar?.isConnected) bar = hudRoot.querySelector<HTMLElement>('.hud-bottom');
-    if (!bell || !bar) return;
-    // Measured from the BAR exactly as the bell measures itself, plus the
-    // bell's height: reading the bell's position instead would lag it by a
-    // frame on every bar change, because this loop registered first.
-    const clearance = hudRoot.getBoundingClientRect().bottom - bar.getBoundingClientRect().top
-      + bell.getBoundingClientRect().height;
-    const bottom = `${Math.round(clearance) + IDLE_BELL_BAR_GAP_PX + BELL_GAP_PX}px`;
-    if (bottom !== lastBottom) {
-      lastBottom = bottom;
-      button.style.bottom = bottom;
-    }
-  }
+  mix.updateSound(controller.isMuted());
 
   // Every switch of world resets the controller: a load, announced by
   // createApp's load path (v0.3.229), and entering or leaving the replay
@@ -212,7 +159,6 @@ export function mountGameAudio(
 
   let rafHandle: number | null = null;
   function loop(): void {
-    stackAboveBell();
     controller.poll();
     if (music) {
       const result = bridgeRef().getMatchState().outcome;
@@ -233,8 +179,6 @@ export function mountGameAudio(
       stopWatchingReplayMode();
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
-      button.removeEventListener('click', toggle);
-      button.remove();
       mix.dispose();
       releaseContext();
     },
