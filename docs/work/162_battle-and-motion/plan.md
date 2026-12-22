@@ -1,0 +1,36 @@
+# Battle controls, motion and conquest
+
+Status: active
+Owner: Codex
+Created: 2026-12-22
+Updated: 2026-12-22
+
+## Problem and outcome
+
+A player can clear an entire army and be left looking for a wall. An allied Wonder can give its own side a defeat. A unit can jump across the screen on its last frame. Make a match's orders and outcome clear, with continuous movement through the last visible action.
+
+## Scope
+
+Integrate the preceding 25 commits and the associated crossing corrections. Work on the existing game, its own art and control scheme. Keep simulation authority in the game and visual movement in the renderer. Preserve saves and respect the current player's sight.
+
+## Approach
+
+Use installed command names and match rules, real keystrokes and pointer input, the existing match recorder and the full production camera. Compare identical ticks with hardware and software rendering. Exercise competing conditions, late-game searches, worker contact and the end of a match.
+
+## Acceptance criteria
+
+- The existing transport and worker changes pass their checks and the outgoing history reaches main.
+- Compose original music that supports the action and leaves alerts clear. Polish the HUD, resource bar, selection, map and command feedback. Controls remain useful while paused, in a crowded village and at compact desktop sizes.
+- A match ends for the right side and the player can see a pending victory in time to respond.
+- A visible loss stays where the unit stood and proceeds smoothly between ticks and through the end of play.
+- Verify affected tests, headless interactions, self-play, full local gates and remote checks.
+
+## Implementation steps
+
+- Review and verify the queued work and finish the transport follow-up.
+- Reproduce and correct battle, victory and command issues in small steps. Review the real views and test saves, replay and input.
+- Verify and deliver the integrated game.
+
+## Outcome
+
+Opened on 09d48f7d. Production build passed. Initial inspections covered the opening town, a close view, moving group, map overview and skirmish setup.
