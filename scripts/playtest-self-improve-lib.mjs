@@ -19,6 +19,7 @@ import {
   formatSelfImprovementLedgerMarkdown,
   replaySelfCheckEvidenceFromResult,
 } from '../src/game/playtest/selfImprovementLoop.ts';
+import { replayClockFactory } from '../src/game/replay/replayScoreTimer.ts';
 import { createReplayWorldOnly } from '../src/game/simulation/replay/createReplayWorldOnly.ts';
 import { createReplayAdvance } from '../src/game/replay/createReplayAdvance.ts';
 
@@ -125,7 +126,7 @@ function verifyBundleWithReplaySelfCheck(bundle) {
 
   try {
     const replayer = SessionReplayer.fromBundle(bundle, {
-      worldFactory: (snapshot) => createReplayWorldOnly(snapshot),
+      worldFactory: replayClockFactory(bundle, createReplayWorldOnly),
       advance: createReplayAdvance(bundle),
       skipRegistrationCheck: true,
     });

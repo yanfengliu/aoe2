@@ -15,7 +15,7 @@ import type {
   UnitComponent as OwnedUnitComponent,
 } from '../../game/simulation/types';
 import { buildAgentSnapshot } from '../../game/playtest/agentSnapshot';
-import { entityCountsByOwner } from '../../game/playtest/winnerOracle';
+import { entityCountsByOwner, type PerOwnerEntityCounts, type WinnerObservation } from '../../game/playtest/winnerOracle';
 import {
   checkAgentActorOwnership,
   validateAgentCommandShape,
@@ -72,7 +72,9 @@ export interface BrowserTestAgentApi {
    *  Used by the winner oracle to score the game outcome. Reads from
    *  the bridge's existing economy-state surface — no engine-internal
    *  coupling. */
-  getEntityCountsByOwner(): Record<number, { units: number; buildings: number }>;
+  getEntityCountsByOwner(): PerOwnerEntityCounts;
+  /** Match-end projection for the observer, kept out of agent prompts. */
+  getMatchResult(): WinnerObservation['match'];
   /** iter-4 review Finding C: the live match outcome ('running' while in
    *  progress, else 'victory' | 'defeat' | 'draw'). The LLM runner reads
    *  this to end a completed match as a genuine horizon ('stopWhen')
@@ -257,6 +259,11 @@ export function makeAgentApi(
       // coupling. The winner oracle in `src/game/playtest/winnerOracle.ts`
       // consumes this shape, counted as conquest counts (work 121).
       return entityCountsByOwner(getBridge().getEconomyState());
+    },
+
+    getMatchResult: () => {
+      const { outcome, winCondition, winningPlayerIds } = getBridge().getHudState().matchState;
+      return { outcome, winCondition, winningPlayerIds };
     },
 
     // iter-4 review Finding C: the live match outcome. getHudState() reads

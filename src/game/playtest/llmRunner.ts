@@ -16,7 +16,7 @@ import type { LlmAgent } from './llmAgent';
 import { ProviderCallError } from './llmProviders/providerError';
 import {
   extractWinner,
-  type PerOwnerEntityCounts,
+  type WinnerObservation,
   type WinnerResult,
 } from './winnerOracle';
 
@@ -53,9 +53,8 @@ export interface RunnerHost {
   exportBundle(): Promise<SessionBundle>;
   /** Current world tick (read-only). */
   getCurrentTick(): Promise<number>;
-  /** Phase-6.D: per-owner unit/building counts at the current tick.
-   *  Used by the winner oracle to score the game outcome. */
-  getEntityCountsByOwner(): Promise<PerOwnerEntityCounts>;
+  /** Read the census and the projected result together at the final tick. */
+  getWinnerObservation(): Promise<WinnerObservation>;
   /** iter-4 review Finding C (C2): the live match outcome. Returns
    *  'running' while the match is in progress, else the terminal outcome
    *  ('victory' | 'defeat' | 'draw'). A finished match makes the live
@@ -401,8 +400,8 @@ export async function runLlmPlaytest(input: {
   let winner: WinnerResult | undefined;
   if (stopReason !== 'engineHalt') {
     try {
-      const counts = await host.getEntityCountsByOwner();
-      winner = extractWinner(counts);
+      const { counts, match } = await host.getWinnerObservation();
+      winner = extractWinner(counts, match);
     } catch (err) {
       stopReason = 'engineHalt';
       errorMessage = `winner-oracle count probe failed: ${err instanceof Error ? err.message : String(err)}`;

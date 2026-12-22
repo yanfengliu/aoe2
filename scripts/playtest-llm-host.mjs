@@ -97,6 +97,7 @@ export async function makePlaywrightHost(page, hostOptions = {}) {
           && typeof window.__AOE2_TEST__?.agent?.snapshotForAgent === 'function'
           && typeof window.__AOE2_TEST__?.agent?.dispatchAgentCommand === 'function'
           && typeof window.__AOE2_TEST__?.agent?.getRecorderBundle === 'function'
+          && typeof window.__AOE2_TEST__?.agent?.getMatchResult === 'function'
           && typeof window.__AOE2_TEST__?.setPaused === 'function',
         undefined,
         { timeout: 60_000 },
@@ -151,8 +152,11 @@ export async function makePlaywrightHost(page, hostOptions = {}) {
     async drainDispatchLog() {
       return await page.evaluate(() => window.__AOE2_TEST__.agent.drainAgentDispatchLog());
     },
-    async getEntityCountsByOwner() {
-      return await page.evaluate(() => window.__AOE2_TEST__.agent.getEntityCountsByOwner());
+    async getWinnerObservation() {
+      return await page.evaluate(() => {
+        const agent = window.__AOE2_TEST__.agent;
+        return { counts: agent.getEntityCountsByOwner(), match: agent.getMatchResult() };
+      });
     },
     async getMatchOutcome() {
       return await page.evaluate(() => window.__AOE2_TEST__.agent.getMatchOutcome());

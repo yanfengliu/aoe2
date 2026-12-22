@@ -6,6 +6,7 @@
 
 import type { SessionBundle } from 'civ-engine';
 import type { AgentDispatchEvent, RunnerHost } from '../../src/game/playtest/llmRunner';
+import type { WinnerObservation } from '../../src/game/playtest/winnerOracle';
 import { LlmAgent } from '../../src/game/playtest/llmAgent';
 import { MockProvider } from '../../src/game/playtest/llmProviders';
 import type {
@@ -56,7 +57,7 @@ export class StubHost implements RunnerHost {
   // the world tick freezes even as the host keeps calling advanceTicks.
   // Default null keeps the legacy free-advance / always-'running' host.
   matchEndsAtTick: number | null = null;
-  matchEndOutcome = 'victory';
+  matchEndOutcome: WinnerObservation['match']['outcome'] = 'victory';
 
   constructor(bundle: SessionBundle) {
     this.bundle = bundle;
@@ -122,11 +123,15 @@ export class StubHost implements RunnerHost {
   async getEntityCountsByOwner() {
     return {};
   }
+  async getWinnerObservation(): Promise<WinnerObservation> {
+    const counts = await this.getEntityCountsByOwner();
+    return { counts, match: { outcome: await this.getMatchOutcome(), winCondition: null } };
+  }
   // C2 (iter-4 review Finding C): the live match outcome. Defaults to
   // 'running' (in-progress) so every existing test behaves like a live
   // match; flips to `matchEndOutcome` once the tick reaches
   // `matchEndsAtTick`, exactly as the live bridge reports a finished game.
-  async getMatchOutcome(): Promise<string> {
+  async getMatchOutcome(): Promise<WinnerObservation['match']['outcome']> {
     return this.matchEndsAtTick !== null && this.tickCounter >= this.matchEndsAtTick
       ? this.matchEndOutcome
       : 'running';

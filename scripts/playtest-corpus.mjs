@@ -9,6 +9,7 @@ import { SessionReplayer } from 'civ-engine';
 import { readBundleFile } from '../src/game/playtest/bundleIo.ts';
 import { parseCorpusFile } from '../src/game/playtest/corpusSchema.ts';
 import { checkAgeProgression, checkEveryOwnerAgeProgression } from '../src/game/playtest/progressionCheck.ts';
+import { replayClockFactory } from '../src/game/replay/replayScoreTimer.ts';
 import { createReplayWorldOnly } from '../src/game/simulation/replay/createReplayWorldOnly.ts';
 import { makeReplayBridge } from '../src/game/simulation/replay/makeReplayBridge.ts';
 import { entityCountsByOwner } from '../src/game/playtest/winnerOracle.ts';
@@ -33,15 +34,13 @@ function readEndStateFromBundle(bundlePath) {
     bundle.metadata.durationTicks = recordedMax - (bundle.metadata.startTick ?? 0);
   }
   const replayer = SessionReplayer.fromBundle(bundle, {
-    worldFactory: (snapshot) => createReplayWorldOnly(snapshot),
+    worldFactory: replayClockFactory(bundle, createReplayWorldOnly),
     skipRegistrationCheck: true,
   });
   const world = replayer.openAt(bundle.metadata.endTick);
   const eco = makeReplayBridge(world, { fogOwner: 1 }).getEconomyState();
-  // "Living" owner = has any unit or started building, counted as conquest and
-  // the winnerOracle count it (a foundation nobody has started keeps nobody
-  // in, work 121). Relics are resources (not units or buildings), so a
-  // relic-only owner reads as eliminated (a relic alone isn't a live economy).
+  // Only an owner still in contention for conquest must advance. This
+  // includes passengers and garrisons even though they have no map rows.
   const owners = Object.entries(entityCountsByOwner(eco))
     .filter(([owner, count]) => Number.isFinite(Number(owner)) && (count.units > 0 || count.buildings > 0))
     .map(([owner]) => Number(owner));

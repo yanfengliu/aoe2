@@ -192,7 +192,12 @@ export function computeRunMetrics(
 function winnerLabel(w?: WinnerResult): string {
   if (!w) return 'not scored';
   if (w.kind === 'winner') return `winner: owner ${w.ownerId}`;
-  if (w.kind === 'tie') return 'tie (no survivors)';
+  if (w.kind === 'team') return `winner: team ${w.teamId} (owners ${w.ownerIds.join(', ')})`;
+  if (w.kind === 'tie') return 'tie';
+  if (w.kind === 'finished') {
+    const roster = w.ownerIds.length ? `winning owners ${w.ownerIds.join(', ')}` : 'no winner declared';
+    return `human ${w.outcome} (${roster})`;
+  }
   return `in-progress (alive owners ${w.aliveOwners.join(', ')}) — no decisive result`;
 }
 
