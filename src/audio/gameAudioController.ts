@@ -61,6 +61,8 @@ export interface GameAudioControllerDeps {
   /** The primary selected OWN unit and its role family, or null. */
   getPrimarySelection: () => { id: number; role: string } | null;
   playCue: (cue: GameAudioCue) => void;
+  /** The score only reacts to player damage that lands on the listener's own side. */
+  onBattle?: () => void;
   /** Shows the attack warning's words (v0.3.229). Called outside the mute
    *  switch, on the horn's throttled decision, with the tick of the blow the
    *  words announce: the tick the throttle counts from. The page draws them
@@ -112,6 +114,10 @@ export function createGameAudioController(deps: GameAudioControllerDeps): GameAu
     const fresh = getRecentAttacks().filter((attack) => attack.tick > lastSeenAttackTick);
     if (fresh.length === 0) return;
     lastSeenAttackTick = Math.max(...fresh.map((attack) => attack.tick));
+    if (!muted && fresh.some(({ participants }) =>
+      participants?.targetOwner === humanPlayerId && participants.attackerOwner !== humanPlayerId)) {
+      deps.onBattle?.();
+    }
     const hits = fresh.filter((attack) => isAttackOnOwnEconomy(attack, humanPlayerId));
     if (hits.length === 0) return;
     const hit = hits.reduce((newest, attack) => (attack.tick >= newest.tick ? attack : newest));

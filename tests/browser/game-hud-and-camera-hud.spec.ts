@@ -197,6 +197,12 @@ test.describe('browser gameplay smoke tests - game-hud-and-camera (hud)', () => 
     await expect(page.locator('[data-hud="menu-debug-mode"]')).toHaveText('selection-bounds');
 
     for (const action of actions.slice(1)) {
+      if (action.hook === 'menu-debug-cycle') {
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name: 'Sound off' })).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('slider', { name: 'Music volume' })).toBeFocused();
+      }
       await page.keyboard.press('Tab');
       const button = page.locator(`[data-hud="${action.hook}"]`);
       await expect(button).toBeFocused();

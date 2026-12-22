@@ -29,6 +29,8 @@ Choose a landscape in **Skirmish**, then your civilization, opponents and match 
 
 Natural combines textured terrain, daylight and animated low-poly models on one WebGL canvas. The HUD and minimap stay in screen space. The top strip shows current resources and worker counts. Select a unit or building to open its commands. The map remains clickable in the gaps between panels. Matching refusals share a repeat count. Each attack warning has its own timer. The bar under a portrait gives the same health reading as the group view. If housing runs out, a production building shows what it can still research while its troops wait.
 
+Turn on **Sound** at the speaker or in the game menu to hear *The Ford at First Light*. The lute and flute give way to a drum when fighting reaches your side. Set **Music** to **Off** to keep only the sounds of the world, orders and warnings.
+
 Once an animal dies, its remaining meat loses one food every four game seconds. Villagers keep everything they have already collected. Shepherds and hunters finish nearby meat before starting another animal.
 
 The bottom command buttons show pictures. Hover or focus one for its name, shortcut where available, and help. On either Villager build page each picture stays under its key. Press Escape to go back to the worker shortcuts without changing tabs or losing your selection. The rows are Q W E R T, A S D F G and Z X C V B. Empty spaces are inactive. On military cards the first row shows available map orders, the second has stances and Stop, and the third holds formations. A gold chevron marks a unit upgrade. Market arrows point down for buying and up for selling. Hover or focus a trade to see what you pay and receive at the current rate.

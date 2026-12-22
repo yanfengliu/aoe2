@@ -11,6 +11,8 @@
 import type { ReplayController } from '../game/replay/ReplayController';
 import type { SimulationBridge } from '../game/simulation/createSimulationBridge';
 import { HUMAN_PLAYER_ID } from '../game/simulation/prototypeScenario';
+import { createMatchMusic } from './matchMusic';
+import { audioStorage, bindMusicControls } from './musicControls';
 import { createGameAudioController } from './gameAudioController';
 import { playProceduralCue } from './proceduralVoices';
 import { startAmbience, type AmbienceHandle } from './proceduralAmbience';
@@ -43,31 +45,32 @@ export function mountGameAudio(
 ): MountedGameAudio {
   let context: AudioContext | null = null;
   let ambience: AmbienceHandle | null = null;
+  let music: ReturnType<typeof createMatchMusic> | null = null;
+  let stillUntil = 0;
   function ensureContext(): AudioContext | null {
     if (typeof AudioContext === 'undefined') return null;
     if (!context) {
-      context = new AudioContext();
-      // The ambience bed starts with the context (i.e. on the first user
-      // gesture) and honours the same mute switch as the cues.
+      // The monitor and default output can change during a long match.
+      // A failed device request must leave the controls and the game alive.
+      try {
+        context = new AudioContext();
+      } catch {
+        return null;
+      }
       ambience = startAmbience(context);
-      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- pre-existing; see defect register 2026-08-31
-      ambience.setMuted(controllerMutedRef());
+      music = createMatchMusic(context);
     }
-    if (context.state === 'suspended') void context.resume();
+    if (context.state === 'suspended') void context.resume().catch(() => undefined);
     return context;
   }
-  // ensureContext runs before the controller exists on the first gesture
-  // path, so the mute read is indirected through a ref set below. Until it
-  // is, the answer is the game's default: muted (owner, 2026-11-05).
-  let controllerMutedRef: () => boolean = () => true;
-  // The first pointer or key gesture unlocks audio for the whole session.
-  const unlock = (): void => {
-    ensureContext();
-    window.removeEventListener('pointerdown', unlock);
-    window.removeEventListener('keydown', unlock);
-  };
-  window.addEventListener('pointerdown', unlock);
-  window.addEventListener('keydown', unlock);
+  function releaseContext(): void {
+    ambience?.dispose();
+    ambience = null;
+    music?.dispose();
+    music = null;
+    void context?.close();
+    context = null;
+  }
 
   const controller = createGameAudioController({
     humanPlayerId: HUMAN_PLAYER_ID,
@@ -101,15 +104,34 @@ export function mountGameAudio(
     ),
     getCountdownActive: () => {
       const match = bridgeRef().getMatchState();
+      if ('leadingCountdown' in match && match.leadingCountdown !== undefined) {
+        return match.leadingCountdown !== null;
+      }
       return match.wonderCountdownTicks !== null || match.relicCountdownTicks !== null;
     },
     playCue: (cue) => {
-      const audio = ensureContext();
-      if (audio) playProceduralCue(audio, cue);
+      // A world may already contain selected units or an active countdown.
+      // Observe those changes silently until a gesture unlocks the device.
+      if (!context) return;
+      music?.cue(cue);
+      if (cue === 'age-up' || cue === 'town-bell') stillUntil = Math.max(stillUntil, performance.now() + 1800);
+      playProceduralCue(context, cue);
     },
     announce,
-    storage: window.localStorage,
+    onBattle: () => {
+      music?.battle();
+      stillUntil = performance.now() + 12_000;
+    },
+    storage: audioStorage(),
   });
+
+  // Honour the stored choice on the first gesture. Muted play needs no
+  // device, wind generator or instrument graph, even for a long match.
+  const unlock = (): void => {
+    if (!controller.isMuted() && (!context || context.state === 'suspended')) ensureContext();
+  };
+  window.addEventListener('pointerdown', unlock);
+  window.addEventListener('keydown', unlock);
 
   // Speaker toggle, styled like the idle-villager bell and stacked ABOVE it:
   // its `bottom` is measured every frame from the bottom bar plus the bell's
@@ -122,6 +144,13 @@ export function mountGameAudio(
   button.setAttribute('aria-label', 'Toggle sound');
   button.className = 'hud-shortcut';
   button.style.bottom = FALLBACK_BOTTOM;
+  function toggle(): void {
+    controller.setMuted(!controller.isMuted());
+    if (controller.isMuted()) releaseContext();
+    else ensureContext();
+    refreshButton();
+  }
+  const mix = bindMusicControls(hudRoot, toggle);
   function refreshButton(): void {
     const muted = controller.isMuted();
     button.setAttribute('aria-pressed', String(!muted));
@@ -134,14 +163,10 @@ export function mountGameAudio(
         ? '<path d="m17 9 5 6m0-6-5 6"/>'
         : '<path d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>'}
     </svg>`;
+    mix.updateSound(muted, button.innerHTML);
   }
   refreshButton();
-  controllerMutedRef = () => controller.isMuted();
-  button.addEventListener('click', () => {
-    controller.setMuted(!controller.isMuted());
-    ambience?.setMuted(controller.isMuted());
-    refreshButton();
-  });
+  button.addEventListener('click', toggle);
   hudRoot.appendChild(button);
 
   let bell: HTMLElement | null = null;
@@ -178,15 +203,25 @@ export function mountGameAudio(
   // re-announced every step's recent hits. Nor from the tick going
   // backwards, which a step back does and a replay left at an earlier tick
   // than the live match's does not (docs/architecture/decisions.md).
-  const onWorldLoaded = (): void => controller.resetForNewWorld();
+  const onWorldLoaded = (): void => {
+    controller.resetForNewWorld();
+    music?.reset();
+    stillUntil = 0;
+  };
   hudRoot.addEventListener(WORLD_LOADED_EVENT, onWorldLoaded);
-  const stopWatchingReplayMode = replay.onModeChange(() => controller.resetForNewWorld());
+  const stopWatchingReplayMode = replay.onModeChange(onWorldLoaded);
 
   let rafHandle: number | null = null;
   function loop(): void {
     stackAboveBell();
     controller.poll();
-    ambience?.tick(performance.now());
+    if (music) {
+      const result = bridgeRef().getMatchState().outcome;
+      const now = performance.now();
+      const finished = result !== 'running';
+      music.tick(mix.volume(), finished);
+      ambience?.tick(now, finished || now < stillUntil);
+    }
     rafHandle = requestAnimationFrame(loop);
   }
   rafHandle = requestAnimationFrame(loop);
@@ -199,9 +234,10 @@ export function mountGameAudio(
       stopWatchingReplayMode();
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
+      button.removeEventListener('click', toggle);
       button.remove();
-      ambience?.dispose();
-      void context?.close();
+      mix.dispose();
+      releaseContext();
     },
   };
 }

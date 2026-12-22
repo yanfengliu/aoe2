@@ -22,7 +22,7 @@
 // pixels, so the room printed here is the same number on every platform, and
 // the print is there to show that it is.
 //
-// The nine rows fit at 600px high, with the full title and 44px targets.
+// The ten rows fit at 600px high, with the full title and 44px targets.
 // At 560px the wheel and keyboard can reach the last row. Include a
 // laptop, an odd-height window, and both sides of the change in spacing.
 import { expect, test } from '@playwright/test';

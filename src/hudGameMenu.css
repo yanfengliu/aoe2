@@ -1,7 +1,7 @@
-/* Nine fixed targets, eight gaps and the space for title, divider,
+/* Ten fixed targets, nine gaps and the space for title, divider,
    padding and borders. Round the top to keep type on whole pixels. */
 :root {
-  --hud-menu-height: calc(var(--hud-menu-chrome) + 9 * var(--hud-menu-row) + 8 * var(--hud-menu-gap));
+  --hud-menu-height: calc(var(--hud-menu-chrome) + 10 * var(--hud-menu-row) + 9 * var(--hud-menu-gap));
   --hud-menu-top: max(8px, calc((100vh - 84px - var(--hud-menu-height)) / 2));
 }
 
@@ -194,10 +194,104 @@
   line-height: 16px;
 }
 
-/* The regular 544px panel fits above the tooltip strip at 644px.
-   On a shorter screen tighten only the spacing. The complete 498px
-   menu fits at 800x600, including the debug row and its focus ring. */
-@media (height < 644px) {
+/* The master switch and score slider share one full-height settings row.
+   The slider also works while muted so a player can set up effects only. */
+.hud-mix,
+.hud-mix__sound,
+.hud-mix__music {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--hud-menu-row);
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hud-text);
+}
+
+.hud-mix {
+  flex: 0 0 auto;
+  gap: 12px;
+}
+
+.hud-mix__sound {
+  width: 106px;
+  flex-shrink: 0;
+  padding: 0 8px;
+  background: var(--hud-surface-sunken);
+  border-radius: var(--hud-radius-md);
+  border: 1px solid var(--hud-hairline);
+  font-family: inherit;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.hud-mix__sound svg {
+  width: 18px;
+  height: 18px;
+}
+
+.hud-mix__sound[aria-pressed="true"],
+.hud-mix__sound:hover {
+  color: var(--hud-accent);
+  background: var(--hud-surface-raised);
+  border-color: var(--hud-hairline-strong);
+}
+
+.hud-mix__music {
+  flex: 1;
+}
+
+.hud-mix__music span {
+  min-width: 34px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-text-muted);
+  text-align: right;
+}
+
+.hud-mix input {
+  flex: 1;
+  min-width: 44px;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(to right, var(--hud-accent) var(--music-level), var(--hud-hairline) var(--music-level))
+    center / 100% 4px no-repeat;
+  accent-color: var(--hud-accent);
+  cursor: pointer;
+}
+
+.hud-mix input::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 17px;
+  border-radius: 3px;
+  border: 1px solid var(--hud-brass);
+  background: linear-gradient(var(--hud-text), var(--hud-accent));
+  box-shadow: 0 1px 4px var(--hud-surface-shade);
+}
+
+.hud-mix input::-moz-range-thumb {
+  width: 12px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--hud-accent);
+  border: 1px solid var(--hud-brass);
+}
+
+.hud-mix :focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .hud-mix input { appearance: auto; }
+}
+
+/* The full panel is 592px. Compact screens keep the actions at 44px
+   and spend less of the space above the tooltip strip on padding. */
+@media (height < 692px) {
   :root {
     --hud-menu-gap: 2px;
     --hud-menu-chrome: 86px;
@@ -210,5 +304,20 @@
 
   .hud-game-menu__section { padding-top: 5px; }
   .hud-game-menu__section-title { margin-bottom: 0; }
-  .hud-game-menu__panel .hud-menu-item:focus-visible { outline-offset: 0; }
+  .hud-game-menu__panel .hud-menu-item:focus-visible { outline-offset: -2px; }
+}
+
+/* 2px of border, 16px of padding, 20px of title, two 5px gaps and
+   a 4px divider. With eight 1px row gaps this leaves 440px for controls. */
+@media (height < 644px) {
+  :root {
+    --hud-menu-gap: 1px;
+    --hud-menu-chrome: 52px;
+    --hud-menu-height: calc(var(--hud-menu-chrome) + 10 * var(--hud-menu-row) + 8 * var(--hud-menu-gap));
+  }
+  .hud-game-menu__panel { padding-block: 8px; gap: 5px; }
+  .hud-game-menu__title { font-size: 20px; line-height: 20px; }
+  .hud-game-menu__section { padding-top: 3px; }
+  .hud-game-menu__section-title { display: none; }
+  .hud-mix { margin-top: 0; }
 }

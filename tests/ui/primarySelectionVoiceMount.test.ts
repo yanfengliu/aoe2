@@ -2,6 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/audio/proceduralVoices', () => ({ playProceduralCue: vi.fn() }));
+vi.mock('../../src/audio/matchMusic', () => ({
+  createMatchMusic: () => ({ tick: vi.fn(), cue: vi.fn(), battle: vi.fn(), reset: vi.fn(), dispose: vi.fn() }),
+}));
 vi.mock('../../src/audio/proceduralAmbience', () => ({
   startAmbience: () => ({ tick: () => undefined, setMuted: () => undefined, dispose: () => undefined }),
 }));
@@ -44,6 +47,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('sound starts with a gesture in a new world', () => {
+  it('with a saved Sound on preference does not open a device or replay a cue before a gesture', () => {
+    const constructed = vi.fn();
+    vi.stubGlobal('AudioContext', class extends FakeAudioContext {
+      constructor() { super(); constructed(); }
+    });
+    const bridge = createSimulationBridge('selection-controls-fixture');
+    expect(bridge.selectUnitsInBox(13, 7, 15, 8)).toBe(true);
+    const root = document.createElement('div');
+    mounted = mountGameAudio(() => bridge, root, () => undefined, { onModeChange: () => () => undefined });
+    frames.shift()!(0);
+    expect(constructed).not.toHaveBeenCalled();
+    expect(playProceduralCue).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('keydown'));
+    frames.shift()!(16);
+    expect(constructed).toHaveBeenCalledTimes(1);
+    expect(playProceduralCue).not.toHaveBeenCalled();
+  });
+});
+
 describe('the mounted audio voices a group by its first unit', () => {
   it('plays the villager cue for three villagers and a sheep', () => {
     const bridge = createSimulationBridge('selection-controls-fixture');
@@ -52,6 +75,7 @@ describe('the mounted audio voices a group by its first unit', () => {
     const hudRoot = document.createElement('div');
     document.body.appendChild(hudRoot);
     mounted = mountGameAudio(() => bridge, hudRoot, () => undefined, { onModeChange: () => () => undefined });
+    window.dispatchEvent(new Event('pointerdown'));
     const due = frames;
     frames = [];
     for (const callback of due) callback(0);

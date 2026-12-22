@@ -65,6 +65,7 @@ function makeController(
 ) {
   const played: GameAudioCue[] = [];
   const said: string[] = [];
+  let battles = 0;
   const controller = createGameAudioController({
     humanPlayerId: 1,
     getCurrentAge: () => state.age,
@@ -75,17 +76,41 @@ function makeController(
     getTownBellRings: () => state.bellRings,
     getOrderAcks: () => state.orderAcks,
     getPrimarySelection: () => state.selection,
+    onBattle: () => { battles++; },
     playCue: (cue) => played.push(cue),
     announce: (text) => said.push(text),
     storage,
   });
-  return { controller, played, said, state };
+  return { controller, played, said, state, battles: () => battles };
 }
 
 describe('the attack horn', () => {
   let harness: ReturnType<typeof makeController>;
   beforeEach(() => {
     harness = makeController({ attacks: [], age: 'dark-age', outcome: null, tick: 0, researched: 0, countdownActive: false, bellRings: 0, orderAcks: 0, selection: null });
+  });
+
+  it('lets fresh damage to our army shade the music without disclosing a remote fight', () => {
+    harness.state.attacks = [
+      { ...graze(1, 22, 4), participants: { attackerOwner: 2, targetOwner: 3, targetIsEconomy: false } },
+      { ...graze(1, 22, 4), participants: { attackerOwner: 1, targetOwner: 1, targetIsEconomy: false } },
+      { tick: 1, targetX: 5, targetY: 9 },
+    ];
+    harness.controller.poll();
+    expect(harness.battles()).toBe(0);
+    harness.state.attacks.push(graze(2, 8, 8));
+    harness.controller.poll();
+    harness.controller.poll();
+    expect(harness.battles()).toBe(1);
+    expect(harness.played).toEqual([]);
+    harness.state.attacks.push(hit(3, 8, 8));
+    harness.controller.poll();
+    expect(harness.battles()).toBe(2);
+    expect(harness.played).toEqual(['town-under-attack']);
+    harness.controller.setMuted(true);
+    harness.state.attacks.push(hit(4, 8, 8));
+    harness.controller.poll();
+    expect(harness.battles()).toBe(2);
   });
 
   it('sounds when an attack lands on your town, once per throttle window', () => {

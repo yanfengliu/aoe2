@@ -126,6 +126,16 @@ const GAME_MENU_HTML = `
           </div>
           <div class="hud-game-menu__section">
             <div class="hud-game-menu__section-title">Settings</div>
+            <div class="hud-mix">
+              <button type="button" class="hud-mix__sound" data-hud="menu-sound" aria-pressed="false"
+                data-tooltip="Sound — turn music, game sounds and alerts on or off together.">Sound off</button>
+              <label class="hud-mix__music">
+                Music
+                <input type="range" min="0" max="100" step="1" value="60" aria-label="Music volume"
+                  data-hud="menu-music" data-tooltip="Music — change the score volume. At zero you still hear game sounds when Sound is on.">
+                <span data-hud="music-level" aria-hidden="true">60%</span>
+              </label>
+            </div>
             ${menuSetting('debug', 'menu-debug-cycle', 'menu-debug-mode', 'off', 'cycle its mode (same as pressing F2).')}
           </div>
         </div>

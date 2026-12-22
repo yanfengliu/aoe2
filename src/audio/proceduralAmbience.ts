@@ -4,11 +4,11 @@
 // not information: it observes nothing, it just makes the world feel outdoors.
 
 const WIND_GAIN = 0.035;
-const BIRD_GAIN = 0.1;
+const BIRD_GAIN = 0.022;
 
 export interface AmbienceHandle {
   /** Schedule any due birdsong; call once per animation frame. */
-  tick(nowMs: number): void;
+  tick(nowMs: number, quiet?: boolean): void;
   setMuted(muted: boolean): void;
   dispose(): void;
 }
@@ -56,14 +56,16 @@ export function startAmbience(context: AudioContext): AmbienceHandle {
 
   let nextBirdAt = nextBirdTimeMs(0);
   function birdsong(): void {
-    const base = 1800 + ((nextBirdAt | 0) % 5) * 220;
+    const base = 1680 + ((nextBirdAt | 0) % 7) * 123;
     const start = context.currentTime;
-    for (const [offset, ratio, duration] of [
-      [0, 1, 0.09], [0.12, 1.25, 0.07], [0.22, 1.1, 0.12],
+    for (const [offset, ratio, duration, lift] of [
+      [0, 1, 0.142, 1.24], [0.15, 1.17, 0.09, 0.92], [0.267, 1.13, 0.165, 0.83],
     ] as const) {
       const osc = context.createOscillator();
       osc.type = 'sine';
-      osc.frequency.value = base * ratio;
+      osc.frequency.setValueAtTime(base * ratio * 0.94, start + offset);
+      osc.frequency.exponentialRampToValueAtTime(base * ratio, start + offset + 0.017);
+      osc.frequency.exponentialRampToValueAtTime(base * ratio * lift, start + offset + duration * 0.88);
       const envelope = context.createGain();
       envelope.gain.setValueAtTime(0, start + offset);
       envelope.gain.linearRampToValueAtTime(BIRD_GAIN, start + offset + 0.02);
@@ -76,9 +78,9 @@ export function startAmbience(context: AudioContext): AmbienceHandle {
   }
 
   return {
-    tick(nowMs: number): void {
+    tick(nowMs: number, quiet = false): void {
       if (nowMs >= nextBirdAt) {
-        birdsong();
+        if (!quiet) birdsong();
         nextBirdAt = nextBirdTimeMs(nowMs);
       }
     },
