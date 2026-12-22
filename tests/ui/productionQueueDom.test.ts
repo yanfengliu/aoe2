@@ -74,7 +74,7 @@ function mount(initial: PopulationState = { current: 4, cap: 5, rawSupply: 5 }) 
     getPopulation: () => world.population,
     keepSelected: vi.fn(),
   };
-  return { host, world, panel: createSelectionPanel(host, deps) };
+  return { host, world, train: deps.queueTrainUnit, panel: createSelectionPanel(host, deps) };
 }
 
 const icons = (host: HTMLElement): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[data-queue-icons] [data-queue-entry]')];
@@ -84,6 +84,47 @@ const describeIcons = (host: HTMLElement): string[] => icons(host).map(
 const text = (host: HTMLElement, selector: string): string => host.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
 describe('the production queue as DE draws it (work 148 M1)', () => {
+  it('shows reservations without counting them as work in progress', () => {
+    const { host, panel } = mount();
+    const next = { kind: 'unit', type: 'villager' } as const;
+    const tc = { ...townCenter([]), activity: { verb: 'idle', target: null } as const };
+    panel.update(tc, RESOURCES);
+    const train = host.querySelector<HTMLButtonElement>('[data-command="train-villager"]')!;
+    train.focus();
+    panel.update({ ...tc, pendingProduction: [next] }, RESOURCES);
+    panel.update({ ...tc, pendingProduction: Array(5).fill(next) }, RESOURCES);
+    expect(host.querySelector('[data-command="train-villager"]')).toBe(train);
+    expect(document.activeElement).toBe(train);
+    expect(text(host, '[data-selection-activity]')).toBe('Next · Villager');
+    expect(host.querySelector('[data-queue-capacity]')?.getAttribute('data-tooltip')).toContain('Villager ×5');
+    expect(text(host, '[data-queue-capacity]')).toMatch(/5\s*\/\s*15/);
+    expect(host.querySelector('[data-selection-queue-list]')).toBeNull();
+    expect(text(host, '[data-queue-pending]')).toMatch(/5 pending/i);
+    expect(icons(host)).toHaveLength(0);
+    expect(host.querySelector('[data-queue-progress]')).toBeNull();
+    const queue = Array.from({ length: 14 }, () => unitEntry('villager'));
+    panel.update({ ...townCenter(queue), pendingProduction: [{ kind: 'technology', type: 'loom' }] }, RESOURCES);
+    expect(text(host, '[data-queue-capacity]')).toMatch(/15\s*\/\s*15/);
+    expect(host.querySelector('[data-queue-capacity]')?.getAttribute('data-tooltip')).toMatch(/14.+1 pending/);
+    expect(host.querySelector('[data-queue-capacity]')?.getAttribute('data-full')).toBe('true');
+    expect(describeIcons(host)).toEqual(['villager x14 active']);
+    panel.update(townCenter([...queue, research('loom')]), RESOURCES);
+    expect(host.querySelector('[data-queue-pending]')).toBeNull();
+  });
+
+  it('shows the item count, including stacked units and research, and passes Shift to the trainer', () => {
+    const { host, panel, train } = mount();
+    panel.update(townCenter([unitEntry('villager'), unitEntry('villager'), research('loom')]), RESOURCES);
+    expect(text(host, '[data-queue-capacity]')).toMatch(/3\s*\/\s*15/);
+    const icon = host.querySelector<HTMLButtonElement>('[data-command="train-villager"]')!;
+    icon.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    expect(train).toHaveBeenCalledWith('villager', true);
+    panel.update(townCenter(Array.from({ length: 15 }, () => unitEntry('villager'))), RESOURCES);
+    expect(host.querySelector('[data-queue-capacity]')?.getAttribute('data-full')).toBe('true');
+    panel.update(townCenter([]), RESOURCES);
+    expect(host.querySelector('[data-queue-capacity]')).toBeNull();
+  });
+
   it('stacks consecutive items of one kind into one icon with their count, in the queue\'s order', () => {
     const { host, panel } = mount();
     panel.update(townCenter([

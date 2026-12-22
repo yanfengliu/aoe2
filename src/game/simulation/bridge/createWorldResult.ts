@@ -100,6 +100,7 @@ export interface CreateWorldResult {
   clearSelection: () => void;
   issueContextCommand: (x: number, y: number, garrison?: boolean, queue?: boolean) => boolean;
   issueContextCommandAtEntity: (entityId: number, garrison?: boolean, forceAttack?: boolean, queue?: boolean) => boolean;
+  getUnitRecallIds: import('../simulationBridgeTypes').SimulationBridge['getUnitRecallIds'];
   countIdleVillagers: () => number;
   countIdleMilitary: () => number;
   selectNextIdleMilitary: () => boolean;
@@ -121,7 +122,7 @@ export interface CreateWorldResult {
   issueAttackMoveCommand: (x: number, y: number) => boolean;
   issueAttackGroundCommand: (x: number, y: number) => boolean;
   issuePatrolCommand: (x: number, y: number) => boolean;
-  queueTrainUnit: (unitType: TrainableUnitType) => boolean;
+  queueTrainUnit: (unitType: TrainableUnitType, batch?: boolean) => boolean;
   queueResearch: (technologyType: ResearchableTechnologyType) => boolean;
   issueMarketAction: (actionType: MarketActionType) => boolean;
   // Tribute (spec §6.8): the human sends `amount` of a resource to another

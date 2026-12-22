@@ -5,6 +5,7 @@
 // frame whose total cost exceeds the player's stockpile must result in
 // exactly one of them succeeding.
 
+import { PRODUCTION_QUEUE_LIMIT, QUEUE_FULL } from '../../productionProgress';
 import type { World } from 'civ-engine';
 
 import type { BuildingComponent, BuildingType, TrainableUnitType } from '../../types';
@@ -18,12 +19,14 @@ import {
   constructionStatesCodec,
   playerCivilizationsCodec,
   playerResourcesCodec,
+  productionQueuesCodec,
 } from '../../bridge/bridgeStateSerialize';
 
 export interface QueueTrainValidatorDeps {
   // Phase 2D: constructionStates + playerResources migrated to
   // world.state.aoe2.* via accessor.
   accessor: BridgeStateAccessor;
+  legacyMatchRules?: boolean;
   // The owner-aware filter (covers age/civ gating); validator imports only
   // for the "can owner train this from this building" check.
   getTrainOptions: (
@@ -75,6 +78,9 @@ export function makeQueueTrainValidator(deps: QueueTrainValidatorDeps): QueueTra
         code: 'cannot_train',
         message: `Cannot train ${data.unitType} at this ${building.buildingType}. ${note}`,
       };
+    }
+    if (!deps.legacyMatchRules && (deps.accessor.get(productionQueuesCodec).get(data.buildingId)?.length ?? 0) >= PRODUCTION_QUEUE_LIMIT) {
+      return { code: 'queue_full', message: QUEUE_FULL };
     }
     const stockpile = deps.accessor.get(playerResourcesCodec).get(building.owner);
     if (!stockpile) {

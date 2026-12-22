@@ -149,7 +149,8 @@ for (const [control, selector] of [
     for (const [i, sample] of samples.entries()) {
       expect(sample.redrawn, `the panel drew ${selector} again (${i + 1})`).toBe(true);
       expect(sample.active, `${selector}'s tooltip survives redraw ${i + 1}`).toBe('true');
-      expect(sample.text).toBe(sample.copy);
+      const hint = control === 'Train Villager button' ? '\nShift Train up to 5 at once' : '';
+      expect(sample.text).toBe(sample.copy + hint);
     }
     await page.mouse.move(5, 300);
     await expect(tooltip).toHaveAttribute('data-hud-tooltip-active', 'false');

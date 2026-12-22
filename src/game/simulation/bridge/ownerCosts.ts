@@ -133,8 +133,8 @@ export function ownerMarketBuyCost(
   accessor: BridgeStateAccessor,
   owner: number,
   commodity: Exclude<EconomyResourceKind, 'gold'>,
+  rate = accessor.get(marketExchangeRatesCodec)[commodity],
 ): number {
-  const rate = accessor.get(marketExchangeRatesCodec)[commodity];
   return Math.ceil(rate * (1 + ownerMarketFeeRate(accessor, owner)));
 }
 
@@ -143,7 +143,7 @@ export function ownerMarketSaleProceeds(
   accessor: BridgeStateAccessor,
   owner: number,
   commodity: Exclude<EconomyResourceKind, 'gold'>,
+  rate = accessor.get(marketExchangeRatesCodec)[commodity],
 ): number {
-  const rate = accessor.get(marketExchangeRatesCodec)[commodity];
   return Math.floor(rate * (1 - ownerMarketFeeRate(accessor, owner)));
 }

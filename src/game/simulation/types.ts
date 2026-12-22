@@ -1,4 +1,6 @@
 import type { EntityRef, Position } from 'civ-engine';
+import type { ProductionQueueEntry, ProductionReservation } from './productionTypes';
+export type { ProductionQueueEntry, ProductionReservation } from './productionTypes';
 export type { GarrisonRelease } from './bridge/garrisonRoster';
 import type { ActivityPayload } from './activityTypes';
 import type { UnitMovementPersistence } from './movementPersistenceTypes';
@@ -245,16 +247,6 @@ export interface PopulationState {
 export type UnitTaskState = GatherTaskState | 'moving' | 'building' | 'attacking' | 'garrisoned' | 'trading';
 export type UnitOrBuildingActionType = ActionType;
 
-export interface ProductionQueueEntry {
-  kind: 'unit' | 'technology';
-  label: string;
-  unitType?: TrainableUnitType;
-  technologyType?: ResearchableTechnologyType;
-  remainingTicks: number;
-  totalTicks: number;
-  isBlocked: boolean;
-}
-
 export interface EconomyState {
   conquest?: import('./conquest').ConquestInfo;
   ages: Record<number, AgeType>;
@@ -373,6 +365,8 @@ export interface SelectionState {
    *  (bridge/ownerCosts), so a quoted price is the price the click takes. */
   commandCosts: CommandCost[];
   queue: ProductionQueueEntry[];
+  /** Reserved slots from accepted input awaiting the next tick. View only. */
+  pendingProduction?: ProductionReservation[];
   placementMode: BuildableBuildingType | null;
 }
 

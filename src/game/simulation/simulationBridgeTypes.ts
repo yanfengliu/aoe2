@@ -108,6 +108,8 @@ export interface SimulationBridge {
   /** The owner's real building price — civilization and team discounts in. */
   getConstructionCost(playerId: number, buildingType: BuildingType): Partial<PlayerResources>;
   getPopulationState(playerId: number): PopulationState;
+  /** Own, on-map units in ascending id order, before any view filter or selection limit. */
+  getUnitRecallIds(kind: 'idle-villagers' | 'idle-military' | 'military'): number[];
   /** The idle villager bell (v0.3.103): the standing-around count, and the
    *  round-robin next-selection AoE2 binds to '.'. */
   countIdleVillagers(): number;
@@ -194,7 +196,7 @@ export interface SimulationBridge {
   issueStop(): boolean;
   issueSeekShelter(): boolean;
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
-  queueTrainUnit(unitType: TrainableUnitType): boolean;
+  queueTrainUnit(unitType: TrainableUnitType, batch?: boolean): boolean;
   queueResearch(technologyType: ResearchableTechnologyType): boolean;
   issueMarketAction(actionType: MarketActionType): boolean;
   /** Tribute (spec §6.8): send resources to another player, fee on top. */

@@ -7,11 +7,11 @@
 // DOM (the countdown-chip rule — appearing elements must never reflow the
 // HUD): it dims to near-invisible at zero and wakes with the count. Click =
 // select the next idle villager round-robin and centre the camera on them; the
-// '.' hotkey does the same.
+// '.' hotkey does the same. Shift takes every idle villager in place.
 
 export interface IdleVillagerBellDeps {
   countIdleVillagers: () => number;
-  selectNext: () => void;
+  select: (all: boolean) => void;
 }
 
 export interface IdleVillagerBell {
@@ -30,7 +30,7 @@ export function createIdleVillagerBell(deps: IdleVillagerBellDeps): IdleVillager
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.hud = 'idle-villager-bell';
-  button.title = 'Select next idle villager (.)';
+  button.title = 'Next idle villager (.)\nShift-click to select all idle villagers (Shift+.)';
   button.setAttribute('aria-label', 'Select next idle villager');
   button.className = 'hud-shortcut';
   button.style.bottom = FALLBACK_BOTTOM;
@@ -73,7 +73,7 @@ export function createIdleVillagerBell(deps: IdleVillagerBellDeps): IdleVillager
     rafHandle = requestAnimationFrame(refresh);
   }
 
-  button.addEventListener('click', () => deps.selectNext());
+  button.addEventListener('click', event => deps.select(event.shiftKey));
 
   return {
     mount(root: HTMLElement): void {

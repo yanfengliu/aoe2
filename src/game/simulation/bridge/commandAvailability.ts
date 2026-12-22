@@ -41,6 +41,7 @@ import type {
   TrainableUnitType,
   UnavailableCommand,
 } from '../types';
+import { PRODUCTION_QUEUE_LIMIT, QUEUE_FULL } from '../productionProgress';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import type { GameWorld } from './pureHelpers';
 import { playerResourcesCodec } from './bridgeStateSerialize';
@@ -99,6 +100,7 @@ export interface CommandAvailabilityDeps {
  *  state has already computed them. Every list is optional because a
  *  selection only ever offers some of them. */
 export interface CommandAvailabilityQuery {
+  queued?: number;
   owner: number;
   /** The selected building, for the commands that hang off one. */
   buildingType: BuildingType | null;
@@ -129,6 +131,7 @@ export function createCommandAvailability(
     buildingType: BuildingType,
     visible: readonly ResearchableTechnologyType[],
     available: readonly ResearchableTechnologyType[],
+    queueFull: boolean,
     resources: PlayerResources,
   ): UnavailableCommand[] {
     const inFlight = deps.inFlightTechsFor(owner);
@@ -147,7 +150,7 @@ export function createCommandAvailability(
         out.push({ kind: 'research', id: tech, reason: 'Already being researched.' });
         continue;
       }
-      const short = describeUnaffordable(resources, ownerResearchCost(world, accessor, owner, tech));
+      const short = queueFull ? QUEUE_FULL : describeUnaffordable(resources, ownerResearchCost(world, accessor, owner, tech));
       if (short) {
         out.push({ kind: 'research', id: tech, reason: short });
       }
@@ -158,11 +161,12 @@ export function createCommandAvailability(
   function trainEntries(
     owner: number,
     options: readonly TrainableUnitType[],
+    queueFull: boolean,
     resources: PlayerResources,
   ): UnavailableCommand[] {
     const out: UnavailableCommand[] = [];
     for (const unitType of options) {
-      const short = describeUnaffordable(resources, ownerTrainingCost(accessor, owner, unitType));
+      const short = queueFull ? QUEUE_FULL : describeUnaffordable(resources, ownerTrainingCost(accessor, owner, unitType));
       if (short) {
         out.push({ kind: 'train', id: unitType, reason: short });
       }
@@ -219,6 +223,7 @@ export function createCommandAvailability(
   }
 
   function unavailableCommands(query: CommandAvailabilityQuery): UnavailableCommand[] {
+    const queueFull = (query.queued ?? 0) >= PRODUCTION_QUEUE_LIMIT;
     const resources = resourcesOf(query.owner);
     if (!resources) {
       return [];
@@ -230,11 +235,11 @@ export function createCommandAvailability(
         query.buildingType,
         query.visibleResearchOptions,
         query.researchOptions ?? [],
-        resources,
+        queueFull, resources,
       ));
     }
     if (query.trainOptions && query.trainOptions.length > 0) {
-      out.push(...trainEntries(query.owner, query.trainOptions, resources));
+      out.push(...trainEntries(query.owner, query.trainOptions, queueFull, resources));
     }
     if (query.marketOptions && query.marketOptions.length > 0) {
       out.push(...marketEntries(query.owner, query.marketOptions, resources));

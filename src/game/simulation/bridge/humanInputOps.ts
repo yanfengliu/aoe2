@@ -20,12 +20,9 @@ import type {
   TrainableUnitType,
 } from '../types';
 import { clamp, type GameWorld } from './pureHelpers';
-import { resourcesMissing } from '../prototypeEconomyRules';
-import { ownerResearchCost, ownerTrainingCost } from './ownerCosts';
-import { createIdleVillagerOps } from './idleVillagerOps';
-import { createIdleMilitaryOps } from './idleMilitaryOps';
+import { createHumanProduction } from './humanProduction';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
-import { constructionStatesCodec, playerResourcesCodec } from './bridgeStateSerialize';
+import { constructionStatesCodec } from './bridgeStateSerialize';
 
 export interface HumanInputOpsDeps {
   world: GameWorld;
@@ -38,8 +35,6 @@ export interface HumanInputOpsDeps {
   isMatchRunning: () => boolean;
   getSelectedEntityId: () => number | null;
   getSelectedEntityIds: () => number[];
-  selectUnitsByIds: (ids: number[]) => boolean;
-  isGarrisonedUnit: (id: number) => boolean;
   getSelectedOwnedSheepIds: () => number[];
   getSelectedHumanUnitIds: () => number[];
   isEntityVisibleToHuman: (id: number) => boolean;
@@ -65,13 +60,10 @@ export interface HumanInputOpsDeps {
 }
 
 export interface HumanInputOps {
-  countIdleVillagers(): number;
-  selectNextIdleVillager(): boolean;
-  countIdleMilitary(): number; selectNextIdleMilitary(): boolean;
   issueMoveCommand(x: number, y: number, options?: { queue?: boolean }): boolean;
   issueContextCommand(x: number, y: number, garrison?: boolean, queue?: boolean): boolean;
   issueContextCommandAtEntityInternal(entityId: number, garrison?: boolean, forceAttack?: boolean, queue?: boolean): boolean;
-  queueTrainUnit(unitType: TrainableUnitType): boolean;
+  queueTrainUnit(unitType: TrainableUnitType, batch?: boolean): boolean;
   queueResearch(technologyType: ResearchableTechnologyType): boolean;
   issueDropOffResources(): boolean;
   issueDropRelic(): boolean;
@@ -90,7 +82,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
   const {
     world, humanPlayerId, mapWidth, mapHeight, accessor, placementMode,
     isMatchRunning,
-    getSelectedEntityId, getSelectedEntityIds, selectUnitsByIds, isGarrisonedUnit,
+    getSelectedEntityId, getSelectedEntityIds,
     getSelectedOwnedSheepIds, getSelectedHumanUnitIds, isEntityVisibleToHuman,
     enqueueRejection,
     describeWalkOrderReach,
@@ -262,74 +254,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     return didIssue;
   }
 
-  // Report affordability now. Only the handler may charge the stockpile.
-  function queueTrainUnit(unitType: TrainableUnitType): boolean {
-    if (!isMatchRunning()) return false;
-
-    const selectedEntityId = getSelectedEntityId();
-    if (selectedEntityId === null) return false;
-
-    // The validator does not know `humanPlayerId`, so the ownership check
-    // stays at HUD time. Pre-1B parity: a non-owned building selection
-    // returns false silently (no toast).
-    const building = world.getComponent<BuildingComponent>(selectedEntityId, 'building');
-    if (!building || building.owner !== humanPlayerId) return false;
-
-    const result = admitHumanCommand(world, 'queue.train', {
-      buildingId: selectedEntityId,
-      unitType,
-    });
-    if (!result.accepted) {
-      if (result.code === 'under_construction') {
-        enqueueRejection('Building is still under construction.');
-      } else if (result.code === 'insufficient_resources') {
-        const stockpile = accessor.get(playerResourcesCodec).get(humanPlayerId);
-        // The price the validator just refused on, so the toast names a
-        // resource that really is short — never one a discount already covers.
-        const missing = stockpile
-          ? resourcesMissing(stockpile, ownerTrainingCost(accessor, humanPlayerId, unitType))
-          : null;
-        enqueueRejection(missing ? `Not enough ${missing}.` : 'Cannot train that unit here.');
-      } else {
-        enqueueRejection('Cannot train that unit here.');
-      }
-      return false;
-    }
-    return true;
-  }
-
-  // A competing technology can still take the slot before execution.
-  function queueResearch(technologyType: ResearchableTechnologyType): boolean {
-    if (!isMatchRunning()) return false;
-
-    const selectedEntityId = getSelectedEntityId();
-    if (selectedEntityId === null) return false;
-
-    const building = world.getComponent<BuildingComponent>(selectedEntityId, 'building');
-    if (!building || building.owner !== humanPlayerId) return false;
-
-    const result = admitHumanCommand(world, 'queue.research', {
-      buildingId: selectedEntityId,
-      technologyType,
-    });
-    if (!result.accepted) {
-      if (result.code === 'under_construction') {
-        enqueueRejection('Building is still under construction.');
-      } else if (result.code === 'insufficient_resources') {
-        const stockpile = accessor.get(playerResourcesCodec).get(humanPlayerId);
-        const missing = stockpile
-          ? resourcesMissing(stockpile, ownerResearchCost(world, accessor, humanPlayerId, technologyType))
-          : null;
-        enqueueRejection(missing ? `Not enough ${missing}.` : 'Cannot research that here.');
-      } else {
-        // agent-affordances A1: pass the validator's actionable reason
-        // (e.g. the age-up prerequisite count) through to the toast.
-        enqueueRejection(result.message ?? 'Cannot research that here.');
-      }
-      return false;
-    }
-    return true;
-  }
+  const { queueTrainUnit, queueResearch } = createHumanProduction(deps);
 
   // M6 control: "go here and fight what you meet" for the whole selection.
   // Group targets are spiral-allocated exactly like a plain move, so a band
@@ -482,13 +407,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     return true;
   }
 
-  const idleDeps = { world, accessor, humanPlayerId, isGarrisonedUnit, selectUnitsByIds };
-  const { countIdleVillagers, selectNextIdleVillager } = createIdleVillagerOps(idleDeps);
-  const { countIdleMilitary, selectNextIdleMilitary } = createIdleMilitaryOps(idleDeps);
-
   return {
-    countIdleVillagers, selectNextIdleVillager,
-    countIdleMilitary, selectNextIdleMilitary,
     issueMoveCommand, issueContextCommand, issueContextCommandAtEntityInternal,
     queueTrainUnit, queueResearch, issueAction,
     issueStop: () => isMatchRunning() && stopSelected(world, getSelectedHumanUnitIds()),

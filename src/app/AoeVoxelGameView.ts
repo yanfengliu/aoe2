@@ -315,18 +315,19 @@ export class AoeVoxelGameView {
     return iso === null ? [] : this.selection.entitiesAtWorldPosition(worldX, worldY, iso.x, iso.y);
   }
 
-  // A hit test reads the hit state ON SCREEN, so a snapshot still waiting to be drawn is drawn first, and only then:
-  // a frame drawn with nothing waiting is a full render for nothing (register, 2026-09-24).
-  private hitTestPoint(worldX: number, worldY: number, isoX?: number, isoY?: number): { x: number; y: number } | null {
+  // A click or a screen-wide shortcut may land between a new snapshot
+  // and its first frame. Publish the hit regions only when needed.
+  private hitsReady(): boolean {
     this.syncFromBridge();
     if (!this.renderer.isInteractionReady()) this.renderer.frame(this.camera.getState(), 0);
-    if (!this.renderer.isInteractionReady()) return null;
+    return this.renderer.isInteractionReady();
+  }
+  private hitTestPoint(worldX: number, worldY: number, isoX?: number, isoY?: number): { x: number; y: number } | null {
+    if (!this.hitsReady()) return null;
     return isoX !== undefined && isoY !== undefined ? { x: isoX, y: isoY } : worldToIso(worldX, worldY);
   }
 
-  getSelectionBoxState(): SelectionBoxState | null {
-    return this.pointer.getSelectionBoxState();
-  }
+  getSelectionBoxState(): SelectionBoxState | null { return this.pointer.getSelectionBoxState(); }
 
   getPlacementPreviewState(): PlacementPreviewViewState | null {
     if (!this.bridge.getSelectionState().placementMode) return null;
@@ -343,14 +344,13 @@ export class AoeVoxelGameView {
     } : null;
   }
 
-  getPlacementPreviewVisualState(): PlacementPreviewVisualState | null {
-    return this.presentation.getPlacementPreviewVisualState();
-  }
+  getPlacementPreviewVisualState(): PlacementPreviewVisualState | null { return this.presentation.getPlacementPreviewVisualState(); }
 
   getBuildingVisualStates(): BuildingVisualState[] { return this.presentation.getBuildingVisualStates(); }
 
   getEntityHealthBarStates(): EntityHealthBarState[] { return this.presentation.getEntityHealthBarStates(); }
 
+  filterUnitsOnScreen(ids: number[]): number[] { return this.hitsReady() ? this.selection.filterUnitsOnScreen(ids) : []; }
   getDisplayedEntities(): DisplayedEntityState[] { return this.presentation.getDisplayedEntities(); }
   getDisplayedProjection(): readonly ProjectedEntityView[] { return this.presentation.displayedEntities(); }
 

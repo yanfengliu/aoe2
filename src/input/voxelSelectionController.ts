@@ -102,6 +102,7 @@ export interface VoxelSelectionController {
     isoY?: number,
   ): ProjectedEntityView[];
   clearRecentSelectionClicks(): void;
+  filterUnitsOnScreen(ids: number[]): number[];
 }
 
 export function createVoxelSelectionController(
@@ -379,14 +380,10 @@ export function createVoxelSelectionController(
 
     const sameType = (entity: ProjectedEntityView): boolean => entity.entityType === recentClick.unitType
       && (recentClick.unitType === 'sheep' ? entity.kind === 'resource' : entity.kind === 'unit');
-    const view = deps.getViewIsoBounds();
     const candidates = getDisplayedEntities()
-      .filter((entity) => isDragSelectableEntity(entity, HUMAN_PLAYER_ID) && sameType(entity));
-    const drawn = deps.getDrawnPolygons(new Set(candidates.map((entity) => entity.id)));
-    const onScreen = candidates
-      .filter((entity) => isDrawnInView(drawn.get(entity.id) ?? [], view))
+      .filter((entity) => isDragSelectableEntity(entity, HUMAN_PLAYER_ID) && sameType(entity))
       .sort((left, right) => left.y - right.y || left.x - right.x || left.id - right.id);
-    const ids = onScreen.map((entity) => entity.id);
+    const ids = filterUnitsOnScreen(candidates.map(entity => entity.id));
     return add ? getBridge().addUnitsToSelection(ids) : getBridge().selectUnitsByIds(ids);
   }
 
@@ -410,6 +407,12 @@ export function createVoxelSelectionController(
     };
   }
 
+  function filterUnitsOnScreen(ids: number[]): number[] {
+    const view = deps.getViewIsoBounds();
+    const drawn = deps.getDrawnPolygons(new Set(ids));
+    return ids.filter(id => isDrawnInView(drawn.get(id) ?? [], view));
+  }
+
   function clearRecentSelectionClicks(): void {
     recentExactSelectionClick = null;
     recentFriendlyUnitClick = null;
@@ -424,10 +427,9 @@ export function createVoxelSelectionController(
     selectEntityAtWorldPosition,
     issueContextCommandAtWorldPosition,
     entitiesAtWorldPosition,
-    clearRecentSelectionClicks,
+    clearRecentSelectionClicks, filterUnitsOnScreen,
   };
 }
-
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));

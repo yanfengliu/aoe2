@@ -330,7 +330,7 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     setSelectionStance: (stance) => bridge.setSelectionStance(stance),
     setSelectionFormation: (formation: import('../../game/simulation/unitFormation').UnitFormation) =>
       bridge.setSelectionFormation(formation),
-    queueTrainUnit: (unitType) => bridge.queueTrainUnit(unitType),
+    queueTrainUnit: (type, batch) => bridge.queueTrainUnit(type, batch),
     queueResearch: (technologyType) => bridge.queueResearch(technologyType),
     issueMarketAction: (actionType) => bridge.issueMarketAction(actionType),
     sendTribute: (toPlayerId, resource, amount) => bridge.sendTribute(toPlayerId, resource, amount),
@@ -399,21 +399,6 @@ export async function createApp(): Promise<AoeVoxelGameView> {
     if (hudController.isGameMenuOpen() || replayLoadDialog.isOpen() || stack?.form.isOpen()) return;
     stack?.markerListPanel.toggleVisibility();
   });
-  // Set Gather Point on Self (19161). Use the same recorded order as a
-  // click on the producer. A pending T cursor must not outlive this order.
-  hotkeyRegistry.register({ key: 't', alt: true }, () => {
-    if (replayController.mode === 'replay' || hudController.isGameMenuOpen()
-        || replayLoadDialog.isOpen() || stack?.form.isOpen()) return;
-    const game = bridgeRef();
-    const selection = game.getSelectionState();
-    if (selection.rallyPoint === undefined || selection.selectedEntityId === null) return;
-    view.cancelGroundOrder();
-    game.issueContextCommandAtEntity(selection.selectedEntityId);
-    hudController.refreshSelectionPanel();
-  });
-  // DE's command-card keys, and A, P and G's ground orders where a card has none yet (work 142).
-  cleanupCallbacks.push(registerCommandCardHotkeys({ hotkeyRegistry, bridgeRef, hudRoot, syncSelectionPanel: () => hudController.refreshSelectionPanel() }));
-  const selectNextIdleVillagerAndCenter = registerSelectionRecallHotkeys(hotkeyRegistry, bridgeRef, view);
   // Audio cues (v0.3.109): horn, age-up fanfare, match stings, mute toggle.
   const gameAudio = mountGameAudio(bridgeRef, hudRoot, (text, hitTick) => hudController.toastHandle.showToast(text, { kind: 'alert', hitTick }), replayController);
   // The look-it-up panels: technology tree on F1, civilizations on F4. Both
@@ -425,9 +410,25 @@ export async function createApp(): Promise<AoeVoxelGameView> {
   });
   cleanupCallbacks.push(() => referencePanels.dispose());
   cleanupCallbacks.push(() => gameAudio.dispose());
+  const cardsEnabled = () => isLive() && !hudController.isGameMenuOpen() && !hudController.isMatchResultOpen()
+    && !replayLoadDialog.isOpen() && !referencePanels.isAnyOpen() && !stack?.form.isOpen();
+  // Set Gather Point on Self (19161). Use the same recorded order as a
+  // click on the producer. A pending T cursor must not outlive this order.
+  hotkeyRegistry.register({ key: 't', alt: true }, () => {
+    if (!cardsEnabled()) return;
+    const game = bridgeRef();
+    const selection = game.getSelectionState();
+    if (selection.rallyPoint === undefined || selection.selectedEntityId === null) return;
+    view.cancelGroundOrder();
+    game.issueContextCommandAtEntity(selection.selectedEntityId);
+    hudController.refreshSelectionPanel();
+  });
+  cleanupCallbacks.push(registerCommandCardHotkeys({ hotkeyRegistry, bridgeRef, hudRoot, cardsEnabled,
+    syncSelectionPanel: () => hudController.refreshSelectionPanel() }));
+  const selectIdleVillagers = registerSelectionRecallHotkeys(hotkeyRegistry, bridgeRef, view, cardsEnabled);
   const idleBell = createIdleVillagerBell({
     countIdleVillagers: () => bridge.countIdleVillagers(),
-    selectNext: selectNextIdleVillagerAndCenter,
+    select: selectIdleVillagers,
   });
   idleBell.mount(hudRoot);
   cleanupCallbacks.push(() => idleBell.dispose());

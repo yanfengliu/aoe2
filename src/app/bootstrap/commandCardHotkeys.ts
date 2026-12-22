@@ -32,7 +32,7 @@ import {
 import { isBuildPageId, type BuildPageId } from '../../ui/hud/selectionPanel/buildPages';
 
 interface HotkeyRegistryLike {
-  register(spec: { key: string }, handler: () => void): void;
+  register(spec: { key: string; shift?: boolean }, handler: () => void): void;
 }
 
 const SELECTION_PANEL = '.hud-panel--selection';
@@ -42,6 +42,7 @@ export function registerCommandCardHotkeys(deps: {
   // A getter: createApp swaps the bridge on save-load.
   bridgeRef: () => SimulationBridge;
   hudRoot: HTMLElement;
+  cardsEnabled?: () => boolean;
   // Redraws the selection panel for the selection now: the HUD redraws it a
   // frame after a click, and a key pressed in between must find the new card.
   syncSelectionPanel: () => void;
@@ -64,10 +65,14 @@ export function registerCommandCardHotkeys(deps: {
   // DE's slot shows one tier of a line at a time; this card can draw several,
   // a later one locked until the one before is researched, so the key takes
   // the first it may press.
-  const pressBuildingKey = (panel: Element, buildingType: string, key: GridKey): void => {
-    [...panel.querySelectorAll<HTMLButtonElement>('[data-command]')]
-      .find((button) => !button.disabled && buildingCardKeyOf(buildingType, button.dataset.command ?? '') === key)
-      ?.click();
+  const pressBuildingKey = (panel: Element, buildingType: string, key: GridKey, batch: boolean): void => {
+    const button = [...panel.querySelectorAll<HTMLButtonElement>('[data-command]')]
+      .find(el => !el.disabled && buildingCardKeyOf(buildingType, el.dataset.command ?? '') === key);
+    if (!button) return;
+    if (!batch) button.click();
+    else if (button.dataset.command?.startsWith('train-')) {
+      button.dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true, cancelable: true }));
+    }
   };
 
   // Order icons and their keys share eligibility, feedback and cursor state.
@@ -95,7 +100,8 @@ export function registerCommandCardHotkeys(deps: {
   };
 
   for (const key of GRID_KEYS) {
-    hotkeyRegistry.register({ key }, () => {
+    const press = (batch: boolean) => {
+      if (deps.cardsEnabled?.() === false) return;
       // Which card answers is the SELECTION's, never the panel's: the panel
       // redraws a frame after a click, so a key pressed in between would
       // otherwise go to the card of the selection before.
@@ -103,17 +109,19 @@ export function registerCommandCardHotkeys(deps: {
       const state = bridgeRef().getSelectionState();
       const panel = hudRoot.querySelector(SELECTION_PANEL);
       if (usesBuildPageKeys(state)) {
-        if (panel) pressVillagerKey(panel, key);
+        if (panel && !batch) pressVillagerKey(panel, key);
         return;
       }
       // The card of a group of buildings is its primary's (review round 9).
       const type = cardBuildingTypeOf(state, bridgeRef().getEconomyState().buildings);
       if (type && hasBuildingCardKeys(type)) {
-        if (panel) pressBuildingKey(panel, type, key);
+        if (panel) pressBuildingKey(panel, type, key, batch);
         return;
       }
-      pressUnitKey(panel, key);
-    });
+      if (!batch) pressUnitKey(panel, key);
+    };
+    hotkeyRegistry.register({ key }, () => press(false));
+    hotkeyRegistry.register({ key, shift: true }, () => press(true));
   }
   // P armed patrol until work 142 M2b-1; DE's PATROL is the military card's Q.
   // The registry's own dispose drops the keys; this drops the tab listener.

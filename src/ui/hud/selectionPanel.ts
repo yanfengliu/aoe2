@@ -73,6 +73,8 @@ import {
 import { createGarrisonPanel } from './selectionPanel/garrisonPanel';
 import { trackPanelPress } from './selectionPanel/pressHold';
 import { listenForGroupPanelClicks } from './selectionPanel/groupPanelInput';
+import { refreshReservations } from './selectionPanel/refreshReservations';
+import { rememberPanelFocus } from './selectionPanel/rememberPanelFocus';
 import { renderProductionQueue } from './selectionPanel/productionQueue';
 
 export interface SelectionPanelDeps {
@@ -86,7 +88,7 @@ export interface SelectionPanelDeps {
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
-  queueTrainUnit(unitType: TrainableUnitType): boolean;
+  queueTrainUnit(unitType: TrainableUnitType, batch?: boolean): boolean;
   queueResearch(technologyType: ResearchableTechnologyType): boolean;
   issueMarketAction(actionType: MarketActionType): boolean;
   /** Tribute (spec §6.8): send 100 of a resource to another player. */
@@ -125,6 +127,7 @@ export function createSelectionPanel(
 
   const paintPortraits = createPortraitPainter(selectionPanel, deps.getRenderState);
   let lastSelectionSignature = '';
+  let lastReservations: string | undefined;
   // What is selected, its page and its placement: a change of these is drawn
   // even under a press (`pressHold.ts`), since the card it pressed is gone.
   let lastStructureKey = '';
@@ -190,7 +193,8 @@ export function createSelectionPanel(
     const settingFlag = deps.gatherPoint.active(selectionState);
     const activeOrder = deps.unitOrders.active(selectionState);
     const signature = JSON.stringify([
-      selectionState, settingFlag, activeOrder,
+      selectionState.pendingProduction ? { ...selectionState, pendingProduction: undefined } : selectionState,
+      settingFlag, activeOrder,
       selectionState.buildOptions.length > 0
         ? buildAvailabilitySignature(
             selectionState.buildOptions, playerResources, costOf)
@@ -204,23 +208,22 @@ export function createSelectionPanel(
     // The group panel's bars follow the hit points on every frame, in place;
     // hit points are not in the signature, so a change of hit points alone
     // redraws nothing.
-    if (signature === lastSelectionSignature
-      || (press.held && !options.force && structureKey === lastStructureKey)) {
+    const reservations = JSON.stringify(selectionState.pendingProduction);
+    const held = press.held && !options.force && structureKey === lastStructureKey;
+    if (signature === lastSelectionSignature || held) {
+      if (!held && reservations !== lastReservations) {
+        refreshReservations(el, selectionState, queuePopulation);
+        lastReservations = reservations;
+      }
       refreshGroupPanelHealth(el, health);
       paintPortraits(selectionState);
       return;
     }
+    lastReservations = reservations;
     lastSelectionSignature = signature;
     lastStructureKey = structureKey;
 
-    const focusedElement = el.contains(document.activeElement)
-      && document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
-    const focusedCommand = focusedElement?.dataset.command ?? null;
-    const focusedBuildPage = focusedElement?.dataset.buildPage ?? null;
-    const focusedMember = focusedElement?.dataset.selectionMember ?? null;
-
+    const restoreFocus = rememberPanelFocus(el);
     const economyState = deps.getEconomyState();
     const selectionIcons = renderSelectionIcons(selectionState, economyState, health);
     const isGroup = selectionState.selectedEntityIds.length > 1;
@@ -228,7 +231,9 @@ export function createSelectionPanel(
     const selectionDetails = renderSelectionDetails(selectionState);
 
     // Keep the queue after the deck so training never moves the buttons.
-    const productionQueue = renderProductionQueue(selectionState.queue, queuePopulation, selectionState.rallyPoint?.inside);
+    const productionQueue = renderProductionQueue(
+      selectionState.queue, queuePopulation, selectionState.rallyPoint?.inside, selectionState.pendingProduction,
+    );
     // Placement mode is announced INSIDE the Build group's heading, never as a
     // sibling section of the bar. As a third flex sibling between the summary
     // and the deck it took its width out of the build palette — the only thing
@@ -361,8 +366,8 @@ export function createSelectionPanel(
       if (!unitType) {
         return;
       }
-      button.addEventListener('click', () => {
-        deps.queueTrainUnit(unitType);
+      button.addEventListener('click', event => {
+        deps.queueTrainUnit(unitType, event.shiftKey);
       });
     });
     el.querySelector<HTMLButtonElement>('[data-command="set-gather-point"]')?.addEventListener('click', () => {
@@ -462,22 +467,7 @@ export function createSelectionPanel(
       });
     });
 
-    if (focusedCommand) {
-      const replacement = [...el.querySelectorAll<HTMLButtonElement>('[data-command]')]
-        .find((button) => button.dataset.command === focusedCommand);
-      replacement?.focus({ preventScroll: true });
-    } else if (focusedBuildPage) {
-      // Switching pages replaces the tab that was clicked; keyboard focus has
-      // to survive it or a Tab-driven player is thrown back to the top.
-      el.querySelector<HTMLButtonElement>(`button[data-build-page="${focusedBuildPage}"]`)
-        ?.focus({ preventScroll: true });
-    } else if (focusedMember) {
-      // A group panel icon keeps the focus by its unit across a redraw, while
-      // the unit is still selected (review round 1).
-      [...el.querySelectorAll<HTMLButtonElement>('[data-selection-member]')]
-        .find((icon) => icon.dataset.selectionMember === focusedMember)
-        ?.focus({ preventScroll: true });
-    }
+    restoreFocus();
   }
 
   return {

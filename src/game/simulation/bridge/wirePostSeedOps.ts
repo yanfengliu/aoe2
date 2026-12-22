@@ -40,8 +40,6 @@ import { createSelectionStateOps } from './selectionStateOps';
 import { createCommandAvailability } from './commandAvailability';
 import { HUMAN_PLAYER_ID } from '../prototypeScenario';
 import {
-  MARKET_MIN_RATE,
-  MARKET_RATE_STEP,
   MARKET_TRANSACTION_AMOUNT,
   MONK_CONVERT_FLIP_THRESHOLD,
   MONK_CONVERT_PROGRESS_PER_TICK,
@@ -62,6 +60,7 @@ type CreateCombatState = (owner: number, unitType: UnitType) => CombatStateLike;
 export interface WirePostSeedDeps {
   world: GameWorld;
   legacyReplay: boolean;
+  legacyMatchRules: boolean;
   state: BridgeState;
   // Phase 2D — accessor for migrated slots (currently `villagerOrdinals`,
   // `gathererDropOffStuckSinceTick`).
@@ -265,14 +264,12 @@ export function wirePostSeedOps(deps: WirePostSeedDeps): WirePostSeedResult {
   });
 
   const trainingMarketOps = createTrainingMarketOps({
+    legacyMatchRules: deps.legacyMatchRules,
     world, ensurePlayerScoreCounters: deps.ensurePlayerScoreCounters,
     legacyReplay: deps.legacyReplay,
     humanPlayerId: HUMAN_PLAYER_ID,
     mapWidth: world.grid.width,
     mapHeight: world.grid.height,
-    marketTransactionAmount: MARKET_TRANSACTION_AMOUNT,
-    marketRateStep: MARKET_RATE_STEP,
-    marketMinRate: MARKET_MIN_RATE,
     state,
     accessor,
     placementMode,

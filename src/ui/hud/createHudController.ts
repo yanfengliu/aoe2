@@ -70,7 +70,7 @@ interface HudBridge {
   issueAction(actionType: ActionType, release?: GarrisonRelease): boolean;
   setSelectionStance(stance: UnitStance): boolean;
   setSelectionFormation(formation: UnitFormation): boolean;
-  queueTrainUnit(unitType: TrainableUnitType): boolean;
+  queueTrainUnit(unitType: TrainableUnitType, batch?: boolean): boolean;
   queueResearch(technologyType: ResearchableTechnologyType): boolean;
   issueMarketAction(actionType: MarketActionType): boolean;
   sendTribute: SimulationBridge['sendTribute'];
@@ -168,7 +168,7 @@ export function selectionPanelDepsFor(bridge: SelectionPanelBridge, gatherPoint:
     issueAction: (actionType, release) => bridge.issueAction(actionType, release),
     setSelectionStance: (stance) => bridge.setSelectionStance(stance),
     setSelectionFormation: (formation) => bridge.setSelectionFormation(formation),
-    queueTrainUnit: (unitType) => bridge.queueTrainUnit(unitType),
+    queueTrainUnit: (type, batch) => bridge.queueTrainUnit(type, batch),
     queueResearch: (technologyType) => bridge.queueResearch(technologyType),
     issueMarketAction: (actionType) => bridge.issueMarketAction(actionType),
     sendTribute: (toOwner, resource) => bridge.sendTribute(toOwner, resource, TRIBUTE_AMOUNT),

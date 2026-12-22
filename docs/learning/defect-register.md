@@ -6,6 +6,42 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — Rapid training could replace the button between clicks (FIXED and gated)
+
+A pending order changes the queue readout before a tick. Redrawing the command deck as well detached Train Villager in three of the four tested window sizes. A second click could lose its target despite a fixed position.
+
+Refresh only the order preview and work line while the rest of the card remains the same. tests/ui/productionQueueDom.test.ts retains the focused button through two changes. tests/browser/production-batch.spec.ts and de-production-queue.spec.ts cover the same button and rapid mouse clicks, repeated twice across 32 cases.
+
+## 2026-12-22 — An immediate on-screen army shortcut missed the units in front of the player (FIXED and gated)
+
+In selection-cap-fixture a tick immediately followed by Alt+Comma at (27, 27) and zoom 2.4 left the Town Center selected. Waiting for the next frames selected 50 units. The shortcut queried the hit polygons while the new scene still awaited its first draw.
+
+A shortcut now publishes an outstanding hit state exactly as a mouse click does. tests/browser/de-unit-selection-hotkeys.spec.ts puts the tick and first key in one task, then compares the result with a real key after two frames.
+
+## 2026-12-22 — Production could refuse the next order while showing a free slot (FIXED and gated)
+
+During pause, 14 paid Villagers and a newly requested Loom showed 14 of 15. The input check counted the pending order and refused a new unit, but the card still advertised the Shift training gesture.
+
+Use the same forecast for both. Show pending requests immediately, including after reload. Only paid orders have portraits and progress. tests/simulation/productionBatch.test.ts, tests/ui/productionQueueDom.test.ts and tests/browser/production-batch.spec.ts cover the transition and stable hit targets.
+
+## 2026-12-22 — The game menu left Delete and group selection active (FIXED and gated)
+
+Selecting an army, opening the game menu and pressing Shift+Delete could queue deletion behind the overlay. The production keys respected keyboard ownership and the older selection keys bound themselves separately.
+
+Gate the recall registry and the idle bell together with the command card. tests/app/unitSelectionHotkeys.test.ts covers replay, unit groups, building and Delete. tests/browser/de-unit-selection-hotkeys.spec.ts checks a real menu and all 64 units after resume.
+
+## 2026-12-22 — Idle recall returned workers just sent to a job (FIXED and gated)
+
+During pause or two inputs between ticks, a gatherer or an Archer had no applied job yet. The bell counted the unit as idle while its order was waiting. Additional builders and units awaiting deletion had the same problem.
+
+Read the existing pending human commands on every change, including load and drain. Test job orders, builders, deletion, stance, formation, automatic aggression and save/load in tests/simulation/pendingIdleRecall.test.ts. Assign a worker and an Archer with real right-clicks and recall before and after the tick in tests/browser/de-unit-selection-hotkeys.spec.ts.
+
+## 2026-12-22 — A full Town Center card obscured the queue at 1121 pixels (FIXED and gated)
+
+Above the compact layout a full deck could leave about 79 pixels for status and orders. Research broke within a word and the new capacity count fell below the band.
+
+Size the production deck for the available width before the first purchase. tests/browser/production-batch.spec.ts checks the visible centres of all three stacks and the position of the training target with five Villagers, Loom and nine more Villagers across five window sizes.
+
 ## 2026-12-22 — Loaded workers queued at both turns of a narrow bend (FIXED and gated)
 
 In the Ridge recording, four farmers waited over a thousand ticks each to return past (49,22). That tile had approaches on opposite sides. The spacing rule only saw a one-tile doorway.
@@ -29,42 +65,6 @@ Own the server before awaiting readiness, use the bound address, close the conte
 The resolver compared the holder with the human seat. The Relic clock also required a single owner. The match report based its verdict on surviving armies even after a Wonder win. A wall or empty boat could keep a side alive by itself.
 
 One roster applies conquest eligibility and counts occupants. The result reads the team and the first completed clock. Cover tied deadlines, death on the final tick, individual score victories, shared relics, garrisons, the last wall, a lost transport, pre-team recordings and old terminal saves. Check the host against the actual match result.
-
-## 2026-12-22 — Selecting an enemy could reveal changing details behind fog (FIXED and gated)
-
-The click respected sight but an existing selection continued reporting health, cargo and location. A visible enemy building could expose its queue. Filtering individual reads also revealed a mixed control group with an unavailable member could lose its entire card.
-
-Check selection projections in live play and after a replay seek. Move a scout away from a selected Castle and check both its memory and the missing health meter. Recall, append, issue orders and recall again before and after a passenger or sheltered Villager comes out.
-
-## 2026-12-22 — An automatic woodcutter changed trees for 5,871 ticks without gathering (FIXED and gated)
-
-A recorded worker reversed direction at each timeout. Dropping a single movement request restarted the wait before relief. In a five-tile lane a carrier could lose the right of way repeatedly.
-
-Keep the rechecked next step during an automatic reversal. Let waiting carriers take turns in long passages. In the contested five-tile fixture 24 of 24 workers delivered by tick 3,000 and the longest loaded trip fell from 2,235 to 478 ticks. Test both directions, the single gap, save and reload, fine movement and each contested entry.
-
-## 2026-12-22 — A scout fled a Town Center and rode straight back into its range (FIXED and gated)
-
-The danger check forgot static defences on the first tick outside sight. One recorded rider repeated a circuit every 210 ticks. Others stayed within a few cells for thousands of ticks when no frontier won.
-
-Use remembered firing positions until the next sighting and let a stranded patrol find a route around the edge of its box. Check the recorded positions, no hidden information after a deletion, visible mobile threats, existing orders and the older recorded rules.
-
-## 2026-12-22 — Visible units appeared to float over black ground on the last tile of sight (FIXED and gated)
-
-At the tip of a sight line the fades from opposing sides almost extinguished the known ground. At opening zoom the median brightness of three visible tips was under 2 out of 255. An early fix left nearly all the light under the model.
-
-Illuminate a little more of the explored tile and taper to zero at the boundary. Test the ground under the targets of a volley, along the sides of narrow strips and on the unexplored side of shared edges. Compare all 256 masks against the shading of grass and stones in the scene.
-
-## 2026-12-22 — A training building named the wrong job when the town ran out of housing (FIXED and gated)
-
-A Town Center could show Creating Villager beside progress on Loom. The queue skipped the blocked unit when choosing a bar. The selection summary always read the first item.
-
-The summary and the production strip now read the same active item. Simulation and mouse tests check research behind a blocked unit, waiting for a House, a full building and an obstructed exit. The tests compare both labels with the work that advances.
-
-## 2026-12-20 — A Villager chopped a new log beside the target tree (owner report, FIXED and gated)
-
-On shared-gathering-tree-fixture the tree at (14, 16) retained its crown while a second trunk appeared under the axe. Eight workers could produce eight separate logs. Mining had the same problem. The renderer deliberately put a new surface within reach of each tool. Its contact test even required that surface. A standing tree could also give wood for half its life without ever falling.
-
-The test now compares the cutting edge with the original target's submitted triangles at both zoom levels. A crew adds no scenery beyond ordinary ground contact. Two real strikes fell the selected tree before anyone takes wood. The simulation tests interrupt a swing, save a cut, hand it to a different worker and check Sappers. The browser test sends another worker to the same stump. See [Work 161](../work/161_villager-work/plan.md).
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

@@ -1,3 +1,5 @@
+import { renderTooltipContent } from './tooltipContent';
+
 // The tooltips' copy lives in tooltipCopy.ts (split out in work 148 M1); the
 // re-exports keep the import path callers already use.
 export {
@@ -207,19 +209,6 @@ export function createTooltipController(
     tooltip.style.top = `${Math.round(top)}px`;
   }
 
-  // Keep shortcut badges separate from the command description.
-  function writeCopy(tooltip: HTMLElement, text: string): void {
-    const breakAt = text.indexOf('\n');
-    if (breakAt < 0) {
-      tooltip.textContent = text;
-      return;
-    }
-    const title = document.createElement('strong');
-    title.className = 'hud-tooltip__title';
-    title.textContent = text.slice(0, breakAt);
-    tooltip.replaceChildren(title, document.createTextNode(text.slice(breakAt)));
-  }
-
   function showTooltipFor(target: Element, text: string): void {
     const tooltip = tooltipElement;
     if (!tooltip || text.trim().length === 0) {
@@ -227,13 +216,7 @@ export function createTooltipController(
       return;
     }
     describeTooltipFor(target);
-    writeCopy(tooltip, text);
-    const key = target.getAttribute('data-key');
-    if (key) {
-      const badge = document.createElement('kbd');
-      badge.dataset.key = key;
-      tooltip.prepend(badge);
-    }
+    renderTooltipContent(tooltip, target, text);
     tooltip.dataset.hudTooltipActive = 'true';
     tooltip.setAttribute('aria-hidden', 'false');
     positionTooltip(target);

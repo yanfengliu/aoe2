@@ -22,12 +22,13 @@
 //   rather than offer a click that would do nothing (plan 106's card).
 
 import { portrait } from '../icons/portrait';
-import type { PopulationState, ProductionQueueEntry } from '../../../game/simulation/types';
+import { reservationList } from './reservationList';
+import type { PopulationState, ProductionQueueEntry, ProductionReservation } from '../../../game/simulation/types';
 import { formatEntityName, formatTechnologyName } from '../displayNames';
 import { technologyPicture } from '../icons/technologyPicture';
 import { selectionGlyph } from '../icons/unitGlyphs';
 import {
-  headWaitsForHousing, progressingEntryIndex, atPopulationLimit, waitingAtExit,
+  headWaitsForHousing, progressingEntryIndex, atPopulationLimit, waitingAtExit, PRODUCTION_QUEUE_LIMIT,
 } from '../../../game/simulation/productionProgress';
 import { escapeHtml } from '../../utils/escapeHtml';
 
@@ -120,14 +121,39 @@ function renderStack(stack: QueueStack, percent: number, population: PopulationS
   return `<span class="hud-queue-icon" role="img" data-selection-queue-item="${stack.firstIndex}" data-queue-entry="${escapeHtml(stack.type)}" data-queue-kind="${stack.kind}" data-queue-stack-count="${stack.count}" data-queue-state="${stack.state}" data-tooltip="${tooltip}" aria-label="${tooltip}"><span class="hud-queue-icon__portrait">${glyph}</span>${count}${bar}</span>`;
 }
 
+function slotCount(paid: number, orders: readonly ProductionReservation[]): string {
+  const pending = orders.length;
+  const count = paid + pending;
+  const full = count >= PRODUCTION_QUEUE_LIMIT;
+  const capacity = (pending
+    ? `${paid ? `${paid} in the queue · ` : ''}${pending} pending\n${escapeHtml(reservationList(orders))}\nResources are spent when orders join the queue.`
+    : `${paid} ${paid === 1 ? 'order' : 'orders'} in this queue.`) + (full
+    ? ' Wait for an order to finish before adding more.'
+    : ` Up to ${PRODUCTION_QUEUE_LIMIT} units and technologies can be queued together.`);
+  const icon = pending
+    ? '<path d="M3 1.5h10M3 14.5h10M4 2v2c0 2.5 3.5 3 3.5 4S4 10 4 12v2M12 2v2c0 2.5-3.5 3-3.5 4s3.5 2 3.5 4v2M6 12.5 8 11l2 1.5Z"/>'
+    : '<path d="m8 1 7 4-7 4-7-4Z" fill="currentColor" fill-opacity=".22"/><path d="m1 8 7 4 7-4M1 11l7 4 7-4"/>';
+  return `<span class="hud-queue-capacity" data-queue-capacity data-full="${full}" data-tooltip="${capacity}" aria-label="${capacity}" role="img">
+    <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" aria-hidden="true">${icon}</svg>
+    <strong>${count}</strong><span>/</span>${PRODUCTION_QUEUE_LIMIT}
+  </span>`;
+}
+
 /** The production queue as DE draws it: the status of the item in production
  *  with its one bar, then the queue's icons. Empty for an empty queue. */
 export function renderProductionQueue(
   queue: readonly ProductionQueueEntry[],
   population: PopulationState | null,
   inside = false,
+  orders: readonly ProductionReservation[] = [],
 ): string {
-  if (queue.length === 0) return '';
+  if (!queue.length) {
+    if (!orders.length) return '';
+    return `<div class="hud-queue-list hud-queue-list--pending" role="group" aria-label="Production requests">
+      <span class="hud-queue-status__label" data-queue-pending>${orders.length} pending</span>
+      ${slotCount(0, orders)}
+    </div>`;
+  }
   const activeIndex = progressingEntryIndex(queue, population);
   const active = activeIndex >= 0 ? queue[activeIndex] : null;
   const percent = active ? queueEntryPercent(active) : 0;
@@ -144,8 +170,12 @@ export function renderProductionQueue(
       <div class="hud-queue-status__line"><div class="hud-queue-progress" data-queue-progress="${percent}" aria-hidden="true"><div class="hud-queue-progress-fill" style="width: ${percent}%"></div></div><span class="hud-queue-status__percent" data-queue-percent>${percent}%</span></div>`
     : '';
   const icons = queueStacks(queue, population).map((stack) => renderStack(stack, percent, population, hold)).join('');
+  const capacity = slotCount(queue.length, orders);
   return `<div class="hud-queue-list" data-selection-queue-list role="group" aria-label="Production queue">
       <div class="hud-queue-status" data-queue-status>${waiting}${progress}</div>
-      <div class="hud-queue-icons" data-queue-icons>${icons}</div>
+      <div class="hud-queue-orders">
+        <div class="hud-queue-icons" data-queue-icons>${icons}</div>
+        ${capacity}
+      </div>
     </div>`;
 }

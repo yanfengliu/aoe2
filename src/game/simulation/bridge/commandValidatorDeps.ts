@@ -21,6 +21,7 @@ import type { KnowledgeBlockReport } from './placementKnowledge';
 import type { ResearchAvailability } from './researchAvailability';
 
 export interface CommandValidatorDepsInputs {
+  legacyMatchRules: boolean;
   accessor: BridgeStateAccessor;
   // The shared reason engine (created once in wireBridgeOps; also
   // consumed by buildingOptionsOps for the agent snapshot).
@@ -91,10 +92,12 @@ export function buildCommandValidatorDeps(
   return {
     validatorDeps: {
       queueTrainValidatorDeps: {
+        legacyMatchRules: inputs.legacyMatchRules,
         accessor: inputs.accessor,
         getTrainOptions: inputs.getTrainOptions,
       },
       queueResearchValidatorDeps: {
+        legacyMatchRules: inputs.legacyMatchRules,
         accessor: inputs.accessor,
         getResearchOptions: inputs.getResearchOptions,
         inFlightTechSetFor: inputs.inFlightTechSetFor,

@@ -255,6 +255,7 @@ export function makeReplayBridge(
     getEconomyState() {
       return api.getEconomyState();
     },
+    getUnitRecallIds: () => [],
     countIdleVillagers: () => 0,
     countIdleMilitary: () => 0,
     selectNextIdleMilitary: () => false,

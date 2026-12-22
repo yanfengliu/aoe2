@@ -1,3 +1,4 @@
+import { PRODUCTION_QUEUE_LIMIT } from '../productionProgress';
 // Training / research / market / construction / garrison ops. Each path
 // validates its preconditions, charges the cost, mutates the relevant side
 // map, and triggers any follow-up bookkeeping (production-queue insert,
@@ -6,7 +7,8 @@
 // change.
 
 import { teamResearchTimeMultiplier, teamTrainTimeMultiplier } from './teamProductionBonuses';
-import { ownerMarketBuyCost, ownerMarketSaleProceeds, ownerResearchCost, ownerTrainingCost } from './ownerCosts';
+import { applyMarketTrade } from './marketTrade';
+import { ownerResearchCost, ownerTrainingCost } from './ownerCosts';
 import type { EntityRef, Position } from 'civ-engine';
 import type {
   BuildableBuildingType,
@@ -32,8 +34,6 @@ import {
 } from '../prototypeBuildingRules';
 import {
   canAfford,
-  isBuyMarketAction,
-  marketCommodityForAction,
   researchTimeTicks,
   spendResources,
   trainingTimeTicks,
@@ -66,12 +66,10 @@ export interface TrainingMarketOpsDeps {
   ensurePlayerScoreCounters: import('./garrisonOps').GarrisonOpsDeps['ensurePlayerScoreCounters'];
   world: GameWorld;
   legacyReplay?: boolean;
+  legacyMatchRules?: boolean;
   humanPlayerId: number;
   mapWidth: number;
   mapHeight: number;
-  marketTransactionAmount: number;
-  marketRateStep: number;
-  marketMinRate: number;
   state: BridgeState;
   // Phase 2D — `marketExchangeRates` migrated to
   // `world.state.aoe2.marketExchangeRates` via accessor + codec.
@@ -163,9 +161,6 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
     state,
     mapWidth,
     mapHeight,
-    marketTransactionAmount,
-    marketRateStep,
-    marketMinRate,
     accessor,
     placementMode,
     inFlightTechSetFor,
@@ -209,6 +204,10 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
     markOutOfBandRenderChange,
   });
 
+  function queueFull(id: number): boolean {
+    return !deps.legacyMatchRules && (accessor.get(productionQueuesCodec).get(id)?.length ?? 0) >= PRODUCTION_QUEUE_LIMIT;
+  }
+
   function enqueueTraining(buildingId: number, unitType: TrainableUnitType): boolean {
     const building = world.getComponent<BuildingComponent>(buildingId, 'building');
     if (!building) return false;
@@ -223,6 +222,7 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
       return false;
     }
 
+    if (queueFull(buildingId)) return false;
     const stockpile = accessor.get(playerResourcesCodec).get(building.owner);
     if (!stockpile) return false;
 
@@ -284,6 +284,7 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
       return false;
     }
 
+    if (queueFull(buildingId)) return false;
     const stockpile = accessor.get(playerResourcesCodec).get(building.owner);
     if (!stockpile) return false;
 
@@ -326,27 +327,10 @@ export function createTrainingMarketOps(deps: TrainingMarketOpsDeps): TrainingMa
     const stockpile = accessor.get(playerResourcesCodec).get(playerId);
     if (!stockpile) return false;
 
-    const commodity = marketCommodityForAction(actionType);
-    const rate = accessor.get(marketExchangeRatesCodec)[commodity];
-    if (isBuyMarketAction(actionType)) {
-      const goldCost = ownerMarketBuyCost(accessor, playerId, commodity);
-      if (stockpile.gold < goldCost) return false;
-      stockpile.gold -= goldCost;
-      accessor.markDirty(playerResourcesCodec);
-      stockpile[commodity] += marketTransactionAmount;
-      accessor.mutate(marketExchangeRatesCodec, (m) => {
-        m[commodity] = rate + marketRateStep;
-      });
-      return true;
-    }
-
-    if (stockpile[commodity] < marketTransactionAmount) return false;
-    stockpile[commodity] -= marketTransactionAmount;
-    stockpile.gold += ownerMarketSaleProceeds(accessor, playerId, commodity);
+    const rates = accessor.get(marketExchangeRatesCodec);
+    if (!applyMarketTrade(accessor, playerId, actionType, stockpile, rates)) return false;
     accessor.markDirty(playerResourcesCodec);
-    accessor.mutate(marketExchangeRatesCodec, (m) => {
-      m[commodity] = Math.max(marketMinRate, rate - marketRateStep);
-    });
+    accessor.markDirty(marketExchangeRatesCodec);
     return true;
   }
 

@@ -3,6 +3,8 @@
 // renderSelectionIcons, renderSelectionActivity, renderSelectionDetails;
 // the rest is private to this module.
 
+import { escapeHtml } from '../../utils/escapeHtml';
+import { orderName } from './reservationList';
 import { portrait } from '../icons/portrait';
 import type { UnitStance } from '../../../game/simulation/unitStance';
 import type { UnitFormation } from '../../../game/simulation/unitFormation';
@@ -186,11 +188,12 @@ function formatActivityLabel(activity: NonNullable<SelectionState['activity']>):
 
 export function renderSelectionActivity(selectionState: SelectionState): string {
   const a = selectionState.activity;
-  if (a) {
+  const first = !selectionState.queue.length && selectionState.pendingProduction?.[0];
+  if (first || a) {
     // One line, cut with an ellipsis, the whole label in its tooltip, as a
     // group's is: "Creating Villager" drew 100.2px in a 102px column on
     // Windows and wrapped on Linux CI, which made the bar scroll (v0.3.276).
-    const text = formatActivityLabel(a);
+    const text = first ? 'Next · ' + escapeHtml(orderName(first)) : formatActivityLabel(a!);
     return `<div class="hud-selection-activity" data-selection-activity data-tooltip="${text}">${text}</div>`;
   }
   const breakdown = selectionState.activityBreakdown;

@@ -29,6 +29,7 @@ import type {
   UnitType,
 } from '../types';
 import { rallyInside, setRallyPoint } from './rallyOrders';
+import { createPendingProduction } from './productionQuote';
 import { cloneQueue, type GameWorld } from './pureHelpers';
 import {
   buildingCombatStatesCodec,
@@ -158,6 +159,8 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     resource: ResourceComponent | undefined,
     id: number,
   ) => selectionPierceArmor(accessor, unit, building, resource, id);
+
+  const reservations = createPendingProduction({ world, accessor, humanPlayerId });
 
   function rallyFor(id: number, at: Position, type: BuildingComponent['buildingType']): SelectionState['rallyPoint'] {
     // Preview the pending route in admission order, including while paused.
@@ -296,7 +299,10 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
         : [];
     // Only the HUMAN's own commands are ever drawn as buttons, so an enemy
     // building's card asks for nothing and gets nothing.
+    const queue = building ? accessor.get(productionQueuesCodec).get(selectedEntityId) ?? [] : [];
+    const pendingProduction = readyBuilding ? reservations(selectedEntityId) : [];
     const commandQuery = {
+      queued: queue.length + pendingProduction.length,
       owner: humanPlayerId,
       buildingType: readyBuilding ? building.buildingType : null,
       visibleResearchOptions, researchOptions, trainOptions, marketOptions, buildOptions,
@@ -388,9 +394,8 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       unavailableCommands: unavailableCommands(commandQuery),
       // The price every drawn command quotes, from the seam its charge reads.
       commandCosts: commandCosts(commandQuery),
-      queue: building
-        ? cloneQueue(accessor.get(productionQueuesCodec).get(selectedEntityId) ?? [])
-        : [],
+      queue: cloneQueue(queue),
+      ...(pendingProduction.length > 0 && { pendingProduction }),
       placementMode: placementMode.current,
     };
   }

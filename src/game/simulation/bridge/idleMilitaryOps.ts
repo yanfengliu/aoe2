@@ -18,19 +18,20 @@ export function createIdleMilitaryOps(deps: {
   accessor: BridgeStateAccessor;
   humanPlayerId: number;
   isGarrisonedUnit: (id: number) => boolean;
+  pendingJobs: () => (id: number) => boolean;
   selectUnitsByIds: (ids: number[]) => boolean;
 }) {
   const { world, accessor, humanPlayerId, isGarrisonedUnit, selectUnitsByIds } = deps;
   let lastIdleMilitaryId = -1;
 
-  function findIdleMilitaryIds(): number[] {
+  function findMilitaryIds(idleOnly: boolean): number[] {
     const ids: number[] = [];
-    for (const id of world.query('unit')) {
+    const hasPendingJob = idleOnly ? deps.pendingJobs() : null;
+    for (const id of world.query('unit', 'position')) {
       const unit = world.getComponent<UnitComponent>(id, 'unit');
       if (!unit || unit.owner !== humanPlayerId || ECONOMY_UNIT_TYPES.has(unit.unitType)) continue;
-      if (accessor.get(unitCommandsCodec).has(id)) continue;
-      if (accessor.get(monkTasksCodec).has(id)) continue;
-      if (isGarrisonedUnit(id)) continue;
+      if (idleOnly && (accessor.get(unitCommandsCodec).has(id) || accessor.get(monkTasksCodec).has(id))) continue;
+      if (isGarrisonedUnit(id) || hasPendingJob?.(id)) continue;
       ids.push(id);
     }
     ids.sort((a, b) => a - b);
@@ -38,16 +39,16 @@ export function createIdleMilitaryOps(deps: {
   }
 
   function countIdleMilitary(): number {
-    return findIdleMilitaryIds().length;
+    return findMilitaryIds(true).length;
   }
 
   function selectNextIdleMilitary(): boolean {
-    const ids = findIdleMilitaryIds();
+    const ids = findMilitaryIds(true);
     if (ids.length === 0) return false;
     const next = ids.find((id) => id > lastIdleMilitaryId) ?? ids[0]!;
     lastIdleMilitaryId = next;
     return selectUnitsByIds([next]);
   }
 
-  return { countIdleMilitary, selectNextIdleMilitary };
+  return { countIdleMilitary, selectNextIdleMilitary, findMilitaryIds };
 }

@@ -12,6 +12,7 @@ export function createIdleVillagerOps(deps: {
   accessor: BridgeStateAccessor;
   humanPlayerId: number;
   isGarrisonedUnit: (id: number) => boolean;
+  pendingJobs: () => (id: number) => boolean;
   selectUnitsByIds: (ids: number[]) => boolean;
 }) {
   const { world, accessor, humanPlayerId, isGarrisonedUnit, selectUnitsByIds } = deps;
@@ -23,13 +24,14 @@ export function createIdleVillagerOps(deps: {
 
   function findIdleVillagerIds(): number[] {
     const ids: number[] = [];
-    for (const id of world.query('unit', 'gatherer')) {
+    const hasPendingJob = deps.pendingJobs();
+    for (const id of world.query('unit', 'gatherer', 'position')) {
       const unit = world.getComponent<UnitComponent>(id, 'unit');
       const gatherer = world.getComponent<GathererComponent>(id, 'gatherer');
       if (!unit || !gatherer || unit.owner !== humanPlayerId || unit.unitType !== 'villager') continue;
       if (gatherer.task !== 'idle') continue;
       if (accessor.get(unitCommandsCodec).has(id)) continue;
-      if (isGarrisonedUnit(id)) continue;
+      if (isGarrisonedUnit(id) || hasPendingJob(id)) continue;
       ids.push(id);
     }
     ids.sort((a, b) => a - b);
@@ -48,5 +50,5 @@ export function createIdleVillagerOps(deps: {
     return selectUnitsByIds([next]);
   }
 
-  return { countIdleVillagers, selectNextIdleVillager };
+  return { countIdleVillagers, selectNextIdleVillager, findIdleVillagerIds };
 }

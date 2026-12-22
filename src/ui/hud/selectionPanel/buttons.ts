@@ -5,6 +5,7 @@
 // Every button keeps the `data-command="<kind>-<id>"` hook and the text label:
 // the click handler and the browser reachability suite both key on them.
 
+import { TRAINING_BATCH_SIZE } from '../../../game/simulation/productionProgress';
 import { technologyPicture } from '../icons/technologyPicture';
 import { portrait } from '../icons/portrait';
 import { ownerTint } from '../../../game/simulation/playerColors';
@@ -220,7 +221,7 @@ export function renderTrainButtons(
         return `
           <button
             class="hud-command-button hud-command-button--icon"
-            data-command="train-${unitType}"
+            data-command="train-${unitType}" data-train-batch="${TRAINING_BATCH_SIZE}"
             ${commandMarkup(`Train ${name}`, reason, tooltip)}
             type="button"
           >

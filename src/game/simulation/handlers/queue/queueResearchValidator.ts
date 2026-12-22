@@ -3,6 +3,7 @@
 // check. Handler runs at start of next step's processCommands and
 // re-checks authoritatively (B2 fix).
 
+import { PRODUCTION_QUEUE_LIMIT, QUEUE_FULL } from '../../productionProgress';
 import type { World } from 'civ-engine';
 
 import type {
@@ -18,12 +19,14 @@ import type { BridgeStateAccessor } from '../../bridge/bridgeStateAccessor';
 import {
   constructionStatesCodec,
   playerResourcesCodec,
+  productionQueuesCodec,
 } from '../../bridge/bridgeStateSerialize';
 
 export interface QueueResearchValidatorDeps {
   // Phase 2D: constructionStates + playerResources migrated to
   // world.state.aoe2.* via accessor.
   accessor: BridgeStateAccessor;
+  legacyMatchRules?: boolean;
   getResearchOptions: (
     owner: number,
     buildingType: BuildingType,
@@ -79,6 +82,9 @@ export function makeQueueResearchValidator(deps: QueueResearchValidatorDeps): Qu
         code: 'in_flight_tech',
         message: `${data.technologyType} is already being researched.`,
       };
+    }
+    if (!deps.legacyMatchRules && (deps.accessor.get(productionQueuesCodec).get(data.buildingId)?.length ?? 0) >= PRODUCTION_QUEUE_LIMIT) {
+      return { code: 'queue_full', message: QUEUE_FULL };
     }
     const stockpile = deps.accessor.get(playerResourcesCodec).get(building.owner);
     if (!stockpile) {

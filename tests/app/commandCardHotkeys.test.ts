@@ -62,13 +62,16 @@ function harness(initial: Selection, units: Unit[] = []) {
     const orders = availableUnitOrders(own.length ? own.map(unit => unit.unitType) : fallbacks);
     for (const order of orders) panel.insertAdjacentHTML('beforeend', `<button data-command="${order}"></button>`);
     panel.querySelectorAll<HTMLElement>('[data-command]').forEach((button) => {
-      button.addEventListener('click', () => { pressed(button.dataset.command); });
+      button.addEventListener('click', event => {
+        if (event.shiftKey) pressed(button.dataset.command, 'batch');
+        else pressed(button.dataset.command);
+      });
     });
   };
   draw();
   const syncSelectionPanel = vi.fn(draw);
   registerCommandCardHotkeys({
-    hotkeyRegistry: { register: (spec, handler) => { handlers.set(spec.key, handler); } },
+    hotkeyRegistry: { register: (spec, handler) => { handlers.set((spec.shift ? 'shift+' : '') + spec.key, handler); } },
     bridgeRef: () => ({
       getSelectionState: () => ({
         stanceOptions: [], formationOptions: [],
@@ -96,6 +99,17 @@ function harness(initial: Selection, units: Unit[] = []) {
 const VILLAGER: Selection = { selectedEntityIds: [5], selectedEntityType: 'villager', buildOptions: ['house'] };
 
 describe('command-card keys read the card of the selection (work 142)', () => {
+  it('only repeats a train button on Shift, including a new selection before its redraw', () => {
+    const app = harness(VILLAGER);
+    app.select({ selectedEntityIds: [9], selectedEntityType: 'town-center', buildOptions: [] });
+    app.press('shift+q');
+    app.select({ selectedEntityIds: [10], selectedEntityType: 'university', buildOptions: [] });
+    app.press('shift+q');
+    app.select(VILLAGER);
+    app.press('shift+f');
+    expect(app.pressed.mock.calls).toEqual([['train-villager', 'batch']]);
+  });
+
   it('sends just the selected workers for shelter with F before a build page is chosen', () => {
     const app = harness({ selectedEntityIds: [9], selectedEntityType: 'town-center', buildOptions: [] });
     app.select(VILLAGER);

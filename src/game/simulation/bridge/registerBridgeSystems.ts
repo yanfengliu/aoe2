@@ -15,6 +15,9 @@ import type {
 } from '../types';
 import { syncVisibilitySources } from './visibility';
 import { createHumanInputOps } from './humanInputOps';
+import { createIdleVillagerOps } from './idleVillagerOps';
+import { createIdleMilitaryOps } from './idleMilitaryOps';
+import { createPendingIdleJobs } from './pendingIdleJobs';
 import { createPlacementOps } from './placementOps';
 import { createSaveGameOps } from './saveGameOps';
 import { createEconomyStateOps } from './economyStateOps';
@@ -153,6 +156,7 @@ export interface RegisterBridgeSystemsDeps {
 }
 
 export interface RegisterBridgeSystemsResult {
+  getUnitRecallIds: CreateWorldResult['getUnitRecallIds'];
   countIdleVillagers: () => number;
   countIdleMilitary: () => number;
   selectNextIdleMilitary: () => boolean;
@@ -347,14 +351,21 @@ export function registerBridgeSystems(
     visibilityCell,
   );
 
+  // The cycles and select-all keys share eligibility. Reading all candidates
+  // leaves each cycle's next unit unchanged.
+  const idleDeps = {
+    world, accessor, humanPlayerId: HUMAN_PLAYER_ID, isGarrisonedUnit,
+    pendingJobs: createPendingIdleJobs(world),
+    // A cycle also updates selection rings on a paused frame.
+    selectUnitsByIds: (ids: number[]) => { const selected = selectUnitsByIds(ids); markOutOfBandRenderChange(); return selected; },
+  };
+  const { countIdleVillagers, selectNextIdleVillager, findIdleVillagerIds } = createIdleVillagerOps(idleDeps);
+  const { countIdleMilitary, selectNextIdleMilitary, findMilitaryIds } = createIdleMilitaryOps(idleDeps);
+
   const {
     issueMoveCommand,
     issueContextCommand,
     issueContextCommandAtEntityInternal,
-    countIdleVillagers,
-    countIdleMilitary,
-    selectNextIdleMilitary,
-    selectNextIdleVillager,
     queueTrainUnit,
     queueResearch,
     issueAction,
@@ -366,9 +377,6 @@ export function registerBridgeSystems(
     issueMarketAction,
   } = createHumanInputOps({
     world,
-    // A selection these ops make, the idle cycles', reaches a paused frame (work 142 review round 10).
-    selectUnitsByIds: (ids) => { const selected = selectUnitsByIds(ids); markOutOfBandRenderChange(); return selected; },
-    isGarrisonedUnit,
     humanPlayerId: HUMAN_PLAYER_ID,
     mapWidth: world.grid.width,
     mapHeight: world.grid.height,
@@ -430,6 +438,7 @@ export function registerBridgeSystems(
     issueMoveCommand,
     issueContextCommand,
     issueContextCommandAtEntity: issueContextCommandAtEntityInternal,
+    getUnitRecallIds: kind => kind === 'idle-villagers' ? findIdleVillagerIds() : findMilitaryIds(kind === 'idle-military'),
     countIdleVillagers,
     countIdleMilitary,
     selectNextIdleMilitary,

@@ -192,6 +192,8 @@ describe('every AI purchase goes through the purchase point (work 141 M2a-2a)', 
       // Accepted placement evicts stale orders for the builders here.
       'src/game/simulation/bridge/humanCommandBoundary.ts',
       'src/game/simulation/bridge/humanInputOps.ts',
+      'src/game/simulation/bridge/humanProduction.ts',
+      'src/game/simulation/bridge/productionQuote.ts',
       'src/game/simulation/bridge/placementOps.ts',
       'src/game/simulation/bridge/tributeOps.ts',
       // The LLM playtest agent's command vocabulary and its oracle.

@@ -3129,3 +3129,39 @@ Check a living animal, a visible windup, contact, one fall, and the first meat i
 Two Villagers finished the House at (10, 14) on auto-mine-camp-fixture. The only worker on the House at (13, 14) received no help. Finishing a Farm or Lumber Camp also left its builders without a job. Only a queued build and the two older drop sites had continuations. One cancelled Shift site could suppress the next assignment even after it ceased to exist.
 
 Continue construction with the same generation checks as a player chain. Preserve queued orders and normal gathering, reserve one farmer and skip unreachable work. The nearbyBuilders simulation suite follows the initiator, co-builders, a competing job, a cancelled link, saved commands and replay. The nearby-builders browser cases place two independent Houses by mouse and keyboard and check both work on the second. They also check the field and woodline after construction.
+
+## 2026-12-20 — A Villager chopped a new log beside the target tree (owner report, FIXED and gated)
+
+On shared-gathering-tree-fixture the tree at (14, 16) retained its crown while a second trunk appeared under the axe. Eight workers could produce eight separate logs. Mining had the same problem. The renderer deliberately put a new surface within reach of each tool. Its contact test even required that surface. A standing tree could also give wood for half its life without ever falling.
+
+The test now compares the cutting edge with the original target's submitted triangles at both zoom levels. A crew adds no scenery beyond ordinary ground contact. Two real strikes fell the selected tree before anyone takes wood. The simulation tests interrupt a swing, save a cut, hand it to a different worker and check Sappers. The browser test sends another worker to the same stump. See [Work 161](../work/161_villager-work/plan.md).
+
+## 2026-12-22 — A training building named the wrong job when the town ran out of housing (FIXED and gated)
+
+A Town Center could show Creating Villager beside progress on Loom. The queue skipped the blocked unit when choosing a bar. The selection summary always read the first item.
+
+The summary and the production strip now read the same active item. Simulation and mouse tests check research behind a blocked unit, waiting for a House, a full building and an obstructed exit. The tests compare both labels with the work that advances.
+
+## 2026-12-22 — Visible units appeared to float over black ground on the last tile of sight (FIXED and gated)
+
+At the tip of a sight line the fades from opposing sides almost extinguished the known ground. At opening zoom the median brightness of three visible tips was under 2 out of 255. An early fix left nearly all the light under the model.
+
+Illuminate a little more of the explored tile and taper to zero at the boundary. Test the ground under the targets of a volley, along the sides of narrow strips and on the unexplored side of shared edges. Compare all 256 masks against the shading of grass and stones in the scene.
+
+## 2026-12-22 — A scout fled a Town Center and rode straight back into its range (FIXED and gated)
+
+The danger check forgot static defences on the first tick outside sight. One recorded rider repeated a circuit every 210 ticks. Others stayed within a few cells for thousands of ticks when no frontier won.
+
+Use remembered firing positions until the next sighting and let a stranded patrol find a route around the edge of its box. Check the recorded positions, no hidden information after a deletion, visible mobile threats, existing orders and the older recorded rules.
+
+## 2026-12-22 — An automatic woodcutter changed trees for 5,871 ticks without gathering (FIXED and gated)
+
+A recorded worker reversed direction at each timeout. Dropping a single movement request restarted the wait before relief. In a five-tile lane a carrier could lose the right of way repeatedly.
+
+Keep the rechecked next step during an automatic reversal. Let waiting carriers take turns in long passages. In the contested five-tile fixture 24 of 24 workers delivered by tick 3,000 and the longest loaded trip fell from 2,235 to 478 ticks. Test both directions, the single gap, save and reload, fine movement and each contested entry.
+
+## 2026-12-22 — Selecting an enemy could reveal changing details behind fog (FIXED and gated)
+
+The click respected sight but an existing selection continued reporting health, cargo and location. A visible enemy building could expose its queue. Filtering individual reads also revealed a mixed control group with an unavailable member could lose its entire card.
+
+Check selection projections in live play and after a replay seek. Move a scout away from a selected Castle and check both its memory and the missing health meter. Recall, append, issue orders and recall again before and after a passenger or sheltered Villager comes out.

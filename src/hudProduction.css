@@ -245,3 +245,58 @@
     & .hud-command-list { grid-template-columns: var(--hud-command-tile); }
   }
 }
+
+/* A full set of Town Center technologies shares this band with the
+   order stack. Reserve room for both even before the first order. */
+@media (min-width: 1121px) and (max-width: 1240px) {
+  .hud-panel--selection:has(:is(.hud-command-group--train, .hud-command-group--research) .hud-command-list > :nth-child(3)) {
+    --hud-command-tile: 36px;
+    --hud-command-gap: 4px;
+    & > .hud-command-deck { gap: 8px; }
+  }
+}
+
+/* Capacity is a count of orders, independent of the illustrated stacks.
+   Keep it out of the progress line so neither a long name nor a blocked
+   exit can take room from the bar. */
+.hud-panel--selection > .hud-queue-list--pending {
+  justify-content: center;
+  min-height: 0;
+  align-self: end;
+}
+.hud-queue-orders {
+  display: flex;
+  align-items: center;
+  gap: 6px 9px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.hud-queue-capacity {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-text-muted);
+  & svg { margin-right: 1px; color: var(--hud-accent); }
+  & strong { color: var(--hud-shine); }
+  & span { color: var(--hud-slate); }
+  &[data-full="true"] :is(strong, svg) { color: var(--hud-danger); }
+}
+.hud-tooltip__batch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  color: var(--hud-text-muted);
+  border-top: 1px solid var(--hud-edge-dim);
+  & kbd {
+    margin: 0;
+    color: var(--hud-shine);
+    background: var(--hud-ink);
+    font-size: 11px;
+  }
+}

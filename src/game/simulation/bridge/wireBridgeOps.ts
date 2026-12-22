@@ -144,7 +144,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
   }
 
   const postSeed = wirePostSeedOps({
-    world, tiles, legacyReplay, ensurePlayerScoreCounters,
+    world, tiles, legacyReplay, legacyMatchRules, ensurePlayerScoreCounters,
     worldOccupancy,
     state,
     accessor,
@@ -360,7 +360,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
   // Each Phase 1B commit threads its direct-mutation helper into deps so the
   // handler delegates to the same code path deterministic systems use.
   const { validatorDeps } = buildCommandValidatorDeps({
-    accessor,
+    accessor, legacyMatchRules,
     researchUnavailableReason,
     getTrainOptions,
     getResearchOptions,

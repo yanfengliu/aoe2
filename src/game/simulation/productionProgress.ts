@@ -30,3 +30,9 @@ export function atPopulationLimit(population: PopulationState): boolean {
 export function waitingAtExit(entry: ProductionQueueEntry | undefined | null): boolean {
   return entry?.kind === 'unit' && entry.isBlocked && entry.remainingTicks === 0;
 }
+
+// The active order, technology research and a trained unit waiting at
+// the exit each occupy one place. Historical queues drain in full.
+export const PRODUCTION_QUEUE_LIMIT = 15;
+export const TRAINING_BATCH_SIZE = 5;
+export const QUEUE_FULL = `Queue is full (${PRODUCTION_QUEUE_LIMIT}/${PRODUCTION_QUEUE_LIMIT}).`;
