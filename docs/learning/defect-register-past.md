@@ -3213,3 +3213,9 @@ Gate the recall registry and the idle bell together with the command card. tests
 During pause, 14 paid Villagers and a newly requested Loom showed 14 of 15. The input check counted the pending order and refused a new unit, but the card still advertised the Shift training gesture.
 
 Use the same forecast for both. Show pending requests immediately, including after reload. Only paid orders have portraits and progress. tests/simulation/productionBatch.test.ts, tests/ui/productionQueueDom.test.ts and tests/browser/production-batch.spec.ts cover the transition and stable hit targets.
+
+## 2026-12-22 — An immediate on-screen army shortcut missed the units in front of the player (FIXED and gated)
+
+In selection-cap-fixture a tick immediately followed by Alt+Comma at (27, 27) and zoom 2.4 left the Town Center selected. Waiting for the next frames selected 50 units. The shortcut queried the hit polygons while the new scene still awaited its first draw.
+
+A shortcut now publishes an outstanding hit state exactly as a mouse click does. tests/browser/de-unit-selection-hotkeys.spec.ts puts the tick and first key in one task, then compares the result with a real key after two frames.

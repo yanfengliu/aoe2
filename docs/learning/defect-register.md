@@ -6,6 +6,12 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — The last of three miners stepped away from the seam (FIXED and gated)
+
+Turning two identical outcrops to different angles exposed a thin face. One worker moved 0.563 tile off the approach. The pick or the brim could overlap a neighbour. The old mesh also had open edges under the lower slabs.
+
+Build a closed foot for each block. Keep the same broad shoulders at each zoom. Test actual hand height at three lateral offsets, then compare the best three ways to place arrivals around anyone already at work. The original workerDirection assertions for shift and release still apply. nativeGold tests both packed surfaces and workpieceContact measures each visible blade in the group against the rock.
+
 ## 2026-12-22 — A replay ignored its first Escape and the desktop counters clipped on Linux (FIXED and gated)
 
 In CI 50992114385 Escape dismissed stale live build keys before the viewer painted its first frame. On the same host seven-digit food and gold readouts truncated. On software rendering a translucent green shadow over black produced luminance 4 beyond the leading ship.
@@ -59,12 +65,6 @@ Allow a shorter safe leg or an excursion past the blocked edge. If a straight re
 A pending order changes the queue readout before a tick. Redrawing the command deck as well detached Train Villager in three of the four tested window sizes. A second click could lose its target despite a fixed position.
 
 Refresh only the order preview and work line while the rest of the card remains the same. tests/ui/productionQueueDom.test.ts retains the focused button through two changes. tests/browser/production-batch.spec.ts and de-production-queue.spec.ts cover the same button and rapid mouse clicks, repeated twice across 32 cases.
-
-## 2026-12-22 — An immediate on-screen army shortcut missed the units in front of the player (FIXED and gated)
-
-In selection-cap-fixture a tick immediately followed by Alt+Comma at (27, 27) and zoom 2.4 left the Town Center selected. Waiting for the next frames selected 50 units. The shortcut queried the hit polygons while the new scene still awaited its first draw.
-
-A shortcut now publishes an outstanding hit state exactly as a mouse click does. tests/browser/de-unit-selection-hotkeys.spec.ts puts the tick and first key in one task, then compares the result with a real key after two frames.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

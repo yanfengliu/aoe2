@@ -114,6 +114,9 @@ describe('AoE voxel unit recipe characterization', () => {
         targetDistance: 1.4,
       })),
       memory: digestParts(state(), true),
+      // 2026-12-22. Only the projected shadow colour changed. Restoring
+      // the previous tint on those 13,321 parts reproduced all eight
+      // previous digests exactly across 744 unit and animation cases.
       // Re-recorded 2026-09-03 for shape-matched shadows: a caster's shadow is
       // now its SILHOUETTE, tiled with triangles, instead of one box's swept
       // footprint, so every live unit's shadow part count and matrices moved.
@@ -165,13 +168,13 @@ describe('AoE voxel unit recipe characterization', () => {
       // insertion shift every later unit's identity, which is why 56 units
       // first looked changed and none of them were.
     }).toEqual({
-      idle: 'b26719aff2f37322c6b192a9f3bc34b33e2d182ac4c92f005abc40f189ff55b8',
-      locomotion: '7094ac6982e0410edc236bcd7fc638bcee2c3ab12d54efbd1ee27a7f89946979',
-      builderWork: '19b3ce94ed068861fa38cd3490d6b1efdf0088dcc585e96fb553c4011d6de7df',
-      attackCoil: '7faf3ee0b5215e38779b2c3194b9e83ef23501a53a3cc8135fc8890c2ea7b635',
-      attackImpact: '7eb4629f9db8121884b4e7326abe0993223cc7308c6d2bc070a218cf4d68724b',
-      attackSnap: 'b808e475d9b0f9e92c72db07ab8fe4b280a830e22a41802f75672bd6d378de2e',
-      attackRecovery: 'edb38f8b5f56db6d85df67e34445b256409b437b2082cad92b0ce9f2f66e2bfe',
+      idle: '71bbb36f4cdb032678c587834d36a23fe92e32e81fe6154b665eb08dc2d280b8',
+      locomotion: '62a9c31a9e9976cd3260604b07639041919f5905fd6b708c41f21786e6e3bf76',
+      builderWork: '624a1c79900be2047c7239b7ae350ed5d0fcb209e4d3ea0b6c4734e6f64786fd',
+      attackCoil: '12315583ba387157169db7330a97627fe4696a507a1a0b16d355684afdbb9ad5',
+      attackImpact: '0d6af1e4c665e4bb7ef29d2054e707d1071430b03e6b2917fd07c51e97527ed7',
+      attackSnap: '47057e7f1571f620b5e34ba35fd8a57ca97780ad48a8be1924de4dfa75fe9bcd',
+      attackRecovery: '5a017a375923165e0180c583db6d4c7653ceb0252f5dea292e7e80f398ce4f30',
       memory: 'd0f5d53c2ee044c3e80e7fff8250d58fbd49a2dd4f44bc606dc3fd04450ca46a',
     });
   });

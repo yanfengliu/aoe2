@@ -41,3 +41,9 @@ A controlled pair moved the opposing rider from (11,19) to (38,19), leaving all 
 ## Idle villager shortcut
 
 The old control had a farmer and a number without a label. A second, equally prominent button toggled Sound, duplicating a switch in the game menu. On the old build the tests found the duplicate, failed to find a label at 640 pixels and received no in-game tooltip. Keep the one menu switch. Let its existing input handler open or close the audio graph and report the stored choice. The map shows the idle count with a fixed number field. Focus or hover shows what a click and Shift-click do. Check an actual walk onto the map to release the tooltip. Do not rely on a browser title delay or hover alone for the meaning of the button.
+
+## Turned rock and shadow colour
+
+In the integrated run two work directions failed and the unit recipe digest moved. The immediate cause of the stance error was choosing one miner's nearest face before checking the next approach. For simultaneous arrivals keep three alternatives. A sideways step also needs a parallel blade ray. The new three-pick test measures all three distances against submitted mesh triangles at both zooms. The original direction and release assertions pass.
+
+For the recipe digest, replayed 744 cases with only the 13,321 shadow parts recoloured to the former green-black. All eight previous digests returned. Recorded the seven new digests for the neutral shadows after this isolation. Geometry and animation in the recipe were unchanged.

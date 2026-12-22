@@ -75,10 +75,8 @@ export async function landscape() {
   const fish = shoalFish();
   const galleon = galleonHull();
   flag(galleon, 0, 2.779, 0.013, 0.714);
-  return {
-    ...trees,
-    ...(await brambles()),
-    ...minerals,
+  const resources = { ...trees, ...(await brambles()), ...minerals };
+  const models = {
     fish,
     relic: recipe('brass-armillary-sundial'),
     warWagon: warWagon(),
@@ -95,4 +93,5 @@ export async function landscape() {
     scorpion: engine('scorpion'),
     cart: loadCart(wheelbase()),
   };
+  return { resources, models };
 }

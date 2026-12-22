@@ -32,6 +32,8 @@
 
 **2026-12-22, work 163 browser check.** Playback takes Escape on its first frame even if the live build page is still on the screen. The desktop resource chips keep 70 pixels for each numeric total. Software shadows use black at lower opacity, keeping the surface visible under the ship and undiscovered water black.
 
+**2026-12-22, work 163 mining.** All three original gold outcrops have broken quartz seams, closed feet and matching coarse and fine faces. Three miners reaching the same side together can strike the face at both zooms. The first load and delivery still need the complete live motion check.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.

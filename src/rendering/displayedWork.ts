@@ -1,4 +1,5 @@
 import { villagerModel } from '../game/content/villagerAppearance';
+import { standAtMine } from './miningPositions';
 import { axeTurn, toolReach } from './foundry/toolContact';
 import type { ProjectedEntityView, UnitActiveVerb } from '../game/simulation/types';
 
@@ -15,7 +16,7 @@ export interface WorkSite {
   stepY: number;
   reach: number;
   oreCut?: ProjectedEntityView['oreCut'];
-  stance?: { x: number; y: number };
+  stance?: { x: number; y: number; aim?: WorkDirection };
 }
 
 export type WorkDirection = readonly [number, number];
@@ -88,7 +89,7 @@ export function workSite(
   };
 }
 
-interface Worker {
+export interface Worker {
   index: number;
   x: number;
   y: number;
@@ -130,19 +131,14 @@ function placeWorker(worker: Worker, crew: Worker[], limit: number): void {
 
 // Pick a free place on arrival. Leave the previous workers in place.
 function standAtResource(crew: Worker[], target: ProjectedEntityView): void {
-  // An outer miner has fewer faces within a short step. Give that
-  // approach first choice on a simultaneous arrival or a fresh load.
-  if (crew[0]!.site!.verb === 'mining') {
-    const distance = (w: Worker) => Math.hypot(w.view.x - target.x, w.view.y - target.y);
-    crew.sort((a, b) => distance(b) - distance(a) || a.view.id - b.view.id);
-  }
+  if (crew[0]!.site!.verb === 'mining') return standAtMine(crew, target);
   const taken = crew.filter(w => w.site!.stance);
   for (const worker of crew) {
     const site = worker.site!;
     if (site.stance) continue;
     const { view } = worker;
     const tree = site.verb === 'chopping';
-    const tool = tree || site.verb === 'mining' ? toolReach(target, view.id) : undefined;
+    const tool = tree ? toolReach(target, view.id) : undefined;
     const start = Math.atan2(view.x - site.x, view.y - site.y);
     // Keep a gap over the body on the camera side of the circle.
     // A narrow trunk instead leaves eight equal places from the first axe.
@@ -161,8 +157,7 @@ function standAtResource(crew: Worker[], target: ProjectedEntityView): void {
       let cost = .65 * (1 - Math.cos(angle - start)) + 3 * Math.max(0, .32 - Math.abs(dx - dy)) ** 2;
       if (tool) {
         cost = .28 * (1 - Math.cos(angle - start)) + .08 * Math.max(0, .5 - Math.abs(dx - dy));
-        if (tree) cost += .7 * Math.max(0, .27 - dx - dy);
-        else cost += .9 * Math.max(0, Math.abs(x - view.x) - .43, Math.abs(y - view.y) - .43);
+        cost += .7 * Math.max(0, .27 - dx - dy);
         if (!reach) cost += 2;
       }
       if (dx + dy > 0) cost += 7 * Math.max(0, .5 - Math.abs(dx - dy)) ** 2;
@@ -170,12 +165,8 @@ function standAtResource(crew: Worker[], target: ProjectedEntityView): void {
       for (const peer of taken) {
         const u = x - peer.x, v = y - peer.y;
         const across = u - v, down = (u + v) * .5;
-        // A close fit in the picture cannot justify two planted miners
-        // occupying the same ground. Prefer a place with room to swing.
-        const gap = Math.hypot(u, v);
-        cost += 100 * Math.max(0, .31 - gap) ** 2;
-        if (site.verb === 'mining' && gap < .235) cost += 4;
-        cost += 21 * Math.max(0, (site.verb === 'mining' ? .69 : .53) - Math.hypot(across, down)) ** 2
+        cost += 100 * Math.max(0, .31 - Math.hypot(u, v)) ** 2;
+        cost += 21 * Math.max(0, .53 - Math.hypot(across, down)) ** 2
           + 4 * Math.max(0, .32 - Math.abs(across)) ** 2;
       }
       if (cost < best) {
@@ -253,7 +244,7 @@ export function faceWorkCrews(
       if (site.verb === 'chopping') {
         const yaw = Math.atan2(dx, dy) + axeTurn(shown.id);
         headings.set(shown, [Math.sin(yaw), Math.cos(yaw)]);
-      } else headings.set(shown, [dx / length, dy / length]);
+      } else headings.set(shown, site.stance?.aim ?? [dx / length, dy / length]);
     }
   }
 }

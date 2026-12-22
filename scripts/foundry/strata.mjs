@@ -34,7 +34,7 @@ function triangles(source, n, emit) {
   }
 }
 
-function fracture(point, seed, lean, metal, thin) {
+function fracture(point, seed, lean) {
   const { x, y, z } = point;
   const bed = 0.78 * y + 0.215 * x + 0.139 * z + 0.031 * sin(15 * x + 7 * z + seed);
   const split = sin(19 * bed + seed) + 0.4 * sin(13 * z + 5 * x - seed);
@@ -49,14 +49,8 @@ function fracture(point, seed, lean, metal, thin) {
     y * top,
     z + 0.018 * cos(seed + 17 * bed) + 0.009 * grit,
   );
-  // A fault cuts down from the top, across the slope and into a
-  // different bed. Vary the vein width even over a single facet.
-  const course = metal
-    ? x * fold + z * dip + 0.213 * (y - 0.76) + 0.087 * sin(seed + 14 * bed) + 0.052 * grit
-    : bed - 0.489 - 0.14 * fold + 0.024 * grit;
-  const width = metal
-    ? (0.078 + 0.045 * sin(13 * z - 7 * x + seed) + 0.035 * split) * (thin ? 0.72 : 1)
-    : 0.027 + 0.012 * split;
+  const course = bed - 0.489 - 0.14 * fold + 0.024 * grit;
+  const width = 0.027 + 0.012 * split;
   return { p, band: course / max(0.011, width) };
 }
 
@@ -79,39 +73,29 @@ function cut(loop, level) {
   return [lo, hi];
 }
 
-function pigment({ p: { x, y, z } }, kind, metal, seed) {
+function pigment({ p: { x, y, z } }, kind, seed) {
   const stratum = 0.5 + 0.5 * sin(26 * y + 6 * x + 4 * z + seed + 0.93 * cos(x * 31 + 3 * z));
   const grain = 0.5 + 0.5 * cos(79 * x - 61 * y + 46 * z + seed) * sin(59 * z + 52 * x);
   const f = clamp(0.48 * y + 0.23 * stratum + 0.29 * grain + 0.047 * sin(seed + 69 * y));
-  if (kind === 'vein' && metal) {
-    return new T.Color(0xea7e09).lerp(new T.Color(0xffc909), clamp(f * 1.41 - 0.31));
-  }
-  const color = metal
-    ? new T.Color(0x443e3c).lerp(new T.Color(0x968572), f)
-    : new T.Color(0x434954).lerp(new T.Color(0xc0c6c9), f);
+  const color = new T.Color(0x434954).lerp(new T.Color(0xc0c6c9), f);
   if (kind === 'rift') return color.multiplyScalar(0.47);
   if (kind === 'vein') return color.lerp(new T.Color(0x606770), 0.83).multiplyScalar(0.72 + 0.8 * stratum);
-  if (kind === 'lip') return color.lerp(new T.Color(metal ? 0xee9924 : 0xe3e0cc), 0.41);
+  if (kind === 'lip') return color.lerp(new T.Color(0xe3e0cc), 0.41);
   return color.multiplyScalar(0.793 + 0.283 * stratum + 0.1 * grain);
 }
 
-export function weathered(source, seed, lean, metal, near, rank) {
+export function weathered(source, seed, lean, near, rank) {
   const points = [],
     tint = [];
-  const samples = [];
   const tri = new T.Triangle();
   function surface(loop, kind) {
     for (let i = 2; i < loop.length; i++) {
       const vertices = [loop[0], loop[i - 1], loop[i]];
       tri.set(...vertices.map((v) => v.p));
       if (tri.getArea() < 1e-12) continue;
-      if (kind === 'vein' && metal) {
-        const spot = tri.getMidpoint(new T.Vector3());
-        if (spot.y > 0.37) samples.push(spot);
-      }
       for (const v of vertices) {
         points.push(...v.p.toArray());
-        tint.push(...pigment(v, kind, metal, seed).toArray());
+        tint.push(...pigment(v, kind, seed).toArray());
       }
     }
   }
@@ -127,8 +111,8 @@ export function weathered(source, seed, lean, metal, near, rank) {
         [1, 'vein'],
       ];
   triangles(source, near ? 3 : 1, (a, b, c) => {
-    let rest = [a, b, c].map((p) => fracture(p, seed, lean, metal, rank > 0));
-    if (near || rank < (metal ? 3 : 2)) {
+    let rest = [a, b, c].map((p) => fracture(p, seed, lean));
+    if (near || rank < 2) {
       // Very thin slivers at the edge of a seam would round back onto
       // their endpoint in the 16-bit pack. Snap the scalar before any
       // split so both triangles sharing that point agree.
@@ -149,6 +133,5 @@ export function weathered(source, seed, lean, metal, near, rank) {
   g.setAttribute('color', new T.Float32BufferAttribute(tint, 3));
   g.computeVertexNormals();
   g.computeBoundingBox();
-  const rock = new T.Mesh(g, stoneFinish);
-  return { rock, samples };
+  return new T.Mesh(g, stoneFinish);
 }

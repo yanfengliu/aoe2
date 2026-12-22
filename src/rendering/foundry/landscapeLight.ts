@@ -8,4 +8,5 @@ export const resourceWidth: Partial<Record<ArtworkId, number>> = {
   birch: 1.1,
   maple: 1.14,
   gold: 1.115,
+  goldVein: 1.175,
 };

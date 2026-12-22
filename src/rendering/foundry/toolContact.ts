@@ -36,7 +36,7 @@ export function axeTurn(id: number): number {
 
 // Measure a foothold once when a worker stops, from the actual face at
 // tool height. Do this in model space so zoom and camera motion cannot move it.
-export function toolReach(site: ProjectedEntityView, id: number): (angle: number) => number | undefined {
+export function toolReach(site: ProjectedEntityView, id: number): (angle: number, offset?: number) => number | undefined {
   const tree = site.entityType === 'tree';
   const left = villagerModel(id) === 'matron';
   const low = site.oreCut === 3;
@@ -45,12 +45,21 @@ export function toolReach(site: ProjectedEntityView, id: number): (angle: number
   const height = tree ? (left ? .150 : .219) : left ? .122 : low ? .133 : .193;
   const key = modelFor(site)!;
   const { sx, sy, yaw } = resourceFit(key, site);
-  const triangles = surface(key, site.oreCut);
+  // All approaches for this worker have the same hand height. Reject
+  // faces above and below its plane once before testing any directions.
+  const plane = height / sy;
+  const faces = surface(key, site.oreCut);
+  const triangles: Vector3[] = [];
+  for (let i = 0; i < faces.length; i += 3) {
+    const a = faces[i]!, b = faces[i + 1]!, c = faces[i + 2]!;
+    if (plane >= Math.min(a.y, b.y, c.y) && plane <= Math.max(a.y, b.y, c.y)) triangles.push(a, b, c);
+  }
   const ray = new Ray();
   const hit = new Vector3();
-  return angle => {
+  return (angle, offset = 0) => {
     const x = Math.sin(angle - yaw), z = Math.cos(angle - yaw);
-    ray.origin.set((1.5 * x - hand * z) / sx, height / sy, (1.5 * z + hand * x) / sx);
+    const side = offset - hand;
+    ray.origin.set((1.5 * x + side * z) / sx, plane, (1.5 * z - side * x) / sx);
     ray.direction.set(-x, 0, -z);
     let radius = 0;
     for (let i = 0; i < triangles.length; i += 3) {

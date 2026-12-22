@@ -21,6 +21,7 @@ import { closeModels } from './pieces.mjs';
 import { Box3, Vector3 } from 'three';
 import { wheelSets } from './axles.mjs';
 import { landscape } from './landscape.mjs';
+import { bakeGold } from './bakeGold.mjs';
 import { meadow } from './meadow.mjs';
 import { haulLoads } from './haulLoads.mjs';
 import { woodlots } from './woodlots.mjs';
@@ -141,7 +142,13 @@ function split(name, models) {
 }
 split('village', { ...bake(await village(), true), ...bake(workSites()) });
 split('regions', bake(regions(), true));
-split('landscape', { ...bake(await landscape()), ...bake({ ...props(), ...insignia(), ...meadow() }, false, false) });
+const { resources, models } = await landscape();
+split('landscape', {
+  ...bake(resources),
+  ...bakeGold(),
+  ...bake(models),
+  ...bake({ ...props(), ...insignia(), ...meadow() }, false, false),
+});
 split('actors', await actors());
 split('hauling', haulLoads());
 split('woodlots', woodlots());
@@ -181,6 +188,7 @@ const credits = [
   '=======================',
   '',
   'Original buildings, scenes, character animation, materials and model adaptation by the game project.',
+  'The three quartz and native gold outcrops are original geometry and materials by the game project.',
   'Meshes compiled with Form Foundry (3d-maker), https://github.com/yanfengliu/3d-maker',
   '3d-maker recipes used in this game',
   ...Array.from(originals)

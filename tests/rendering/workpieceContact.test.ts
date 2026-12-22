@@ -179,3 +179,31 @@ it.each(VILLAGER_MODELS)('keeps the %s pick in reach when a low stone bed recede
     expect(Math.max(...gaps)).toBeLessThan(.04);
   } finally { models.dispose(); }
 });
+
+it('lets three miners strike the same outcrop from separate footholds', () => {
+  const { worker, site } = crew('gold-mine', 77, 8.25, 12.75);
+  const ore = { ...site, id: 25, generation: 4, x: 8, y: 13 };
+  const team = [0, 1, 2].map(i => ({
+    ...worker, id: 77 + i, x: 8.25 + i / 4, workTarget: { id: 25, generation: 4 },
+  }));
+  const views = createDisplayedPositionSmoother().apply([ore, ...team], 18, 0);
+  const adapter = new AoeVoxelAdapter({ models: true });
+  const scene = new Scene();
+  const models = new WorldModels(scene);
+  try {
+    adapter.createSnapshot(views, 1800);
+    const frame = adapter.modelFrame()!;
+    const target = frame.entities.find(e => e.entity.id === ore.id)!;
+    for (const member of team) {
+      const actor = frame.entities.find(e => e.entity.id === member.id)!;
+      expect(Math.abs(actor.entity.x - member.x)).toBeLessThan(.5);
+      expect(Math.abs(actor.entity.y - member.y)).toBeLessThan(.5);
+      for (const zoom of [1.2, 2.4]) {
+        const animationState = { ...actor.animationState!, workPhase: 0 };
+        models.update({ ...frame, entities: [target, { ...actor, animationState }] }, false, zoom);
+        const gap = clearance(submitted(scene, 'rigid units').vertices, submitted(scene, 'scenery').corners);
+        expect(gap, member.id + ' at ' + zoom).toBeLessThan(.033);
+      }
+    }
+  } finally { models.dispose(); }
+});

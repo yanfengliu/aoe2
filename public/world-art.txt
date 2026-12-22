@@ -2,6 +2,7 @@ World art and animation
 =======================
 
 Original buildings, scenes, character animation, materials and model adaptation by the game project.
+The three quartz and native gold outcrops are original geometry and materials by the game project.
 Meshes compiled with Form Foundry (3d-maker), https://github.com/yanfengliu/3d-maker
 3d-maker recipes used in this game
   african-savanna-elephant
@@ -63,7 +64,6 @@ Meshes compiled with Form Foundry (3d-maker), https://github.com/yanfengliu/3d-m
   pirate-galleon-sloop
   plague-apothecary
   plumed-knight-helm
-  quartz-crystal-outcrop
   ranger-quiver-harness
   red-barn-hayloft
   ronin-wanderer
@@ -131,7 +131,6 @@ Deer — https://polyfork.dev/asset/deer-base
 Dragon Boat — https://polyfork.dev/asset/dragon-boat-1c79b1
 Elephant — https://polyfork.dev/asset/elephant-base
 Farmer — https://polyfork.dev/asset/farmer-304a43
-Gold Ore Deposit — https://polyfork.dev/asset/gold-ore-deposit-9965a4
 Horse Archer — https://polyfork.dev/asset/horse-archer-44924e
 Horse — https://polyfork.dev/asset/horse-base
 Human knight — https://polyfork.dev/asset/human-knight-base

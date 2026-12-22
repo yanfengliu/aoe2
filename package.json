@@ -1,10 +1,11 @@
 {
   "name": "aoe2",
-  "version": "0.4.145",
+  "version": "0.4.146",
   "private": true,
   "type": "module",
   "scripts": {
     "art:refresh": "npm run art:build && npm run art:previews",
+    "art:ore": "node scripts/foundry/rebuildGold.mjs",
     "art:build": "node scripts/foundry/build.mjs",
     "art:previews": "node scripts/foundry/postcards.mjs",
     "voxel:build": "node scripts/voxel-build-if-stale.mjs",
