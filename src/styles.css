@@ -73,6 +73,8 @@
   /* The idle action, garrison and scorecard share the band above selection. */
   --hud-idle-width: 160px;
   --hud-idle-clearance: calc(var(--hud-idle-width) + 10px);
+  --hud-record-room: calc(100% - var(--hud-idle-clearance));
+  --hud-record-lift: 10px;
   /* Shared menu dimensions. Its layout lives in hudGameMenu.css. */
   --hud-menu-width: 340px;
   --hud-menu-row: 44px;

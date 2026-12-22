@@ -121,7 +121,7 @@ export function createEntityReadProbes(deps: {
       );
       const cycle = gatherTicksFor(resource.resourceType);
       const mining = { tick: world.tick, progress: gatherer.gatherProgressTicks, rate, cycle,
-        loaded: gatherer.carriedAmount > 0 };
+        load: gatherer.carriedAmount };
       return { activeVerb: 'mining', workTarget, mining };
     }
     if (resource.resourceType === 'sheep' || resource.resourceType === 'boar' || resource.resourceType === 'deer') {

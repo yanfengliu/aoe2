@@ -121,3 +121,7 @@ export function maxTilesPerTickFor(
     ? WHOLE_CELL_TILES_PER_TICK
     : UNIT_TILES_PER_TICK;
 }
+
+// A frame can advance by up to 250 ms at double speed. Beyond five
+// simulation ticks even a stationary sample may be from a replay seek.
+export const MAX_COALESCED_TICKS = 5;

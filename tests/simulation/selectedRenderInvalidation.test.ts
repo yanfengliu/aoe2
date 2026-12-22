@@ -26,7 +26,7 @@ const VIEW_FIELDS = [
   'id', 'generation', 'kind', 'layer', 'entityType', 'owner', 'x', 'y', 'elevation', 'tint', 'size',
   'footprintWidth', 'footprintHeight', 'visualVariant', 'architecture', 'selected', 'currentHp', 'maxHp',
   'buildProgress', 'contactFacing', 'attackAnimation', 'wildlifeAlive', 'berriesPerBunch', 'cropRows', 'oreCut',
-  'woodPile', 'treeFall', 'haul', 'activeVerb', 'mining', 'workTarget', 'strikeTick', 'isMemory',
+  'woodPile', 'treeFall', 'haul', 'haulAmount', 'activeVerb', 'mining', 'workTarget', 'strikeTick', 'isMemory',
 ] as const;
 const seenFields = new Set<string>();
 const applyToStore = RenderStore.prototype.apply;
@@ -127,7 +127,7 @@ describe('the game\'s render projection', () => {
     const workers = pair.gameStore.getEntities().filter(e => e.entityType === 'villager' && e.activeVerb);
     const other = workers.filter(e => e.owner !== HUMAN_PLAYER_ID);
     expect(other.length).toBeGreaterThan(0);
-    expect(other.every(e => !e.workTarget && !e.mining)).toBe(true);
+    expect(other.every(e => !e.workTarget && !e.mining && e.haulAmount === undefined)).toBe(true);
     expect(workers.some(e => e.owner === HUMAN_PLAYER_ID && e.workTarget)).toBe(true);
     expect(problems).toEqual([]);
     expect(changed.get('haul') ?? 0, 'no local cargo was picked up or delivered').toBeGreaterThan(0);
@@ -159,6 +159,11 @@ describe('the game\'s render projection', () => {
       expect(compare(pair, kind + ' harvest ' + tick)).toEqual([]);
       const views = pair.game.getRenderState().entities;
       for (const worker of views) {
+        if (worker.haulAmount !== undefined) {
+          expect(worker.owner).toBe(HUMAN_PLAYER_ID);
+          expect(['gold', 'stone']).toContain(worker.haul);
+          expect(worker.haulAmount).toBeGreaterThan(0);
+        }
         if (!worker.mining) continue;
         expect(worker.owner).toBe(HUMAN_PLAYER_ID);
         expect(worker.workTarget?.id).toBe(deposit.id);

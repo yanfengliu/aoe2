@@ -53,3 +53,9 @@ For the recipe digest, replayed 744 cases with only the 13,321 shadow parts reco
 Holding Control over the first occupant of the Town Center at 1920 pixels timed out after 30 seconds in the full browser pass. Restoring hit testing on a disabled Idle villagers button had exposed a pre-existing overlap. The roster began at x 78 while the button ended at 170.1. With a unit selected, the scorecard began at 68. Both bounds checks failed on the previous build.
 
 Reserve the button's full width and the same gap in both places. Check 1120 and 1121 separately because the roster moves from above the minimap to above Selection. The original case and the related 36 interactions passed. I also filled a copy of the two-player draw grid to eight seats. It overflowed horizontally by 42 pixels at 640, so the grid now falls back to one column when two cannot fit. The compact score check uses the same synthetic expansion. No outcome or score changed.
+
+## Last hit and interrupted work
+
+On e76f713c the third check of the mining work found that the frame cadence could remove a visible impact. A render at 340 followed by 342 jumped from (5.442,11.558) to (5.25,11.75) at the tenth credit. An early return ordered at 133 still played a hit at 134 without increasing the load. Track the last local load and confirm a gain on the predicted credit tick. Between one and five ticks the same corrected position now holds through the full-load contact. After six ticks read the destination as a seek.
+
+The full suite also found a regression when a worker fell on the same frame. The new arm solver only ran when attaching equipment. Dropping the pick also discarded the grip at the first instant of the fall. Blend the arm correction out with effort and verify the actual joint rows on impact and 10 ms later. Move the record spacing defaults to the central HUD token declarations.

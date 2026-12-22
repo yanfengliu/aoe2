@@ -79,6 +79,21 @@ export class PoseAtlas {
     this.data.set(IDENTITY, offset);
   }
 
+  private readonly relaxed = new Float32Array(STRIDE);
+
+  /** Release a correction without jumping straight back to the baked pose. */
+  blendCorrection(slot: number, weight: number, pose: () => void): void {
+    if (weight <= 0) return;
+    if (weight >= 1) return pose();
+    const start = this.row(slot);
+    this.relaxed.set(this.data.subarray(start, start + STRIDE));
+    pose();
+    for (let i = 0; i < STRIDE; i++) {
+      const rest = this.relaxed[i]!;
+      this.data[start + i] = rest + weight * (this.data[start + i]! - rest);
+    }
+  }
+
   copy(slot: number, from: PoseAtlas, source: number): void {
     const offset = this.row(slot);
     this.data.set(from.data.subarray(STRIDE * source, STRIDE * (source + 1)), offset);

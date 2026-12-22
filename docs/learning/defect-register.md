@@ -6,6 +6,12 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — The final mining impact could disappear or play on an unpaid return (FIXED and gated)
+
+A frame that went from tick 340 to 342 lost the last pose and shifted the character 0.27 tile. Sending one gold home at 133 produced an extra hit at 134 without earning another gold. In addition, removing the pick when a worker fell discarded the grip at the first instant of the fall.
+
+Check the actual increase in local cargo at the expected tick over the live frame limit. Keep the same hands for the first instant of the fall and blend them out. The tests in miningClock cover gaps from two to six ticks and a manual return. The unitCollapse case checks the uploaded joints at impact and immediately afterwards.
+
 ## 2026-12-22 — A receding seam could put two miners through each other (FIXED and gated)
 
 Three workers arriving at (6,12) pushed one 0.545 tile from the approach. When a shelf vanished at (11,15), two miners swapped places with 0.034 tile between them one sixth of a frame step past tick 22. A check of the two endpoints alone missed it.
@@ -59,12 +65,6 @@ For computer-controlled Villagers rank exposed resources after safe alternatives
 A six-tile leg could take a scout farther than six tiles from the patrol. The next review then rejected every way back. In the default opening, the rider at 11,19 kept the other economy at 356 food and through tick 20,000 in the Dark Age.
 
 Search short continuations immediately and stagger the extended route check. Use the same explored terrain and sight limits on each leg. aiScoutingBoundary covers two outward legs, a distant pocket, a threat, an unknown barrier and save continuation. aiEconomyKeepsMoving still requires both sides to get out of the Dark Age by tick 20,000.
-
-## 2026-12-22 — The line behind a melee attacker ignored the next open face (FIXED and gated)
-
-In the Ford match two followers continued toward the same occupied side of a Lumber Camp for up to 1,596 ticks. A first fix turned a Knight around on step two because its six-step walk extended outside the admission radius.
-
-Keep the six-step budget on subsequent approaches. Respect the existing ram formation and keep a queue when no free face exists. ramApproach drives three soldiers onto distinct sides and two around a blocked corner.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

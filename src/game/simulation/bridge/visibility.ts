@@ -277,6 +277,7 @@ export function createProjector(
         ...(site && work?.mining ? { mining: work.mining } : {}),
         ...(strikeTick !== undefined ? { strikeTick } : {}),
         ...(haul ? { haul } : {}),
+        ...(carrier && (haul === 'gold' || haul === 'stone') ? { haulAmount: carrier.carriedAmount } : {}),
         ...(site ? { workTarget: { id: site.id, generation: site.generation } } : {}),
         isMemory: false,
       };

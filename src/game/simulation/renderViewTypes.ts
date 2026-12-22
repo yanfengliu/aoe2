@@ -13,7 +13,7 @@ export interface ProjectedWork {
   /** Tick of the next axe strike or of a shared impact on an animal. */
   strikeTick?: number;
   /** The owner's current gathering cycle in simulation ticks. */
-  mining?: { tick: number; progress: number; rate: number; cycle: number; loaded: boolean };
+  mining?: { tick: number; progress: number; rate: number; cycle: number; load: number };
   workTarget?: { id: number; generation: number };
 }
 
@@ -22,6 +22,7 @@ export interface ProjectedEntityView extends Partial<ProjectedWork> {
   woodPile?: 1 | 3; // Visible logs beside the stump of a partly harvested tree.
   oreCut?: 1 | 2 | 3; // Quarters taken from a visible mine. Omit for full or remembered deposits.
   haul?: EconomyResourceKind | 'relic'; // A local delivery or a visible carrier's relic.
+  haulAmount?: number; // Local mineral deliveries only. Distinguishes a credit from an early return.
   cropRows?: number; // Cut farms show 0–6 standing rows. Omitted for full fields and in fog memory.
   berriesPerBunch?: 1 | 2; // A visible, partly harvested bush. Omitted for full or remembered plants.
   id: number;

@@ -5,7 +5,7 @@ import type { GathererComponent } from '../../src/game/simulation/types';
 import { createDisplayedPositionSmoother } from '../../src/rendering/displayedPositionSmoother';
 import { AoeVoxelAdapter } from '../../src/rendering/voxel/aoeVoxelAdapter';
 import { builderWorkPhase } from '../../src/rendering/voxel/aoeVoxelBuilderWorkPose';
-import { finishingStroke } from '../../src/rendering/displayedWork';
+import { finalPickContact, finishingStroke } from '../../src/rendering/displayedWork';
 import { asSchema2Blob, worldStateOf } from '../simulation/saveBlobTestUtils';
 
 const seed = 'aoe2-prototype';
@@ -56,7 +56,7 @@ it('places one blow halfway to the first gold and lands the next on the credit, 
   }
 });
 
-it('poses the tenth contact during the one-tick handoff and then carries the full load', () => {
+function presented() {
   const { game, id, site } = opening();
   const smoother = createDisplayedPositionSmoother();
   const adapter = new AoeVoxelAdapter({ models: true });
@@ -66,16 +66,48 @@ it('poses the tenth contact during the one-tick handoff and then carries the ful
     adapter.createSnapshot(shown, (tick + alpha) * 100);
     const actor = adapter.modelFrame()!.entities.find((e) => e.entity.id === id)!;
     return {
+      x: shown[1]!.x, y: shown[1]!.y, paid: finalPickContact(shown[1]!),
       verb: actor.entity.activeVerb ?? finishingStroke(shown[1]!),
       haul: actor.entity.haul,
       phase: actor.animationState!.workPhase,
     };
   };
+  return { game, id, read };
+}
+
+it('poses the tenth contact during the one-tick handoff and then carries the full load', () => {
+  const { game, id, read } = presented();
   expect(read(341, 0.5).phase).toBeCloseTo(25.5 / 26);
   expect(read(342, 0)).toMatchObject({ verb: 'mining', phase: 0 });
   expect(read(342, 0.75)).toMatchObject({ verb: 'mining', phase: 0 });
   expect(read(343, 0)).toMatchObject({ verb: undefined, haul: 'gold' });
   expect(view(game, id).mining).toBeUndefined();
+});
+
+it.each([2, 3, 4, 5, 6])('holds contact over a gap of %i ticks only within the live frame limit', gap => {
+  const { read } = presented();
+  const prior = read(342 - gap, .05);
+  const last = read(342, .05);
+  if (gap <= 5) {
+    expect(last).toMatchObject({ x: prior.x, y: prior.y, paid: true, verb: 'mining', phase: 0 });
+    expect(read(342, .8).paid).toBe(true);
+  } else {
+    expect(last).toMatchObject({ paid: false, verb: undefined });
+  }
+  expect(read(343, 0)).toMatchObject({ paid: false, verb: undefined, haul: 'gold' });
+});
+
+it('stops short of credit when the player sends a partial load home on the previous tick', () => {
+  const { game, id, read } = presented();
+  read(131, 0);
+  read(132, 0);
+  const before = read(133, .25);
+  expect(game.issueDropOffResources()).toBe(true);
+  const next = read(134, 0);
+  expect(next.paid).toBe(false);
+  expect(next.phase).toEqual(before.phase);
+  expect(game.world.getComponent<GathererComponent>(id, 'gatherer')!.carriedAmount).toBe(1);
+  expect(read(135, 0)).toMatchObject({ paid: false, verb: undefined, haul: 'gold' });
 });
 
 it('keeps the remainder of a faster cycle and strikes on each whole tick that yields gold', () => {

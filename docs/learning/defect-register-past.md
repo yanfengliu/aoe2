@@ -3243,3 +3243,9 @@ Use the replay rules for a private quote and the card. In old games restored for
 In Fortress all 82 fighters held wall orders at tick 70,000 with seven qualifying buildings left. A trade partner was spared even for an empty wall. Requesting paths through actual blockers could also inform a ram of a gap in the dark.
 
 Give ranged attackers a clear shot or visible approach to a qualifying target. Keep a known breach when a new walk would depend on a hidden opening. Prefer a reachable final Market to incidental walls. aiWallSupport, aiTradeTargets and aiRamObjectives compare sealed and open lines, ally and enemy units, active routes and old recordings.
+
+## 2026-12-22 — The line behind a melee attacker ignored the next open face (FIXED and gated)
+
+In the Ford match two followers continued toward the same occupied side of a Lumber Camp for up to 1,596 ticks. A first fix turned a Knight around on step two because its six-step walk extended outside the admission radius.
+
+Keep the six-step budget on subsequent approaches. Respect the existing ram formation and keep a queue when no free face exists. ramApproach drives three soldiers onto distinct sides and two around a blocked corner.

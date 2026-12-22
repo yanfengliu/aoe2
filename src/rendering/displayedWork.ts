@@ -1,4 +1,5 @@
 import { villagerModel } from '../game/content/villagerAppearance';
+import { MAX_COALESCED_TICKS } from './unitStepCadence';
 import { standAtMine } from './miningPositions';
 import { axeTurn, toolReach } from './foundry/toolContact';
 import type { ProjectedEntityView, UnitActiveVerb } from '../game/simulation/types';
@@ -10,6 +11,7 @@ export interface WorkSite {
   workerY: number;
   verb: UnitActiveVerb;
   deliveryTick: number;
+  mining?: ProjectedEntityView['mining'];
   lastBlow?: boolean;
   x: number;
   y: number;
@@ -53,11 +55,21 @@ export function workSite(
   // can deposit in one tick without ever walking. Keep the crew's positions
   // and hold the previous pose without starting another stroke.
   if (!worker.activeVerb) {
-    if (worker.workTarget || !previous || Math.floor(time) !== previous.deliveryTick
+    if (worker.workTarget || !previous
         || worker.x !== previous.workerX || worker.y !== previous.workerY
         || target.id !== previous.id || target.generation !== previous.generation
         || x !== previous.x || y !== previous.y) return;
-    return previous;
+    // A slow frame may land directly on the credit. A return order at
+    // that same time can also show a sack, but it adds nothing to it.
+    const now = Math.floor(time);
+    const m = previous.mining;
+    if (m && worker.haulAmount !== undefined && worker.haulAmount > m.load
+        && now - m.tick <= MAX_COALESCED_TICKS
+        && now - m.tick === Math.ceil((m.cycle - m.progress) / m.rate)) {
+      return { ...previous, lastBlow: true };
+    }
+    if (now === previous.deliveryTick) return previous;
+    return;
   }
   if (worker.workTarget?.id !== target.id || worker.workTarget.generation !== target.generation) return;
   if (worker.activeVerb === 'chopping' && target.entityType !== 'tree') return;
@@ -65,12 +77,11 @@ export function workSite(
   // Once a worker has a place, later arrivals fit around it. Changing
   // target, generation or either position releases the place immediately.
   const mining = worker.mining;
-  const lastBlow = mining && mining.progress + mining.rate >= mining.cycle;
   if ((worker.activeVerb === previous?.verb || worker.activeVerb === 'butchering')
       && previous?.stance && target.id === previous.id
       && target.generation === previous.generation && x === previous.x && y === previous.y
       && worker.x === previous.workerX && worker.y === previous.workerY) {
-    return { ...previous, lastBlow, verb: worker.activeVerb, oreCut: target.oreCut, deliveryTick: Math.floor(time) + 1 };
+    return { ...previous, mining, lastBlow: false, verb: worker.activeVerb, oreCut: target.oreCut, deliveryTick: Math.floor(time) + 1 };
   }
   const dx = x - worker.x, dy = y - worker.y;
   const distance = Math.hypot(dx, dy);
@@ -86,7 +97,7 @@ export function workSite(
   const step = distance > 0 ? 1 - reach / distance : 0;
   return {
     id: target.id, generation: target.generation, workerX: worker.x, workerY: worker.y,
-    verb: worker.activeVerb, lastBlow,
+    verb: worker.activeVerb, mining,
     deliveryTick: worker.activeVerb === 'building' ? -1 : Math.floor(time) + 1,
     x, y, reach, oreCut: target.oreCut, stepX: dx * step, stepY: dy * step,
   };

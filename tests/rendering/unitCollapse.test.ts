@@ -159,6 +159,11 @@ describe('witnessed unit losses', () => {
       expect(draw(tick, [], frame(tick, [death])).scenery).toBe(0);
       expect(matrix()).toEqual(before);
       expect(skin()).toEqual(striking);
+      // The grip has to fade with the fall, including the first frame
+      // after contact when the pick has already disappeared.
+      draw(tick + .1, [], frame(tick + .1, [{ ...death }]));
+      const next = skin();
+      expect(Math.max(...next.map((v, i) => Math.abs(v - striking[i]!)))).toBeLessThan(.04);
       draw(tick + 3.5, [], frame(tick + 3.5, [{ ...death }]));
       expect(matrix().elements[12]).toEqual(before.elements[12]);
       expect(skin()).not.toEqual(striking);

@@ -39,6 +39,7 @@ import { ModelBatch } from './ModelBatch';
 import { drawFallingBuildings, type FallingLot } from './fallingBuildings';
 import { Smoke } from './Smoke';
 import { buildingModel, modelFor } from './modelSelection';
+import { releasePick } from './pickGrip';
 import { addOutfit } from './outfit';
 import { PoseAtlas } from './poseAtlas';
 
@@ -176,9 +177,7 @@ export class WorldModels {
 
   private unit(
     item: Pick<PreparedVoxelEntity, 'entity' | 'ground' | 'animationState'>,
-    key: ArtworkId,
-    time: number,
-    loss?: LossPose,
+    key: ArtworkId, time: number, loss?: LossPose,
   ): void {
     const { entity: e, animationState: a, ground } = item;
     const profile = unitVisualProfile(e.entityType as UnitType)!;
@@ -290,7 +289,8 @@ export class WorldModels {
     // Cut low with the same hand after the first stroke.
     const cut = mine ? 2 * action : verb === 'butchering' && hit === undefined ? .92 + .08 * Math.cos(turn * action) : action;
     this.atlas.write(this.actors.count - 1, rig, ambient, step, moving, cut, acting, riding, clip);
-    if (!loss) {
+    if (loss && mine) releasePick(this.atlas, this.actors.count - 1, rig, key === 'matron', lowPick(e), cut, moving, effort);
+    else if (!loss) {
       const haul = !e.isMemory && !attacking && !verb ? e.haul : undefined;
       addOutfit(this.rigid, this.atlas, this.actors.count - 1, m, rig, profile, key, dye, verb, this.field, haul, lowPick(e), cut, moving);
     }

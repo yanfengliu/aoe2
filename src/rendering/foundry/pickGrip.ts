@@ -113,3 +113,13 @@ export function swingPick(
   grip(atlas, slot, rig, left, -side, rear);
   return out;
 }
+
+const dropped = new Matrix4();
+
+/** The tool is gone at impact. Start the fall in the last two-handed pose. */
+export function releasePick(
+  atlas: PoseAtlas, slot: number, rig: AnimationFrames, left: boolean,
+  low: boolean, cycle: number, moving: number, weight: number,
+): void {
+  atlas.blendCorrection(slot, weight, () => swingPick(atlas, slot, rig, left, low, cycle, dropped, moving));
+}

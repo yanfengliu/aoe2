@@ -87,7 +87,7 @@ import { joinProjectedEntityLists, knownProjectedEntityLists } from '../game/sim
 import { createShoreFooting } from './shoreFooting';
 import type { ProjectedEntityView, ProjectedFrameView } from '../game/simulation/types';
 import { spaceDisplayedUnits, type UnitSpacingTrack } from './displayedUnitSpacing';
-import { displayDelayTicksFor, maxTilesPerTickFor } from './unitStepCadence';
+import { displayDelayTicksFor, maxTilesPerTickFor, MAX_COALESCED_TICKS } from './unitStepCadence';
 
 /** The loosest per-tick allowance any entity gets — a whole diagonal cell,
  *  which is what a fleeing deer's hop and a charging wolf's every step cover.
@@ -105,7 +105,7 @@ export const SNAP_DISTANCE_TILES = 1.5;
  *  a flat 1.5 tiles fires on a charging wolf's ordinary two-tick frame
  *  (2.06 tiles measured at 150 ms, 3.16 at 200 ms), which is the same defect
  *  the tick-gap reset was, wearing the distance guard's clothes. */
-export const MAX_COALESCED_TICKS = 5;
+export { MAX_COALESCED_TICKS };
 
 // Both foot placement and tool motion have to forget the old walk. A
 // build order alone does not establish that the builder has arrived.
