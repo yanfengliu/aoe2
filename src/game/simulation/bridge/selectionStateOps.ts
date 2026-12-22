@@ -107,7 +107,7 @@ export interface SelectionStateOps {
   getEntityHealth(id: number): import('./entityReadProbes').ProjectedHealth | null;
   getWildlifeAlive(id: number): boolean | undefined;
   getBuildingContact: (id: number) => import('./entityReadProbes').BuildingContact | undefined;
-  getUnitWork(id: number): import('../types').ProjectedWork | undefined;
+  getUnitWork(id: number, localOwner?: number): import('../types').ProjectedWork | undefined;
   getSelectionState(): SelectionState;
 }
 

@@ -1,4 +1,5 @@
 import { Matrix4 } from 'three';
+import { swingPick } from './pickGrip';
 import type { EconomyResourceKind, UnitActiveVerb } from '../../game/simulation/types';
 import type { UnitVisualProfile } from '../voxel/aoeVoxelUnitVisualProfiles';
 import { artwork, type ArtworkId } from './artwork';
@@ -25,16 +26,13 @@ interface Piece {
 
 // The socket is the wrist in the idle frame. Place the shaft through the
 // curled fingers. Its axis runs up local Y, offset in Z on asymmetric tools.
-function carried(model: 'mallet' | 'hatchet' | 'pick', left: boolean, low = false): Piece {
+function carried(model: 'mallet' | 'hatchet', left: boolean): Piece {
   const { origin, size } = artwork[model];
   const offset = origin[2] + size[2] / 2;
-  // Both wrists must bring the pick down to the last shelf of stone.
-  const pitch = left ? 1.308 : low ? 1.565 : 1.247;
+  const pitch = left ? 1.308 : 1.247;
   const sin = Math.sin(pitch),
     cos = Math.cos(pitch);
-  // Give a woodcutter an axe and a miner a long-handled pick, preserving
-  // the grip and head width for both hands.
-  const shaft = model === 'pick' ? 1.75 : model === 'hatchet' ? 1.26 : 1;
+  const shaft = model === 'hatchet' ? 1.26 : 1;
   const length = 0.171 * shaft;
   return {
     model, shaft,
@@ -67,7 +65,6 @@ function equipment(left: boolean): Partial<Record<ArtworkId, Piece>> {
     },
     mallet: carried('mallet', left),
     hatchet: carried('hatchet', left),
-    pick: carried('pick', left),
   };
 }
 // The load rests against the spine, clear of both swinging arms. The
@@ -75,7 +72,6 @@ function equipment(left: boolean): Partial<Record<ArtworkId, Piece>> {
 const cargo: Record<EconomyResourceKind, ArtworkId> = {
   wood: 'woodLoad', food: 'foodLoad', stone: 'stoneLoad', gold: 'goldLoad',
 };
-const lowStonePick = carried('pick', false, true);
 const tools = equipment(false);
 const leftTools = equipment(true);
 
@@ -168,6 +164,8 @@ export function addOutfit(
   field = false,
   haul?: EconomyResourceKind | 'relic',
   lowered = false,
+  cycle = 0,
+  moving = 0,
 ): void {
   function attach(piece: Piece, joint = piece.joint): void {
     atlas.socket(slot, rig, joint, transform);
@@ -195,8 +193,12 @@ export function addOutfit(
 
   if (profile.role === 'villager') {
     const item = workTool(verb);
-    const tool = lowered && item === 'pick' && key !== 'matron' ? lowStonePick
-      : item && (key === 'matron' ? leftTools : tools)[item];
+    if (item === 'pick') {
+      swingPick(atlas, slot, rig, key === 'matron', lowered, cycle, transform, moving);
+      batch.put(item, transform.premultiply(body), tint);
+      return;
+    }
+    const tool = item && (key === 'matron' ? leftTools : tools)[item];
     if (tool) attach(tool);
     else if (haul && haul !== 'relic') {
       const short = key === 'matron';

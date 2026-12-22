@@ -130,6 +130,12 @@ describe('visible role distinctions in the Foundry roster', () => {
       const clip = verb === 'foraging' ? rig!.harvest : verb === 'mining' ? rig!.mine : rig!.action;
       for (let i = 0; i < 20; i++) {
         atlas.write(0, rig!, 0, 0, 0, i / 20, 1, false, clip);
+        // A two-handed tool also poses its worker, so read the final skin.
+        batch.begin();
+        addOutfit(batch, atlas, 0, new Matrix4(), rig!, unitVisualProfile('villager')!, id, 0xffffff,
+          verb, false, undefined, false, i / 20);
+        batch.end();
+        expect(batch.count).toBe(1);
         palm.makeEmpty();
         for (let n = 0; n < position.count; n++) {
           if (joints.getX(n) !== joint) continue;
@@ -137,10 +143,6 @@ describe('visible role distinctions in the Foundry roster', () => {
           atlas.deform(0, point, joint, joints.getY(n), joints.getZ(n));
           palm.expandByPoint(point);
         }
-        batch.begin();
-        addOutfit(batch, atlas, 0, new Matrix4(), rig!, unitVisualProfile('villager')!, id, 0xffffff, verb);
-        batch.end();
-        expect(batch.count).toBe(1);
         const frame = batch.mesh.getMatrixAt(0, new Matrix4()).invert();
         const local = palm.getCenter(point).applyMatrix4(frame);
         const label = verb + ' at ' + i / 20;

@@ -3231,3 +3231,15 @@ Refresh only the order preview and work line while the rest of the card remains 
 In the Granary skirmish one rider had 870 of 906 moves concentrated in seven cells. Another was ordered to the same post six times. The route check required a full leg ending inside the patrol and a direct return could send the scout back to the pocket it had just left.
 
 Allow a shorter safe leg or an excursion past the blocked edge. If a straight return is blocked, find an open path back into the patrol. tests/simulation/aiScoutingBoundary.test.ts checks both banks for 1,500 live ticks, obstacles, direct returns and continuity after loading. Three older match positions continued with at least 74 distinct cells per rider and no consecutive repeated post.
+
+## 2026-12-22 — The queue preview imposed a new limit on uncapped recordings (FIXED and gated)
+
+The card applied today’s limit at a historical checkpoint with 15 paid orders and one more pending. After the step it displayed 16/15.
+
+Use the replay rules for a private quote and the card. In old games restored for active play, show the count and the number that need to finish. productionBatch compares the same checkpoint under each ruleset without a state change. productionQueueDom checks the displayed total.
+
+## 2026-12-22 — A victory target lost to a wall or a route hidden under fog (FIXED and gated)
+
+In Fortress all 82 fighters held wall orders at tick 70,000 with seven qualifying buildings left. A trade partner was spared even for an empty wall. Requesting paths through actual blockers could also inform a ram of a gap in the dark.
+
+Give ranged attackers a clear shot or visible approach to a qualifying target. Keep a known breach when a new walk would depend on a hidden opening. Prefer a reachable final Market to incidental walls. aiWallSupport, aiTradeTargets and aiRamObjectives compare sealed and open lines, ally and enemy units, active routes and old recordings.

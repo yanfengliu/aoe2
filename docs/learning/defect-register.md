@@ -6,6 +6,18 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — A receding seam could put two miners through each other (FIXED and gated)
+
+Three workers arriving at (6,12) pushed one 0.545 tile from the approach. When a shelf vanished at (11,15), two miners swapped places with 0.034 tile between them one sixth of a frame step past tick 22. A check of the two endpoints alone missed it.
+
+Keep the previous stance across cuts. Test the original contact before changing the feet. Try nearby faces and avoid crossing existing paths. Use the full small-row search for three arrivals. Check four rows on translated gold and follow six samples per tick through each cut on both gold and stone in workerDirection and workpieceContact.
+
+## 2026-12-22 — A miner could miss the shaft and strike between credits (FIXED and gated)
+
+The old pick was attached to one hand. The other palm strayed as far as 0.680 m from the handle. One side of the blade could be within the original contact tolerance even while the iron penetrated the rock. A fixed period paid no attention to gathering progress.
+
+Move both hands from the same pick pose and test them on the skinned vertices. Check the swept head at the face, including the inside of the iron. Drive contact from the local visible gatherer’s progress and rate. miningGrip, miningClock, workpieceContact and selectedRenderInvalidation cover the grip, contact, faster cycles, pause, load, projection and final stroke.
+
 ## 2026-12-22 — Idle villagers covered the first two garrison portraits and the scorecard (FIXED and gated)
 
 The labelled button grew to 158 px. The garrison and postgame panels still allowed for the previous icon. A held click over the first two portraits could never reach them once the idle control correctly intercepted pointer events. The same overlap hid names in the final standings with a selection active.
@@ -53,18 +65,6 @@ Search short continuations immediately and stagger the extended route check. Use
 In the Ford match two followers continued toward the same occupied side of a Lumber Camp for up to 1,596 ticks. A first fix turned a Knight around on step two because its six-step walk extended outside the admission radius.
 
 Keep the six-step budget on subsequent approaches. Respect the existing ram formation and keep a queue when no free face exists. ramApproach drives three soldiers onto distinct sides and two around a blocked corner.
-
-## 2026-12-22 — A victory target lost to a wall or a route hidden under fog (FIXED and gated)
-
-In Fortress all 82 fighters held wall orders at tick 70,000 with seven qualifying buildings left. A trade partner was spared even for an empty wall. Requesting paths through actual blockers could also inform a ram of a gap in the dark.
-
-Give ranged attackers a clear shot or visible approach to a qualifying target. Keep a known breach when a new walk would depend on a hidden opening. Prefer a reachable final Market to incidental walls. aiWallSupport, aiTradeTargets and aiRamObjectives compare sealed and open lines, ally and enemy units, active routes and old recordings.
-
-## 2026-12-22 — The queue preview imposed a new limit on uncapped recordings (FIXED and gated)
-
-The card applied today’s limit at a historical checkpoint with 15 paid orders and one more pending. After the step it displayed 16/15.
-
-Use the replay rules for a private quote and the card. In old games restored for active play, show the count and the number that need to finish. productionBatch compares the same checkpoint under each ruleset without a state change. productionQueueDom checks the displayed total.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

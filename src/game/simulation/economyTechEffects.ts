@@ -5,6 +5,7 @@
 // effect" unit: gather-rate (Lumber/Mining Camp) + carry capacity (Town
 // Center). All factors stack multiplicatively, matching AoE2.
 
+import { civGatherRateMultiplier } from './civBonusEffects';
 import type {
   EconomyResourceKind,
   ResearchableTechnologyType,
@@ -72,6 +73,17 @@ export function gatherRateMultiplierForKind(
 ): number {
   const resource = resourceKindToEconomyResource(kind);
   return resource === null ? 1 : gatherRateMultiplier(researchedTechnologies, resource);
+}
+
+// The gatherer and its visible stroke both advance by the same
+// amount per tick. A ship's age bonus is applied separately.
+export function gatherWorkPerTick(
+  technologies: ReadonlySet<ResearchableTechnologyType> | undefined,
+  civilization: string | undefined,
+  kind: ResourceKind,
+): number {
+  const multiplier = technologies ? gatherRateMultiplierForKind(technologies, kind) : 1;
+  return multiplier * civGatherRateMultiplier(civilization, kind);
 }
 
 // Ticks to gather a full carry, modelling the villager economy's per-tick rate

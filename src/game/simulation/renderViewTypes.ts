@@ -12,6 +12,8 @@ export interface ProjectedWork {
   activeVerb: UnitActiveVerb;
   /** Tick of the next axe strike or of a shared impact on an animal. */
   strikeTick?: number;
+  /** The owner's current gathering cycle in simulation ticks. */
+  mining?: { tick: number; progress: number; rate: number; cycle: number; loaded: boolean };
   workTarget?: { id: number; generation: number };
 }
 

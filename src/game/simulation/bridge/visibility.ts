@@ -126,7 +126,7 @@ export function createProjector(
   getRecentUnitDeaths: () => readonly ProjectedUnitDeathView[],
   getRecentUnitAttacks: () => readonly ProjectedUnitAttackView[],
   getWildlifeAlive: (id: number) => boolean | undefined,
-  getUnitWork: (id: number) => import('../types').ProjectedWork | undefined,
+  getUnitWork: (id: number, localOwner?: number) => import('../types').ProjectedWork | undefined,
   getInFlightProjectiles: () => readonly ProjectileState[],
   /** Owners whose vision this player ALSO sees — Cartography's allies.
    *  Read per frame, because researching it mid-match must take effect. */
@@ -203,10 +203,10 @@ export function createProjector(
         const length = Math.hypot(dx, dy);
         if (length > 0.001) contactFacing = [dx / length, dy / length];
       }
-      const work = unit ? getUnitWork(ref.id) : undefined;
       // Never advertise another player's order or a hidden destination.
       // Only a local worker can link to a site in the displayed frame.
       const localWorker = unit?.owner === playerId && unit.unitType === 'villager';
+      const work = unit ? getUnitWork(ref.id, localWorker ? playerId : undefined) : undefined;
       const site = localWorker ? work?.workTarget : undefined;
       const strikeTick = work?.strikeTick ?? resource?.strikeTick;
       const carrier = localWorker && !work ? world.getComponent<GathererComponent>(ref.id, 'gatherer') : undefined;
@@ -274,6 +274,7 @@ export function createProjector(
         ...(woodPile && resource?.treeFall ? { treeFall: resource.treeFall } : {}),
         ...(cut === 1 || cut === 2 || cut === 3 ? { oreCut: cut } : {}),
         ...(work ? { activeVerb: work.activeVerb } : {}),
+        ...(site && work?.mining ? { mining: work.mining } : {}),
         ...(strikeTick !== undefined ? { strikeTick } : {}),
         ...(haul ? { haul } : {}),
         ...(site ? { workTarget: { id: site.id, generation: site.generation } } : {}),

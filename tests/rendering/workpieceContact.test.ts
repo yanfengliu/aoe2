@@ -1,6 +1,6 @@
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { Scene } from 'three';
-import { clearance, submitted } from './helpers/workSurface';
+import { clearance, penetration, submitted } from './helpers/workSurface';
 import { describe, expect, it } from 'vitest';
 import type { ProjectedEntityView } from '../../src/game/simulation/types';
 import { unitWorkDirection } from '../../src/rendering/displayedWork';
@@ -180,11 +180,11 @@ it.each(VILLAGER_MODELS)('keeps the %s pick in reach when a low stone bed recede
   } finally { models.dispose(); }
 });
 
-it('lets three miners strike the same outcrop from separate footholds', () => {
-  const { worker, site } = crew('gold-mine', 77, 8.25, 12.75);
-  const ore = { ...site, id: 25, generation: 4, x: 8, y: 13 };
+it.each([[8,13], [5,12], [6,12], [14,16]] as const)('lets a row of three strike the outcrop at (%i,%i)', (x, y) => {
+  const { worker, site } = crew('gold-mine', 77, x + .25, y - .25);
+  const ore = { ...site, id: 25, generation: 4, x, y };
   const team = [0, 1, 2].map(i => ({
-    ...worker, id: 77 + i, x: 8.25 + i / 4, workTarget: { id: 25, generation: 4 },
+    ...worker, id: 77 + i, x: worker.x + i / 4, workTarget: { id: 25, generation: 4 },
   }));
   const views = createDisplayedPositionSmoother().apply([ore, ...team], 18, 0);
   const adapter = new AoeVoxelAdapter({ models: true });
@@ -201,8 +201,14 @@ it('lets three miners strike the same outcrop from separate footholds', () => {
       for (const zoom of [1.2, 2.4]) {
         const animationState = { ...actor.animationState!, workPhase: 0 };
         models.update({ ...frame, entities: [target, { ...actor, animationState }] }, false, zoom);
-        const gap = clearance(submitted(scene, 'rigid units').vertices, submitted(scene, 'scenery').corners);
-        expect(gap, member.id + ' at ' + zoom).toBeLessThan(.033);
+        const surface = submitted(scene, 'scenery').corners;
+        const tool = submitted(scene, 'rigid units').vertices;
+        expect(clearance(tool, surface), member.id + ' at ' + zoom).toBeLessThan(.033);
+        expect(penetration(tool, surface)).toBeLessThan(.03);
+        // The point must have cleared the high ledge by mid-lift.
+        animationState.workPhase = .33;
+        models.update({ ...frame, entities: [target, { ...actor, animationState }] }, false, zoom);
+        expect(penetration(submitted(scene, 'rigid units').vertices, surface)).toBeLessThan(.012);
       }
     }
   } finally { models.dispose(); }

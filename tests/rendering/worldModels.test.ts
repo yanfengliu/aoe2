@@ -60,11 +60,11 @@ describe('game scene models', () => {
       return { tools: models.surfaces.outlines(0)!.length, scenery: models.stats().scenery, hand, phase: actor.animationState!.workPhase };
     };
     try {
-      // The pick loops twice per 900 ms. Stop 10 ms before its next
+      // The unbonused pick swings twice per 2600 ms. Stop 10 ms before its next
       // wrap and cross the wrap while stationary. Merely checking the
       // activity flag misses a moving skeleton with a tool still attached.
       const initial = at(20, true, 0);
-      const wrap = (2 - (initial.phase * 2) % 1) * 450;
+      const wrap = (2 - (initial.phase * 2) % 1) * 1300;
       const mining = at(21, true, wrap - 10);
       expect(at(22, false, wrap + 5)).toEqual(mining);
       expect(at(22, false, wrap + 5)).toEqual(mining);

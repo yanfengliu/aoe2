@@ -19,7 +19,7 @@ At first light the red roof and lapis flags hold the middle. The selected worker
 
 ## Acceptance criteria
 
-- [ ] At 1920 by 1080 with debug off, check the normal view and the 2.4× view at tick 108. Gold must be distinct from stone and addressable by a click. Inspect the outcrop against overlapping trees and look for repeated gold stripes.
+- [x] At 1920 by 1080 with debug off, check the normal view and the 2.4× view at tick 108. Gold must be distinct from stone and addressable by a click. Inspect the outcrop against overlapping trees and look for repeated gold stripes.
 - [ ] Watch a 20-second run at 2×. Locate the pick at the striking face on consecutive frames, check the feet for skating, and verify that a loaded return is different from the empty trip. Compare first credit, last stroke and deposit to the simulation.
 - [x] At ticks 342 and 373 test cargo, reserve and treasury, with zero tolerance for lost or early gold. Repeat at 30, 60 and 120 Hz and test a change of mine, early delivery and reset.
 - [x] Compare grass under the army and across the opening at near and far zoom. Check the same landmarks at different camera positions, limit repeat contrast and avoid drifting texture, seams, hidden ground and obscured silhouettes.
@@ -46,3 +46,5 @@ The owner found the person and number ambiguous and asked for the speaker to mov
 Compare identical idle, hover, selected and menu views on the prototype map at tick 1, including the compact and software-rendered layouts. Exercise the real Escape, Enter and pointer paths, initial silence, audio graph release, reload and a change of selection. Existing match saves and recorded commands stay unchanged.
 
 At 0.4.142 the Idle villagers count gained its visible name. Sound now lives beside Music in the game menu. See [the follow-up](reviews/1_implementation.md) for the inactive state. The wider set at 0.4.146 passed 8,760 unit checks and 616 browser checks with two skips in each suite. Retest the new inactive case with the full build before delivery.
+
+The garrison and standings now reserve the same space for Idle villagers. The [contact follow-up](reviews/2_implementation.md) covers the moving grip, rate, reach and cut transitions. For the next moving check, keep the reaction visible above the near lip, inspect the third worker on the adjacent stone and check how accurately the live sound follows the pick.

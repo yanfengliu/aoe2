@@ -80,14 +80,14 @@ describe('facing the visible work site', () => {
     expect(render(items, worker.id)).toEqual(first);
   });
 
-  it('gives neighbours working the same face room between their heads and tools', () => {
-    const crew = [0, 1, 2].map(i => ({ ...worker, id: i + 77, x: worker.x + i / 4 }));
+  it.each([[8,13],[5,12],[6,12],[14,16]] as const)('leaves room for three heads and tools at (%i,%i)', (x, y) => {
+    const crew = [0, 1, 2].map(i => ({ ...worker, id: i + 77, x: x + (i + 1) / 4, y: y - .25 }));
     const scene = createDisplayedPositionSmoother();
-    const items = [gold, ...crew];
+    const items = [{ ...gold, x, y }, ...crew];
     const shown = scene.apply(items, 18, 0).slice(1);
     expect(scene.apply([...items].reverse(), 18, 0).reverse().slice(1)).toEqual(shown);
     for (const [i, a] of shown.entries()) {
-      expect(Math.hypot(a.x - gold.x, a.y - gold.y)).toBeGreaterThan(.58);
+      expect(Math.hypot(a.x - x, a.y - y)).toBeGreaterThan(.58);
       expect(Math.max(Math.abs(a.x - crew[i]!.x), Math.abs(a.y - crew[i]!.y))).toBeLessThan(.5);
       for (const b of shown.slice(i + 1)) {
         const x = a.x - b.x, y = a.y - b.y;
@@ -95,6 +95,40 @@ describe('facing the visible work site', () => {
         expect(32 * Math.abs(x - y)).toBeGreaterThan(10);
       }
     }
+  });
+
+  // The disappearing shelf used to make the two inside workers change
+  // sides. Endpoint spacing missed the collision during the first step.
+  it.each([
+    [11, 15, 'gold-mine', 3],
+    [13, 15, 'stone-mine', 8],
+    [17, 12, 'gold-mine', 8],
+    [30, 3, 'stone-mine', 8],
+  ] as const)('keeps clear through each cut at (%i,%i), %s with %i workers', (x, y, entityType, count) => {
+    const scene = createDisplayedPositionSmoother();
+    const ore = { ...gold, x, y, entityType };
+    const row = count === 3 ? [[.25,-.25],[.5,-.25],[.75,-.25]]
+      : [[.5,-1],[.75,-1],[0,-.75],[.25,-.75],[.5,-.75],[.75,-.75],[0,-.5],[.25,-.5]];
+    const team = row.map(([dx, dy], i) => ({
+      ...worker, id: (count === 3 ? 77 : 2162) + i, x: x + dx!, y: y + dy!,
+    }));
+    const stages = count === 3 ? [2, 3] as const : [undefined, 1, 2, 3] as const;
+    if (count === 8) scene.apply([ore, team[0]!], 16, 0);
+    let gap = Infinity, radius = 0;
+    let tick = 17;
+    for (const oreCut of stages) {
+      const items = [{ ...ore, oreCut }, ...team];
+      for (let frame = 0; frame < 30; frame++) {
+        const shown = scene.apply(items, tick + Math.floor(frame / 6), (frame % 6) / 6).slice(1);
+        for (const [index, a] of shown.entries()) {
+          radius = Math.max(radius, Math.hypot(a.x - x, a.y - y));
+          for (const b of shown.slice(index+1)) gap = Math.min(gap, Math.hypot(a.x - b.x, a.y - b.y));
+        }
+      }
+      tick += 5;
+    }
+    expect(gap).toBeGreaterThan(.23);
+    expect(radius).toBeLessThan(.96);
   });
 
   it('keeps gait on the incoming path, turns at rest, then eases off the site', () => {

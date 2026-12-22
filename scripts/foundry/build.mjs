@@ -21,6 +21,7 @@ import { closeModels } from './pieces.mjs';
 import { Box3, Vector3 } from 'three';
 import { wheelSets } from './axles.mjs';
 import { landscape } from './landscape.mjs';
+import { bakePick } from './miningPick.mjs';
 import { bakeGold } from './bakeGold.mjs';
 import { meadow } from './meadow.mjs';
 import { haulLoads } from './haulLoads.mjs';
@@ -143,11 +144,14 @@ function split(name, models) {
 split('village', { ...bake(await village(), true), ...bake(workSites()) });
 split('regions', bake(regions(), true));
 const { resources, models } = await landscape();
+const { flame, smoke, mallet, hatchet, ...kit } = props();
 split('landscape', {
   ...bake(resources),
   ...bakeGold(),
   ...bake(models),
-  ...bake({ ...props(), ...insignia(), ...meadow() }, false, false),
+  ...bake({ flame, smoke, mallet, hatchet }, false, false),
+  pick: bakePick(),
+  ...bake({ ...kit, ...insignia(), ...meadow() }, false, false),
 });
 split('actors', await actors());
 split('hauling', haulLoads());

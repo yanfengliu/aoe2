@@ -159,7 +159,12 @@ export class PoseAtlas {
 
   /** Apply the same pose adjustment to the skinned mesh and its sockets. */
   transformJoint(slot: number, joint: number, transform: Matrix4): void {
-    const values = this.joint(slot, joint, bind).premultiply(transform).elements;
+    this.setJoint(slot, joint, this.joint(slot, joint, bind).premultiply(transform));
+  }
+
+  /** Replace a solved joint with its bind-to-pose transform. */
+  setJoint(slot: number, joint: number, matrix: Matrix4): void {
+    const values = matrix.elements;
     const start = slot * STRIDE + joint * FLOATS_PER_JOINT;
     for (let row = 0; row < 3; row++) {
       for (let col = 0; col < 4; col++) this.data[start + row * 4 + col] = values[col * 4 + row];

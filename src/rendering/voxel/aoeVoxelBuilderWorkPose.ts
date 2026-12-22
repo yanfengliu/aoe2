@@ -13,9 +13,23 @@ export const BUILDER_WORK_PERIOD_MS = 900;
  * lockstep.
  */
 export function builderWorkPhase(sampleTimeMs: number, phaseRadians: number, worker?: ProjectedEntityView): number {
+  if (worker?.activeVerb === 'mining' && worker.mining) {
+    const { tick, progress, rate, cycle } = worker.mining;
+    // Two blows per extraction. Interpolate only this tick, including
+    // the fractional work left from the previous credit after an upgrade.
+    const alpha = clamp01(sampleTimeMs * TPS / 1000 - tick);
+    const half = cycle / 2;
+    const remainder = progress % half;
+    // A credit posts on a whole tick. Land there even if a fractional
+    // rate has already carried a little effort into the next swing.
+    const start = remainder < rate ? 0 : remainder / half;
+    const end = Math.min(1, (remainder + rate) / half);
+    const completed = progress >= half ? 1 : 0;
+    return ((completed + start + alpha * (end - start)) * .5) % 1;
+  }
   const axe = worker?.activeVerb === 'chopping';
   const offset = phaseRadians / (Math.PI * 2);
-  const period = axe ? WOOD_WORK_MS : BUILDER_WORK_PERIOD_MS;
+  const period = axe ? WOOD_WORK_MS : worker?.activeVerb === 'mining' ? 2600 : BUILDER_WORK_PERIOD_MS;
   if (axe && worker.strikeTick !== undefined) {
     // The axe is down at either end of the clip. Recover from that
     // exact pose and ease into each worker's own rhythm over two cycles.

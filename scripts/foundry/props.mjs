@@ -6,7 +6,7 @@ import { pendant, standard } from './badges.mjs';
 import * as T from 'three';
 import { basket, haft } from './workshop.mjs';
 import { recipe } from './studio.mjs';
-import { group, barrel, box, timber, team, wood, dark } from './joinery.mjs';
+import { group, barrel, box, team, wood, dark } from './joinery.mjs';
 
 function tool(job) {
   const root = group();
@@ -14,15 +14,10 @@ function tool(job) {
   if (job === 'building') {
     box(root, wood, 0, 0.676, 0, 0.204, 0.209, 0.379);
     for (const side of [-1, 1]) box(root, dark, 0, 0.676, side * 0.127, 0.219, 0.222, 0.044);
-  } else if (job === 'chopping') {
+  } else {
     box(root, dark, 0, 0.653, 0.05, 0.108, 0.126, 0.21);
     box(root, 0xbfcbd4, 0, 0.645, 0.168, 0.076, 0.213, 0.112);
     box(root, 0xf6f1d8, 0, 0.645, 0.238, 0.047, 0.223, 0.038);
-  } else {
-    for (const sign of [-1, 1]) {
-      timber(root, 0x6c7b89, [0, 0.674, 0], [0, 0.618, sign * 0.202], 0.081);
-      timber(root, 0xbec4c7, [0, 0.618, sign * 0.202], [0, 0.528, sign * 0.319], 0.057);
-    }
   }
   return root;
 }
@@ -87,7 +82,6 @@ export function props() {
     smoke: new T.Mesh(new T.IcosahedronGeometry(0.5), new T.MeshStandardMaterial({ color: 0x605957 })),
     mallet: tool('building'),
     hatchet: tool('chopping'),
-    pick: tool('mining'),
     fruitBasket: basket(),
     featherFan: crest('fan'),
     plume: crest('plume'),

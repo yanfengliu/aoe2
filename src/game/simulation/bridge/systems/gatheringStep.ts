@@ -28,10 +28,10 @@ import {
 import {
   effectiveCarryCapacity,
   heavyPlowFarmCarryBonus,
-  gatherRateMultiplierForKind,
+  gatherWorkPerTick,
 } from '../../economyTechEffects';
 import { civCarryBonus, civFishingShipRateMultiplier,
-  civGatherRateMultiplier, civResourceDurationMultiplier } from '../../civBonusEffects';
+  civResourceDurationMultiplier } from '../../civBonusEffects';
 import { tryReseedFarm } from '../farmReseed';
 import { payGatherSwing } from './gatherCredit';
 import { syncSheepVisionSource } from '../visibility';
@@ -46,7 +46,7 @@ import type {
 import { carryOnFromEndedNode } from '../gatherCarryOn';
 
 // Stable empty-set sentinel for owners with no researched techs, so the
-// per-gather-tick gatherRateMultiplierForKind lookup never allocates.
+// per-gather-tick gatherWorkPerTick lookup never allocates.
 const NO_RESEARCHED_TECHS: ReadonlySet<ResearchableTechnologyType> = new Set();
 
 export interface GatheringStepContext {
@@ -188,10 +188,8 @@ export function runGatheringStep(ctx: GatheringStepContext): 'skip' | 'continue'
   // techs and civ bonuses keep their full throughput (ticksToGatherCarry).
   // Both DERIVED from persisted per-owner state; a non-bonus civ multiplies
   // by 1 so every other owner is byte-identical.
-  const rate = gatherRateMultiplierForKind(
+  const rate = gatherWorkPerTick(
     ownerTechs,
-    targetResource.resourceType,
-  ) * civGatherRateMultiplier(
     playerCivilizations.get(unit.owner),
     targetResource.resourceType,
   ) * civFishingShipRateMultiplier(

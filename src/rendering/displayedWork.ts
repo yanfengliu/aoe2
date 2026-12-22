@@ -10,13 +10,14 @@ export interface WorkSite {
   workerY: number;
   verb: UnitActiveVerb;
   deliveryTick: number;
+  lastBlow?: boolean;
   x: number;
   y: number;
   stepX: number;
   stepY: number;
   reach: number;
   oreCut?: ProjectedEntityView['oreCut'];
-  stance?: { x: number; y: number; aim?: WorkDirection };
+  stance?: { x: number; y: number; aim?: WorkDirection; low?: boolean; cut?: ProjectedEntityView['oreCut'] };
 }
 
 export type WorkDirection = readonly [number, number];
@@ -63,11 +64,13 @@ export function workSite(
   if (worker.activeVerb === 'mining' && target.entityType !== 'gold-mine' && target.entityType !== 'stone-mine') return;
   // Once a worker has a place, later arrivals fit around it. Changing
   // target, generation or either position releases the place immediately.
+  const mining = worker.mining;
+  const lastBlow = mining && mining.progress + mining.rate >= mining.cycle;
   if ((worker.activeVerb === previous?.verb || worker.activeVerb === 'butchering')
-      && previous?.stance && target.oreCut === previous.oreCut && target.id === previous.id
+      && previous?.stance && target.id === previous.id
       && target.generation === previous.generation && x === previous.x && y === previous.y
       && worker.x === previous.workerX && worker.y === previous.workerY) {
-    return { ...previous, verb: worker.activeVerb, deliveryTick: Math.floor(time) + 1 };
+    return { ...previous, lastBlow, verb: worker.activeVerb, oreCut: target.oreCut, deliveryTick: Math.floor(time) + 1 };
   }
   const dx = x - worker.x, dy = y - worker.y;
   const distance = Math.hypot(dx, dy);
@@ -83,7 +86,7 @@ export function workSite(
   const step = distance > 0 ? 1 - reach / distance : 0;
   return {
     id: target.id, generation: target.generation, workerX: worker.x, workerY: worker.y,
-    verb: worker.activeVerb,
+    verb: worker.activeVerb, lastBlow,
     deliveryTick: worker.activeVerb === 'building' ? -1 : Math.floor(time) + 1,
     x, y, reach, oreCut: target.oreCut, stepX: dx * step, stepY: dy * step,
   };
@@ -211,12 +214,18 @@ export function spaceWorkCrews(
 // same target without having to stand on top of each other.
 const headings = new WeakMap<ProjectedEntityView, WorkDirection>();
 const lowPicks = new WeakSet<ProjectedEntityView>();
+const lastBlows = new WeakSet<ProjectedEntityView>();
 const finishing = new WeakMap<ProjectedEntityView, UnitActiveVerb>();
 
 // Only the drawn frame keeps the last pose. No order, target or work
 // progress is added to the simulation, HUD or replay.
 export function finishingStroke(view: ProjectedEntityView): UnitActiveVerb | undefined {
   return finishing.get(view);
+}
+
+// The full load replaces the gather task on the tick of contact.
+export function finalPickContact(view: ProjectedEntityView): boolean {
+  return lastBlows.has(view);
 }
 
 export function lowPick(view: ProjectedEntityView): boolean {
@@ -229,8 +238,11 @@ export function faceWorkCrews(
   for (const crew of groups.values()) {
     for (const worker of crew) {
       const shown = frame[worker.index]!, site = worker.site!;
-      if (!shown.activeVerb) finishing.set(shown, site.verb);
-      if (site.verb === 'mining' && site.oreCut === 3) lowPicks.add(shown);
+      if (!shown.activeVerb) {
+        finishing.set(shown, site.verb);
+        if (site.lastBlow && (shown.haul === 'gold' || shown.haul === 'stone')) lastBlows.add(shown);
+      }
+      if (site.verb === 'mining' && (site.stance?.low ?? site.oreCut === 3)) lowPicks.add(shown);
       const dx = site.x - shown.x, dy = site.y - shown.y;
       const length = Math.hypot(dx, dy);
       if (length <= .001) continue;

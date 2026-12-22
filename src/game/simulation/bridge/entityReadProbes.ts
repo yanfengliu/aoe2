@@ -10,6 +10,8 @@ import type {
   UnitComponent,
   ProjectedWork,
 } from '../types';
+import { gatherTicksFor } from '../prototypeEconomyRules';
+import { gatherWorkPerTick } from '../economyTechEffects';
 import { axeProgress, nextChop, standingTree } from '../treeFelling';
 import { ANIMAL_STRIKE_TICKS } from '../animalStrike';
 import type { Position } from 'civ-engine';
@@ -21,6 +23,8 @@ import {
   buildingHealthStatesCodec,
   constructionStatesCodec,
   combatStatesCodec,
+  playerCivilizationsCodec,
+  researchedTechnologiesCodec,
   unitCommandsCodec,
   wildlifeStatesCodec,
 } from './bridgeStateSerialize';
@@ -91,7 +95,7 @@ export function createEntityReadProbes(deps: {
   // reads; gathering (v0.3.113) from the gatherer task, which is true only AT
   // the resource — not walking, not hauling. v0.3.121 names the WORK: the
   // renderer swings a different arc for an axe, a pick, and a picking hand.
-  function getUnitWork(id: number): ProjectedWork | undefined {
+  function getUnitWork(id: number, localOwner?: number): ProjectedWork | undefined {
     const order = accessor.get(unitCommandsCodec).get(id);
     if (order?.type === 'build' || order?.type === 'repair') {
       const workTarget = order.buildingRef ?? order.targetEntityRef;
@@ -109,7 +113,16 @@ export function createEntityReadProbes(deps: {
       return { activeVerb: 'chopping', workTarget, strikeTick };
     }
     if (resource.resourceType === 'gold-mine' || resource.resourceType === 'stone-mine') {
-      return { activeVerb: 'mining', workTarget };
+      if (localOwner === undefined) return { activeVerb: 'mining', workTarget };
+      const rate = gatherWorkPerTick(
+        accessor.get(researchedTechnologiesCodec).get(localOwner),
+        accessor.get(playerCivilizationsCodec).get(localOwner),
+        resource.resourceType,
+      );
+      const cycle = gatherTicksFor(resource.resourceType);
+      const mining = { tick: world.tick, progress: gatherer.gatherProgressTicks, rate, cycle,
+        loaded: gatherer.carriedAmount > 0 };
+      return { activeVerb: 'mining', workTarget, mining };
     }
     if (resource.resourceType === 'sheep' || resource.resourceType === 'boar' || resource.resourceType === 'deer') {
       if (gatherer.task === 'striking' && !resource.carcass) {

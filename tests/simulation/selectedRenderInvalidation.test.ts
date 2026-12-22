@@ -26,7 +26,7 @@ const VIEW_FIELDS = [
   'id', 'generation', 'kind', 'layer', 'entityType', 'owner', 'x', 'y', 'elevation', 'tint', 'size',
   'footprintWidth', 'footprintHeight', 'visualVariant', 'architecture', 'selected', 'currentHp', 'maxHp',
   'buildProgress', 'contactFacing', 'attackAnimation', 'wildlifeAlive', 'berriesPerBunch', 'cropRows', 'oreCut',
-  'woodPile', 'treeFall', 'haul', 'activeVerb', 'workTarget', 'strikeTick', 'isMemory',
+  'woodPile', 'treeFall', 'haul', 'activeVerb', 'mining', 'workTarget', 'strikeTick', 'isMemory',
 ] as const;
 const seenFields = new Set<string>();
 const applyToStore = RenderStore.prototype.apply;
@@ -127,7 +127,7 @@ describe('the game\'s render projection', () => {
     const workers = pair.gameStore.getEntities().filter(e => e.entityType === 'villager' && e.activeVerb);
     const other = workers.filter(e => e.owner !== HUMAN_PLAYER_ID);
     expect(other.length).toBeGreaterThan(0);
-    expect(other.every(e => !e.workTarget)).toBe(true);
+    expect(other.every(e => !e.workTarget && !e.mining)).toBe(true);
     expect(workers.some(e => e.owner === HUMAN_PLAYER_ID && e.workTarget)).toBe(true);
     expect(problems).toEqual([]);
     expect(changed.get('haul') ?? 0, 'no local cargo was picked up or delivered').toBeGreaterThan(0);
@@ -148,6 +148,7 @@ describe('the game\'s render projection', () => {
       bridge.clearSelection();
     }
     const cuts = new Set<number>();
+    let strokes = 0;
     let exhausted = false;
     for (let tick = 0; tick <= 900; tick++) {
       if (tick) {
@@ -157,6 +158,14 @@ describe('the game\'s render projection', () => {
       if (tick % 20 && (kind !== 'tree' || tick > 120)) continue;
       expect(compare(pair, kind + ' harvest ' + tick)).toEqual([]);
       const views = pair.game.getRenderState().entities;
+      for (const worker of views) {
+        if (!worker.mining) continue;
+        expect(worker.owner).toBe(HUMAN_PLAYER_ID);
+        expect(worker.workTarget?.id).toBe(deposit.id);
+        expect(worker.mining.tick).toBe(tick);
+        expect(worker.mining.cycle).toBe(kind === 'gold-mine' ? 26 : 28);
+        strokes++;
+      }
       expect(views.filter(v => v.id !== deposit.id && v[field])).toHaveLength(0);
       const node = views.find(v => v.id === deposit.id);
       const amount = pair.game.getEconomyState().resources.find(r => r.id === deposit.id)?.amount;
@@ -176,6 +185,7 @@ describe('the game\'s render projection', () => {
       }
       cuts.add(stage);
     }
+    expect(strokes > 0).toBe(kind !== 'tree');
     expect([...cuts]).toEqual(kind === 'tree' ? [0, 3, 1] : [0, 1, 2, 3]);
     expect(exhausted).toBe(true);
   }, 90_000);

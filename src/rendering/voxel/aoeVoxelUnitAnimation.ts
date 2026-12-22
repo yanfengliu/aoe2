@@ -2,7 +2,7 @@ import { footStride } from '../foundry/stride';
 import { displayedRam } from '../displayedRam';
 import { workingAfterSeek } from '../displayedPositionSmoother';
 import { stepToWork, unitTravelSample } from '../displayedUnitSpacing';
-import { finishingStroke, unitWorkDirection, type WorkDirection } from '../displayedWork';
+import { finalPickContact, finishingStroke, unitWorkDirection, type WorkDirection } from '../displayedWork';
 import type { ProjectedEntityView, UnitType } from '../../game/simulation/types';
 import { TPS } from '../../game/simulation/prototypeScenario';
 import { unitBaseTilesPerSecond, unitStepCadenceTicks } from '../unitStepCadence';
@@ -392,7 +392,8 @@ function resolveMotion(
     ambientSuppressionWeight: attackSample?.ambientSuppressionWeight ?? 0,
     // During a stationary handoff, the tool can remain visible but the
     // hands must stop immediately, even at the boundary of a new stroke.
-    workPhase: finishingStroke(shown) ? previous.workPhase : builderWorkPhase(sampleTimeMs, previous.phaseRadians, entity),
+    workPhase: finalPickContact(shown) ? 0 : finishingStroke(shown) ? previous.workPhase
+      : builderWorkPhase(sampleTimeMs, previous.phaseRadians, entity),
     // The WINDOW gates the work pose: a builder commuting to its site is
     // walking (zero-step frames included) and must not strobe its hammer.
     workWeight: builderWorkWeight(entity, moving, attackWeight, !!workDirection),

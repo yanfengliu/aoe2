@@ -198,7 +198,7 @@ export class WorldModels {
     const work = verb && verb !== 'building' ? 1 - (a?.locomotionWeight ?? 0) : (a?.workWeight ?? 0);
     const hit = verb === 'striking' || verb === 'butchering' ? e.strikeTick : undefined;
     const action = attacking ? a.attackPhase : hit !== undefined ? knifePhase(time, hit)
-      : a && (a.workWeight || finishing) ? a.workPhase : time / 928 + shift;
+      : a && (a.workWeight || finishing || verb === 'mining') ? a.workPhase : time / 928 + shift;
     const acting = (attacking ? strike : work) * effort;
     const lunge = profile.weapon === 'ram' ? 0 : strike * Math.sin(action * Math.PI) * 0.098;
     const px = x + Math.sin(yaw) * lunge, pz = z + Math.cos(yaw) * lunge;
@@ -288,11 +288,11 @@ export class WorldModels {
     const harvest = verb === 'foraging' || verb === 'gathering' || verb === 'farming' || verb === 'fishing';
     const clip = mine ? rig.mine : harvest ? rig.harvest : rig.action;
     // Cut low with the same hand after the first stroke.
-    const cut = verb === 'butchering' && hit === undefined ? .92 + .08 * Math.cos(turn * action) : action;
-    this.atlas.write(this.actors.count - 1, rig, ambient, step, moving, mine ? 2 * action : cut, acting, riding, clip);
+    const cut = mine ? 2 * action : verb === 'butchering' && hit === undefined ? .92 + .08 * Math.cos(turn * action) : action;
+    this.atlas.write(this.actors.count - 1, rig, ambient, step, moving, cut, acting, riding, clip);
     if (!loss) {
       const haul = !e.isMemory && !attacking && !verb ? e.haul : undefined;
-      addOutfit(this.rigid, this.atlas, this.actors.count - 1, m, rig, profile, key, dye, verb, this.field, haul, lowPick(e));
+      addOutfit(this.rigid, this.atlas, this.actors.count - 1, m, rig, profile, key, dye, verb, this.field, haul, lowPick(e), cut, moving);
     }
     this.cue(key, e.owner === null ? dye : occlusionSilhouetteTint(e.owner), e.selected);
   }

@@ -1,11 +1,12 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { bakePick } from './miningPick.mjs';
 import { bakeGold } from './bakeGold.mjs';
 
 // Reuse the shipping pack locations so a mineral pass need not reimport
 // the entire source library. Validate all destinations before writing.
 const dir = 'src/rendering/foundry/baked';
-const pending = new Map(Object.entries(bakeGold()));
+const pending = new Map(Object.entries({ ...bakeGold(), pick: bakePick() }));
 const changes = [];
 const seen = new Set();
 for (const file of await readdir(dir)) {
@@ -16,7 +17,7 @@ for (const file of await readdir(dir)) {
   let touched = false;
   for (const key of Object.keys(pack)) {
     if (!pending.has(key)) continue;
-    if (seen.has(key)) throw Error('Duplicate gold model ' + key);
+    if (seen.has(key)) throw Error('Duplicate mining model ' + key);
     seen.add(key);
     pack[key] = pending.get(key);
     touched = true;
@@ -28,6 +29,6 @@ for (const file of await readdir(dir)) {
 }
 for (const key of pending.keys()) if (!seen.has(key)) throw Error('No destination for ' + key);
 if (process.argv.includes('--check') && changes.length)
-  throw Error('Rebuild the gold models with npm run art:ore');
+  throw Error('Rebuild the mining models with npm run art:ore');
 for (const { path, next } of changes) await writeFile(path, next);
-console.log(seen.size + ' deposits checked, ' + changes.length + ' landscape packs updated');
+console.log(seen.size + ' mining models checked, ' + changes.length + ' landscape packs updated');
