@@ -11,6 +11,7 @@ function sighting({
   local = undefined as 'house' | 'pikeman' | undefined,
   vision = 4,
   survivors = true,
+  cart = false,
 } = {}) {
   const seed = 'before-the-muster';
   const scenario: PrototypeScenario = {
@@ -32,6 +33,7 @@ function sighting({
       ownedSpawn('town-center', 1, 48, 12),
       ownedSpawn('town-center', 2, 6, 12),
       ...(survivors && distant === 'barracks' ? [ownedSpawn('spearman', 1, 57, 30)] : []),
+      ...(cart ? [ownedSpawn('trade-cart', 1, 51, 31)] : []),
       ownedSpawn(distant, 1, 40, 12),
       ownedSpawn('scout', 2, 39, 10, { vision: 5 }),
       ...Array.from({ length: count }, (_, i) => ownedSpawn('pikeman', 2, 12, 12 + i, { vision })),
@@ -80,5 +82,10 @@ describe('a scout can locate an enemy without committing a small army to a cross
   it('allows a small group to finish an enemy with no units', () => {
     const { sent, far } = sighting({ distant: 'barracks', survivors: false });
     expect(sent).toEqual([far]);
+  });
+  it('does not mistake a surviving cart for a defense, or overlook a surviving spearman', () => {
+    const empty = sighting({ distant: 'barracks', survivors: false, cart: true });
+    expect(empty.sent).toEqual([empty.far]);
+    expect(sighting({ distant: 'barracks', survivors: true, cart: true }).sent).toEqual([]);
   });
 });

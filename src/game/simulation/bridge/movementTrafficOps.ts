@@ -18,6 +18,7 @@ import { waitingForDropOffRetry } from './villagerDropOffAssignment';
 import { isPlayerTaskedVillager, playerFishing } from './gatherCarryOn';
 import { stationaryMonk, stationaryOrder } from './movementTrafficTarget';
 import { closedTrafficGroup } from './movementTrafficClosure';
+import { HAUL_QUEUE_TICKS, crossesNarrowCell, longHaulStep } from './movementTrafficPassage';
 import { TRAFFIC_STARVATION_TICKS, electTrafficWinnerDetailed, trafficProgressClock } from './movementTrafficElection';
 
 export type MovementLaneAxis = 'horizontal' | 'vertical';
@@ -45,6 +46,7 @@ interface TrafficUnitSnapshot {
   readonly fineX: number;
   readonly fineY: number;
   readonly activeIntent: boolean;
+  readonly gathering: boolean;
   readonly direction: Position | null;
   readonly recentAttempt: boolean;
   /** The starvation clock the election reads for this unit — see
@@ -67,6 +69,7 @@ interface TrafficIntent {
 interface MovementTrafficOpsDeps {
   readonly world: GameWorld;
   readonly legacyReplay?: boolean;
+  readonly legacyTraffic?: boolean;
   readonly accessor: BridgeStateAccessor;
   readonly isCellPassableForUnit: (
     unitId: number,
@@ -127,6 +130,7 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
   const originReservations = new Map<string, number>();
   const destinationReservations = new Map<string, number>();
   const waitingAt = new Map<string, number[]>();
+  const queuedGatherers = new Set<number>();
 
   function trafficIntentFor(
     id: number,
@@ -204,6 +208,7 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
     originReservations.clear();
     destinationReservations.clear();
     waitingAt.clear();
+    queuedGatherers.clear();
     for (const id of activeWorld.query('position', 'unit', 'unitTransform')) {
       const position = activeWorld.getComponent<Position>(id, 'position');
       const unit = activeWorld.getComponent<UnitComponent>(id, 'unit');
@@ -233,6 +238,7 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
         fineX: transform.fineX,
         fineY: transform.fineY,
         activeIntent: intent !== null,
+        gathering: unit.unitType === 'villager' && intent?.key.startsWith('gather:') === true,
         direction: rememberedIsCurrent
           ? rememberedDirection
           : intent?.target
@@ -247,8 +253,13 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
       snapshotById.set(unit.id, unit);
       // Snapshot every entrance before any voter moves, including
       // workers in lines that the cycle itself cannot see.
-      if (deps.legacyReplay || !unit.recentAttempt || !unit.direction || unit.progressTick === undefined
-        || activeWorld.tick - unit.progressTick <= TRAFFIC_STARVATION_TICKS) continue;
+      if (deps.legacyReplay || !unit.recentAttempt || !unit.direction || unit.progressTick === undefined) continue;
+      const waiting = activeWorld.tick - unit.progressTick;
+      if (waiting <= TRAFFIC_STARVATION_TICKS) {
+        if (deps.legacyTraffic || !unit.gathering || waiting < HAUL_QUEUE_TICKS
+          || !longHaulStep(unit.position, unit.direction, (x, y) => isCellPassableForUnit(unit.id, x, y, activeWorld))) continue;
+        queuedGatherers.add(unit.id);
+      }
       const key = laneKey(unit.owner, {
         x: unit.position.x + unit.direction.x, y: unit.position.y + unit.direction.y,
       });
@@ -275,30 +286,6 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
 
   function participating(unit: TrafficUnitSnapshot): boolean {
     return unit.activeIntent || attemptedDirections.has(unit.id);
-  }
-
-  function narrowLaneAxis(
-    unitId: number,
-    current: Position,
-    nextStep: Position,
-    activeWorld: GameWorld,
-  ): MovementLaneAxis | null {
-    const direction = cardinalDirection(current, nextStep);
-    if (!direction) return null;
-    const hasBlockedFlanks = (cell: Position): boolean => {
-      const flanks = direction.x !== 0
-        ? [{ x: cell.x, y: cell.y - 1 }, { x: cell.x, y: cell.y + 1 }]
-        : [{ x: cell.x - 1, y: cell.y }, { x: cell.x + 1, y: cell.y }];
-      return flanks.every((flank) => (
-        !isCellPassableForUnit(unitId, flank.x, flank.y, activeWorld)
-      ));
-    };
-    // Checking both cells preserves a one-wide lane through a bend: the corner
-    // itself has an open flank (the outgoing leg), while the incoming or
-    // outgoing neighbour remains statically one cell wide.
-    const isNarrow = hasBlockedFlanks(current) || hasBlockedFlanks(nextStep);
-    if (!isNarrow) return null;
-    return direction.x !== 0 ? 'horizontal' : 'vertical';
   }
 
   /**
@@ -384,8 +371,10 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
     activeWorld: GameWorld,
   ): MovementTrafficDecision {
     const unitId = mover.id;
-    const laneAxis = narrowLaneAxis(unitId, mover.position, nextStep, activeWorld);
-    if (!laneAxis) return { kind: 'proceed' };
+    if (!crossesNarrowCell(mover.position, nextStep, (x, y) => isCellPassableForUnit(unitId, x, y, activeWorld))) {
+      return { kind: 'proceed' };
+    }
+    const laneAxis = direction.x !== 0 ? 'horizontal' : 'vertical';
 
     indexLanes();
     const directionFor = (unit: TrafficUnitSnapshot): Position | null => (
@@ -421,14 +410,14 @@ export function createMovementTrafficOps(deps: MovementTrafficOpsDeps): {
         waitingAt.size ? cell => waitingAt.get(laneKey(mover.owner, cell)) : undefined,
         deps.legacyReplay === true,
       );
-      // A closed loop and any starved workers at its entrances
+      // A closed loop and waiting workers at its entrances
       // share one election. Ordinary followers keep waiting.
       // Clocks come from the snapshot like every other input. A member's own
       // consult re-stamps its record mid-tick, and reading that live made the
       // members that asked before it elect a different winner (review E2).
       const lastProgressTick = (id: number): number | undefined => snapshotById.get(id)?.progressTick;
       const election = cycle
-        ? electTrafficWinnerDetailed(cycle, activeWorld.tick, lastProgressTick)
+        ? electTrafficWinnerDetailed(cycle, activeWorld.tick, lastProgressTick, queuedGatherers)
         : null;
       if (!election || mover.id !== election.winner) {
         // Close up at walking speed on the same leg without taking

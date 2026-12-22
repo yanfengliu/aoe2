@@ -42,6 +42,7 @@ export interface WireBridgeOpsDeps {
   prepareRender?: () => void;
   gameLength?: number;
   legacyHumanQueue?: boolean;
+  legacyMatchRules?: boolean;
   worldOccupancy: WorldOccupancy;
   tiles: number[][];
   selection: { refs: EntityRef[]; focusCell: Position | null };
@@ -88,7 +89,6 @@ export type WireBridgeOpsResult = Omit<
   | 'getRecentPlayerHits'
   | 'getInFlightProjectiles'
 > & {
-  getHumanWonderCountdownTicks: () => number | null;
-  getHumanRelicCountdownTicks: () => number | null;
+  getMatchProjection: import('./matchEndOps').MatchEndOps['getMatchProjection'];
   getSelectedEntityIds: () => number[];
 };

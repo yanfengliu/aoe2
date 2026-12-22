@@ -1,6 +1,6 @@
 // Wonder countdown decrement. Each owner's completed Wonder ticks down a
 // per-owner counter; when it hits zero the entry stamps `lastCompletedTick`.
-// The combined `prototypeWinConditionResolver` downstream decides who
+// The combined victory resolver downstream decides who
 // actually wins (Wonder / Relic) so the "first to complete" rule is
 // explicit instead of implicit system-registration order.
 

@@ -1,4 +1,5 @@
 import type { Position } from 'civ-engine';
+import type { WanderBoundsComponent } from '../../types';
 import { manhattanDistance } from '../pureHelpers';
 
 type CellQuery = (x: number, y: number) => boolean;
@@ -8,6 +9,7 @@ interface Knowledge {
   passable: CellQuery;
   dangerous: CellQuery;
   reserved?: CellQuery;
+  patrol?: WanderBoundsComponent;
 }
 
 const localWalk = 16;
@@ -98,6 +100,46 @@ function safeLeg(grid: Grid, at: Position, leg: number, stop: Stop | undefined, 
   return null;
 }
 
+// The fallback patrol can range as far out as its current cell, then
+// reflects back toward the original box. A route around a blocked corner
+// can require a step beyond that moving edge.
+function inPatrol(p: Position, box: WanderBoundsComponent, from?: Position): boolean {
+  return p.x >= Math.min(box.minX, from?.x ?? box.minX) && p.x <= Math.max(box.maxX, from?.x ?? box.maxX)
+    && p.y >= Math.min(box.minY, from?.y ?? box.minY) && p.y <= Math.max(box.maxY, from?.y ?? box.maxY);
+}
+
+// A scout can turn indefinitely between two riverbank cells even when
+// there is a way out behind it. Try one visible leg back toward the box,
+// or along its outskirts if already inside. Leave open ground to wander.
+export function scoutPatrolLeg(
+  grid: Grid, at: Position, radius: number, box: WanderBoundsComponent,
+  available: CellQuery, dangerous: CellQuery,
+): Position | null {
+  const leg = Math.floor(radius);
+  if (leg < 3) return null;
+  const outside = !inPatrol(at, box);
+  const centre = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
+  let nearby = 0;
+  let best: Stop | undefined;
+  let bestScore = -Infinity;
+  visit(grid, at, (x, y) => available(x, y) && !dangerous(x, y), stop => {
+    if (stop.steps > leg) return true;
+    // Four neighbours and eight more at distance two make an open patch.
+    if (stop.steps <= 2 && ++nearby === 12) return true;
+    if (stop.steps < leg || manhattanDistance(at, stop) <= 2) return false;
+    if (!outside && !inPatrol(stop, box)) return false;
+    const score = outside
+      ? -Math.max(0, box.minX - stop.x, stop.x - box.maxX) - Math.max(0, box.minY - stop.y, stop.y - box.maxY)
+      : manhattanDistance(centre, stop);
+    if (score > bestScore) {
+      bestScore = score;
+      best = stop;
+    }
+    return false;
+  });
+  return safeLeg(grid, at, leg, best, dangerous);
+}
+
 /** Prefer a broad frontier to a tiny gap. Beyond a local walk keep
  * searching only if no closer point would reveal any fresh ground.
  * A wounded scout heads for its town instead, even after losing sight
@@ -109,10 +151,21 @@ export function scoutWaypoint(
   if (leg < 1) return null;
   const fresh = freshGround(grid, radius, knowledge);
   let best: Stop | undefined;
+  let boxedIn = knowledge.patrol;
+  let returnToPatrol: Stop | undefined;
   let bestScore = post ? -manhattanDistance(at, post) : 0;
   visit(grid, at, (x, y) => knowledge.explored(x, y)
     && knowledge.passable(x, y) && !knowledge.dangerous(x, y), stop => {
     if (stop.steps > longestDetour || (best && stop.steps > localWalk)) return true;
+    // Use the same safe walk to rejoin the patrol only if no frontier
+    // wins and the ordinary patrol cannot leave this cell on either axis.
+    if (boxedIn) {
+      if (stop.steps === 1 && inPatrol(stop, boxedIn, at)) boxedIn = undefined;
+      else if (inPatrol(stop, boxedIn)) {
+        returnToPatrol = stop;
+        boxedIn = undefined;
+      }
+    }
     // Short walks also have to pay for the wait until the next decision.
     const score = post ? -manhattanDistance(stop, post) : fresh(stop.x, stop.y) / (stop.steps + 4);
     if (score > bestScore) {
@@ -121,7 +174,7 @@ export function scoutWaypoint(
     }
     return !!post && score >= -1;
   });
-  return safeLeg(grid, at, leg, best, knowledge.dangerous);
+  return safeLeg(grid, at, leg, best ?? returnToPatrol, knowledge.dangerous);
 }
 
 // A surrounded scout has to cross more dangerous ground. Look one

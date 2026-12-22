@@ -55,7 +55,7 @@ export function ramToTrain(
 
 /** What DE's ram goal and its military superiority read about one owner this decision (threats.per; `aiSiege.ts`). */
 export function ramGoalInputs(deps: AiPhaseDeps, ctx: AiOwnerContext): RamGoalInputs {
-  const { accessor, countQueuedUnits, ownedMilitaryUnitIdsOnMap, ownerHasUnitOnMap } = deps;
+  const { accessor, countQueuedUnits, ownedMilitaryUnitIdsOnMap, ownerHasConquestUnitOnMap } = deps;
   const { activeWorld, owner, currentAge, targetOwner, pendingResearchKeys } = ctx;
   let militaryPopulation = 0;
   let targetMilitaryPopulation = 0;
@@ -98,7 +98,7 @@ export function ramGoalInputs(deps: AiPhaseDeps, ctx: AiOwnerContext): RamGoalIn
   // The attack phase's own test (`shouldPush`), on an attack group that is not empty.
   const marching = ownedMilitaryUnitIdsOnMap(owner).size;
   const attacking = !deps.attacksDisabled && marching > 0
-    && (marching >= attackGroupSize(currentAge) || (targetOwner !== null && !ownerHasUnitOnMap(targetOwner)));
+    && (marching >= attackGroupSize(currentAge) || (targetOwner !== null && !ownerHasConquestUnitOnMap(targetOwner)));
 
   return {
     age: currentAge,

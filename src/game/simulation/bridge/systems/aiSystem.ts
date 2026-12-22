@@ -39,6 +39,7 @@ import { runAttackPhase } from './aiSystemAttackPhase';
 import { runScoutPhase } from './aiScoutPhase';
 import { runHuntPhase } from './aiSystemHuntPhase';
 import { unitCanAttack } from '../../prototypeUnitRules';
+import { countsForConquestBuilding } from '../../conquest';
 import { isEnemyOwner } from '../../alliances';
 import type { BridgeStateAccessor } from '../bridgeStateAccessor';
 import { isUnstartedFoundation } from '../unstartedFoundations';
@@ -102,8 +103,10 @@ export function registerAiSystem(bridgeDeps: AiSystemDeps): void {
         if (!building) continue;
         if (knownTownCentersByOwner.has(building.owner)) continue;
         if (buildingsOfTownCenterlessOwners.has(building.owner)) continue;
-        // Nor is an unstarted foundation anything to march on.
-        if (isUnstartedFoundation(accessor, id)) continue;
+        // Walls, farms and fish traps must not derail the search for
+        // survivors. Troops can still attack visible obstacles on the way.
+        if (!countsForConquestBuilding(building.buildingType, deps.legacyMatchRules)
+          || isUnstartedFoundation(accessor, id)) continue;
         buildingsOfTownCenterlessOwners.set(building.owner, {
           id,
           position: activeWorld.getComponent<Position>(id, 'position'),

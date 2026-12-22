@@ -14,6 +14,8 @@ export interface CreateReplayWorldOnlyOptions {
   gameLength?: number;
   /** Older bundles only wrote the human queue on certain input ticks. */
   legacyHumanQueue?: boolean;
+  /** Pre-team recordings can have the same save schema as a team match. */
+  legacyMatchRules?: boolean;
 }
 
 export function createReplayWorldOnly(
@@ -32,6 +34,7 @@ export function createReplayWorldOnly(
   const visibility = LayeredVisibilityMap.fromState(readVisibilityState(snapshot));
   const result = createWorld(seed, visibility, savedGame, 'replay', {
     gameLength: options.gameLength, legacyHumanQueue: options.legacyHumanQueue,
+    legacyMatchRules: options.legacyMatchRules,
   });
   attachReplayWorldApi(result.world, result);
   return result.world;

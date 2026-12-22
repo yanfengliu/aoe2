@@ -62,6 +62,7 @@ export interface CreateWorldOptions {
   /** Absolute score deadline in simulation ticks, including on resume (§4.3). */
   gameLength?: number;
   legacyHumanQueue?: boolean;
+  legacyMatchRules?: boolean;
   // Civ selection (?civ=): override the freshly-built scenario start's
   // civilization for the listed owners. Closure-local; the value flows into the
   // persisted playerCivilizations map via the normal seed path.
@@ -257,7 +258,7 @@ export function createWorld(
     disableAiAttacks: options.disableAiAttacks,
     prepareRender: options.prepareRender,
     gameLength: options.gameLength ?? defaultLength,
-    legacyHumanQueue: options.legacyHumanQueue,
+    legacyHumanQueue: options.legacyHumanQueue, legacyMatchRules: options.legacyMatchRules,
     victory: options.victory,
     resourcePreset: options.resourcePreset,
     populationCap: options.populationCap,

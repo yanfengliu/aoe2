@@ -6,7 +6,7 @@ import type { UnitComponent } from '../../types';
 import { combatStatesCodec, playerTeamsCodec, wildlifeStatesCodec } from '../bridgeStateSerialize';
 import { isCellSeen } from '../humanSight';
 import { buildingFootprint, distanceFromBuildingFootprint } from '../pureHelpers';
-import { visibleDefences } from '../visibleDefences';
+import { knownDefences, visibleDefences } from '../visibleDefences';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
 interface Threat {
@@ -17,14 +17,16 @@ interface Threat {
 
 const single = { width: 1, height: 1 };
 
-/** Estimate danger using only enemies in sight. Static defences use their
- * base range with room for a volley, without looking up enemy research.
- * The patrol can be part way into a leg when a new threat comes into view. */
+/** Remember observed firing positions until their ground is seen again.
+ * Moving enemies and wildlife count only while visible. */
 export function scoutClearance(deps: AiPhaseDeps, ctx: AiOwnerContext, sight: number[]) {
   const { accessor, visibility } = deps;
   const { activeWorld: world, owner } = ctx;
   const teams = accessor.get(playerTeamsCodec);
-  const threats: Threat[] = visibleDefences(world, owner, accessor, visibility, sight)
+  const buildings = deps.legacyMatchRules
+    ? visibleDefences(world, owner, accessor, visibility, sight)
+    : knownDefences(world, owner, accessor, visibility);
+  const threats: Threat[] = buildings
     .map(d => ({ at: d.anchor, footprint: buildingFootprint(d.buildingType), range: d.attackRange }));
   for (const [id, combat] of accessor.get(combatStatesCodec)) {
     const unit = world.getComponent<UnitComponent>(id, 'unit');

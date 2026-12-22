@@ -3085,3 +3085,27 @@ Completed and partly built structures also kept every solid part through an atta
 [Browser shard](https://github.com/yanfengliu/aoe2/actions/runs/49994306746/job/154105159371) passed all 60 cases but spent 21 seconds of 30 on a single replay. The duration gate rejects more than 67%. The same case took 12 seconds on retry. Two independent behaviors shared the budget and a long sequence of software-rendered frames.
 
 `tests/browser/debug-performance.spec.ts` now checks the traffic grid and portrait sheets separately through real selections, sight switches and seeks. Both protect lazy sheet loading. The suite still enforces the same duration budget and timeout.
+
+## 2026-12-17 — A price test retained entire villages after unmounting the selection panel (FIXED and gated)
+
+[Unit shard 1](https://github.com/yanfengliu/aoe2/actions/runs/49994306746/job/154105159464) lost a Vitest worker without an assertion failure. A rerun passed. The runner gave no cause for the exit. Replaying the price census from this shard exposed a real leak. Removing the host left pointer and blur handlers on the document and window. Each retained a panel and its simulation. Five panels survived two full collections. The last heap sample across 61 cases reached 2,531 MiB.
+
+The mount helper now destroys the panel before removing its host. `tests/ui/shownPriceIsChargedPrice.test.ts` checks matching listener identities over repeated mounts. The same 445 seats and 13,007 purchases completed with a maximum sampled heap of 585 MiB.
+
+## 2026-12-20 — An empty Town Center fired at passing units (owner report, FIXED and gated)
+
+The base arrow fired before any Villager entered. Every occupant added another arrow and the selection panel always showed attack. Only garrisoned Villagers now supply arrows. The Town Center shelter tests cover mixed occupants, the ten-arrow limit, walking in, leaving and a shot already in flight. The help text test compares the claim with every admitted unit type.
+
+## 2026-12-20 — Shepherds foraged on live sheep and Mill builders missed nearby food (owner report, FIXED and gated)
+
+A Town Center accepted a gather point without showing it. The selection now reads the last admitted click, and `selection-controls.spec.ts` checks the map marker, panel and a recruit gathering from a sheep behind the building. The old projectile was one light block at chest height. `projectileParts.test.ts` checks elevation, direction, fletching and movement during a tick.
+
+A sheep or deer had no death state, the work pose treated all food as berries and each change of crew moved the feet of working Villagers. The completion handler only assigned miners. Keep first contact, food collection, movement, work poses and delivery distinct. `villageFood.test.ts` follows the animal and the builders through a save, including farm reservations and shore fish. `workerDirection.test.ts` holds a worker in place while a neighbour arrives and leaves.
+
+## 2026-12-20 — Unattended meat keeps all its food (FIXED and gated)
+
+The decay rule in §5.6 has no rate or simulation step. In shared-gathering-fixture and carry-on-deer-fixture, order one Villager to gather, then move it home as soon as it kills the animal. After another 1200 ticks, with nothing collected, the sheep still held 100 food and the deer 30. Verify decay rates before changing the economy. Check time spent unattended, simultaneous gathering, exhaustion and reloading a partly decayed carcass.
+
+The rate is in design/stats/units.csv. A carcass loses one food every 40 simulation ticks from the kill. This also applies when several Villagers work it and while they deliver a load. villageFood.test.ts checks the first boundary through a save and the final portion. huntCarryOn.test.ts and civBonusDeParityInMatch.test.ts account for the elapsed lifetime of each boar separately.
+
+Neutral meat also ranked behind every owned sheep. villagerGatherAssignment.test.ts holds the local rule for a new food job and a crew carrying on, including enemy sheep, blocked paths and the computer's worker limit.

@@ -49,6 +49,7 @@ export interface RegisterAllSystemsDeps {
   hasQueuedEntityOrders: import('./queuedEntityOrderOps').QueuedEntityOrderOps['hasQueuedEntityOrders'];
   systemMode?: 'live' | 'replay';
   legacyReplay?: boolean;
+  legacyMatchRules?: boolean;
   humanPlayerId: number;
   visibility: VisibilityMap;
   state: BridgeState;
@@ -71,7 +72,7 @@ export interface RegisterAllSystemsDeps {
   villagerRebalance: (owner: number, targets: AiState['villagerTargets']) => void;
   findOwnedBuilding: (owner: number, buildingType: BuildingComponent['buildingType']) => number | null;
   findOwnedUnitOnMap: (owner: number, unitType: UnitType) => number | null;
-  ownerHasUnitOnMap: (owner: number) => boolean;
+  ownerHasConquestUnitOnMap: (owner: number) => boolean;
   ownedMilitaryUnitIds: (owner: number) => Set<number>;
   ownedMilitaryUnitIdsOnMap: (owner: number) => Set<number>;
   findOwnedMilitaryUnits: (owner: number) => Array<{ id: number }>;
@@ -293,6 +294,7 @@ export interface RegisterAllSystemsDeps {
     inside?: boolean,
   ) => number;
   applyTechnology: (owner: number, technologyType: ResearchableTechnologyType) => void;
+  isTerrainPassableForUnitId: (id: number, x: number, y: number) => boolean;
   isCellPassableForUnit: (
     entityId: number,
     x: number,

@@ -9,6 +9,7 @@ import { asSchema2Blob } from './saveBlobTestUtils';
 
 function survivor({
   x = 9, y = 33, soldiers = 14, hasHouse = false, island = false, otherShore = false,
+  wall = undefined as { x: number; y: number } | undefined,
 } = {}) {
   const seed = 'gold-rush-survivor';
   const terrain = createGrassFixtureTerrain();
@@ -29,6 +30,7 @@ function survivor({
       ownedSpawn('villager', 3, 8, 8),
       ...Array.from({ length: soldiers }, (_, i) => ownedSpawn('pikeman', 2, 4 + i % 5, 3 + Math.floor(i / 5), { vision: 4 })),
       ...(otherShore ? [ownedSpawn('knight', 2, 34, 2), ownedSpawn('galley', 2, 19, 12)] : []),
+      ...(wall ? [ownedSpawn('palisade-wall', 1, wall.x, wall.y)] : []),
     ],
   };
   const map = new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
@@ -48,6 +50,19 @@ function survivor({
 }
 
 describe('computer exploration once the last enemy building falls', () => {
+  it('does not send the army to an unseen wall, or give it away by avoiding its cell', () => {
+    const open = survivor();
+    open.game.step(100);
+    const stops = open.moves();
+    expect(stops.length).toBeGreaterThan(1);
+    const wall = stops[1]!.target;
+    const walled = survivor({ wall });
+    walled.game.step(100);
+    expect(walled.game.isCellVisibleForOwner(2, wall.x, wall.y)).toBe(false);
+    expect(walled.attacks()).toEqual([]);
+    expect(walled.moves()).toEqual(stops);
+  });
+
   it('sends a few scouts to different unseen places, independent of the hidden survivor', () => {
     const a = survivor(), b = survivor({ x: 55, y: 2 });
     for (const s of [a, b]) {

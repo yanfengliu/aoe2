@@ -52,7 +52,7 @@ export function victoryClockSeed(kind: ClockKind, players: number, atheism = fal
   return `${kind}-default-clock-${String(players)}p${atheism ? '-atheism' : ''}-fixture`;
 }
 
-/** Every seed this module answers to. */
+/** The standard-length clock fixtures. */
 export function victoryClockSeeds(): string[] {
   const seeds: string[] = [];
   for (const kind of ['wonder', 'relic'] as const) {
@@ -106,4 +106,32 @@ export function createVictoryClockFixture(seed: string): PrototypeScenario {
     starts,
     spawns,
   };
+}
+
+// P3's building is inserted first, so a tie or a shared relic clock cannot
+// silently choose an owner by creation order. Team numbers differ from seats.
+export function createTeamVictoryClockFixture(seed: string): PrototypeScenario {
+  const race = seed === 'split-relic-race-fixture';
+  const teams = race ? [7, 5, 5, 4] : [7, 7, 5];
+  const starts: PlayerStartSpec[] = teams.map((team, index) => ({
+    owner: index + 1,
+    team,
+    townCenter: TOWN_CENTERS[index]!,
+    startingAge: 'imperial-age',
+    disableAi: true,
+    wonderCountdownOverrideTicks: race ? 160 : 100,
+    relicCountdownOverrideTicks: 120,
+  }));
+  const spawns = starts.map(({ owner, townCenter }) =>
+    ownedSpawn('town-center', owner, townCenter.x, townCenter.y, { vision: 7 }));
+  if (race) {
+    spawns.push(
+      ownedSpawn('wonder', 1, 14, 6),
+      ownedSpawn('monastery', 3, 54, 6, { startingRelicsInMonastery: 2 }),
+      ownedSpawn('monastery', 2, 34, 6, { startingRelicsInMonastery: 1 }),
+    );
+  } else {
+    spawns.push(ownedSpawn('wonder', 3, 54, 6), ownedSpawn('wonder', 2, 34, 6));
+  }
+  return { seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain: createGrassFixtureTerrain(), starts, spawns };
 }

@@ -1,9 +1,8 @@
 // Control groups (v0.3.104; persisted v0.3.112; DE's twenty, work 142): Ctrl+digit
 // binds the CURRENT selection to a group; the digit recalls the survivors. The
 // groups live in a codec, so a save carries them and a loaded game recalls the
-// same groups — the DE behaviour. selectByRefs prunes the dead on recall (its
-// generation check also drops members who died BEFORE the save), so a
-// decimated group recalls whoever still stands.
+// same groups. A member in a shelter or aboard a ship keeps its place in the
+// group but cannot receive orders until it is on the map again.
 //
 // A group is an index 0-19 (`controlGroupIndex`): the digit for DE's groups 1 to
 // 10 (Ctrl+0 is group 10, index 0, as before work 142), and 10 plus the digit
@@ -19,6 +18,7 @@
 
 import type { EntityRef } from 'civ-engine';
 
+import type { GameWorld } from './pureHelpers';
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
 import { controlGroupsCodec } from './bridgeStateSerialize';
 
@@ -35,11 +35,27 @@ const isGroup = (group: number): boolean => Number.isInteger(group) && group >= 
 const sameRef = (a: EntityRef, b: EntityRef): boolean => a.id === b.id && a.generation === b.generation;
 
 export function createControlGroupOps(deps: {
+  world: GameWorld;
+  humanPlayerId: number;
   accessor: BridgeStateAccessor;
   getSelectedEntityRefs: () => readonly EntityRef[];
   selectByRefs: (refs: readonly EntityRef[]) => boolean;
 }) {
-  const { accessor } = deps;
+  const { world, humanPlayerId, accessor } = deps;
+
+  // Inspecting an enemy or a resource is a valid selection. A group is
+  // for the player's own units, buildings and living livestock only.
+  function owned(ref: EntityRef): boolean {
+    if (!world.isCurrent(ref)) return false;
+    const actor = world.getComponent(ref.id, 'unit') ?? world.getComponent(ref.id, 'building');
+    if (actor) return actor.owner === humanPlayerId;
+    const animal = world.getComponent(ref.id, 'resource');
+    return animal?.resourceType === 'sheep' && animal.owner === humanPlayerId
+      && animal.amount > 0 && !animal.carcass;
+  }
+
+  const onMap = (ref: EntityRef): boolean => !!world.getComponent(ref.id, 'position');
+  const selectedMembers = () => deps.getSelectedEntityRefs().filter(ref => owned(ref) && onMap(ref));
 
   /** Takes these refs out of every group but `keep`; true when one changed. */
   function takeOutOfGroups(groups: Map<number, EntityRef[]>, refs: readonly EntityRef[], keep: number | null): boolean {
@@ -56,7 +72,7 @@ export function createControlGroupOps(deps: {
 
   function assignControlGroup(group: number): boolean {
     if (!isGroup(group)) return false;
-    const refs = deps.getSelectedEntityRefs();
+    const refs = selectedMembers();
     if (refs.length === 0) return false;
     const groups = accessor.get(controlGroupsCodec);
     takeOutOfGroups(groups, refs, group);
@@ -69,14 +85,14 @@ export function createControlGroupOps(deps: {
    *  off: the group's survivors join the selection, and no group changes. */
   function appendControlGroupToSelection(group: number): boolean {
     if (!isGroup(group)) return false;
-    const members = accessor.get(controlGroupsCodec).get(group);
-    if (!members || members.length === 0) return false;
-    return deps.selectByRefs([...deps.getSelectedEntityRefs(), ...members]);
+    const members = accessor.get(controlGroupsCodec).get(group)?.filter(ref => owned(ref) && onMap(ref));
+    if (!members?.length) return false;
+    return deps.selectByRefs([...selectedMembers(), ...members]);
   }
 
   /** DE's Ungroup Control Group (U): the selection leaves its groups. */
   function ungroupSelection(): boolean {
-    const refs = deps.getSelectedEntityRefs();
+    const refs = selectedMembers();
     if (refs.length === 0) return false;
     const groups = accessor.get(controlGroupsCodec);
     if (!takeOutOfGroups(groups, refs, null)) return false;
@@ -89,13 +105,14 @@ export function createControlGroupOps(deps: {
     const groups = accessor.get(controlGroupsCodec);
     const refs = groups.get(group);
     if (!refs || refs.length === 0) return false;
-    const selected = deps.selectByRefs(refs);
-    if (!selected) {
-      // Everyone in the group is dead — forget it, like AoE2 does.
-      groups.delete(group);
+    const members = refs.filter(owned);
+    if (members.length !== refs.length) {
+      if (members.length) groups.set(group, members); else groups.delete(group);
       accessor.markDirty(controlGroupsCodec);
     }
-    return selected;
+    const field = members.filter(onMap);
+    // An unavailable group must leave the current selection intact.
+    return field.length > 0 && deps.selectByRefs(field);
   }
 
   return { assignControlGroup, appendControlGroupToSelection, ungroupSelection, recallControlGroup };

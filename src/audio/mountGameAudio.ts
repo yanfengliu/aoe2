@@ -105,7 +105,8 @@ export function mountGameAudio(
     getCountdownActive: () => {
       const match = bridgeRef().getMatchState();
       if ('leadingCountdown' in match && match.leadingCountdown !== undefined) {
-        return match.leadingCountdown !== null;
+        const clock = match.leadingCountdown;
+        return clock ? `${clock.kind}:${clock.owner}` : false;
       }
       return match.wonderCountdownTicks !== null || match.relicCountdownTicks !== null;
     },

@@ -61,7 +61,7 @@ export type WirePreSeedOpsDeps = Pick<
   | 'ensurePlayerScoreCounters'
   | 'getEntityRef'
   | 'enqueueRejection'
-> & { legacyReplay: boolean };
+> & { legacyReplay: boolean; legacyMatchRules: boolean };
 
 export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   const {
@@ -122,12 +122,12 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
   };
   const matchEndOps = createMatchEndOps({
     world,
+    legacyReplay: deps.legacyMatchRules,
     matchState,
     humanPlayerId: HUMAN_PLAYER_ID,
     state,
     accessor,
   });
-  const { getHumanWonderCountdownTicks, getHumanRelicCountdownTicks } = matchEndOps;
 
   const placementOccupancy = createCellPassability({
     world,
@@ -171,7 +171,7 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
     rebuildWorldOccupancyFromWorld,
   } = transformOps;
 
-  const playerQueries = createPlayerQueries({ world, state, accessor, legacyReplay: deps.legacyReplay });
+  const playerQueries = createPlayerQueries({ world, state, accessor, legacyReplay: deps.legacyReplay, legacyMatchRules: deps.legacyMatchRules });
   const {
     hasTechnology,
     hasCompletedBuilding,
@@ -249,6 +249,7 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
 
   const entityCreateOps = createEntityCreateOps({
     world,
+    legacyReplay: deps.legacyMatchRules,
     state,
     accessor,
     ensurePlayerScoreCounters,
@@ -435,8 +436,6 @@ export function wirePreSeedOps(deps: WirePreSeedOpsDeps) {
     getDebugSnapshot,
     setAiSitePlacementStats,
     matchEndOps,
-    getHumanWonderCountdownTicks,
-    getHumanRelicCountdownTicks,
     transformOps,
     placeFreshSpawnUnit,
     clearPositionAndSyncOccupancy,

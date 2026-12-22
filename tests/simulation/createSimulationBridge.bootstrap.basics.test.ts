@@ -246,6 +246,7 @@ describe('createSimulationBridge core systems — visibility/health/selection', 
       scores: null,
       wonderCountdownTicks: null,
       relicCountdownTicks: null,
+      leadingCountdown: null,
     });
   }, 15_000);
 

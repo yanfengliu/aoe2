@@ -52,8 +52,8 @@ export interface GameAudioControllerDeps {
   getRecentAttacks: () => readonly AttackViewLike[];
   /** How many technologies the human has completed (any monotonic count). */
   getResearchedCount: () => number;
-  /** Whether a wonder or relic victory countdown is currently running. */
-  getCountdownActive: () => boolean;
+  /** The leading clock, or a boolean for observers without owner details. */
+  getCountdownActive: () => boolean | string;
   /** Successful town-bell rings so far (monotonic; 0 where bells cannot ring). */
   getTownBellRings: () => number;
   /** Successful order gestures so far (monotonic; the ack-click source). */
@@ -100,7 +100,7 @@ export function createGameAudioController(deps: GameAudioControllerDeps): GameAu
   // First poll snapshots pre-seeded techs (a castle-age start arrives with
   // its age's research done) — only INCREASES after that ding.
   let knownResearched: number | null = null;
-  let countdownWasActive = false;
+  let lastCountdown: boolean | string = false;
   let knownBellRings: number | null = null;
   let knownOrderAcks: number | null = null;
   let knownSelectionId: number | null = null;
@@ -218,8 +218,8 @@ export function createGameAudioController(deps: GameAudioControllerDeps): GameAu
 
   function pollCountdown(): void {
     const active = getCountdownActive();
-    if (active && !countdownWasActive) cue('countdown-started');
-    countdownWasActive = active;
+    if (active && active !== lastCountdown) cue('countdown-started');
+    lastCountdown = active;
   }
 
   // v0.3.229 (defect register 2026-09-24): after a LOAD, everything observed
@@ -247,7 +247,7 @@ export function createGameAudioController(deps: GameAudioControllerDeps): GameAu
     knownAge = null;
     outcomePlayed = getMatchOutcome() !== null;
     knownResearched = null;
-    countdownWasActive = getCountdownActive();
+    lastCountdown = getCountdownActive();
     knownBellRings = null;
     knownOrderAcks = null;
     knownSelectionId = null;

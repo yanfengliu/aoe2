@@ -138,8 +138,8 @@ export function createMatchResultOverlay(
       if (root.firstChild) root.replaceChildren();
       return;
     }
-    const { outcome, winCondition, scores, summary } = matchState;
-    const key = JSON.stringify([replay, outcome, winCondition, summary, scores]);
+    const { outcome, winCondition, scores, summary, winningPlayerIds } = matchState;
+    const key = JSON.stringify([replay, outcome, winCondition, summary, scores, winningPlayerIds]);
     if (key !== renderedKey) {
       renderedKey = key;
       dismissed = false;

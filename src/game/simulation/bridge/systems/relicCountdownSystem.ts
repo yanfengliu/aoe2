@@ -1,8 +1,5 @@
-// Relic countdown. An owner who holds every relic on the map in their
-// Monasteries (zero live relics anywhere else) begins counting down. The
-// "every relic in one owner's Monasteries" predicate lives in
-// `bridge/matchEndOps.currentRelicHoldingOwner` so the in-flight vs
-// deposited distinction stays in one place.
+// A side holding every relic in its Monasteries has exactly one clock.
+// matchEndOps chooses a contributing player to represent it in the save.
 
 import { countdownTotalTicks } from '../countdownLengths';
 import type { GameWorld } from '../pureHelpers';
@@ -54,7 +51,7 @@ export function registerRelicCountdownSystem(deps: RelicCountdownSystemDeps): vo
         relicCountdowns.set(holdingOwner, entry);
         dirty = true;
       }
-      // Clear stale entries for owners no longer holding all relics.
+      // Drop the old side's clock if ownership changed without a loose relic.
       for (const existingOwner of [...relicCountdowns.keys()]) {
         if (existingOwner !== holdingOwner) {
           relicCountdowns.delete(existingOwner);

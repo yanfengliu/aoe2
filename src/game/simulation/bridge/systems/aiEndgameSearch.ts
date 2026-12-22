@@ -1,5 +1,5 @@
 import type { Position } from 'civ-engine';
-import { reachableGroundFrom } from '../aiWalkableGround';
+import { sightedRegion } from './aiSightedApproach';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
 // A Gold Rush defender lost its last mill and kept one villager alive,
@@ -9,7 +9,7 @@ const scouts = 8;
 const span = 4;
 const ticksPerSector = 100;
 
-type Reach = ReturnType<typeof reachableGroundFrom>;
+type Reach = ReturnType<typeof sightedRegion>;
 
 function searchPoint(
   deps: AiPhaseDeps, ctx: AiOwnerContext, first: number,
@@ -62,8 +62,9 @@ function chooseScouts(deps: AiPhaseDeps, ctx: AiOwnerContext, party: readonly nu
     if (shared) {
       if (others.length < scouts) others.push({ id, region: shared.region });
     } else {
-      const region = reachableGroundFrom(at, activeWorld.grid,
-        (x, y) => deps.isCellPassableForUnit(id, x, y, activeWorld));
+      // A hidden wall must not disclose its plot by displacing a waypoint.
+      // The mover checks the real path when it receives the order.
+      const region = sightedRegion(deps, ctx, id, at);
       leaders.push({ id, region });
       if (leaders.length === scouts) break;
     }

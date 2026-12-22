@@ -7,6 +7,7 @@ import type { GameWorld } from '../simulation/bridge/pureHelpers';
 import { REPLAY_DRAIN_SYSTEM_NAME } from '../simulation/bridge/systems/replayPendingCommandDrainSystem';
 import { createReplayWorldOnly } from '../simulation/replay/createReplayWorldOnly';
 import { getReplayWorldContext } from '../simulation/replay/replayWorldContext';
+import { recordedIndividualVictory } from './replayScoreTimer';
 import type { ReplayBundle } from './ReplayController';
 import { indexCommands, replayUpperBoundFor } from './replayControllerHelpers';
 
@@ -53,7 +54,7 @@ export function createReplayAdvance(
     // Hydration checks ownership even on an input-only recording, where
     // selfCheck has no segments. Stale initial orders retain their one
     // engine submission attempt. Later checkpoints must pass admission.
-    const checkpoint = createReplayWorldOnly(snapshot);
+    const checkpoint = createReplayWorldOnly(snapshot, { legacyMatchRules: recordedIndividualVictory(bundle) });
     if (tick === start) continue;
     if (!getReplayWorldContext(checkpoint)?.api?.isMatchRunning()) {
       throw new Error(`Replay admission failed at tick ${tick} outside a running match.`);

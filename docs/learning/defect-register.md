@@ -6,6 +6,30 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — An ally finishing a Wonder gave its surviving partner a defeat (FIXED and gated)
+
+The resolver compared the holder with the human seat. The Relic clock also required a single owner. The match report based its verdict on surviving armies even after a Wonder win. A wall or empty boat could keep a side alive by itself.
+
+One roster applies conquest eligibility and counts occupants. The result reads the team and the first completed clock. Cover tied deadlines, death on the final tick, individual score victories, shared relics, garrisons, the last wall, a lost transport, pre-team recordings and old terminal saves. Check the host against the actual match result.
+
+## 2026-12-22 — Selecting an enemy could reveal changing details behind fog (FIXED and gated)
+
+The click respected sight but an existing selection continued reporting health, cargo and location. A visible enemy building could expose its queue. Filtering individual reads also revealed a mixed control group with an unavailable member could lose its entire card.
+
+Check selection projections in live play and after a replay seek. Move a scout away from a selected Castle and check both its memory and the missing health meter. Recall, append, issue orders and recall again before and after a passenger or sheltered Villager comes out.
+
+## 2026-12-22 — An automatic woodcutter changed trees for 5,871 ticks without gathering (FIXED and gated)
+
+A recorded worker reversed direction at each timeout. Dropping a single movement request restarted the wait before relief. In a five-tile lane a carrier could lose the right of way repeatedly.
+
+Keep the rechecked next step during an automatic reversal. Let waiting carriers take turns in long passages. In the contested five-tile fixture 24 of 24 workers delivered by tick 3,000 and the longest loaded trip fell from 2,235 to 478 ticks. Test both directions, the single gap, save and reload, fine movement and each contested entry.
+
+## 2026-12-22 — A scout fled a Town Center and rode straight back into its range (FIXED and gated)
+
+The danger check forgot static defences on the first tick outside sight. One recorded rider repeated a circuit every 210 ticks. Others stayed within a few cells for thousands of ticks when no frontier won.
+
+Use remembered firing positions until the next sighting and let a stranded patrol find a route around the edge of its box. Check the recorded positions, no hidden information after a deletion, visible mobile threats, existing orders and the older recorded rules.
+
 ## 2026-12-22 — Visible units appeared to float over black ground on the last tile of sight (FIXED and gated)
 
 At the tip of a sight line the fades from opposing sides almost extinguished the known ground. At opening zoom the median brightness of three visible tips was under 2 out of 255. An early fix left nearly all the light under the model.
@@ -43,30 +67,6 @@ In the deterministic aoe2-prototype match on e7a74e11, three computer Villagers 
 Eleven workers shared the tile. Of the two lines facing clear exits, each front worker yielded to the other line because even a follower could take priority in the crossing decision. Choose the front worker first, then compare only leaders who can leave the tile. movementTrafficGridlock.test.ts holds the same winner in either processing order through a full crossing. In a rerun both sides reached Castle Age, previously Feudal. This covers a shared tile with clear exits. The general movement warnings also include productive short trips and still need individual checks.
 
 The fish waits had a second cause. At (11,7) a worker still bound for the same opening skipped its movement request at each 400 tick crowd review. That reset the wait before the 750 tick relief rule could ever apply. The 600 tick route timeout had the same gap. Check the first step after reassignment and request it on the review tick if the worker still needs it. gatherApproachBudget.test.ts checks retained, changed and reversed routes. In the same 20,000 tick boot match the longest stay in one cell en route to fish fell from 2,916 ticks to 892. A long queue can still take time to clear.
-
-## 2026-12-20 — Unattended meat keeps all its food (FIXED and gated)
-
-The decay rule in §5.6 has no rate or simulation step. In shared-gathering-fixture and carry-on-deer-fixture, order one Villager to gather, then move it home as soon as it kills the animal. After another 1200 ticks, with nothing collected, the sheep still held 100 food and the deer 30. Verify decay rates before changing the economy. Check time spent unattended, simultaneous gathering, exhaustion and reloading a partly decayed carcass.
-
-The rate is in design/stats/units.csv. A carcass loses one food every 40 simulation ticks from the kill. This also applies when several Villagers work it and while they deliver a load. villageFood.test.ts checks the first boundary through a save and the final portion. huntCarryOn.test.ts and civBonusDeParityInMatch.test.ts account for the elapsed lifetime of each boar separately.
-
-Neutral meat also ranked behind every owned sheep. villagerGatherAssignment.test.ts holds the local rule for a new food job and a crew carrying on, including enemy sheep, blocked paths and the computer's worker limit.
-
-## 2026-12-20 — Shepherds foraged on live sheep and Mill builders missed nearby food (owner report, FIXED and gated)
-
-A Town Center accepted a gather point without showing it. The selection now reads the last admitted click, and `selection-controls.spec.ts` checks the map marker, panel and a recruit gathering from a sheep behind the building. The old projectile was one light block at chest height. `projectileParts.test.ts` checks elevation, direction, fletching and movement during a tick.
-
-A sheep or deer had no death state, the work pose treated all food as berries and each change of crew moved the feet of working Villagers. The completion handler only assigned miners. Keep first contact, food collection, movement, work poses and delivery distinct. `villageFood.test.ts` follows the animal and the builders through a save, including farm reservations and shore fish. `workerDirection.test.ts` holds a worker in place while a neighbour arrives and leaves.
-
-## 2026-12-20 — An empty Town Center fired at passing units (owner report, FIXED and gated)
-
-The base arrow fired before any Villager entered. Every occupant added another arrow and the selection panel always showed attack. Only garrisoned Villagers now supply arrows. The Town Center shelter tests cover mixed occupants, the ten-arrow limit, walking in, leaving and a shot already in flight. The help text test compares the claim with every admitted unit type.
-
-## 2026-12-17 — A price test retained entire villages after unmounting the selection panel (FIXED and gated)
-
-[Unit shard 1](https://github.com/yanfengliu/aoe2/actions/runs/49994306746/job/154105159464) lost a Vitest worker without an assertion failure. A rerun passed. The runner gave no cause for the exit. Replaying the price census from this shard exposed a real leak. Removing the host left pointer and blur handlers on the document and window. Each retained a panel and its simulation. Five panels survived two full collections. The last heap sample across 61 cases reached 2,531 MiB.
-
-The mount helper now destroys the panel before removing its host. `tests/ui/shownPriceIsChargedPrice.test.ts` checks matching listener identities over repeated mounts. The same 445 seats and 13,007 purchases completed with a maximum sampled heap of 585 MiB.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

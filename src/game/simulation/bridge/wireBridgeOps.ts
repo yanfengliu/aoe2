@@ -1,5 +1,5 @@
 import { shipGroupTargets } from './shipBerths';
-import { visibleResourceSelection } from './selectionEntityDetails';
+import { visibleSelection } from './selectionEntityDetails';
 import { currentEntityId } from './pureHelpers';
 import { defaultStanceFor } from '../unitStance';
 import { DEFAULT_FORMATION } from '../unitFormation';
@@ -56,6 +56,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
   } = deps;
   // createReplayWorldOnly maps recordings without the human input slot to schema 2.
   const legacyReplay = systemMode === 'replay' && savedGame?.schema === 2;
+  const legacyMatchRules = legacyReplay || (systemMode === 'replay' && !!deps.legacyMatchRules);
   const {
     visibilityCell,
     visibilityFingerprints,
@@ -66,8 +67,6 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     getHumanFogMemorySize,
     getDebugSnapshot, setAiSitePlacementStats,
     matchEndOps,
-    getHumanWonderCountdownTicks,
-    getHumanRelicCountdownTicks,
     transformOps,
     placeFreshSpawnUnit,
     clearPositionAndSyncOccupancy,
@@ -105,7 +104,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     clearGathererOrder,
   } = wirePreSeedOps({
     world, state, accessor,
-    legacyReplay, visibility, matchState,
+    legacyReplay, legacyMatchRules, visibility, matchState,
     worldOccupancy,
     tiles,
     isBootstrappingScenarioRef,
@@ -135,6 +134,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
 
   isBootstrappingScenarioRef.current = false;
   rebuildWorldOccupancyFromWorld();
+  if (savedGame && systemMode === 'live') matchEndOps.validateLoadedCountdowns();
 
   const getUnitTaskState = (id: number): UnitTaskState =>
     getUnitTaskStateInternal(id, isGarrisonedUnit);
@@ -260,7 +260,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
 
   const selectionModifiers = createSelectionModifierOps(selectionInputOps); // Shift adds, Ctrl drops (work 146)
   const { assignControlGroup, appendControlGroupToSelection, ungroupSelection, recallControlGroup } = createControlGroupOps({
-    accessor,
+    world, humanPlayerId: HUMAN_PLAYER_ID, accessor,
     getSelectedEntityRefs,
     selectByRefs,
   });
@@ -278,7 +278,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     issueUnitMoveCommand: setUnitMoveCommandDirect,
   });
   const finalize = registerBridgeSystems({
-    selectUnitsByIds, legacyReplay,
+    selectUnitsByIds, legacyReplay, legacyMatchRules,
     popQueuedEntityOrder: queuedOrders.popQueuedEntityOrder,
     gatherKilledAnimal: setUnitGatherCommandDirect,
     resumeAfterDelivery: (id, job) => returnToWork(world, accessor, unitCommandOps, id, job),
@@ -335,7 +335,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     distanceToBuilding,
     findBuildingSpawnPosition,
     applyTechnology,
-    isCellPassableForUnit,
+    isCellPassableForUnit, isTerrainPassableForUnitId,
     isCellPassableForWildlife,
     isHarvestableResource,
     // The shore test for fish: a cell a land unit can stand on.
@@ -470,7 +470,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     humanTributeFeeRate: tributeOps.humanTributeFeeRate,
     getPlayerAge,
     getSelectionState: systemMode === 'replay' ? getSelectionState :
-      () => visibleResourceSelection(getSelectionState(), isEntityVisibleToHuman),
+      () => visibleSelection(getSelectionState(), isEntityVisibleToHuman, HUMAN_PLAYER_ID),
     getEntityHealth,
     getWildlifeAlive,
     getUnitWork, getBuildingContact,
@@ -492,8 +492,7 @@ export function wireBridgeOps(deps: WireBridgeOpsDeps): WireBridgeOpsResult {
     isCellPassableForUnit: (unitId, x, y) => isCellPassableForUnit(unitId, x, y), // the path search's predicate, as a debug read
     getFogMemoryEntities,
     getHumanFogMemorySize,
-    getHumanWonderCountdownTicks,
-    getHumanRelicCountdownTicks,
+    getMatchProjection: matchEndOps.getMatchProjection,
     getSelectedEntityIds,
     getSelectedEntityRefs,
   };

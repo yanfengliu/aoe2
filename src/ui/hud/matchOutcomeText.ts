@@ -87,26 +87,16 @@ function joinLabels(labels: string[]): string {
   return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
 }
 
-/**
- * Who won, said honestly.
- *
- * `MatchState` records the outcome from the HUMAN's point of view and never
- * stores a winner, so this derives one only where the derivation is sound:
- *
- *  - a victory is the player's own, so the player is the winner;
- *  - a draw has no winner, and says so rather than picking the top score;
- *  - a `score` defeat was decided by that condition's own published rule
- *    ("highest score wins", `scoreTimerSystem`), so the top scorer is named
- *    however many players there were;
- *  - a conquest / wonder / relic defeat against ONE opponent leaves only one
- *    player who can have won, so that player is named.
- *
- * Anything else — a conquest defeat with several opponents — records only
- * THAT an opponent won and never which. Score cannot stand in for it:
- * `conquest-defeat-fixture` eliminates the human while they hold the higher
- * score (50 against 10). So the winning SIDE is named and no individual is
- * guessed at.
- */
+function nameWinners(owners: readonly number[], humanPlayerId: number): MatchWinner {
+  if (owners.length === 1 && owners[0] === humanPlayerId) {
+    return { owners, line: `Winner: you (Player ${humanPlayerId})` };
+  }
+  const labels = owners.map((owner) => formatPlayerLabel(owner, humanPlayerId));
+  return { owners, line: `${owners.length > 1 ? 'Winners' : 'Winner'}: ${joinLabels(labels)}` };
+}
+
+/** The finished world can identify a winning team even when it trails in
+ *  points. Older or partial results may only have the human outcome. */
 export function resolveMatchWinner(
   matchState: MatchState,
   humanPlayerId: number,
@@ -118,27 +108,23 @@ export function resolveMatchWinner(
   if (outcome === 'draw') {
     return { owners: [], line: 'No winner' };
   }
+  if (matchState.winningPlayerIds?.length) {
+    return nameWinners(matchState.winningPlayerIds, humanPlayerId);
+  }
+  if (winCondition === 'conquest' && outcome === 'defeat' && matchState.winningPlayerIds?.length === 0) {
+    return { owners: [], line: 'Several sides remain' };
+  }
+  // With no roster, score identifies a winner only for a score victory.
   if (outcome === 'victory') {
-    return { owners: [humanPlayerId], line: `Winner: you (Player ${humanPlayerId})` };
+    return nameWinners([humanPlayerId], humanPlayerId);
   }
   const owners = ownersOf(scores);
   if (winCondition === 'score' && scores !== null && owners.length > 0) {
     const top = Math.max(...owners.map((owner) => scores[owner]));
     const winners = owners.filter((owner) => scores[owner] === top && owner !== humanPlayerId);
-    if (winners.length > 0) {
-      const labels = winners.map((owner) => formatPlayerLabel(owner, humanPlayerId));
-      return {
-        owners: winners,
-        line: `${winners.length > 1 ? 'Winners' : 'Winner'}: ${joinLabels(labels)}`,
-      };
-    }
+    if (winners.length > 0) return nameWinners(winners, humanPlayerId);
   }
   const opponents = owners.filter((owner) => owner !== humanPlayerId);
-  if (opponents.length === 1) {
-    return {
-      owners: opponents,
-      line: `Winner: ${formatPlayerLabel(opponents[0], humanPlayerId)}`,
-    };
-  }
+  if (opponents.length === 1) return nameWinners(opponents, humanPlayerId);
   return { owners: [], line: 'Winner: your opponents' };
 }

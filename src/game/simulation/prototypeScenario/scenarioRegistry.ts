@@ -53,8 +53,9 @@ import {
   MONK_RELIC_CROSS_OWNER_SEED,
 } from '../fixtures/monkRelics';
 import { createProjectileLookShowcaseFixture } from '../fixtures/projectileLookShowcase';
+import { createProjectileArsenalFixture } from '../fixtures/projectileArsenal';
 import { raidWarningScenarios } from '../fixtures/raidWarning';
-import { createVictoryClockFixture, victoryClockSeeds } from '../fixtures/victoryClocks';
+import { createTeamVictoryClockFixture, createVictoryClockFixture, victoryClockSeeds } from '../fixtures/victoryClocks';
 import { createRelicGoldFixture } from '../fixtures/relicGold';
 import { createSiegeBaseStatsFixture } from '../fixtures/siegeBaseStats';
 import { createTrafficContestFixture } from '../fixtures/trafficContest';
@@ -439,6 +440,7 @@ export const SCENARIO_FACTORIES: ReadonlyMap<string, ScenarioFactory>
   ['building-shot-landing-fixture', createBuildingShotLandingFixture],
   ['wildlife-shots-fixture', createWildlifeShotsFixture],
   ['projectile-look-showcase-fixture', createProjectileLookShowcaseFixture],
+  ['projectile-arsenal-fixture', createProjectileArsenalFixture],
   ...attackDamageTypesSeeds().map((seed) => [seed, createAttackDamageTypesFixture] as const),
   ...buildingArmorCensusSeeds().map((seed) => [seed, createBuildingArmorCensusFixture] as const),
   ...armorPanelSeeds().map((seed) => [seed, createArmorPanelCensusFixture] as const),
@@ -489,5 +491,7 @@ export const SCENARIO_FACTORIES: ReadonlyMap<string, ScenarioFactory>
   // Work 132: a Wonder or every relic with NO countdown override, for 2-8 players,
   // so a victory clock runs the length the rule gives the players seated.
   ...victoryClockSeeds().map((seed) => [seed, createVictoryClockFixture] as const),
+  ['allied-wonder-tie-fixture', createTeamVictoryClockFixture],
+  ['split-relic-race-fixture', createTeamVictoryClockFixture],
   ['rally-gather-eligibility-fixture', createRallyGatherEligibilityFixture],
 ]);

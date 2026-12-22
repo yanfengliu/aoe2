@@ -6,19 +6,23 @@
 // are the seconds shown, over the five seconds of a year, rounded up
 // (`countdownYearsLeft`). The controller draws this view; it adds no rule.
 
-import { countdownYearsLeft } from '../../game/simulation/victoryCountdown';
+import { HUMAN_PLAYER_ID } from '../../game/simulation/prototypeScenario';
+import { countdownYearsLeft, type VictoryCountdown } from '../../game/simulation/victoryCountdown';
 import { formatCountdownTicks } from './displayNames';
 
 export interface CountdownChipInput {
   wonderCountdownTicks: number | null;
   relicCountdownTicks: number | null;
+  leadingCountdown?: VictoryCountdown | null;
 }
 
 export type CountdownChipView =
   | { active: false }
   | {
     active: true;
-    kind: 'wonder' | 'relic';
+    kind: VictoryCountdown['kind'];
+    owner: number;
+    relation: VictoryCountdown['relation'];
     /** The chip's label. */
     label: string;
     /** The time left, MM:SS of game time. */
@@ -29,24 +33,48 @@ export type CountdownChipView =
     tooltip: string;
   };
 
-/** Wonder takes precedence when both are running (rare; the first countdown to
- *  start wins per the deterministic tie-break rule). */
+// Older callers only have the two personal clocks. An explicit null from
+// the bridge is authoritative, including in Conquest Only and at match end.
+function personalClock(match: CountdownChipInput): VictoryCountdown | null {
+  const { wonderCountdownTicks: wonder, relicCountdownTicks: relic } = match;
+  if (wonder !== null && (relic === null || wonder <= relic)) {
+    return { kind: 'wonder', owner: HUMAN_PLAYER_ID, relation: 'self', remainingTicks: wonder };
+  }
+  return relic === null ? null : { kind: 'relic', owner: HUMAN_PLAYER_ID, relation: 'self', remainingTicks: relic };
+}
+
+function advice({ kind, relation, owner }: VictoryCountdown): string {
+  if (relation === 'enemy') {
+    return kind === 'wonder'
+      ? `Destroy enemy Player ${owner}'s Wonder to stop the countdown.`
+      : `Enemy Player ${owner}'s side holds every relic. Destroy a Monastery holding a relic to reset the clock.`;
+  }
+  if (kind === 'wonder') {
+    return relation === 'ally'
+      ? `Defend your ally Player ${owner}'s Wonder to win together.`
+      : 'Defend your Wonder until the countdown ends.';
+  }
+  return relation === 'ally'
+    ? `Your ally Player ${owner} holds relics. Protect every Monastery holding a relic to win together.`
+    : 'Keep every relic safe in your side’s Monasteries until the countdown ends.';
+}
+
 export function countdownChipView(match: CountdownChipInput, ticksPerSecond: number): CountdownChipView {
-  const kind: 'wonder' | 'relic' | null = match.wonderCountdownTicks !== null
-    ? 'wonder'
-    : match.relicCountdownTicks !== null ? 'relic' : null;
-  if (kind === null) return { active: false };
-  const ticks = kind === 'wonder' ? match.wonderCountdownTicks! : match.relicCountdownTicks!;
-  const label = kind === 'wonder' ? 'Wonder' : 'Relic';
+  const clock = match.leadingCountdown === undefined ? personalClock(match) : match.leadingCountdown;
+  if (!clock) return { active: false };
+  const { kind, owner, relation, remainingTicks: ticks } = clock;
+  const name = kind === 'wonder' ? 'Wonder' : 'Relic';
   const value = formatCountdownTicks(ticks, ticksPerSecond);
   const yearsLeft = countdownYearsLeft(ticks);
   const years = yearsLeft === 1 ? '1 year' : `${String(yearsLeft)} years`;
   return {
     active: true,
     kind,
-    label,
+    owner,
+    relation,
+    label: relation === 'self' ? name : `P${owner} ${name}`,
     value,
     yearsLeft,
-    tooltip: `${label} victory in ${years} (${value} of game time). If it finishes without interruption the holder wins.`,
+    tooltip: `${name} victory in ${years} (${value} of game time). ${advice(clock)}`,
   };
 }

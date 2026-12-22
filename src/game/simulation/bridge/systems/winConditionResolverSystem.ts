@@ -1,20 +1,18 @@
-// FU7: resolves Wonder vs Relic outcomes with an explicit
-// `lastCompletedTick`-based tie-break. Previously the outcome was implicit
-// in system-registration order (Wonder runs before Relic, so Wonder won on
-// simultaneous completion). Rule:
-//   1. Whichever countdown's `lastCompletedTick` is smaller wins (the one
-//      that actually hit zero first in simulation time).
-//   2. On the same tick, Wonder beats Relic (stable, documented).
-
-import type { BuildingComponent } from '../../types';
+// The HUD and this system use the same deadline and tie rules. Only the
+// resolver looks at completed clocks and can end a match.
+import { victorySystem } from '../victorySystem';
+import { areAllied } from '../../alliances';
+import type { VictoryCountdown } from '../../victoryCountdown';
 import type { GameWorld } from '../pureHelpers';
 import type { BridgeStateAccessor } from '../bridgeStateAccessor';
-import { relicCountdownsCodec, wonderCountdownsCodec } from '../bridgeStateSerialize';
+import { playerResourcesCodec, playerTeamsCodec } from '../bridgeStateSerialize';
+import { getSurvivingOwners } from '../conquestPresence';
+import { INDIVIDUAL_DEFEAT, readVictoryRace } from '../victoryRace';
 
 export interface WinConditionResolverSystemDeps {
   world: GameWorld;
   humanPlayerId: number;
-  // Phase 2D: wonderCountdowns + relicCountdowns migrated to world.state.aoe2.* via accessor.
+  legacyReplay?: boolean;
   accessor: BridgeStateAccessor;
   isMatchRunning: () => boolean;
   finalizeMatchEnd: (
@@ -24,85 +22,52 @@ export interface WinConditionResolverSystemDeps {
   ) => void;
 }
 
-export function registerWinConditionResolverSystem(deps: WinConditionResolverSystemDeps): void {
-  const {
-    world,
-    humanPlayerId,
-    accessor,
-    isMatchRunning,
-    finalizeMatchEnd,
-  } = deps;
+function countdownSummary(winner: VictoryCountdown, deps: WinConditionResolverSystemDeps): string {
+  const { kind, owner, relation } = winner;
+  if (kind === 'wonder') {
+    if (relation === 'self') return 'Wonder Victory! Your Wonder endured the countdown.';
+    if (relation === 'ally') return `Wonder Victory! Your ally Player ${owner} defended a Wonder for the full countdown.`;
+    return deps.legacyReplay
+      ? INDIVIDUAL_DEFEAT.wonder
+      : `Wonder Defeat. Player ${owner} defended a Wonder for the full countdown.`;
+  }
 
-  world.registerSystem({
-    name: 'prototypeWinConditionResolver',
+  const teams = deps.accessor.get(playerTeamsCodec);
+  const hasAlly = !deps.legacyReplay && [...deps.accessor.get(playerResourcesCodec).keys()]
+    .some((other) => other !== owner && areAllied(teams, owner, other));
+  if (relation !== 'enemy') {
+    return hasAlly
+      ? 'Relic Victory! Your team held every relic for the full countdown.'
+      : 'Relic Victory! You held every relic for the full countdown.';
+  }
+  if (deps.legacyReplay) return INDIVIDUAL_DEFEAT.relic;
+  return hasAlly
+    ? 'Relic Defeat. The enemy team held every relic for the full countdown.'
+    : `Relic Defeat. Player ${owner} held every relic for the full countdown.`;
+}
+
+export function registerWinConditionResolverSystem(deps: WinConditionResolverSystemDeps): void {
+  deps.world.registerSystem({
+    name: victorySystem(deps.legacyReplay),
     phase: 'postUpdate',
     after: ['prototypeRelicCountdown'],
     execute() {
-      if (!isMatchRunning()) {
+      if (!deps.isMatchRunning()) return;
+      const winner = readVictoryRace(deps, 'completed').leadingCountdown;
+      if (!winner) return;
+      // A teammate can finish the countdown on the same impact that
+      // eliminates the human. Only surviving seats share a timed win.
+      if (winner.relation === 'ally' && !getSurvivingOwners(deps.world, deps.accessor).includes(deps.humanPlayerId)) {
+        const condition = winner.kind === 'wonder' ? 'Wonder' : 'Relic';
+        deps.finalizeMatchEnd('defeat', winner.kind,
+          `You were eliminated as your ally Player ${winner.owner} completed the ${condition} countdown.`);
         return;
       }
-      const wonderCountdowns = accessor.get(wonderCountdownsCodec);
-      let earliestWonderTick: number | null = null;
-      let earliestWonderOwner: number | null = null;
-      for (const [buildingId, entry] of wonderCountdowns.entries()) {
-        if (entry.lastCompletedTick === null) {
-          continue;
-        }
-        const building = world.getComponent<BuildingComponent>(buildingId, 'building');
-        if (!building) {
-          continue;
-        }
-        // Full-review L5: on a strictly-earlier completion take it; on a TIE
-        // (two wonders endure the same completion tick) prefer the human, so a
-        // human whose wonder also survived the full countdown is not handed a
-        // `defeat` purely because the enemy's wonder was built (inserted) first.
-        if (
-          earliestWonderTick === null
-          || entry.lastCompletedTick < earliestWonderTick
-          || (entry.lastCompletedTick === earliestWonderTick && building.owner === humanPlayerId)
-        ) {
-          earliestWonderTick = entry.lastCompletedTick;
-          earliestWonderOwner = building.owner;
-        }
-      }
-      let earliestRelicTick: number | null = null;
-      let earliestRelicOwner: number | null = null;
-      for (const [owner, entry] of accessor.get(relicCountdownsCodec).entries()) {
-        if (entry.lastCompletedTick === null) {
-          continue;
-        }
-        if (earliestRelicTick === null || entry.lastCompletedTick < earliestRelicTick) {
-          earliestRelicTick = entry.lastCompletedTick;
-          earliestRelicOwner = owner;
-        }
-      }
-      if (earliestWonderTick === null && earliestRelicTick === null) {
-        return;
-      }
-      const wonderWins =
-        earliestWonderTick !== null
-        && (earliestRelicTick === null || earliestWonderTick <= earliestRelicTick);
-      if (wonderWins && earliestWonderOwner !== null) {
-        const winnerIsHuman = earliestWonderOwner === humanPlayerId;
-        finalizeMatchEnd(
-          winnerIsHuman ? 'victory' : 'defeat',
-          'wonder',
-          winnerIsHuman
-            ? 'Wonder Victory! Your Wonder endured the countdown.'
-            : 'Wonder Defeat: an enemy Wonder endured the countdown.',
-        );
-        return;
-      }
-      if (earliestRelicOwner !== null) {
-        const winnerIsHuman = earliestRelicOwner === humanPlayerId;
-        finalizeMatchEnd(
-          winnerIsHuman ? 'victory' : 'defeat',
-          'relic',
-          winnerIsHuman
-            ? 'Relic Victory! You held every relic for the full countdown.'
-            : 'Relic Defeat: an opponent held every relic for the full countdown.',
-        );
-      }
+      deps.finalizeMatchEnd(
+        winner.relation === 'enemy' ? 'defeat' : 'victory',
+        winner.kind,
+        countdownSummary(winner, deps),
+      );
     },
   });
 }

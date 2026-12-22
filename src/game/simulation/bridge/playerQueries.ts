@@ -14,6 +14,7 @@ import type {
   UnitType,
 } from '../types';
 import { defaultCivilizationName, type GameWorld } from './pureHelpers';
+import { countsForConquestUnit } from '../conquest';
 import {
   AGE_ADVANCE_REQUIRED_COUNT,
   isCastleAgePrerequisiteBuilding,
@@ -34,6 +35,7 @@ import {
 
 export interface PlayerQueriesDeps {
   legacyReplay?: boolean;
+  legacyMatchRules?: boolean;
   world: GameWorld;
   state: import('./bridgeState').BridgeState;
   // Phase 2D — accessor for migrated slots (playerAges, playerCivilizations).
@@ -46,8 +48,8 @@ export interface PlayerQueries {
   /** The first unit of this type this owner has ON THE MAP — a garrisoned
    *  one has no position and cannot be engaged, so it is never returned. */
   findOwnedUnitOnMap(owner: number, unitType: UnitType): number | null;
-  /** Whether this owner has any unit at all standing on the map. */
-  ownerHasUnitOnMap(owner: number): boolean;
+  /** Used for the attack threshold and siege purchases. */
+  ownerHasConquestUnitOnMap(owner: number): boolean;
   countQueuedUnits(buildingId: number, unitType: TrainableUnitType): number;
   countOwnedUnits(owner: number, unitType: UnitType): number;
   countCompletedOwnedBuildings(
@@ -97,12 +99,11 @@ export function createPlayerQueries(deps: PlayerQueriesDeps): PlayerQueries {
   // Measured on `gold-rush` at 60,000 ticks: owner 2 held 14 buildings and two
   // garrisoned villagers, owner 1 held 151 units, and every one of them was
   // idle from tick 30,000 to the horizon while the match could not resolve.
-  /** Whether this owner has ANY unit standing on the map — the question the
-   *  conquest rule leaves over once its buildings are all that keep it alive. */
-  function ownerHasUnitOnMap(owner: number): boolean {
+  /** A civilian ship or cart alone cannot defend a Town Center. */
+  function ownerHasConquestUnitOnMap(owner: number): boolean {
     for (const id of world.query('unit', 'position')) {
       const unit = world.getComponent<UnitComponent>(id, 'unit');
-      if (unit?.owner === owner) return true;
+      if (unit?.owner === owner && countsForConquestUnit(unit.unitType, deps.legacyMatchRules)) return true;
     }
     return false;
   }
@@ -287,7 +288,7 @@ export function createPlayerQueries(deps: PlayerQueriesDeps): PlayerQueries {
     hasTechnology,
     findOwnedBuilding,
     findOwnedUnitOnMap,
-    ownerHasUnitOnMap,
+    ownerHasConquestUnitOnMap,
     countQueuedUnits,
     countOwnedUnits,
     countCompletedOwnedBuildings,

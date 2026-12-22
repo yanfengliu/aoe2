@@ -143,15 +143,16 @@ describe('Slice 10 AI planner — simulation end-to-end', () => {
 
   it('ages up through the ages within a generous tick budget', () => {
     // The original match now ends in Feudal. Keep all original targets,
-    // attacks and production, with one extra survivor on a remote pond
-    // so conquest cannot stop the clock before Castle research completes.
+    // attacks and production. A second villager on an island survives
+    // without adding military strength or ending play before Castle Age.
     const seed = 'ai-planner-fixture';
     const scenario = createAiPlannerFixture(seed);
     const { width, height, terrain, spawns } = scenario;
     for (let x = width - 7; x < width; x++) {
       for (let y = height - 7; y < height; y++) terrain[y][x] = createTerrainCell(x, y, 'water');
     }
-    spawns.push(ownedSpawn('fishing-ship', 1, width - 1, height - 1));
+    terrain[height - 1][width - 1] = createTerrainCell(width - 1, height - 1, 'grass');
+    spawns.push(ownedSpawn('villager', 1, width - 1, height - 1));
     const map = new LayeredVisibilityMap(width, height);
     const savedGame = createWorld(seed, map, undefined, 'live', { scenario }).saveGame();
     const bridge = createSimulationBridge(seed, { savedGame });
@@ -188,7 +189,9 @@ describe('Slice 10 AI planner — simulation end-to-end', () => {
     expect(ageSeen.has('feudal-age'), diagnosticMessage).toBe(true);
     expect(ageSeen.has('castle-age'), diagnosticMessage).toBe(true);
     expect(bridge.getMatchState().outcome).toBe('running');
-    expect(finalEconomy.units.filter(u => u.owner === 1).map(u => u.unitType)).toEqual(['fishing-ship']);
+    expect(finalEconomy.units.filter(u => u.owner === 1)).toEqual([
+      expect.objectContaining({ unitType: 'villager', x: width - 1, y: height - 1 }),
+    ]);
     // 300s: isolated runtime is ~140s but full-suite contention adds
     // 30%+ (187s observed 2026-06-09, tripping the previous 180s cap).
     // Sized per the vitest-timeout-headroom precedent (~2x isolated).

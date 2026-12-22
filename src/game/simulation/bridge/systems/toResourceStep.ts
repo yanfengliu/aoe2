@@ -54,6 +54,7 @@ const GATHER_UNREACHABLE_TIMEOUT_TICKS = 600;
 
 export interface ToResourceStepDeps {
   legacyReplay?: boolean;
+  legacyTraffic?: boolean;
   pinSheepOnArrival?: (id: number) => void;
   /** v0.3.141: drops the explicit-gather flag when a shift-queued chain
    *  waits and the walked-to target turns out to be dead (a co-gatherer
@@ -117,8 +118,17 @@ function continueQueuedStep(deps: ToResourceStepDeps, previous: number | null, s
   if (deps.legacyReplay || gatherer.task !== 'to-resource' || gatherer.targetResourceId === null) return;
   if (gatherer.targetResourceId !== previous) {
     const plan = deps.findResourceApproachPlan(id, gatherer.targetResourceId, activeWorld);
-    if (!plan || plan.nextStep.x !== step.x || plan.nextStep.y !== step.y
-      || deps.isUnitAtTarget(id, plan.destination, activeWorld)) return;
+    if (!plan || deps.isUnitAtTarget(id, plan.destination, activeWorld)) return;
+    if (plan.nextStep.x !== step.x || plan.nextStep.y !== step.y) {
+      // A computer worker can alternate woodlines at each review. Keep
+      // asking in this cell, but only for the newly validated direction.
+      if (deps.legacyTraffic || deps.playerCarryOn || gatherer.hasExplicitGatherOrder
+        || deps.unit.unitType !== 'villager' || previous === null) return;
+      const last = activeWorld.getComponent<UnitTransformComponent>(id, 'unitTransform');
+      if (last?.trafficAttemptTick !== activeWorld.tick - 1
+        || last.trafficIntentKey !== `gather:resource:${previous}` || !ticksInCell(deps)) return;
+      step = plan.nextStep;
+    }
   }
   deps.moveUnitOneSubgridStep(id, step, activeWorld);
 }

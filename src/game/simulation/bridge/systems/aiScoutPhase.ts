@@ -1,10 +1,10 @@
 import type { Position } from 'civ-engine';
-import type { UnitComponent, VisionSourceComponent } from '../../types';
+import type { UnitComponent, VisionSourceComponent, WanderBoundsComponent } from '../../types';
 import { combatStatesCodec, patrolRoutesCodec } from '../bridgeStateSerialize';
 import { isCellSeen, readSightOwners } from '../humanSight';
 import { scoutClearance } from './aiScoutDanger';
 import { manhattanDistance } from '../pureHelpers';
-import { exposedScoutWalk, scoutWaypoint, scoutWithdrawal } from './aiScoutRoute';
+import { exposedScoutWalk, scoutPatrolLeg, scoutWaypoint, scoutWithdrawal } from './aiScoutRoute';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
 
 interface Lookout { at: Position; radius: number }
@@ -55,13 +55,29 @@ export function runScoutPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
     // where the seat has sight. The mover checks the actual walk.
     const passable = (x: number, y: number) => isCellSeen(visibility, sight, x, y)
       ? deps.isCellPassableForUnit(id, x, y, world) : deps.isLandCell(x, y);
-    const next = danger
+    const patrol = deps.legacyMatchRules || target || post || danger
+      ? undefined : world.getComponent<WanderBoundsComponent>(id, 'wanderBounds') ?? undefined;
+    let next = danger
       ? scoutWithdrawal(world.grid, at, radius, (x, y) => explored(x, y) && passable(x, y), clearance)
       : scoutWaypoint(world.grid, at, radius, {
         explored, passable,
         dangerous,
+        patrol,
         reserved: (x, y) => reserved.some(r => (r.at.x - x) ** 2 + (r.at.y - y) ** 2 <= r.radius ** 2),
       }, post);
+    // Stagger the patrol check by rider. Once every 30 game seconds is
+    // enough to break a short orbit without constantly redirecting scouts.
+    if (!next && patrol && ctx.currentTick >= 300 && (ctx.currentTick + id * 60) % 300 < ctx.interval) {
+      const occupied = new Set<number>();
+      for (const other of world.query('unit', 'position')) {
+        if (other === id || world.getComponent<UnitComponent>(other, 'unit')?.owner !== owner) continue;
+        const p = world.getComponent<Position>(other, 'position')!;
+        occupied.add(p.y * world.grid.width + p.x);
+      }
+      next = scoutPatrolLeg(world.grid, at, radius, patrol,
+        (x, y) => isCellSeen(visibility, sight, x, y) && deps.isCellPassableForUnit(id, x, y, world)
+          && !occupied.has(y * world.grid.width + x), dangerous);
+    }
     if (next && (next.x !== target?.x || next.y !== target.y)
       && deps.submitUnitMoveIntention(id, next)) reserved.push({ at: next, radius });
   }

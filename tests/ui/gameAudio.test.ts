@@ -44,7 +44,7 @@ interface Deps {
   outcome: string | null;
   tick: number;
   researched: number;
-  countdownActive: boolean;
+  countdownActive: boolean | string;
   bellRings: number;
   orderAcks: number;
   selection: { id: number; role: string } | null;
@@ -375,6 +375,22 @@ describe('the research chime and the countdown bell', () => {
     harness.state.researched = 15;
     harness.controller.poll();
     expect(harness.played).toEqual(['research-complete', 'research-complete']);
+  });
+
+  it('rings again when a different clock takes the lead without a quiet interval', () => {
+    const h = makeController({ attacks: [], age: 'dark-age', outcome: null, tick: 0, researched: 0,
+      countdownActive: 'wonder:1', bellRings: 0, orderAcks: 0, selection: null });
+    h.controller.resetForNewWorld();
+    h.controller.poll();
+    expect(h.played).toEqual([]);
+    h.state.countdownActive = 'relic:2';
+    h.controller.poll();
+    h.controller.poll();
+    expect(h.played).toEqual(['countdown-started']);
+    h.state.countdownActive = 'relic:3';
+    h.controller.poll();
+    h.controller.poll();
+    expect(h.played).toEqual(['countdown-started', 'countdown-started']);
   });
 
   it('rings when a wonder or relic countdown begins, once per activation', () => {

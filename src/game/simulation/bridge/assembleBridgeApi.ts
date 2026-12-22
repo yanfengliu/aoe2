@@ -57,8 +57,7 @@ export interface AssembleBridgeApiDeps
   // Phase 2D: playerResources migrated to world.state.aoe2.* via accessor.
   accessor: BridgeStateAccessor;
   matchState: MatchState;
-  getHumanWonderCountdownTicks: () => number | null;
-  getHumanRelicCountdownTicks: () => number | null;
+  getMatchProjection: import('./matchEndOps').MatchEndOps['getMatchProjection'];
   getSelectedEntityIds: () => number[];
   getSelectedEntityRefs: () => readonly import('civ-engine').EntityRef[];
   selectByRefs: (refs: readonly import('civ-engine').EntityRef[]) => boolean;
@@ -70,8 +69,7 @@ export function assembleBridgeApi(deps: AssembleBridgeApiDeps): CreateWorldResul
     state,
     accessor,
     matchState,
-    getHumanWonderCountdownTicks,
-    getHumanRelicCountdownTicks,
+    getMatchProjection,
     getSelectedEntityIds,
     getSelectedEntityRefs,
     selectByRefs,
@@ -110,13 +108,7 @@ export function assembleBridgeApi(deps: AssembleBridgeApiDeps): CreateWorldResul
       return isBuildingHiddenFrom(rest.world, accessor, buildingId, viewer);
     },
     getMatchState() {
-      return {
-        ...matchState,
-        wonderCountdownTicks:
-          matchState.outcome === 'running' ? getHumanWonderCountdownTicks() : null,
-        relicCountdownTicks:
-          matchState.outcome === 'running' ? getHumanRelicCountdownTicks() : null,
-      };
+      return { ...matchState, ...getMatchProjection() };
     },
     isSelected(id: number) {
       return getSelectedEntityIds().includes(id);

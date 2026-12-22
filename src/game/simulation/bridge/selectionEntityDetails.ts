@@ -108,17 +108,23 @@ export function selectionInventory(
   return null;
 }
 
-// A reference can outlive sight. Keep it for a return visit, but don't
-// show a resource's changing amount, inventory or health through the fog.
-// Farms and fish traps also carry a resource component.
-export function visibleResourceSelection(
+// Sight can change between a click and a read. Keep the generation-safe
+// references for a return visit. Even one hidden member would disclose
+// its activity and health in the group summary.
+export function visibleSelection(
   selection: SelectionState,
   visible: (id: number) => boolean,
+  liveOwner?: number,
 ): SelectionState {
-  const id = selection.selectedEntityId;
-  return id !== null && selection.resourceAmount !== null && !visible(id)
-    ? emptySelectionState(selection.placementMode)
-    : selection;
+  for (const id of selection.selectedEntityIds) {
+    if (!visible(id)) return emptySelectionState(selection.placementMode);
+  }
+  // Scouting reveals the building, without reporting what is training
+  // inside. A recording can inspect a visible producer's orders.
+  if (liveOwner !== undefined && selection.owner !== liveOwner && selection.queue.length > 0) {
+    return { ...selection, queue: [] };
+  }
+  return selection;
 }
 
 /** The state of an empty selection: nothing selected, nothing offered. */

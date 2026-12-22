@@ -34,3 +34,5 @@ Use installed command names and match rules, real keystrokes and pointer input, 
 ## Outcome
 
 Opened on 09d48f7d. Production build passed. Initial inspections covered the opening town, a close view, moving group, map overview and skirmish setup.
+
+Delivered the first 25 commits and four follow-ups at f5fe68ff. Both remote checks passed. Compared the new fall, interface, score and weapons in the offline gallery. Tested team outcomes under live controls and replay, a scout retreat and a line of workers passing in both directions. A second self-play inspection found a one-cell bend and a scout on a cut-off shore. Resolve those and exercise training in batches while retaining the current save format.

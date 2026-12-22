@@ -24,16 +24,19 @@ import {
   buildingPopulationProvided,
 } from '../prototypeBuildingRules';
 import { unitAttackDamage, unitAttackRange, unitReloadTicks } from '../prototypeUnitRules';
+import { countsForConquestUnit } from '../conquest';
 import {
   combatStatesCodec,
   constructionStatesCodec,
   playerAgesCodec,
   playerResourcesCodec,
+  playerTeamsCodec,
   populationCodec,
   productionQueuesCodec,
 } from './bridgeStateSerialize';
 
 export interface EconomyStateOpsDeps {
+  legacyReplay: boolean;
   world: GameWorld;
   state: import('./bridgeState').BridgeState;
   // Phase 2D — playerAges read via accessor.
@@ -80,12 +83,20 @@ export function createEconomyStateOps(deps: EconomyStateOpsDeps): {
       })
       .filter(isEconomyResourceEntry);
 
-    const units = [...world.query('position', 'unit')]
+    const shelteredUnits: Record<number, number> = {};
+    const units = [...world.query('unit')]
       .map((id) => {
         const position = world.getComponent<Position>(id, 'position');
         const unit = world.getComponent<UnitComponent>(id, 'unit');
+        if (!unit) return null;
+        if (!position) {
+          // Cargo and garrisons lose their position until they leave.
+          if (countsForConquestUnit(unit.unitType, deps.legacyReplay)) {
+            shelteredUnits[unit.owner] = (shelteredUnits[unit.owner] ?? 0) + 1;
+          }
+          return null;
+        }
         const combat = accessor.get(combatStatesCodec).get(id);
-        if (!position || !unit) return null;
         return {
           id,
           owner: unit.owner,
@@ -131,6 +142,7 @@ export function createEconomyStateOps(deps: EconomyStateOpsDeps): {
       .filter((entry): entry is EconomyState['buildings'][number] => entry !== null);
 
     return {
+      conquest: { shelteredUnits, teams: Object.fromEntries(accessor.get(playerTeamsCodec)), legacyReplay: deps.legacyReplay },
       ages: Object.fromEntries(accessor.get(playerAgesCodec)),
       playerResources: Object.fromEntries(
         [...accessor.get(playerResourcesCodec).entries()].map(([playerId, resources]) => [

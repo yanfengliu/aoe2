@@ -256,6 +256,7 @@ export interface ProductionQueueEntry {
 }
 
 export interface EconomyState {
+  conquest?: import('./conquest').ConquestInfo;
   ages: Record<number, AgeType>;
   playerResources: Record<number, PlayerResources>;
   population: Record<number, PopulationState>;
@@ -489,10 +490,11 @@ export interface MatchState {
   winCondition: WinCondition | null;
   // Per-owner score snapshot at match end (ownerId -> total); null while live.
   scores: Record<number, number> | null;
-  // Remaining ticks on an in-flight Wonder countdown for the human player, or
-  // null if none — surfaced so the HUD can render a timer beside age / pop.
+  // Personal clocks remain separate from the earliest deadline across all sides.
   wonderCountdownTicks: number | null;
-  // Remaining ticks on an in-flight Relic countdown for the human player,
-  // or null if no countdown is active.
   relicCountdownTicks: number | null;
+  // Derived by the bridge on read. Never part of the persisted match state.
+  leadingCountdown?: import('./victoryCountdown').VictoryCountdown | null;
+  // Absent in live play. Empty for a draw or defeat before a sole side wins.
+  winningPlayerIds?: readonly number[];
 }

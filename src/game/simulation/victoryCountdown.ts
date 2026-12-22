@@ -21,6 +21,15 @@
 // every figure that follows (the countdown, the HUD's years, Atheism's amount
 // in ticks) reads from it or from `TICKS_PER_YEAR`.
 
+/** Public deadline. No building id, position, or map visibility travels with it. */
+export interface VictoryCountdown {
+  kind: 'wonder' | 'relic';
+  /** The Wonder owner or the lowest-numbered player contributing stored relics. */
+  owner: number;
+  relation: 'self' | 'ally' | 'enemy';
+  remainingTicks: number;
+}
+
 /** DE: 200 years are 16:40 of game time, so a year is five seconds of it. */
 export const GAME_SECONDS_PER_YEAR = 5;
 

@@ -16,6 +16,50 @@ import { expect, test } from '@playwright/test';
 import * as game from './helpers/gameTestHelpers';
 
 test.describe('the Wonder/Relic timer in the top bar', () => {
+  for (const [seed, ticks, relation, kind, time] of [
+    ['wonder-owner-after-conversion-fixture', 100, 'enemy', 'Wonder', '08:10'],
+    ['allied-wonder-tie-fixture', 0, 'ally', 'Wonder', '00:10'],
+    ['split-relic-race-fixture', 20, 'enemy', 'Relic', '00:10'],
+  ] as const) {
+    test(`identifies the leading ${relation} ${kind} and how to respond at desktop sizes`, async ({ page }) => {
+      await game.waitForPausedBootWithSeed(page, seed);
+      if (ticks) await page.evaluate(n => window.__AOE2_TEST__!.stepTicks(n), ticks);
+      const chip = page.locator('[data-hud="countdown-chip"]');
+      await expect(chip).toHaveAttribute('data-hud-countdown-active', 'true');
+      await expect(chip).toHaveAttribute('data-hud-countdown-relation', relation);
+      await expect(chip).toHaveAttribute('data-hud-countdown-owner', '2');
+      await expect(chip).toHaveAttribute('data-hud-countdown-kind', kind.toLowerCase());
+      const name = chip.locator('[data-hud="countdown-label"]');
+      await expect(name).toHaveText(`P2 ${kind}`);
+      await expect(chip.locator('[data-hud="countdown-value"]')).toHaveText(time);
+      await page.evaluate(async () => { await document.fonts.ready; });
+      for (const width of [640, 701, 800, 960, 1280]) {
+        await page.setViewportSize({ width, height: 600 });
+        expect(await name.evaluate(node => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const rect = range.getBoundingClientRect();
+          const cell = node.closest('.hud-chip')!.getBoundingClientRect();
+          return rect.width > 0 && rect.left >= cell.left - 1 && rect.right <= cell.right + 1
+            && node.scrollWidth <= node.clientWidth + 1 && cell.top >= 0 && cell.bottom <= window.innerHeight;
+        }), `the full label is legible at ${width}px`).toBe(true);
+      }
+      await chip.hover();
+      const tip = page.locator('[data-hud="tooltip"]');
+      await expect(tip).toContainText(new RegExp(`${relation}.*player 2`, 'i'));
+      if (relation === 'enemy') await expect(tip).toContainText(kind === 'Wonder' ? /destroy.*wonder/i : /monastery/i);
+      if (relation === 'ally') {
+        await page.evaluate(() => window.__AOE2_TEST__!.stepTicks(100));
+        await expect(page.locator('[data-hud="match-summary-win-condition"]')).toHaveText('Wonder Victory');
+        await expect(chip).toHaveAttribute('data-hud-countdown-active', 'false');
+        for (const key of ['kind', 'owner', 'relation']) {
+          await expect(chip).not.toHaveAttribute(`data-hud-countdown-${key}`);
+        }
+      }
+    });
+  }
+
+
   test('states a fresh 200-year Wonder countdown as time, and its years on hover', async ({ page }) => {
     await game.waitForPausedBootWithSeed(page, 'wonder-default-clock-2p-fixture');
     // 100 ticks, 10 seconds of game time: 9,900 of the 10,000 ticks are left.

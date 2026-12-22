@@ -20,7 +20,9 @@ import { type Position } from 'civ-engine';
 import { getBuildingFootprint } from '../../../content/buildingFootprints';
 import type { BuildingComponent, ResourceComponent, UnitComponent, VisionSourceComponent } from '../../types';
 import { attackGroupSize } from '../../ai';
+import { countsForConquestBuilding } from '../../conquest';
 import { RAM_LINE } from '../../aiSiege';
+import { sightedApproach } from './aiSightedApproach';
 import { searchAfterLastBuilding } from './aiEndgameSearch';
 import { isWallLineBuilding } from '../../gates';
 import { activeAssaults, ramObjective } from './aiRamObjectives';
@@ -65,9 +67,10 @@ function alternateBuilding(
   // in range will start unpacking before the queued replacement arrives.
   const stationary = deps.isTrebuchetStationary(id)
     || (deploymentDistance !== undefined && deploymentDistance >= minimum && deploymentDistance <= range);
+  const canApproach = sightedApproach(deps, ctx, id, position);
   return deps.findPreferredVisibleEnemyBuilding(ctx.owner, position, minimum, (target, distance) =>
     distance <= limit && eligible(target)
-      && (distance <= range || (!stationary && deps.findBuildingApproachPlan(id, target, range, ctx.activeWorld) !== null)));
+      && (distance <= range || (!stationary && canApproach(target, minimum, range))));
 }
 
 export function runAttackPhase(
@@ -80,7 +83,7 @@ export function runAttackPhase(
     accessor,
     currentEntityId,
     findOwnedUnitOnMap,
-    ownerHasUnitOnMap,
+    ownerHasConquestUnitOnMap,
     ownedMilitaryUnitIdsOnMap,
     findOwnedMilitaryUnits,
     findPreferredVisibleEnemyUnit,
@@ -111,19 +114,15 @@ export function runAttackPhase(
   }
 
   const threshold = attackGroupSize(currentAge);
-  // The group threshold exists so a single lost unit does not commit the AI to
-  // a base walk. It has nothing to hold back against an enemy that has NO UNITS
-  // LEFT ON THE MAP: there is no army to be caught by, the buildings do not
-  // move, and by the conquest rule that enemy is alive only because those
-  // buildings still stand. Without this exception the last-resort branch below
-  // — added in v0.3.197 for exactly that case — could never fire below the
-  // threshold, and an AI whose army was cut down to six in the Castle Age idled
-  // at its own base for the rest of the match. Reproduced on the garrisoned-
-  // defender fixture with the attackers reduced under the threshold: owner 2
-  // with zero units and two buildings, owner 1 idle for 8,000 ticks.
-  const targetHasNothingOnTheMap =
-    targetOwner !== null && !ownerHasUnitOnMap(targetOwner);
-  const shouldPush = state.attackGroup.length >= threshold || targetHasNothingOnTheMap;
+  // An undefended Town Center can be taken before the group forms.
+  // Once no enemy Town Center remains, targetOwner is null. Small
+  // groups then need a visible objective and a route to it (below).
+  const undefendedTown = targetOwner !== null && !ownerHasConquestUnitOnMap(targetOwner);
+  const shouldPush = state.attackGroup.length >= threshold || undefendedTown;
+  // Don't drain the home guard into an existing siege. An assault in
+  // progress has its own reinforcement rules and needs actual contact.
+  const canFinish = !shouldPush && targetOwner === null && !deps.legacyMatchRules && !ctx.baseAttackers
+    && !state.attackGroup.some(id => unitCommands.get(id)?.type === 'attack');
 
   const searchParty: number[] = [];
   // On Coastal the army removed its own cart income with more targets
@@ -249,13 +248,34 @@ export function runAttackPhase(
       continue;
     }
 
-    const visibleBuildingId = findPreferredVisibleEnemyBuilding(owner, position, minimumRange,
-      Number.isFinite(limit) ? (_, distance) => distance <= limit : undefined);
+    // A nearby wall on the far side of water must not consume every
+    // decision while a reachable building remains in allied sight.
+    const visibleBuildingId = canFinish
+      ? alternateBuilding(deps, ctx, id, position, minimumRange, () => true, limit)
+      : findPreferredVisibleEnemyBuilding(owner, position, minimumRange,
+        Number.isFinite(limit) ? (_, distance) => distance <= limit : undefined);
     if (visibleBuildingId !== null) {
       const alternate = tradePartners.has(visibleBuildingId)
         ? alternateBuilding(deps, ctx, id, position, minimumRange, notPartner, limit) : null;
       submitUnitAttackIntention(id, alternate ?? visibleBuildingId, 'building');
       continue;
+    }
+
+    // After the enemy Town Centers fall, a smaller group can still
+    // reach a building spotted by another unit. Do not use the hidden
+    // survivor list or the last-resort location to direct this attack.
+    if (canFinish && !currentCommand && !deps.hasPendingUnitCommand(id)) {
+      const objective = (target: number) => {
+        const site = activeWorld.getComponent<BuildingComponent>(target, 'building');
+        return !!site && countsForConquestBuilding(site.buildingType);
+      };
+      const target = alternateBuilding(deps, ctx, id, position, minimumRange, objective, Infinity);
+      if (target !== null) {
+        const alternate = tradePartners.has(target)
+          ? alternateBuilding(deps, ctx, id, position, minimumRange, t => objective(t) && notPartner(t), Infinity) : null;
+        submitUnitAttackIntention(id, alternate ?? target, 'building');
+        continue;
+      }
     }
 
     // An Imperial group cut down below nine can still finish a siege.

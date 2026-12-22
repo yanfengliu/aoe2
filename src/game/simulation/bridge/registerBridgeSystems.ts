@@ -40,6 +40,7 @@ export interface RegisterBridgeSystemsDeps {
   world: GameWorld;
   systemMode?: RegisterAllSystemsArg['systemMode'];
   legacyReplay: boolean;
+  legacyMatchRules: boolean;
   state: BridgeState;
   visibility: VisibilityMap;
   matchState: MatchState;
@@ -117,6 +118,7 @@ export interface RegisterBridgeSystemsDeps {
   findBuildingSpawnPosition: RegisterAllSystemsArg['findBuildingSpawnPosition'];
   applyTechnology: RegisterAllSystemsArg['applyTechnology'];
   isCellPassableForUnit: RegisterAllSystemsArg['isCellPassableForUnit'];
+  isTerrainPassableForUnitId: RegisterAllSystemsArg['isTerrainPassableForUnitId'];
   isCellPassableForWildlife: RegisterAllSystemsArg['isCellPassableForWildlife'];
   isHarvestableResource: RegisterAllSystemsArg['isHarvestableResource'];
   isLandCell: RegisterAllSystemsArg['isLandCell'];
@@ -285,7 +287,7 @@ export function registerBridgeSystems(
     ...matchEndOps,
     world,
     systemMode,
-    legacyReplay: deps.legacyReplay,
+    legacyReplay: deps.legacyReplay, legacyMatchRules: deps.legacyMatchRules,
     humanPlayerId: HUMAN_PLAYER_ID,
     gameLength,
     disableAiAttacks,
@@ -325,6 +327,7 @@ export function registerBridgeSystems(
     findBuildingSpawnPosition,
     applyTechnology,
     isCellPassableForUnit,
+    isTerrainPassableForUnitId: deps.isTerrainPassableForUnitId,
     isCellPassableForWildlife,
     isHarvestableResource,
     shouldMaintainGatheringOrder,
@@ -416,7 +419,7 @@ export function registerBridgeSystems(
     visibilityCell,
   });
 
-  const { getEconomyState } = createEconomyStateOps({ world, state, accessor, getUnitTaskState });
+  const { getEconomyState } = createEconomyStateOps({ world, state, accessor, getUnitTaskState, legacyReplay: deps.legacyMatchRules });
 
   return {
     saveGame,

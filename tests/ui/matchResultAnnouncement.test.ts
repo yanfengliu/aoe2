@@ -187,6 +187,45 @@ describe('the end-of-match announcement names the WINNER', () => {
 });
 
 describe('the closing score card', () => {
+  it.each([
+    ['victory', 'wonder', [1, 2], 'Winners: Player 1 (you) and Player 2'],
+    ['defeat', 'relic', [2, 3], 'Winners: Player 2 and Player 3'],
+    ['victory', 'conquest', [1, 2, 4], 'Winners: Player 1 (you), Player 2 and Player 4'],
+    ['defeat', 'conquest', [3], 'Winner: Player 3'],
+    ['defeat', 'conquest', [], 'Several sides remain'],
+  ] as const)('names and marks the right players after a %s by %s', (outcome, winCondition, winningPlayerIds, line) => {
+    const state = matchState({ outcome, winCondition, scores: { 1: 900, 2: 20, 3: 30, 4: 400 }, winningPlayerIds });
+    for (const [prefix, render] of [['match-result', renderMatchResult], ['match-summary', renderMatchSummary]] as const) {
+      const host = document.createElement('div');
+      host.innerHTML = render(state, HUMAN_PLAYER_ID);
+      expect(host.querySelector(`[data-hud="${prefix}-winner"]`)?.textContent).toBe(line);
+      const rows = [...host.querySelectorAll(`[data-hud="${prefix}-score"]`)];
+      expect(rows).toHaveLength(4);
+      const marked = rows.filter(row => row.getAttribute('data-match-result-winner') === 'true');
+      expect(marked.map(row => row.firstChild?.textContent?.trim())).toEqual(
+        winningPlayerIds.map(id => id === 1 ? 'Player 1 (you)' : `Player ${id}`),
+      );
+    }
+  });
+
+  it('redraws a new winning side even if the outcome, summary and individual points match', () => {
+    const root = document.createElement('div');
+    const result = createMatchResultOverlay(root, HUMAN_PLAYER_ID);
+    try {
+      const state = matchState({ winCondition: 'wonder', scores: { 1: 50, 2: 10, 3: 10 } });
+      result.update({ ...state, winningPlayerIds: [2] });
+      expect(root.textContent).toContain('Winner: Player 2');
+      result.dismiss();
+      result.update({ ...state, winningPlayerIds: [2] });
+      expect(result.element()?.hidden).toBe(true);
+      result.update({ ...state, winningPlayerIds: [3] });
+      expect(result.element()?.hidden).toBe(false);
+      expect(root.textContent).toContain('Winner: Player 3');
+    } finally {
+      result.destroy();
+    }
+  });
+
   it('uses one headline, a readable timer and a flag for each player', () => {
     const state = matchState({
       winCondition: 'score', scores: { 1: 50, 2: 180, 3: 100 },

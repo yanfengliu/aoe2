@@ -67,6 +67,7 @@ export interface VillagerEconomySystemDeps {
   resumeAfterDelivery: (id: number, job: import('../../types').InterruptedSite) => void;
   world: GameWorld;
   legacyReplay?: boolean;
+  legacyTraffic?: boolean;
   // Phase 2D: sheepMoveOrders migrated to world.state.aoe2.* via accessor.
   // Phase 2D — gathererDropOffStuckSinceTick now flows through the
   // accessor + codec. Hot-loop pattern: get the cached Map once at the
@@ -308,6 +309,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
           if (runToResourceStep({
             activeWorld,
             legacyReplay: deps.legacyReplay,
+            legacyTraffic: deps.legacyTraffic,
             pinSheepOnArrival,
             id,
             unit,

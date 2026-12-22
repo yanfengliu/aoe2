@@ -55,7 +55,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     villagerRebalance,
     findOwnedBuilding,
     findOwnedUnitOnMap,
-    ownerHasUnitOnMap,
+    ownerHasConquestUnitOnMap,
     ownedMilitaryUnitIds,
     ownedMilitaryUnitIdsOnMap,
     findOwnedMilitaryUnits,
@@ -167,7 +167,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     accessor,
     isCellPassableForUnit,
     deferTransformToStep: true,
-    legacyReplay: deps.legacyReplay,
+    legacyReplay: deps.legacyReplay, legacyTraffic: deps.legacyMatchRules,
   });
   const moveUnitWithTraffic: typeof moveUnitOneSubgridStep = (
     entityId,
@@ -203,11 +203,11 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   }
 
   registerAiSystem({
-    world, legacyReplay: deps.legacyReplay,
+    world, legacyReplay: deps.legacyReplay, legacyMatchRules: deps.legacyMatchRules,
     humanPlayerId, attacksDisabled: deps.disableAiAttacks, // the coverage lab, spec §15.8
     isLandCell, isCellPassableForUnit, hasPendingUnitCommand, findBuildingApproachPlan, canUnitReachRange: deps.canUnitReachRange,
     findBuildingSpawnPosition, cartGround: deps.cartGround, isTrebuchetStationary,
-    nearestSiteBuilder: deps.nearestSiteBuilder, visibility,
+    nearestSiteBuilder: deps.nearestSiteBuilder, visibility, isTerrainPassableForUnitId: deps.isTerrainPassableForUnitId,
     accessor,
     monksByOwner,
     currentEntityId,
@@ -215,7 +215,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
     villagerRebalance,
     findOwnedBuilding,
     findOwnedUnitOnMap,
-    ownerHasUnitOnMap,
+    ownerHasConquestUnitOnMap,
     ownedMilitaryUnitIds,
     ownedMilitaryUnitIdsOnMap,
     findOwnedMilitaryUnits,
@@ -384,7 +384,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   });
 
   registerVillagerEconomySystem({
-    world, legacyReplay: deps.legacyReplay, resumeAfterDelivery: deps.resumeAfterDelivery,
+    world, legacyReplay: deps.legacyReplay, legacyTraffic: deps.legacyMatchRules, resumeAfterDelivery: deps.resumeAfterDelivery,
     accessor,
     popQueuedEntityOrder: deps.popQueuedEntityOrder,
     hasQueuedEntityOrders: deps.hasQueuedEntityOrders,
@@ -488,7 +488,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   });
 
   registerMatchResolutionSystems({
-    world,
+    world, legacyReplay: deps.legacyMatchRules,
     humanPlayerId,
     accessor,
     isMatchRunning,

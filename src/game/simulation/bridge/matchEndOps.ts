@@ -11,11 +11,16 @@ import type {
   ResourceComponent,
   WinCondition,
 } from '../types';
+import { areAllied } from '../alliances';
+import { getSurvivingOwners } from './conquestPresence';
 import type { GameWorld } from './pureHelpers';
+import { INDIVIDUAL_DEFEAT, NO_COUNTDOWNS, readVictoryRace, type CountdownState } from './victoryRace';
 import {
+  constructionStatesCodec,
   monkCarriedRelicCodec,
   playerResourcesCodec,
   playerScoreCountersCodec,
+  playerTeamsCodec,
   relicCountdownsCodec,
   relicsInMonasteryCodec,
   wonderCountdownsCodec,
@@ -25,6 +30,7 @@ export interface MatchEndDeps {
   world: GameWorld;
   matchState: MatchState;
   humanPlayerId: number;
+  legacyReplay?: boolean;
   state: import('./bridgeState').BridgeState;
   // Phase 2D: playerScoreCounters migrated to world.state.aoe2.* via accessor.
   accessor: import('./bridgeStateAccessor').BridgeStateAccessor;
@@ -44,19 +50,14 @@ export interface MatchEndOps {
     winCondition: WinCondition,
     summary: string,
   ): void;
-  // Aggregate who (if anyone) currently holds every relic on the map.
-  // Returns null when the ownership picture is ambiguous (relics in
-  // flight on a Monk, live relics on the map, no relics deposited).
+  // A contributing player representing the side holding every relic, if any.
   currentRelicHoldingOwner(): number | null;
-  // HUD helpers. Return the minimum remaining ticks on the human's
-  // Wonder countdown, or null when no countdown is active. Relic uses
-  // the same shape.
-  getHumanWonderCountdownTicks(): number | null;
-  getHumanRelicCountdownTicks(): number | null;
+  validateLoadedCountdowns(): void;
+  getMatchProjection(): Readonly<CountdownState & Pick<MatchState, 'winningPlayerIds'>>;
 }
 
 export function createMatchEndOps(deps: MatchEndDeps): MatchEndOps {
-  const { world, matchState, humanPlayerId, accessor } = deps;
+  const { world, matchState, accessor } = deps;
 
   function computePlayerScore(owner: number): number {
     const counters = accessor.get(playerScoreCountersCodec).get(owner) ?? {
@@ -100,77 +101,107 @@ export function createMatchEndOps(deps: MatchEndDeps): MatchEndOps {
     matchState.scores = scores;
   }
 
-  // Snapshots the remaining ticks on the humanPlayerId's in-flight Wonder /
-  // Relic countdown, or null if no countdown is active. Called every tick
-  // so the HUD can render a live timer. The lowest remaining value wins
-  // when there are multiple countdowns for the same player (should be at
-  // most one Wonder per owner, but the helper stays defensive).
-  function getHumanWonderCountdownTicks(): number | null {
-    let minRemaining: number | null = null;
-    for (const [buildingId, entry] of accessor.get(wonderCountdownsCodec).entries()) {
-      const building = world.getComponent<BuildingComponent>(buildingId, 'building');
-      if (building?.owner !== humanPlayerId) {
-        continue;
-      }
-      if (minRemaining === null || entry.remainingTicks < minRemaining) {
-        minRemaining = entry.remainingTicks;
-      }
+  // Derive the winning seats from the finished world. A score deadline is
+  // individual, and only living teammates share a conquest or timed win.
+  function winningPlayers(): number[] | undefined {
+    const { outcome, scores, winCondition } = matchState;
+    if (outcome === 'draw') return [];
+    if (winCondition === 'score') {
+      if (outcome === 'victory') return [deps.humanPlayerId];
+      if (!scores) return undefined;
+      const top = Math.max(...Object.values(scores));
+      return Object.keys(scores).map(Number).filter(owner => scores[owner] === top);
     }
-    return minRemaining;
+    const teams = accessor.get(playerTeamsCodec);
+    const living = getSurvivingOwners(world, accessor, deps.legacyReplay);
+    if (winCondition === 'conquest') {
+      // Personal elimination may end the human's match before any side wins.
+      const first = living[0];
+      if (first === undefined || living.includes(deps.humanPlayerId) !== (outcome === 'victory')) return undefined;
+      return living.every(owner => areAllied(teams, owner, first)) ? living : [];
+    }
+    const winner = readVictoryRace(deps, 'completed').leadingCountdown;
+    if (!winner || winner.kind !== winCondition) return undefined;
+    if (deps.legacyReplay) return [winner.owner];
+    // Earlier games broke ties by insertion order even for two enemies.
+    if (outcome === 'defeat' && matchState.summary === INDIVIDUAL_DEFEAT[winner.kind]) {
+      const old = readVictoryRace({ ...deps, legacyReplay: true }, 'completed').leadingCountdown;
+      return old?.kind === winCondition ? [old.owner] : undefined;
+    }
+    return living.filter(owner => areAllied(teams, owner, winner.owner));
   }
 
-  function getHumanRelicCountdownTicks(): number | null {
-    return accessor.get(relicCountdownsCodec).get(humanPlayerId)?.remainingTicks ?? null;
+  // Each world freezes on one final score snapshot. Resolve its surviving
+  // seats once, so every subsequent HUD or audio read is constant time.
+  let finalScores: MatchState['scores'] | undefined;
+  let winningPlayerIds: readonly number[] | undefined;
+  function getMatchProjection() {
+    if (matchState.outcome === 'running') return readVictoryRace(deps, 'active');
+    if (finalScores !== matchState.scores) {
+      finalScores = matchState.scores;
+      const winners = winningPlayers();
+      winningPlayerIds = winners && Object.freeze(winners);
+    }
+    return winningPlayerIds ? { ...NO_COUNTDOWNS, winningPlayerIds } : NO_COUNTDOWNS;
+  }
+
+  function eligible(id: number, owner: number): boolean {
+    return accessor.get(playerResourcesCodec).has(owner)
+      && accessor.get(constructionStatesCodec).get(id)?.isComplete !== false;
+  }
+
+  // Do this once, before a paused load can display an obsolete lead.
+  // Do not reinterpret the clocks of a completed match or a recording.
+  function validateLoadedCountdowns(): void {
+    if (matchState.outcome !== 'running') return;
+    const wonders = accessor.get(wonderCountdownsCodec);
+    for (const id of wonders.keys()) {
+      const site = world.getComponent<BuildingComponent>(id, 'building');
+      if (site?.buildingType === 'wonder' && eligible(id, site.owner)) continue;
+      wonders.delete(id);
+      accessor.markDirty(wonderCountdownsCodec);
+    }
+    const relics = accessor.get(relicCountdownsCodec);
+    if (!relics.size) return;
+    const holder = currentRelicHoldingOwner();
+    for (const owner of relics.keys()) {
+      if (owner === holder) continue;
+      relics.delete(owner);
+      accessor.markDirty(relicCountdownsCodec);
+    }
   }
 
   function currentRelicHoldingOwner(): number | null {
-    // Count live (on-map) relic entities. If any exist the "hold all"
-    // condition is false for every player.
-    let liveRelicCount = 0;
+    // Even a single relic on the ground or in transit breaks the streak.
+    const deposits = accessor.get(relicsInMonasteryCodec);
+    if (deposits.size === 0 || accessor.get(monkCarriedRelicCodec).size > 0) return null;
     for (const id of world.query('resource')) {
       const resource = world.getComponent<ResourceComponent>(id, 'resource');
-      if (resource?.resourceType === 'relic') {
-        liveRelicCount += 1;
-      }
+      if (resource?.resourceType === 'relic') return null;
     }
-    if (liveRelicCount > 0) {
-      return null;
-    }
-    // Any Monk carrying a relic means it is "in flight" — not held by an
-    // owner, ownership picture is ambiguous until deposited.
-    if (accessor.get(monkCarriedRelicCodec).size > 0) {
-      return null;
-    }
-    // Aggregate deposited relics by owner.
-    const totalByOwner = new Map<number, number>();
-    let grandTotal = 0;
-    for (const [monasteryId, count] of accessor.get(relicsInMonasteryCodec).entries()) {
-      if (count <= 0) {
-        continue;
-      }
+    // Keep the existing owner-keyed save format and fixture overrides. Pick
+    // the lowest *contributor*, independent of team id and deposit order.
+    const teams = accessor.get(playerTeamsCodec);
+    let holder: number | null = null;
+    for (const [monasteryId, count] of deposits) {
+      if (count <= 0) continue;
       const building = world.getComponent<BuildingComponent>(monasteryId, 'building');
-      if (!building) {
-        continue;
-      }
-      totalByOwner.set(building.owner, (totalByOwner.get(building.owner) ?? 0) + count);
-      grandTotal += count;
+      if (building?.buildingType !== 'monastery') return null;
+      const owner = building.owner;
+      if (!deps.legacyReplay && !eligible(monasteryId, owner)) return null;
+      if (holder === null) holder = owner;
+      if (holder === owner) continue;
+      if (deps.legacyReplay || !areAllied(teams, holder, owner)) return null;
+      holder = Math.min(holder, owner);
     }
-    if (grandTotal === 0) {
-      return null;
-    }
-    for (const [owner, count] of totalByOwner.entries()) {
-      if (count === grandTotal) {
-        return owner;
-      }
-    }
-    return null;
+    return holder;
   }
 
   return {
     computePlayerScore,
     finalizeMatchEnd,
     currentRelicHoldingOwner,
-    getHumanWonderCountdownTicks,
-    getHumanRelicCountdownTicks,
+    validateLoadedCountdowns,
+    getMatchProjection,
   };
 }

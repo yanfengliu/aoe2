@@ -78,6 +78,22 @@ it('lets a player inspect allied resources through shared vision in live and def
   }
 });
 
+it('keeps the group for the original perspective without describing unseen members', () => {
+  const { replay, read } = recordedGathering();
+  try {
+    expect(read().selectUnitsInBox(0, 0, 20, 20)).toBe(true);
+    const group = read().getSelectionState();
+    expect(group.selectedCount).toBeGreaterThan(1);
+    const refs = read().getSelectedEntityRefs();
+    replay.setFogOwner(2);
+    expect(read().getSelectionState().selectedEntityIds).toEqual([]);
+    expect(read().getSelectionState().activityBreakdown).toBeNull();
+    expect(read().getSelectedEntityRefs()).toEqual(refs);
+    replay.setFogOwner(1);
+    expect(read().getSelectionState().selectedEntityIds).toEqual(group.selectedEntityIds);
+  } finally { replay.exitReplay(); }
+});
+
 it('hides a retained building card as soon as the replay perspective loses sight', () => {
   const { replay, read } = recordedGathering();
   try {

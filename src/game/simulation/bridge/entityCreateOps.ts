@@ -45,6 +45,7 @@ import {
   buildingHealthStatesCodec,
   combatStatesCodec,
   constructionStatesCodec,
+  matchSettingsCodec,
   populationCodec,
   productionQueuesCodec,
   researchedTechnologiesCodec,
@@ -92,6 +93,7 @@ const RESOURCE_SIZES: Record<ResourceComponent['resourceType'], number> = {
 
 export interface EntityCreateOpsDeps {
   world: GameWorld;
+  legacyReplay?: boolean;
   state: import('./bridgeState').BridgeState;
   // Phase 2D — bridge-state migration. Slots that have been migrated to
   // `world.state.aoe2.*` flow through the accessor; the corresponding
@@ -253,8 +255,10 @@ export function createEntityCreateOps(deps: EntityCreateOpsDeps): EntityCreateOp
   ): void {
     const counters = ensurePlayerScoreCounters(owner);
     counters.buildingsProduced += 1;
-    if (buildingType === 'wonder') {
-      counters.wonderCompleted = true;
+    if (buildingType === 'wonder') counters.wonderCompleted = true;
+    // A Wonder still scores in Conquest Only. Old recordings also wrote an
+    // inert clock there, so keep that slot only during legacy playback.
+    if (buildingType === 'wonder' && (deps.legacyReplay || !accessor.get(matchSettingsCodec).conquestOnly)) {
       const totalTicks = countdownTotalTicks(accessor, owner, 'wonder');
       accessor.mutate(wonderCountdownsCodec, (m) => {
         m.set(buildingId, {

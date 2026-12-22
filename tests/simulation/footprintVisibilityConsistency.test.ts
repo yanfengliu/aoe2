@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { productionQueuesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { asSchema2Blob, worldStateOf } from './saveBlobTestUtils';
 import { selectOwnedUnitDirect, stepBridgeUntil } from './createSimulationBridge.helpers';
 
 type Bridge = ReturnType<typeof createSimulationBridge>;
@@ -56,6 +58,9 @@ describe('iter-3 V3-1 + V3-2 — footprint visibility consistency for buildings'
     expect(scout).toBeDefined();
     expect(bridge.selectEntityAtCell(scout!.x, scout!.y)).toBe(true);
     expect(bridge.issueMoveCommand(40, 4)).toBe(true);
+    expect(bridge.selectEntityAtCell(18, 16)).toBe(true);
+    const refs = bridge.getSelectedEntityRefs();
+    expect(bridge.getSelectionState().health).not.toBeNull();
 
     // Step long enough for the scout to walk far away and visibility to
     // stop overlapping any castle cell.
@@ -69,7 +74,50 @@ describe('iter-3 V3-1 + V3-2 — footprint visibility consistency for buildings'
     // Memory must store the castle at its true anchor + footprint.
     expect(memoryCastle!.x).toBe(15);
     expect(memoryCastle!.y).toBe(13);
+    expect(bridge.getSelectionState()).toMatchObject({
+      selectedCount: 0, selectedEntityId: null, queue: [], health: null, inventory: null, activity: null,
+    });
+    expect(bridge.getSelectedEntityRefs()).toEqual(refs);
   }, 30_000);
+
+  it.each([undefined, 'on-read'] as const)('hides the card when a moving soldier loses sight and restores it on return (%s)', renderProjection => {
+    const bridge = createSimulationBridge('hidden-foundation-fixture', { renderProjection });
+    bridge.step(100);
+    expect(bridge.selectEntityAtCell(22, 17)).toBe(true);
+    expect(bridge.issueMoveCommand(34, 17)).toBe(true);
+    expect(bridge.issueMoveCommand(22, 17, { queue: true })).toBe(true);
+    expect(bridge.issueMoveCommand(34, 17, { queue: true })).toBe(true);
+    const builder = bridge.getEconomyState().units.find(u => u.owner === 2 && u.unitType === 'villager')!;
+    const sight = () => bridge.isCellVisibleForOwner(1, builder.x, builder.y);
+    expect(sight()).toBe(false);
+    expect(stepBridgeUntil(bridge, sight, { maxSteps: 200 })).toBe(true);
+    expect(bridge.selectEntityById(builder.id)).toBe(true);
+    const ref = bridge.getSelectedEntityRefs();
+    expect(bridge.getSelectionState().selectedEntityType).toBe('villager');
+    expect(stepBridgeUntil(bridge, () => !sight(), { maxSteps: 240 })).toBe(true);
+    expect(bridge.getSelectionState()).toMatchObject({
+      selectedEntityId: null, health: null, inventory: null, x: null, y: null, selectedCount: 0,
+    });
+    expect(bridge.getSelectedEntityRefs()).toEqual(ref);
+    expect(stepBridgeUntil(bridge, sight, { maxSteps: 180 })).toBe(true);
+    expect(bridge.getSelectionState().selectedEntityId).toBe(builder.id);
+  }, 20_000);
+
+
+  it('inspects the visible enemy Castle without its training orders', () => {
+    const seed = 'fog-memory-castle-edge-fixture';
+    const fresh = createSimulationBridge(seed);
+    const castle = findCastle(fresh)!;
+    const savedGame = asSchema2Blob(fresh.saveGame());
+    worldStateOf(savedGame)[productionQueuesCodec.slot] = [[castle.id, [{
+      kind: 'unit', label: 'Trebuchet', unitType: 'trebuchet', remainingTicks: 300, totalTicks: 500, isBlocked: false,
+    }]]];
+    const bridge = createSimulationBridge(seed, { savedGame });
+    expect(findCastle(bridge)!.queue).toHaveLength(1);
+    expect(bridge.selectEntityAtCell(18, 16)).toBe(true);
+    expect(bridge.getSelectionState().selectedEntityId).toBe(castle.id);
+    expect(bridge.getSelectionState().queue).toEqual([]);
+  });
 
   it('selects the partially-visible enemy castle when clicking a visible non-anchor cell', () => {
     // V3-2: getSelectableEntitiesAtCell filtered buildings via

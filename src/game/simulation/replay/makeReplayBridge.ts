@@ -4,7 +4,7 @@ import {
 import type { EntityRef } from 'civ-engine';
 
 import type { SimulationBridge } from '../createSimulationBridge';
-import { emptySelectionState, visibleResourceSelection } from '../bridge/selectionEntityDetails';
+import { visibleSelection } from '../bridge/selectionEntityDetails';
 import { createProjector } from '../bridge/visibility';
 import { createRenderStateOps } from '../bridge/renderStateOps';
 import { STEP_REFUSED_REPLAY } from '../bridge/stepReport';
@@ -135,12 +135,16 @@ export function makeReplayBridge(
   // The shared simulation API follows the original human seat. A replay's
   // renderer may follow another seat entirely. Gate a direct body pick on
   // this projection and use the existing generation-safe replay selection.
-  function visible(id: number): boolean {
+  function projectedBodies() {
     flushOutOfBandRenderChange();
     // A miss is common after a perspective change. Skip the thousands
     // of terrain tiles even when the selection has gone out of sight.
     const frame = getRenderStateInternal().entities;
-    const entities = knownProjectedEntityLists(frame)?.others ?? frame;
+    return knownProjectedEntityLists(frame)?.others ?? frame;
+  }
+
+  function visible(id: number): boolean {
+    const entities = projectedBodies();
     for (let i = entities.length - 1; i >= 0; i--) {
       const e = entities[i]!;
       if (e.id === id && e.kind !== 'tile' && !e.isMemory
@@ -266,10 +270,13 @@ export function makeReplayBridge(
       const selection = api.getSelectionState();
       // Annotations and seeks retain live references across perspectives.
       // The card, including a building's queue, follows the visible model.
-      if (selection.selectedCount === 1 && selection.selectedEntityId !== null) {
-        return visible(selection.selectedEntityId) ? selection : emptySelectionState(null);
+      if (selection.selectedCount <= 1) return visibleSelection(selection, visible);
+      // Avoid a scan of every body for each of sixty group members.
+      const seen = new Set<number>();
+      for (const e of projectedBodies()) {
+        if (e.kind !== 'tile' && !e.isMemory && e.generation === world.getEntityGeneration(e.id)) seen.add(e.id);
       }
-      return visibleResourceSelection(selection, visible);
+      return visibleSelection(selection, id => seen.has(id));
     },
     getMatchState() {
       return api.getMatchState();

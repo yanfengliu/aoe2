@@ -64,7 +64,7 @@ export function trafficProgressClock(
 
 export interface TrafficElection {
   readonly winner: number;
-  /** True when the winner was chosen by the starvation rule, not lowest-id. */
+  /** True only when the general starvation rule decided the turn. */
   readonly starved: boolean;
   /** How long the starved winner had waited; 0 for a lowest-id winner. */
   readonly waited: number;
@@ -85,23 +85,31 @@ export interface TrafficElection {
  * 0.6%, and five villagers stood still for up to 2,750 ticks.
  *
  * Lowest-id is KEPT as the ordinary rule, because replacing it outright
- * regressed the boot map from zero stuck villagers to five. It yields only to
- * a member whose clock says it has waited past TRAFFIC_STARVATION_TICKS.
+ * regressed the boot map from zero stuck villagers to five. In a long
+ * passage, the oldest waiting gatherer gets a turn. General starvation
+ * relief always comes first, including at the entrance to the queue.
  */
 export function electTrafficWinnerDetailed(
   cycle: Iterable<number>,
   tick: number,
   lastProgressTick: (id: number) => number | undefined,
+  queuedGatherers?: ReadonlySet<number>,
 ): TrafficElection {
   const ids = [...cycle].sort((left, right) => left - right);
   if (ids.length === 0) return { winner: -1, starved: false, waited: 0 };
   if (ids.length === 1) return { winner: ids[0]!, starved: false, waited: 0 };
+  let ordinary = ids[0]!;
+  let oldest = Number.POSITIVE_INFINITY;
   let starved = -1;
   let longestWait = TRAFFIC_STARVATION_TICKS;
   for (const id of ids) {
     const since = lastProgressTick(id);
     // A unit with no record has never been arbitrated; it is not starving.
     if (since === undefined) continue;
+    if (queuedGatherers?.has(id) && since < oldest) {
+      ordinary = id;
+      oldest = since;
+    }
     const waited = tick - since;
     // Strictly greater keeps the winner stable when two units tie: the sorted
     // scan reaches the lower id first and later ties do not displace it.
@@ -111,7 +119,7 @@ export function electTrafficWinnerDetailed(
     }
   }
   return starved === -1
-    ? { winner: ids[0]!, starved: false, waited: 0 }
+    ? { winner: ordinary, starved: false, waited: 0 }
     : { winner: starved, starved: true, waited: longestWait };
 }
 

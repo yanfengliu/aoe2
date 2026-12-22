@@ -17,14 +17,17 @@
 import { SessionRecorder, SessionReplayer, type SessionBundle } from 'civ-engine';
 import { describe, expect, it } from 'vitest';
 
+import { replayClockFactory } from '../../src/game/replay/replayScoreTimer';
 import { BridgeStateAccessor } from '../../src/game/simulation/bridge/bridgeStateAccessor';
 import {
   relicCountdownsCodec,
+  TIER_3_SLOTS,
   wonderCountdownsCodec,
 } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import type { GameCommands, GameEvents, GameWorld } from '../../src/game/simulation/bridge/pureHelpers';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { createReplayWorldOnly } from '../../src/game/simulation/replay/createReplayWorldOnly';
+import { makeReplayBridge } from '../../src/game/simulation/replay/makeReplayBridge';
 import { TPS } from '../../src/game/simulation/prototypeScenario';
 
 type Bundle = SessionBundle<GameEvents, GameCommands>;
@@ -64,6 +67,81 @@ function entriesOf(world: GameWorld, kind: 'wonder' | 'relic') {
 }
 
 describe('a victory countdown through a recording', () => {
+  it.each([
+    ['allied-wonder-tie-fixture', 100, 'wonder', 'ally', 'victory'],
+    ['split-relic-race-fixture', 120, 'relic', 'enemy', 'defeat'],
+  ] as const)('shows and resolves the same team race in %s', (seed, ticks, kind, relation, outcome) => {
+    const { bridge, bundle } = recordRun(seed, ticks);
+    expect(bridge.getMatchState()).toMatchObject({ outcome, winCondition: kind });
+    const replay = replayerOf(bundle);
+    const check = replay.selfCheck();
+    expect(check).toMatchObject({ ok: true, skippedSegments: [] });
+    expect(check.checkedSegments).toBeGreaterThan(0);
+    const world = replay.openAt(ticks - 1);
+    const watching = makeReplayBridge(world, { fogOwner: 3 });
+    try {
+      expect(watching.getHudState().matchState.leadingCountdown).toMatchObject({ kind, owner: 2, relation, remainingTicks: 1 });
+      world.step();
+      expect(watching.getMatchState()).toEqual(bridge.getMatchState());
+    } finally {
+      watching.disposeReplayRenderAdapter();
+    }
+  });
+
+  it.each([
+    ['allied-wonder-tie-fixture', 'defeat', [3]], ['split-relic-race-fixture', 'running', []],
+  ] as const)('replays pre-team recordings with a human queue at every checkpoint on %s', (seed, outcome, winners) => {
+    const { bundle } = recordRun(seed, 5);
+    const registration = bundle.metadata.registration!;
+    // The old recording had the same snapshot shape, but a different
+    // resolver in its system manifest. Start from the unmodified world.
+    const systems = registration.systems.map(s => s.name === 'prototypeTeamVictory'
+      ? { ...s, name: 'prototypeWinConditionResolver' } : s);
+    const old = { ...bundle, metadata: { ...bundle.metadata, registration: { ...registration, systems } } };
+    expect(systems.some(s => s.name === 'prototypeWinConditionResolver')).toBe(true);
+    const open = replayClockFactory(old, createReplayWorldOnly);
+    const initial = open(structuredClone(bundle.initialSnapshot));
+    expect(initial.getState(TIER_3_SLOTS.pendingHumanCommands)).toBeDefined();
+    for (let t = 0; t < 27; t++) initial.step();
+    const resumed = open(initial.serialize());
+    for (let t = 27; t < 120; t++) resumed.step();
+    const replay = makeReplayBridge(resumed);
+    try {
+      expect(replay.getMatchState().outcome).toBe(outcome);
+      if (outcome === 'running') expect(entriesOf(resumed, 'relic')).toEqual([]);
+      else expect(replay.getMatchState().winningPlayerIds).toEqual(winners);
+    } finally {
+      replay.disposeReplayRenderAdapter();
+    }
+    const current = replayClockFactory(bundle, createReplayWorldOnly)(structuredClone(bundle.initialSnapshot));
+    for (let t = 0; t < 120; t++) current.step();
+    expect(current.getState(TIER_3_SLOTS.matchState)).toMatchObject({
+      outcome: seed === 'allied-wonder-tie-fixture' ? 'victory' : 'defeat',
+    });
+  });
+
+  it('preserves the individual rules of recordings without the human queue', () => {
+    for (const seed of ['allied-wonder-tie-fixture', 'split-relic-race-fixture']) {
+      const snapshot = createSimulationBridge(seed).saveGame().worldSnapshot;
+      const state = (snapshot as unknown as { state: Record<string, unknown> }).state;
+      delete state[TIER_3_SLOTS.pendingHumanCommands];
+      const world = createReplayWorldOnly(snapshot);
+      for (let tick = 0; tick < 120; tick += 1) world.step();
+      if (seed === 'allied-wonder-tie-fixture') {
+        expect(world.getState(TIER_3_SLOTS.matchState)).toMatchObject({ outcome: 'defeat', winCondition: 'wonder' });
+        const watching = makeReplayBridge(world);
+        try {
+          expect(watching.getMatchState().winningPlayerIds).toEqual([3]);
+        } finally {
+          watching.disposeReplayRenderAdapter();
+        }
+      } else {
+        expect(world.getState(TIER_3_SLOTS.matchState)).toMatchObject({ outcome: 'running' });
+        expect(entriesOf(world, 'relic')).toEqual([]);
+      }
+    }
+  });
+
   it('replays a Wonder countdown carried in the snapshot at the length it was counting down', () => {
     const { bridge, bundle } = recordRun('wonder-default-clock-6p-fixture', 1_700);
     const replayer = replayerOf(bundle);

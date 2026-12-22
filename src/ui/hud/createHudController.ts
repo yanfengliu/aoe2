@@ -402,22 +402,23 @@ export function createHudController(root: HTMLElement, bridge: HudBridge): HudCo
     postGameSummary.update(hudState, bridge.isReplayMode?.());
 
     if (countdownChip && countdownLabel && countdownValue) {
-      // Slice 8: surface the human player's active countdown (Wonder or
-      // Relic) in the top bar so the player sees the timer drop live. The
-      // view (countdownChip.ts) picks the kind, states the time and the years
-      // the same ticks are, and writes the tooltip.
       const chip = countdownChipView(hudState.matchState, hudState.fpsTarget);
-      if (!chip.active) {
-        // v0.1.95: reserve the slot (keep its box) so the countdown appearing
-        // never reflows the bar — toggle content visibility via the attribute,
-        // not `hidden` (display:none, which would remove the box).
-        writeData(countdownChip, 'hudCountdownActive', 'false');
-      } else {
+      if (chip.active) {
         writeData(countdownChip, 'hudCountdownActive', 'true');
+        writeData(countdownChip, 'hudCountdownKind', chip.kind);
+        writeData(countdownChip, 'hudCountdownOwner', String(chip.owner));
+        writeData(countdownChip, 'hudCountdownRelation', chip.relation);
         writeData(countdownChip, 'hudCountdownYears', String(chip.yearsLeft));
         writeData(countdownChip, 'tooltip', chip.tooltip);
         writeText(countdownLabel, chip.label);
         writeText(countdownValue, chip.value);
+      } else if (countdownChip.dataset.hudCountdownActive === 'true') {
+        writeData(countdownChip, 'hudCountdownActive', 'false');
+        delete countdownChip.dataset.hudCountdownKind;
+        delete countdownChip.dataset.hudCountdownOwner;
+        delete countdownChip.dataset.hudCountdownRelation;
+        delete countdownChip.dataset.hudCountdownYears;
+        delete countdownChip.dataset.tooltip;
       }
     }
     selectionPanelHandle.update(selectionState, hudState.playerResources);

@@ -45,6 +45,7 @@ export interface AiSystemDeps extends AiPhaseDeps, AiPurchaseCommands {
 export interface AiPhaseDeps {
   world: GameWorld;
   legacyReplay?: boolean;
+  legacyMatchRules?: boolean;
   humanPlayerId: number;
   /** Coverage lab: when true neither the attack phase nor the ferry phase
    *  (the amphibious attack) runs, so no AI seat launches an attack by land
@@ -60,9 +61,10 @@ export interface AiPhaseDeps {
   villagerRebalance: (owner: number, targets: AiState['villagerTargets']) => void;
   findOwnedBuilding: (owner: number, buildingType: BuildingType) => number | null;
   findOwnedUnitOnMap: (owner: number, unitType: UnitType) => number | null;
-  ownerHasUnitOnMap: (owner: number) => boolean;
+  ownerHasConquestUnitOnMap: (owner: number) => boolean;
   /** Whether a land unit can stand on this cell — the shore test for fish. */
   isLandCell: (x: number, y: number) => boolean;
+  isTerrainPassableForUnitId: (id: number, x: number, y: number) => boolean;
   hasPendingUnitCommand: (unitId: number) => boolean;
   /** Same structural obstacles and gate rights as the unit's path search. */
   isCellPassableForUnit: (unitId: number, x: number, y: number, activeWorld: GameWorld) => boolean;
@@ -172,10 +174,10 @@ export interface AiOwnerContext {
   targetTownCenterPosition: Position | null | undefined;
   /**
    * Where to march when NO enemy Town Center is left anywhere — the nearest
-   * surviving enemy building.
+   * surviving enemy building that counts toward conquest.
    *
    * READ BY THE ATTACK PHASE AND NOTHING ELSE, deliberately. A conquest match
-   * ends only when a player has no units AND no buildings, so an AI that can
+   * can continue on the strength of a single house, so an AI that can
    * only aim at Town Centers stands beside a base it cannot finish and the
    * match never ends. Folding this into `targetTownCenterPosition` instead
    * looked simpler and REGRESSED the age-up: that field is also read by

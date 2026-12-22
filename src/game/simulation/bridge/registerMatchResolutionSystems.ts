@@ -11,6 +11,7 @@ import { registerWonderCountdownSystem } from './systems/wonderCountdownSystem';
 import type { RegisterAllSystemsDeps } from './registerAllSystemsTypes';
 
 export function registerMatchResolutionSystems(deps: {
+  legacyReplay?: boolean;
   world: RegisterAllSystemsDeps['world'];
   humanPlayerId: number;
   accessor: RegisterAllSystemsDeps['accessor'];
@@ -41,6 +42,7 @@ export function registerMatchResolutionSystems(deps: {
   });
 
   registerWinConditionResolverSystem({
+    legacyReplay: deps.legacyReplay,
     world,
     humanPlayerId,
     accessor,
@@ -49,6 +51,7 @@ export function registerMatchResolutionSystems(deps: {
   });
 
   registerConquestOutcomeSystem({
+    legacyReplay: deps.legacyReplay,
     world,
     humanPlayerId,
     accessor,
