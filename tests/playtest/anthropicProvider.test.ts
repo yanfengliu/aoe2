@@ -43,6 +43,23 @@ const BASE_OPTIONS: LlmCallOptions = {
 };
 
 describe('AnthropicProvider', () => {
+  it('aborts a running call and stops accepting new decisions at interruption', async () => {
+    const stop = new AbortController();
+    let calls = 0;
+    const provider = new AnthropicProvider({
+      signal: stop.signal,
+      sdkClient: { messages: { create: async (_params, options) => {
+        calls++;
+        expect(options?.signal).toBe(stop.signal);
+        stop.abort(new Error('match closed'));
+        throw new Error('request interrupted');
+      } } },
+    });
+    await expect(provider.call(BASE_OPTIONS)).rejects.toThrow('match closed');
+    await expect(provider.call(BASE_OPTIONS)).rejects.toThrow('match closed');
+    expect(calls).toBe(1);
+  });
+
   it('translates outbound text + image + tool blocks to SDK shape', async () => {
     const { client, receivedParams } = makeStubClient({
       content: [{ type: 'text', text: 'ack' }],

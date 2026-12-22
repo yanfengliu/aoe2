@@ -34,6 +34,7 @@ export interface ClaudeCodeRunResult {
 }
 
 export interface ClaudeCodeRunOptions {
+  signal?: AbortSignal;
   // Wall-clock cap for the entire run (spawn + wait). Implementations
   // MUST kill the spawned process when this fires, not just reject the
   // promise — otherwise the orphan child keeps streaming bytes after
@@ -54,6 +55,7 @@ export type ClaudeCodeRunFn = (
 ) => Promise<ClaudeCodeRunResult>;
 
 export interface ClaudeCodeProviderConfig {
+  signal?: AbortSignal;
   // Path to the `claude` binary. Defaults to 'claude' on PATH.
   claudeBinPath?: string;
   // Optional override for the spawn implementation — tests pass a
@@ -99,15 +101,18 @@ export class ClaudeCodeProvider implements LlmProvider {
   private claudeBinPath: string;
   private runFn: ClaudeCodeRunFn;
   private timeoutMs: number;
+  private readonly signal?: AbortSignal;
 
   constructor(config: ClaudeCodeProviderConfig = {}) {
     this.claudeBinPath = config.claudeBinPath ?? 'claude';
     // eslint-disable-next-line @typescript-eslint/no-use-before-define -- pre-existing; see defect register 2026-08-31
     this.runFn = config.runFn ?? defaultClaudeRun;
+    this.signal = config.signal;
     this.timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
   async call(options: LlmCallOptions): Promise<LlmCallResult> {
+    this.signal?.throwIfAborted();
     // Schema constrains tool names to the actual `tools` list — Codex
     // impl-1 MED 4 (avoids paying for an LLM call that picks a tool
     // name the dispatcher will reject anyway).
@@ -187,16 +192,11 @@ export class ClaudeCodeProvider implements LlmProvider {
         this.claudeBinPath,
         args,
         stdinPayload,
-        { timeoutMs: this.timeoutMs, cwd: tmpDir },
+        { timeoutMs: this.timeoutMs, cwd: tmpDir, signal: this.signal },
       );
     } catch (err) {
-      // provider-error-retry iter-2 (Codex HIGH / Claude MED): the runFn
-      // IS the subprocess call, so ANY rejection from it — a spawn error
-      // (transient EAGAIN), a timeout, or the campaign-3 `claude exit 1`
-      // path — is a provider-call failure, not an engine crash. Tag it so
-      // the runner retries + classifies it as `providerError` instead of
-      // `engineHalt`. (Node spawn/timeout errors carry no secrets, so
-      // preserving the cause is safe here — unlike the Anthropic SDK path.)
+      this.signal?.throwIfAborted();
+      // Tag transient spawn failures for the retrying provider.
       throw err instanceof ProviderCallError
         ? err
         : new ProviderCallError(
@@ -413,13 +413,8 @@ function truncate(s: string, max: number): string {
   return s.length <= max ? s : s.slice(0, max) + '…';
 }
 
-// Resolve `claude` to a directly-spawnable binary. On Windows, `claude`
-// on PATH is typically a `.cmd` shim, but Node 22's CVE-2024-27980
-// mitigation rejects `.cmd` files via `spawn` without shell:true; and
-// shell:true on Windows wraps via cmd.exe which doesn't pipe stdin EOF
-// reliably (claude hangs waiting for more input). We side-step both
-// problems by spawning the .exe directly. We resolve via `where claude`
-// (Windows) or `which claude` (POSIX) and prefer the .exe entry.
+// Require a direct executable on Windows. Shims require a shell, which
+// can leave the stdin pipe open and hang a call waiting for EOF.
 //
 // Returns `null` on Windows when no `.exe` is found — e.g. when only
 // the npm-global `.cmd` shim is on PATH. The runner uses this signal
@@ -427,7 +422,7 @@ function truncate(s: string, max: number): string {
 export function resolveClaudeBinary(rawPath: string): string | null {
   if (process.platform !== 'win32') return rawPath;
   if (rawPath.endsWith('.exe')) return rawPath;
-  const whereCmd = spawnSync('where', [rawPath], { encoding: 'utf8', shell: false });
+  const whereCmd = spawnSync('where', [rawPath], { encoding: 'utf8', shell: false, windowsHide: true });
   if (whereCmd.status !== 0) return null;
   const lines = whereCmd.stdout
     .split(/\r?\n/)
@@ -442,10 +437,8 @@ const defaultClaudeRun: ClaudeCodeRunFn = (cmd, args, stdinPayload, opts) =>
     const resolved = resolveClaudeBinary(cmd) ?? cmd;
     const proc = spawn(resolved, args as string[], {
       stdio: ['pipe', 'pipe', 'pipe'],
-      // shell:false ensures stdin EOF reaches the child cleanly. We
-      // resolved to .exe so Node 22's CVE-2024-27980 mitigation against
-      // .cmd/.bat doesn't apply.
-      shell: false,
+      shell: false, windowsHide: true,
+      signal: opts.signal,
       // cwd pinned to the per-call temp dir so claude doesn't pick up
       // the host repo's CLAUDE.md / AGENTS.md / SessionStart hooks
       // (Claude impl-1 H2).

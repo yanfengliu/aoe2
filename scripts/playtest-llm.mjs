@@ -30,7 +30,8 @@
 // Conformance capture (objective metrics + AoE2 gap critique) is a
 // separate post-hoc step: `npm run playtest:findings -- <out-prefix>`.
 
-import { spawn, execSync, spawnSync } from 'node:child_process';
+import { withPlaytestPage, openPlaytestServer } from './playtest-browser.mjs';
+import { spawn, spawnSync } from 'node:child_process';
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -68,15 +69,15 @@ function parseArgs(argv) {
 //   - claude-code if `claude` is on PATH
 //   - api if ANTHROPIC_API_KEY is set
 //   - fail loud otherwise.
-function selectProvider(args) {
-  if (args.provider === 'api') return makeApiProvider();
-  if (args.provider === 'claude-code') return makeClaudeCodeProvider(args);
+function selectProvider(args, signal) {
+  if (args.provider === 'api') return makeApiProvider(signal);
+  if (args.provider === 'claude-code') return makeClaudeCodeProvider(args, signal);
 
   const claudeAvailable = canSpawnClaude();
   const apiKeySet = !!process.env.ANTHROPIC_API_KEY && process.env.ANTHROPIC_API_KEY.trim() !== '';
 
-  if (claudeAvailable) return makeClaudeCodeProvider(args);
-  if (apiKeySet) return makeApiProvider();
+  if (claudeAvailable) return makeClaudeCodeProvider(args, signal);
+  if (apiKeySet) return makeApiProvider(signal);
 
   console.error(
     "playtest-llm: no LLM provider available. Install Claude Code (`claude` on PATH) "
@@ -85,7 +86,7 @@ function selectProvider(args) {
   process.exit(2);
 }
 
-function makeClaudeCodeProvider(args) {
+function makeClaudeCodeProvider(args, signal) {
   // Defense-in-depth (Codex impl-2 M3): even on explicit --provider=
   // claude-code, refuse early if the binary isn't actually spawnable
   // (e.g., Windows .cmd-only install). Without this, the first real
@@ -119,16 +120,16 @@ function makeClaudeCodeProvider(args) {
       + `${args.strategyEvery}th decision) in notional API equivalent. With --cost-budget=$${args.costBudget.toFixed(2)} `
       + `expect roughly ${expectedDecisions} tactical decisions before the rolling-cost gate trips.`,
   );
-  return new ClaudeCodeProvider();
+  return new ClaudeCodeProvider({ signal });
 }
 
-function makeApiProvider() {
+function makeApiProvider(signal) {
   if (!process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY.trim() === '') {
     console.error('playtest-llm: --provider=api requires ANTHROPIC_API_KEY env var.');
     process.exit(2);
   }
   console.log('[playtest-llm] provider: api (Anthropic SDK with API key)');
-  return new AnthropicProvider();
+  return new AnthropicProvider({ signal });
 }
 
 // Detect whether the claude-code provider can actually spawn `claude`
@@ -143,7 +144,7 @@ function canSpawnClaude() {
   try {
     const r = spawnSync(resolved, ['--version'], {
       stdio: 'pipe',
-      shell: false,
+      shell: false, windowsHide: true,
       timeout: 5000,
     });
     return r.status === 0;
@@ -154,101 +155,16 @@ function canSpawnClaude() {
 
 const useShell = process.platform === 'win32';
 const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const PORT = 5174;
-
-async function buildIfNeeded() {
-  console.log('[playtest-llm] running npm run build…');
+async function prepare(useDev) {
+  const task = useDev ? 'predev' : 'build';
+  console.log(`[playtest-llm] running npm run ${task}…`);
   await new Promise((resolve, reject) => {
-    const p = spawn(npmBin, ['run', 'build'], { stdio: 'inherit', shell: useShell });
-    p.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`build exit ${code}`))));
+    const child = spawn(npmBin, ['run', task], {
+      stdio: 'inherit', shell: useShell, windowsHide: true,
+    });
+    child.once('error', reject);
+    child.once('close', code => code === 0 ? resolve() : reject(new Error(`${task} exit ${code}`)));
   });
-}
-
-async function startServer(useDev) {
-  // Verify the port is free BEFORE spawning the child, so an existing
-  // listener (stale preview from a prior run) doesn't get mistaken for
-  // our spawned child (Codex impl-345 M2).
-  try {
-    const res = await fetch(`http://localhost:${PORT}/`, { signal: AbortSignal.timeout(500) });
-    throw new Error(
-      `port ${PORT} is already in use (got HTTP ${res.status} before spawning new server). Kill the stale listener and retry.`,
-    );
-  } catch (err) {
-    if (err instanceof Error && err.message.startsWith('port ')) throw err;
-    // Otherwise (connection refused / timeout) — port is free.
-  }
-  const cmd = useDev
-    ? [npmBin, ['run', 'dev', '--', '--port', String(PORT)]]
-    : [npmBin, ['run', 'preview', '--', '--port', String(PORT)]];
-  console.log(`[playtest-llm] starting ${useDev ? 'vite dev' : `vite preview on :${PORT}`}…`);
-  // detached: true on POSIX so killProcessTree can signal the whole
-  // process group via process.kill(-pid). On Windows we taskkill /T
-  // instead. (Claude impl-345 M2.)
-  const p = spawn(cmd[0], cmd[1], {
-    stdio: 'pipe',
-    shell: useShell,
-    detached: process.platform !== 'win32',
-  });
-  let stderr = '';
-  let childExited = false;
-  let childExitCode = null;
-  p.stderr.on('data', (chunk) => {
-    stderr += chunk.toString();
-  });
-  p.on('exit', (code) => {
-    childExited = true;
-    childExitCode = code;
-  });
-  // Wait for server to respond on the port — but if the spawned child
-  // exits early (e.g., EADDRINUSE despite the pre-flight check losing
-  // the race with another process), bail rather than poll forever.
-  const url = `http://localhost:${PORT}/`;
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    if (childExited) {
-      throw new Error(
-        `server child exited early (code=${childExitCode}) before becoming reachable.\nstderr:\n${stderr}`,
-      );
-    }
-    await new Promise((r) => setTimeout(r, 500));
-    try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
-      if (res.status < 500) {
-        console.log(`[playtest-llm] server is up at ${url}`);
-        return p;
-      }
-    } catch {
-      /* not ready yet */
-    }
-  }
-  killProcessTree(p);
-  throw new Error(`Server never started.\nstderr:\n${stderr}`);
-}
-
-// Kill the spawned npm/vite child AND its descendants. Plain p.kill()
-// only signals the immediate child (`npm.cmd`); on Windows the
-// grandchild `node.exe` running vite preview survives, holding
-// port 5174 indefinitely. Use taskkill /T on Windows; on POSIX,
-// SIGTERM to the process group via negative PID. (Claude impl-345 M2.)
-function killProcessTree(child) {
-  if (!child || child.killed) return;
-  if (process.platform === 'win32') {
-    try {
-      execSync(`taskkill /F /T /PID ${child.pid}`, { stdio: 'ignore' });
-    } catch {
-      /* already gone */
-    }
-  } else {
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {
-      try {
-        child.kill('SIGTERM');
-      } catch {
-        /* already gone */
-      }
-    }
-  }
 }
 
 async function main() {
@@ -275,45 +191,38 @@ async function main() {
   // `claude exit 1` / timeout / spawn blip retries with backoff in place
   // instead of killing the run; only on exhaustion does the runner stop
   // with stopReason=providerError (the game stays scored).
-  const provider = new RetryingProvider(selectProvider(args), {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const provider = new RetryingProvider(selectProvider(args, signal), {
     maxRetries: 2,
     backoffMs: 3000,
   });
 
-  // Hoist server + browser + cleanup BEFORE startServer so a SIGINT
-  // arriving during the 30-second startup poll doesn't leak the
-  // spawned child (Claude impl-345 M2).
-  let server = null;
-  let browser = null;
-  let serverKilled = false;
-  let browserClosed = false;
-  const cleanup = () => {
-    if (server && !serverKilled) {
-      killProcessTree(server);
-      serverKilled = true;
-    }
-    if (browser && !browserClosed) {
-      browser.close().catch(() => {});
-      browserClosed = true;
-    }
+  const stop = (name, code) => () => {
+    if (signal.aborted) return;
+    process.exitCode = code;
+    controller.abort(new Error(`Playtest interrupted by ${name}`));
   };
-  for (const sig of ['SIGINT', 'SIGTERM']) {
-    process.on(sig, () => {
-      cleanup();
-      process.exit(sig === 'SIGINT' ? 130 : 143);
-    });
+  const interrupt = stop('SIGINT', 130);
+  const terminate = stop('SIGTERM', 143);
+  process.on('SIGINT', interrupt);
+  process.on('SIGTERM', terminate);
+  try {
+    await prepare(args.useDevServer);
+    await withPlaytestPage({
+      signal,
+      open: () => openPlaytestServer(args.useDevServer),
+      launch: () => chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false }),
+    }, play);
+  } finally {
+    process.off('SIGINT', interrupt);
+    process.off('SIGTERM', terminate);
   }
 
-  if (!args.useDevServer) await buildIfNeeded();
-  server = await startServer(args.useDevServer);
-
-  try {
-    browser = await chromium.launch({ headless: true });
-    const context = await browser.newContext();
-    const page = await context.newPage();
+  async function play(page, url) {
     const ownerCsv = args.owners.join(',');
     await page.goto(
-      `http://localhost:${PORT}/?seed=${encodeURIComponent(args.seed)}&disableAi=${ownerCsv}${args.civ ? `&civ=${encodeURIComponent(args.civ)}` : ''}`,
+      `${url}/?seed=${encodeURIComponent(args.seed)}&disableAi=${ownerCsv}${args.civ ? `&civ=${encodeURIComponent(args.civ)}` : ''}`,
     );
 
     const agent = new LlmAgent({
@@ -375,6 +284,7 @@ async function main() {
       },
     });
 
+    signal.throwIfAborted();
     // Stamp seed + maxTicks on the envelope, so a saved envelope names
     // its match. The runner doesn't know these values; only the script does.
     result.envelope.seed = args.seed;
@@ -414,12 +324,10 @@ async function main() {
     if (result.envelope.errorMessage) {
       console.log(`[playtest-llm]   errorMessage: ${result.envelope.errorMessage}`);
     }
-  } finally {
-    cleanup();
   }
 }
 
 main().catch((err) => {
   console.error('[playtest-llm] fatal:', err);
-  process.exit(1);
+  process.exitCode ||= 1;
 });

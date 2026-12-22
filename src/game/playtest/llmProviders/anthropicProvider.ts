@@ -20,6 +20,7 @@ import { DEFAULT_LLM_COST_TABLE } from '../types';
 import { ProviderCallError } from './providerError';
 
 export interface AnthropicProviderConfig {
+  signal?: AbortSignal;
   apiKey?: string; // defaults to process.env.ANTHROPIC_API_KEY
   costTable?: LlmCostTable;
   // Optional override for the SDK module — tests pass a stub.
@@ -42,15 +43,17 @@ export interface AnthropicSdkClient {
       system?: string;
       messages: Array<{ role: 'user' | 'assistant'; content: unknown }>;
       tools?: Array<{ name: string; description: string; input_schema: unknown }>;
-    }): Promise<AnthropicSdkResponse>;
+    }, options?: { signal?: AbortSignal }): Promise<AnthropicSdkResponse>;
   };
 }
 
 export class AnthropicProvider implements LlmProvider {
   private clientPromise: Promise<AnthropicSdkClient>;
   private costTable: LlmCostTable;
+  private readonly signal?: AbortSignal;
 
   constructor(config: AnthropicProviderConfig = {}) {
+    this.signal = config.signal;
     this.costTable = config.costTable ?? DEFAULT_LLM_COST_TABLE;
     if (config.sdkClient) {
       this.clientPromise = Promise.resolve(config.sdkClient);
@@ -71,6 +74,7 @@ export class AnthropicProvider implements LlmProvider {
 
   async call(options: LlmCallOptions): Promise<LlmCallResult> {
     const client = await this.clientPromise;
+    this.signal?.throwIfAborted();
     const sdkParams = {
       model: options.model,
       max_tokens: options.maxOutputTokens,
@@ -80,8 +84,9 @@ export class AnthropicProvider implements LlmProvider {
     };
     let response: AnthropicSdkResponse;
     try {
-      response = await client.messages.create(sdkParams);
+      response = await client.messages.create(sdkParams, { signal: this.signal });
     } catch (err) {
+      this.signal?.throwIfAborted();
       // Sanitize SDK errors before rethrow (Codex impl-2 MED4 + Claude
       // impl-2 M4). The Anthropic SDK's APIError carries the request
       // URL, headers (including `x-api-key`), and request body (system

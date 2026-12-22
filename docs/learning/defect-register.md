@@ -6,6 +6,12 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — Interrupted matches could leave a preview running (FIXED and gated)
+
+The manual playtester acquired the preview after polling a fixed port. An interrupt during startup had no handle to release. It requested a browser close without waiting, then exited.
+
+Own the server before awaiting readiness, use the bound address, close the context and browser in order and cancel current and future provider calls. Tests cover a late browser launch, interrupted startup, match and cleanup failures. Played on an ephemeral preview and interrupted a live dev match, then checked both ports and browser connections.
+
 ## 2026-12-22 — An ally finishing a Wonder gave its surviving partner a defeat (FIXED and gated)
 
 The resolver compared the holder with the human seat. The Relic clock also required a single owner. The match report based its verdict on surviving armies even after a Wonder win. A wall or empty boat could keep a side alive by itself.
@@ -59,14 +65,6 @@ Continue construction with the same generation checks as a player chain. Preserv
 With a single worker on the first sheep in shared-gathering-sheep-fixture, tick 64 both finished the walk and made a carcass. The previous tests waited for a gathering state and never checked the preceding frames. A delayed kill alone still hid the blow behind the walk animation. One villager also held the knife in the hand that stayed down.
 
 Check a living animal, a visible windup, contact, one fall, and the first meat in that order. The tests in tests/simulation/animalStrike.test.ts and tests/rendering/animalStrike.test.ts also check an interrupted order, reload, a late crew, each working hand, and the actual motion after a walk. The render invalidation suite compares the live fall with a fresh projection through the last frame.
-
-## 2026-12-20 — Workers wait in a passage on the way to food (FIXED and gated)
-
-In the deterministic aoe2-prototype match on e7a74e11, three computer Villagers (2479, 2484 and 2495) were at (51, 28) walking toward sheep 2212 at tick 4802. At tick 5401 all three were still there with different targets. At 6000 two had still not left. Seven other waits involved trips to shore fish. Reproduce with the standard playtest corpus and inspect the movement warnings and cargo. Check time spent waiting across changes of target. A test of feet beside a carcass cannot catch a worker who never arrives.
-
-Eleven workers shared the tile. Of the two lines facing clear exits, each front worker yielded to the other line because even a follower could take priority in the crossing decision. Choose the front worker first, then compare only leaders who can leave the tile. movementTrafficGridlock.test.ts holds the same winner in either processing order through a full crossing. In a rerun both sides reached Castle Age, previously Feudal. This covers a shared tile with clear exits. The general movement warnings also include productive short trips and still need individual checks.
-
-The fish waits had a second cause. At (11,7) a worker still bound for the same opening skipped its movement request at each 400 tick crowd review. That reset the wait before the 750 tick relief rule could ever apply. The 600 tick route timeout had the same gap. Check the first step after reassignment and request it on the review tick if the worker still needs it. gatherApproachBudget.test.ts checks retained, changed and reversed routes. In the same 20,000 tick boot match the longest stay in one cell en route to fish fell from 2,916 ticks to 892. A long queue can still take time to clear.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

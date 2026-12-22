@@ -98,7 +98,7 @@ function canSpawnClaude() {
   const resolved = resolveClaudeBinary('claude');
   if (resolved === null) return false;
   try {
-    return spawnSync(resolved, ['--version'], { stdio: 'pipe', shell: false, timeout: 5000 }).status === 0;
+    return spawnSync(resolved, ['--version'], { stdio: 'pipe', shell: false, windowsHide: true, timeout: 5000 }).status === 0;
   } catch {
     return false;
   }

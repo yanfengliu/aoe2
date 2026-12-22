@@ -56,6 +56,23 @@ function makeFailingRunFn(result: ClaudeCodeRunResult): ClaudeCodeRunFn {
 }
 
 describe('ClaudeCodeProvider', () => {
+  it('propagates interruption to a running CLI and never retries it', async () => {
+    const stop = new AbortController();
+    let calls = 0;
+    const provider = new ClaudeCodeProvider({
+      signal: stop.signal,
+      runFn: async (_cmd, _args, _stdin, { signal }) => {
+        calls++;
+        expect(signal).toBe(stop.signal);
+        stop.abort(new Error('match closed'));
+        throw new Error('command interrupted');
+      },
+    });
+    await expect(provider.call(BASE_OPTIONS)).rejects.toThrow('match closed');
+    await expect(provider.call(BASE_OPTIONS)).rejects.toThrow('match closed');
+    expect(calls).toBe(1);
+  });
+
   it('synthesizes a text + tool_use block from {thought, toolCalls} JSON', async () => {
     const captures: RunCapture[] = [];
     const provider = new ClaudeCodeProvider({
