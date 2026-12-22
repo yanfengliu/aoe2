@@ -137,11 +137,18 @@
   overflow-wrap: anywhere;
 }
 
+/* On desktop a garrison row can remain selected after the final whistle. */
+@media (min-width: 1121px) {
+  .hud-bottom:has(> .hud-garrison) { --hud-record-lift: 64px; }
+}
+
 .hud-panel--selection:not(:has(> .hud-selection-summary--empty)) ~ .hud-footer {
-  bottom: calc(100% + 10px);
-  left: 56px;
-  max-width: min(364px, 100% - 56px);
-  max-height: calc(100dvh - 100px - var(--hud-replay-lift, 0px) - 100%);
+  --hud-record-room: calc(100% - var(--hud-idle-clearance));
+  bottom: calc(100% + var(--hud-record-lift, 10px));
+  left: var(--hud-idle-clearance);
+  min-width: min(240px, var(--hud-record-room));
+  max-width: min(364px, var(--hud-record-room));
+  max-height: calc(100dvh - 90px - var(--hud-replay-lift, 0px) - 100% - var(--hud-record-lift, 10px));
 }
 
 .hud-footer [data-hud='match-summary-outcome'] {
@@ -159,6 +166,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.hud-footer__scores:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(135px, 1fr)); }
+.hud-footer:has(.hud-footer__scores > :nth-child(5)) { width: 336px; }
+.hud-footer__scores:has(> :nth-child(5)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+}
 .hud-footer [data-hud='match-summary-score'] { display: flex; justify-content: space-between; gap: 16px; }
 .hud-footer [data-match-result-winner='true'] { font-weight: 600; color: var(--hud-text); }

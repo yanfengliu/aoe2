@@ -3225,3 +3225,9 @@ A shortcut now publishes an outstanding hit state exactly as a mouse click does.
 A pending order changes the queue readout before a tick. Redrawing the command deck as well detached Train Villager in three of the four tested window sizes. A second click could lose its target despite a fixed position.
 
 Refresh only the order preview and work line while the rest of the card remains the same. tests/ui/productionQueueDom.test.ts retains the focused button through two changes. tests/browser/production-batch.spec.ts and de-production-queue.spec.ts cover the same button and rapid mouse clicks, repeated twice across 32 cases.
+
+## 2026-12-22 — A scout could circle the same pocket beside a river for thousands of ticks (FIXED and gated)
+
+In the Granary skirmish one rider had 870 of 906 moves concentrated in seven cells. Another was ordered to the same post six times. The route check required a full leg ending inside the patrol and a direct return could send the scout back to the pocket it had just left.
+
+Allow a shorter safe leg or an excursion past the blocked edge. If a straight return is blocked, find an open path back into the patrol. tests/simulation/aiScoutingBoundary.test.ts checks both banks for 1,500 live ticks, obstacles, direct returns and continuity after loading. Three older match positions continued with at least 74 distinct cells per rider and no consecutive repeated post.

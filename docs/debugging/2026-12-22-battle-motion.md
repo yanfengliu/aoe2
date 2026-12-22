@@ -47,3 +47,9 @@ The old control had a farmer and a number without a label. A second, equally pro
 In the integrated run two work directions failed and the unit recipe digest moved. The immediate cause of the stance error was choosing one miner's nearest face before checking the next approach. For simultaneous arrivals keep three alternatives. A sideways step also needs a parallel blade ray. The new three-pick test measures all three distances against submitted mesh triangles at both zooms. The original direction and release assertions pass.
 
 For the recipe digest, replayed 744 cases with only the 13,321 shadow parts recoloured to the former green-black. All eight previous digests returned. Recorded the seven new digests for the neutral shadows after this isolation. Geometry and animation in the recipe were unchanged.
+
+## The first portrait
+
+Holding Control over the first occupant of the Town Center at 1920 pixels timed out after 30 seconds in the full browser pass. Restoring hit testing on a disabled Idle villagers button had exposed a pre-existing overlap. The roster began at x 78 while the button ended at 170.1. With a unit selected, the scorecard began at 68. Both bounds checks failed on the previous build.
+
+Reserve the button's full width and the same gap in both places. Check 1120 and 1121 separately because the roster moves from above the minimap to above Selection. The original case and the related 36 interactions passed. I also filled a copy of the two-player draw grid to eight seats. It overflowed horizontally by 42 pixels at 640, so the grid now falls back to one column when two cannot fit. The compact score check uses the same synthetic expansion. No outcome or score changed.

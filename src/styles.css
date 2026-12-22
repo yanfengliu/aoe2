@@ -70,6 +70,9 @@
   /* The production queue's icons (work 148 M1). */
   --hud-queue-tile: 28px;
   --hud-queue-gap: 3px;
+  /* The idle action, garrison and scorecard share the band above selection. */
+  --hud-idle-width: 160px;
+  --hud-idle-clearance: calc(var(--hud-idle-width) + 10px);
   /* Shared menu dimensions. Its layout lives in hudGameMenu.css. */
   --hud-menu-width: 340px;
   --hud-menu-row: 44px;

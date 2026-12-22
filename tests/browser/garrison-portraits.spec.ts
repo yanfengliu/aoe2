@@ -30,9 +30,9 @@ test('click an occupant to send only that Villager out and G to empty the shelte
   await game.expectSelectionDetailAbsent(page, 'attack');
 });
 
-for (const width of [640, 1920]) {
+for (const width of [640, 1120, 1121, 1920]) {
   test('holding Ctrl over a portrait leaves new arrivals inside at ' + width, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 640 ? 560 : 1080 });
+    await page.setViewportSize({ width, height: width === 640 ? 560 : width === 1920 ? 1080 : 720 });
     await game.waitForPausedBootWithSeed(page, 'shared-gathering-berry-bush-fixture');
     await page.keyboard.press('h');
     await page.keyboard.press('b');
@@ -41,6 +41,20 @@ for (const width of [640, 1920]) {
     const icons = page.getByRole('group', { name: 'Garrisoned units' }).getByRole('button');
     const ids = () => icons.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-selection-member')));
     await expect(icons).toHaveCount(3);
+    // Neither idle state may cover the roster. Check outright overlap
+    // too, as a transparent button can let a click pass and hide the art.
+    const checkRow = async () => {
+      const row = (await page.locator('.hud-garrison').boundingBox())!;
+      const idle = (await page.locator('[data-hud="idle-villager-bell"]').boundingBox())!;
+      expect(row.x).toBeGreaterThanOrEqual(idle.x + idle.width + 8);
+      expect(row.x + row.width).toBeLessThanOrEqual(width - 8);
+      const hidden = await icons.evaluateAll(faces => faces.filter(face => {
+        const r = face.getBoundingClientRect();
+        return !face.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }).map(face => face.getAttribute('data-selection-member')));
+      expect(hidden).toEqual([]);
+    };
+    await checkRow();
     const initial = await ids();
     await icons.first().hover();
     await page.keyboard.down('Control');
@@ -53,6 +67,7 @@ for (const width of [640, 1920]) {
       await page.mouse.up();
       await advance(1);
       await expect(icons).toHaveCount(3);
+      await checkRow();
       expect(await ids()).toEqual([initial[0], ...occupants.slice(3).map(member => String(member.ref.id))]);
     } finally {
       await page.keyboard.up('Control');

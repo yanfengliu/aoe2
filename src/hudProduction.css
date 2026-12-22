@@ -194,12 +194,12 @@
 .hud-garrison {
   position: absolute;
   bottom: calc(100% + 6px);
-  left: 66px;
+  left: var(--hud-idle-clearance);
   z-index: 2;
   display: flex;
   gap: 3px;
   padding: 5px;
-  --member-face: min(34px, round(down, calc((100vw - 106px) / var(--capacity) - 3px), 1px));
+  --member-face: min(34px, round(down, calc((100vw - 40px - var(--hud-idle-clearance)) / var(--capacity) - 3px), 1px));
   --hud-member-hp: 3px;
   border: 1px solid var(--hud-hairline);
   border-radius: 7px;

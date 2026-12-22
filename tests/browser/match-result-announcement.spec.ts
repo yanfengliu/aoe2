@@ -214,7 +214,11 @@ test('the result explains Escape in the active mode, including after a seek to t
   await resume.click();
   await expect(resume).toBeHidden();
   await expect(result).toBeHidden();
-  await expect(page.locator('[data-hud="match-summary"]')).toBeVisible();
+  const card = page.locator('[data-hud="match-summary"]');
+  await expect(card).toBeVisible();
+  const idle = (await page.locator('[data-hud="idle-villager-bell"]').boundingBox())!;
+  const summary = (await card.boundingBox())!;
+  expect(summary.x).toBeGreaterThanOrEqual(idle.x + idle.width + 8);
   await page.evaluate(async () => {
     const replay = window.__AOE2_TEST__!.replay;
     await replay.seedPriorSession();
@@ -245,4 +249,26 @@ test('a live match is not announced as finished', async ({ page }) => {
     .toBeAttached();
   await expect(overlay, 'a running match must show no result overlay').toBeHidden();
   await expect(page.locator('[data-hud="match-summary"]')).toBeHidden();
+});
+
+test('eight standings fit above an active selection at compact and desktop widths', async ({ page }) => {
+  await game.waitForPausedBootWithSeed(page, 'score-timer-draw-fixture');
+  expect(await page.evaluate(() => window.__AOE2_TEST__!.selectEntityAtCell(10, 10))).toBe(true);
+  expect(await playToResolution(page, 200)).toBe('draw');
+  await page.locator('[data-hud="match-result-dismiss"]').click();
+  const card = page.locator('[data-hud="match-summary"]');
+  // The short draw has two sides. Fill the same score grid to its eight-seat
+  // capacity to isolate its layout without running a full-length match.
+  await card.locator('.hud-footer__scores').evaluate(row => {
+    const first = row.firstElementChild!;
+    for (let i = 0; i < 6; i++) row.append(first.cloneNode(true));
+  });
+  for (const width of [640, 720, 1121, 1920]) {
+    await page.setViewportSize({ width, height: width > 720 ? 800 : 560 });
+    await expect(card.locator('[data-hud="match-summary-score"]')).toHaveCount(8);
+    expect(await card.evaluate(el => el.scrollWidth - el.clientWidth), String(width)).toBe(0);
+    const bounds = (await card.boundingBox())!;
+    const minimap = (await page.locator('.hud-minimap').boundingBox())!;
+    expect(bounds.x + bounds.width).toBeLessThan(minimap.x);
+  }
 });

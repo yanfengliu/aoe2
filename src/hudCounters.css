@@ -167,6 +167,8 @@
 
 /* The top menu and idle villager shortcut above the command bar. */
 .hud-shortcut {
+  box-sizing: border-box;
+  width: var(--hud-idle-width);
   position: absolute;
   left: 12px;
   z-index: 6;
