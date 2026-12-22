@@ -1,0 +1,38 @@
+# A gold run through summer pasture
+
+Status: active
+Owner: Codex
+Created: 2026-12-22
+Updated: 2026-12-22
+
+## Problem and outcome
+
+The opening has a visible four-tile grass pattern and inconsistent command pictures. A tree can intercept a right-click on the gold. With the normal HUD, select the first idle Villager and right-click a seam. The order must read immediately. Watch the worker wind past the Town Center, dig, carry a load home and deposit exactly ten gold. The treasury must stay still during the walk.
+
+## Scope
+
+Use the existing desktop browser game, Natural daylight, world meshes and ten simulation ticks per game second. Keep the public save format and controls intact. Retain current ground knowledge under fog. Make the command pictures readable at their actual sizes. Keep locally runnable sources for all new art and captures.
+
+## Approach
+
+At first light the red roof and lapis flags hold the middle. The selected worker in blue takes the eye left to a small area of warm mineral glints. Let passages of cooler grass frame groups of drier, straw-coloured stems. Keep the sky fill, high sun at (-22,36,-18) and fixed isometric angle. At the desk use dark enamel, cut metal and one clear silhouette per action. References and estimates are in [the field notes](design.md).
+
+## Acceptance criteria
+
+- [ ] At 1920 by 1080 with debug off, check the normal view and the 2.4× view at tick 108. Gold must be distinct from stone and addressable by a click. Inspect the outcrop against overlapping trees and look for repeated gold stripes.
+- [ ] Watch a 20-second run at 2×. Locate the pick at the striking face on consecutive frames, check the feet for skating, and verify that a loaded return is different from the empty trip. Compare first credit, last stroke and deposit to the simulation.
+- [ ] At ticks 342 and 373 test cargo, reserve and treasury, with zero tolerance for lost or early gold. Repeat at 30, 60 and 120 Hz and test a change of mine, early delivery and reset.
+- [ ] Compare grass under the army and across the opening at near and far zoom. Check the same landmarks at different camera positions, limit repeat contrast and avoid drifting texture, seams, hidden ground and obscured silhouettes.
+- [ ] Inspect the actual icon sheet and selections on the 1920, 1280 and 800 pixel layouts. Icons must retain distinct shapes, visual weight and legible states using only the existing button area.
+- [ ] Target a median under 16.7 ms and p95 under 25 ms for at least 150 moving frames at 1080p on the RTX 4090. Measure first playable frame and warm motion separately from encoding. Inspect the alternate software tier and reserve a different seed and a late extraction for delivery.
+
+## Implementation steps
+
+- [x] Capture the original scene, alternate mine, return, full deposit and wider ground conditions. Record inputs, motion, assumptions and initial defects.
+- [ ] Compare a landscape pass and command pictures on the original inputs. Collect three independent blind reviews at the first credible version and again at final inspection.
+- [ ] Repair interaction, surface and contact. Test the playable loop, sound, timing and controls. Compare successive changes to the best earlier version.
+- [ ] Rebuild, profile, play and check the complete game. Preserve matched evidence and milestone links.
+
+## Outcome
+
+Baseline at d64f5203. The primary comparison is on aoe2-prototype. The normal ground in the boot shot has a cloudy yellow-green motif even around unrelated objects. The gold target under the crown at (5,12) required a click 14 pixels to the right and 15 pixels above its projected centre. At tick 108 the tip is near the lip of an outcrop whose crown reads as a broad stripe. Several commands look flat or interchangeable beside the model portraits.
