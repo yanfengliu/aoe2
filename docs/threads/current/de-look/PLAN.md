@@ -30,6 +30,8 @@
 
 **2026-12-22, work 163 field orders.** A smaller fir leaves the first seam visible. Verify consecutive gold, wood and gold orders on the same projected column with the idle shortcut and keep the first miner planted through a crew arrival. The approach, every load change and the treasury now have a repeatable trajectory at three display rates.
 
+**2026-12-22, work 163 browser check.** Playback takes Escape on its first frame even if the live build page is still on the screen. The desktop resource chips keep 70 pixels for each numeric total. Software shadows use black at lower opacity, keeping the surface visible under the ship and undiscovered water black.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.

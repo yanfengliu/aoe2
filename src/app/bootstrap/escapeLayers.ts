@@ -86,9 +86,8 @@ export interface EscapeLayerHotkeyDeps {
  *     playback as usual, including when a seek lands on the result.
  *  3. a reference panel (technology tree, civilizations) above the game menu;
  *  4. the game menu;
- *  5. an armed building placement — cancelling it leaves the villagers selected;
- *  6. a ground order waiting for its target,
- *  7. the active build shortcuts, then replay mode.
+ *  5. the replay viewer, even before the first replay frame is painted;
+ *  6. in live play, placement, a ground order, then build shortcuts.
  *
  * With none of them up, Escape opens the game menu, which is what it has meant
  * since v0.1.95.
@@ -115,6 +114,13 @@ export function registerEscapeLayerHotkey(deps: EscapeLayerHotkeyDeps): EscapeLa
         isOpen: () => deps.hudController.isGameMenuOpen(),
         dismiss: () => { deps.hudController.closeGameMenu(); },
       },
+      // The live command card can still show the previous selection
+      // between entering the viewer and its first animation frame.
+      {
+        name: 'replay',
+        isOpen: () => deps.replayController.mode === 'replay',
+        dismiss: () => { deps.replayController.exitReplay(); },
+      },
       {
         name: 'building-placement',
         isOpen: () => isBuildingPlacementArmed(deps.getBridge()),
@@ -126,11 +132,6 @@ export function registerEscapeLayerHotkey(deps: EscapeLayerHotkeyDeps): EscapeLa
         dismiss: () => { deps.view.cancelGroundOrder(); },
       },
       { name: 'build-shortcuts', ...deps.hudController.buildShortcuts },
-      {
-        name: 'replay',
-        isOpen: () => deps.replayController.mode === 'replay',
-        dismiss: () => { deps.replayController.exitReplay(); },
-      },
     ],
     onNothingOpen: () => { deps.hudController.toggleGameMenu(); },
   });

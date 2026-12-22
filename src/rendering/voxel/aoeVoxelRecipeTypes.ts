@@ -52,7 +52,9 @@ export interface VoxelPart {
 }
 
 export const VOXEL_COLORS = {
-  shadow: 0x172019,
+  // A translucent shadow can cross into unexplored ground. Neutral
+  // black only attenuates the light already there, even on a CPU.
+  shadow: 0x000000,
   plaster: 0xd8c79f,
   plasterLight: 0xeadbb7,
   stone: 0xa9a79d,

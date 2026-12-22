@@ -3207,3 +3207,9 @@ Read the existing pending human commands on every change, including load and dra
 Selecting an army, opening the game menu and pressing Shift+Delete could queue deletion behind the overlay. The production keys respected keyboard ownership and the older selection keys bound themselves separately.
 
 Gate the recall registry and the idle bell together with the command card. tests/app/unitSelectionHotkeys.test.ts covers replay, unit groups, building and Delete. tests/browser/de-unit-selection-hotkeys.spec.ts checks a real menu and all 64 units after resume.
+
+## 2026-12-22 — Production could refuse the next order while showing a free slot (FIXED and gated)
+
+During pause, 14 paid Villagers and a newly requested Loom showed 14 of 15. The input check counted the pending order and refused a new unit, but the card still advertised the Shift training gesture.
+
+Use the same forecast for both. Show pending requests immediately, including after reload. Only paid orders have portraits and progress. tests/simulation/productionBatch.test.ts, tests/ui/productionQueueDom.test.ts and tests/browser/production-batch.spec.ts cover the transition and stable hit targets.

@@ -82,7 +82,7 @@ async function readResourceLayout(page: Page) {
     return { kind: chip.dataset.hudChip, labelGap: b.left - label.right, overlap: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
       contained: inside(a) && inside(b), neighborOverlap: Math.max(a.right, b.right) > next.left,
       visible: Math.min(a.left, b.left) >= clip.left && Math.max(a.right, b.right) <= clip.right,
-      totalClipped: total.scrollWidth > total.clientWidth, ellipsis: getComputedStyle(total).textOverflow,
+      numberWidth: a.width, totalClipped: total.scrollWidth > total.clientWidth, ellipsis: getComputedStyle(total).textOverflow,
       overflow: getComputedStyle(total).overflowX };
   }));
 }
@@ -258,6 +258,9 @@ for (const viewport of [{ width: 800, height: 600 }, { width: 1280, height: 720 
       for (const item of layout) {
         expect.soft(item, `${amount} ${item.kind}`).toMatchObject({ overlap: false, contained: true, neighborOverlap: false, visible: true });
         expect.soft(item.labelGap, `${item.kind} label and 100 workers`).toBeGreaterThanOrEqual(2);
+        // On a Linux renderer the 16px tabular figures round up to ten
+        // pixels each. Keep space even on hosts that draw them narrower.
+        if (amount.length === 7 && viewport.width >= 960) expect.soft(item.numberWidth).toBeGreaterThanOrEqual(70);
         if (amount.length <= 7) expect.soft(item.totalClipped, `${amount} ${item.kind} exact inline value`).toBe(false);
         else expect.soft(item).toMatchObject({ totalClipped: true, ellipsis: 'ellipsis', overflow: 'hidden' });
       }

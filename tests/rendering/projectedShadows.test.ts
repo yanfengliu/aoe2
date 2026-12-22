@@ -97,6 +97,9 @@ describe('projected shadows in the game renderer', () => {
         }
         expect(g.getAttribute('position').array.slice(0, expected.length)).toEqual(expected);
         expect(g.getAttribute('color').array.slice(0, colors.length)).toEqual(colors);
+        // A shadow can cross the shroud. Blending it onto pure black
+        // must never add a channel, even on the unlit fallback renderer.
+        expect(colors.every(value => value === 0)).toBe(true);
       }
     } finally { game.world.dispose(); reference.world.dispose(); }
   });

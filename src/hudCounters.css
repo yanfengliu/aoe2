@@ -99,7 +99,9 @@
 @media (min-width: 960px) {
   .hud-bar .hud-chip:has(.hud-resource-readout) {
     --hud-chip-width: 104px;
-    padding-inline: 30px 6px;
+    /* 70px for seven tabular figures, including renderers that
+       snap each 16px figure to a whole ten-pixel advance. */
+    padding-inline: 30px 2px;
   }
 
   .hud-bar .hud-chip .hud-chip-glyph {

@@ -23,7 +23,9 @@
 // `makePart` refuses a degenerate one.
 import type { GeometryResourceV1 } from 'voxel/core';
 
-export const SHADOW_OPACITY = 0.22;
+// A black shadow at 18% holds the meadow midtones of the former
+// 22% green wash without adding any light beyond the water's edge.
+export const SHADOW_OPACITY = 0.18;
 export const SHADOW_WEDGE_GEOMETRY_KEY = 'aoe2:geometry:shadow-wedge';
 
 /** Local x/z of the three corners, at the pivot's own height. */
