@@ -3117,3 +3117,15 @@ In the deterministic aoe2-prototype match on e7a74e11, three computer Villagers 
 Eleven workers shared the tile. Of the two lines facing clear exits, each front worker yielded to the other line because even a follower could take priority in the crossing decision. Choose the front worker first, then compare only leaders who can leave the tile. movementTrafficGridlock.test.ts holds the same winner in either processing order through a full crossing. In a rerun both sides reached Castle Age, previously Feudal. This covers a shared tile with clear exits. The general movement warnings also include productive short trips and still need individual checks.
 
 The fish waits had a second cause. At (11,7) a worker still bound for the same opening skipped its movement request at each 400 tick crowd review. That reset the wait before the 750 tick relief rule could ever apply. The 600 tick route timeout had the same gap. Check the first step after reassignment and request it on the review tick if the worker still needs it. gatherApproachBudget.test.ts checks retained, changed and reversed routes. In the same 20,000 tick boot match the longest stay in one cell en route to fish fell from 2,916 ticks to 892. A long queue can still take time to clear.
+
+## 2026-12-20 — The sheep fell before the Villager swung (owner report, FIXED and gated)
+
+With a single worker on the first sheep in shared-gathering-sheep-fixture, tick 64 both finished the walk and made a carcass. The previous tests waited for a gathering state and never checked the preceding frames. A delayed kill alone still hid the blow behind the walk animation. One villager also held the knife in the hand that stayed down.
+
+Check a living animal, a visible windup, contact, one fall, and the first meat in that order. The tests in tests/simulation/animalStrike.test.ts and tests/rendering/animalStrike.test.ts also check an interrupted order, reload, a late crew, each working hand, and the actual motion after a walk. The render invalidation suite compares the live fall with a fresh projection through the last frame.
+
+## 2026-12-20 — Builders stopped beside an unfinished House (owner report, FIXED and gated)
+
+Two Villagers finished the House at (10, 14) on auto-mine-camp-fixture. The only worker on the House at (13, 14) received no help. Finishing a Farm or Lumber Camp also left its builders without a job. Only a queued build and the two older drop sites had continuations. One cancelled Shift site could suppress the next assignment even after it ceased to exist.
+
+Continue construction with the same generation checks as a player chain. Preserve queued orders and normal gathering, reserve one farmer and skip unreachable work. The nearbyBuilders simulation suite follows the initiator, co-builders, a competing job, a cancelled link, saved commands and replay. The nearby-builders browser cases place two independent Houses by mouse and keyboard and check both work on the second. They also check the field and woodline after construction.

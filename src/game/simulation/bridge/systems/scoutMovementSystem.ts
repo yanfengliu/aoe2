@@ -39,18 +39,12 @@ type CivWorld = GameWorld;
  * opens (a unit steps away, a building falls).
  */
 function repickHeading(
-  id: number,
   velocity: VelocityComponent,
   slottedPosition: { fineX: number; fineY: number },
   position: Position,
   bounds: WanderBoundsComponent,
-  activeWorld: CivWorld,
-  isCellPassableForUnit: (
-    entityId: number,
-    x: number,
-    y: number,
-    world: CivWorld,
-  ) => boolean,
+  canStep: (x: number, y: number) => boolean,
+  stepUnits: number,
 ): void {
   const escape = pickEscapeHeading(
     {
@@ -58,9 +52,10 @@ function repickHeading(
       fineY: slottedPosition.fineY,
       position,
       bounds,
+      stepUnits,
     },
     velocity,
-    (x, y) => isCellPassableForUnit(id, x, y, activeWorld),
+    canStep,
   );
   if (escape) {
     velocity.dx = escape.dx;
@@ -74,6 +69,7 @@ function repickHeading(
 
 export interface ScoutMovementSystemDeps {
   world: GameWorld;
+  legacyMatchRules?: boolean;
   humanPlayerId: number;
   accessor: import('../bridgeStateAccessor').BridgeStateAccessor;
   unitAttackFeed: UnitAttackFeedRuntime;
@@ -159,6 +155,16 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
         const wanderInterval = Math.max(1, Math.round(100 / wanderHundredths));
         if (activeWorld.tick % wanderInterval !== 0) continue;
         const wanderStepUnits = 1;
+        const probeStep = deps.legacyMatchRules ? UNIT_SUBGRID_STEP_PER_TICK : wanderStepUnits;
+        // Crossing both cell boundaries at once needs a walkable side.
+        // Otherwise touching land diagonally can strand a rider across
+        // water or let it slip between two walls. Heading probes must use
+        // the same rule as the step that will actually be taken.
+        const open = (x: number, y: number) => isCellPassableForUnit(id, x, y, activeWorld);
+        const canStep = (x: number, y: number) => open(x, y) && (
+          deps.legacyMatchRules || x === position.x || y === position.y
+          || open(x, position.y) || open(position.x, y)
+        );
 
         // Periodic deterministic patrol kick, clocked in MOVES scaled x3 so a
         // heading leg covers the same fine DISTANCE as the old 3-units-a-tick
@@ -235,24 +241,30 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
             candidateTransform,
             mapSizeOf(activeWorld),
           );
-          // After a chase the first cell back inside the patrol rectangle
-          // can be water. Follow that bank to an opening at normal speed.
-          // Turning back on each refusal trapped a scout in two cells.
-          if (!insideBox && nextGridPosition.x >= bounds.minX && nextGridPosition.x <= bounds.maxX
-              && nextGridPosition.y >= bounds.minY && nextGridPosition.y <= bounds.maxY
-              && !isCellPassableForUnit(id, nextGridPosition.x, nextGridPosition.y, activeWorld)) {
-            const outsideY = position.y < bounds.minY || position.y > bounds.maxY;
-            const outsideX = position.x < bounds.minX || position.x > bounds.maxX;
+          // Keep the free axis moving along the bank until an opening.
+          // Older patrols did so only when trying to re-enter the box.
+          const entering = !insideBox && nextGridPosition.x >= bounds.minX && nextGridPosition.x <= bounds.maxX
+            && nextGridPosition.y >= bounds.minY && nextGridPosition.y <= bounds.maxY;
+          if ((entering || !deps.legacyMatchRules) && !staysInCell(nextGridPosition)
+              && !canStep(nextGridPosition.x, nextGridPosition.y)) {
+            const blockedY = entering ? position.y < bounds.minY || position.y > bounds.maxY
+              : nextGridPosition.y !== position.y && !open(position.x, nextGridPosition.y);
+            const blockedX = entering ? position.x < bounds.minX || position.x > bounds.maxX
+              : nextGridPosition.x !== position.x && !open(nextGridPosition.x, position.y);
             const along = {
               ...candidateTransform,
-              fineX: outsideX ? currentFineX : candidateTransform.fineX,
-              fineY: outsideY ? currentFineY : candidateTransform.fineY,
+              fineX: blockedX ? currentFineX : candidateTransform.fineX,
+              fineY: blockedY ? currentFineY : candidateTransform.fineY,
             };
             const cell = gridPositionFromUnitTransform(along, mapSizeOf(activeWorld));
-            if (outsideX !== outsideY && (along.fineX !== currentFineX || along.fineY !== currentFineY)
-                && (staysInCell(cell) || isCellPassableForUnit(id, cell.x, cell.y, activeWorld))) {
+            if (blockedX !== blockedY && (along.fineX !== currentFineX || along.fineY !== currentFineY)
+                && (staysInCell(cell) || canStep(cell.x, cell.y))) {
               candidateTransform = along;
               nextGridPosition = cell;
+              if (!entering) {
+                if (blockedX) velocity.dx *= -1;
+                if (blockedY) velocity.dy *= -1;
+              }
             }
           }
           // Whether the FULL step was refused. A shortened step can still make
@@ -260,12 +272,12 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
           // a sub-cell wiggle and calling it movement is what lets a hemmed-in
           // scout orbit inside one cell forever (canary scout 2257, block 3).
           const blockedAtFullStep = !staysInCell(nextGridPosition)
-            && !isCellPassableForUnit(id, nextGridPosition.x, nextGridPosition.y, activeWorld);
+            && !canStep(nextGridPosition.x, nextGridPosition.y);
           if (blockedAtFullStep) {
             for (let stepUnits = wanderStepUnits - 1; stepUnits >= 1; stepUnits -= 1) {
               const shorter = candidateFor(stepUnits);
               const grid = gridPositionFromUnitTransform(shorter, mapSizeOf(activeWorld));
-              if (staysInCell(grid) || isCellPassableForUnit(id, grid.x, grid.y, activeWorld)) {
+              if (staysInCell(grid) || canStep(grid.x, grid.y)) {
                 candidateTransform = shorter;
                 nextGridPosition = grid;
                 break;
@@ -279,22 +291,10 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
               || candidateTransform.fineY !== transform.fineY
             ) markUnitAttackMovementStartedForEntity(unitAttackFeed, id, activeWorld);
             if (blockedAtFullStep) {
-              repickHeading(
-              id,
-              velocity,
-              slottedPosition,
-              position,
-              effectiveBounds,
-              activeWorld,
-              isCellPassableForUnit,
-            );
+              repickHeading(velocity, deps.legacyMatchRules ? slottedPosition : candidateTransform,
+                position, effectiveBounds, canStep, probeStep);
             }
-          } else if (isCellPassableForUnit(
-            id,
-            nextGridPosition.x,
-            nextGridPosition.y,
-            activeWorld,
-          )) {
+          } else if (canStep(nextGridPosition.x, nextGridPosition.y)) {
             activeWorld.setComponent(id, 'unitTransform', candidateTransform);
             markUnitAttackMovementStartedForEntity(unitAttackFeed, id, activeWorld);
             setPositionAndSyncOccupancy(id, nextGridPosition, activeWorld);
@@ -303,7 +303,7 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
             // terrain — units crowd-share cells and do not block).
             // The candidate was never published. Recenter toward the
             // occupancy-assigned slot by at most one normal movement step,
-            // then use that slot as the escape probe. The bounded recenter
+            // then probe from the position actually reached. The bounded recenter
             // preserves the deterministic phase change that avoids closed
             // obstacle orbits; publishing the slot in one jump would visibly
             // teleport whenever the fine transform is farther away.
@@ -329,15 +329,8 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
             // wall it just hit — a two-state livelock that froze the
             // canary-seed scout at (38,18) for 2502 ticks beside its own
             // forward house (docs/debugging/2026-07-09-pinned-units-oracle.md).
-            repickHeading(
-              id,
-              velocity,
-              slottedPosition,
-              position,
-              effectiveBounds,
-              activeWorld,
-              isCellPassableForUnit,
-            );
+            repickHeading(velocity, deps.legacyMatchRules ? slottedPosition : recenteredTransform,
+              position, effectiveBounds, canStep, probeStep);
           }
           continue;
         }
@@ -346,7 +339,7 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
           x: clamp(position.x + velocity.dx, effectiveBounds.minX, effectiveBounds.maxX),
           y: clamp(position.y + velocity.dy, effectiveBounds.minY, effectiveBounds.maxY),
         };
-        if (isCellPassableForUnit(id, nextPosition.x, nextPosition.y, activeWorld)) {
+        if (canStep(nextPosition.x, nextPosition.y)) {
           if (nextPosition.x !== position.x || nextPosition.y !== position.y) {
             markUnitAttackMovementStartedForEntity(unitAttackFeed, id, activeWorld);
           }
@@ -363,9 +356,10 @@ export function registerScoutMovementSystem(deps: ScoutMovementSystemDeps): void
               fineY: slottedPosition.fineY,
               position,
               bounds: effectiveBounds,
+              stepUnits: probeStep,
             },
             velocity,
-            (x, y) => isCellPassableForUnit(id, x, y, activeWorld),
+            canStep,
           );
           if (escape) {
             velocity.dx = escape.dx;
@@ -406,6 +400,9 @@ export interface EscapeProbe {
   fineY: number;
   position: Position;
   bounds: WanderBoundsComponent;
+  // A scheduled wander step moves one fine unit. Older recordings tested
+  // the smaller fraction per tick, often seeing no way out from mid-cell.
+  stepUnits?: number;
 }
 
 // CW rotations of the current heading first (it just hit a wall — try
@@ -444,22 +441,23 @@ export function headingEscapes(
   const minFineY = probe.bounds.minY * UNIT_SUBGRID_RESOLUTION;
   const maxFineY = (probe.bounds.maxY + 1) * UNIT_SUBGRID_RESOLUTION - 1;
   let { fineX, fineY } = probe;
+  const step = probe.stepUnits ?? UNIT_SUBGRID_STEP_PER_TICK;
   let { dx, dy } = heading;
   for (let i = 0; i < UNIT_SUBGRID_RESOLUTION; i++) {
     if (
-      fineX + dx * UNIT_SUBGRID_STEP_PER_TICK < minFineX
-      || fineX + dx * UNIT_SUBGRID_STEP_PER_TICK > maxFineX
+      fineX + dx * step < minFineX
+      || fineX + dx * step > maxFineX
     ) {
       dx = -dx;
     }
     if (
-      fineY + dy * UNIT_SUBGRID_STEP_PER_TICK < minFineY
-      || fineY + dy * UNIT_SUBGRID_STEP_PER_TICK > maxFineY
+      fineY + dy * step < minFineY
+      || fineY + dy * step > maxFineY
     ) {
       dy = -dy;
     }
-    fineX = clamp(fineX + dx * UNIT_SUBGRID_STEP_PER_TICK, minFineX, maxFineX);
-    fineY = clamp(fineY + dy * UNIT_SUBGRID_STEP_PER_TICK, minFineY, maxFineY);
+    fineX = clamp(fineX + dx * step, minFineX, maxFineX);
+    fineY = clamp(fineY + dy * step, minFineY, maxFineY);
     // No map clamp here: `fineX`/`fineY` were just clamped to the probe's own
     // wander bounds, which are inside the map by construction, so the cell is
     // already on it — and this helper is pure, with no world to ask.

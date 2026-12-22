@@ -163,10 +163,8 @@ describe('scout wander', () => {
     // used to clamp the transform straight back to the box edge — a
     // multi-cell single-tick teleport (review finding). The scout must walk
     // home at normal speed (<= 1 cell per axis per tick) and re-enter its
-    // box. Uses the BASE scout (easternmost box) and the y=18 approach row,
-    // clear grass on the recorded canary map (the forward scout's western
-    // approach crosses terrain walls a bounded-patrol return does not
-    // navigate around by contract).
+    // box. The base scout has a clear western approach on row 20. Row
+    // 18 placed it in water with water at every orthogonal neighbour.
     const bridge = createSimulationBridge('aoe2-canary');
     const world = bridge.world as {
       getComponent<T>(id: number, name: string): T | null;
@@ -184,7 +182,10 @@ describe('scout wander', () => {
     const base = scouts.reduce((a, b) => (a.bounds.maxX >= b.bounds.maxX ? a : b));
     const bounds = base.bounds;
     const strandX = bounds.minX - 5;
-    const strandY = 18;
+    const strandY = 20;
+    for (let x = strandX; x <= bounds.minX; x++) {
+      expect(bridge.isCellPassableForUnit(base.id, x, strandY)).toBe(true);
+    }
     const pos = world.getComponent<{ x: number; y: number }>(base.id, 'position')!;
     pos.x = strandX;
     pos.y = strandY;

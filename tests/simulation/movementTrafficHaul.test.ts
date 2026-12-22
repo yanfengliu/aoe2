@@ -9,9 +9,12 @@ import { createMovementTrafficOps } from '../../src/game/simulation/bridge/movem
 import type { GameCommands, GameComponents, GameEvents, GameWorld } from '../../src/game/simulation/bridge/pureHelpers';
 import { runToResourceStep } from '../../src/game/simulation/bridge/systems/toResourceStep';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
+import { createGrassFixtureTerrain, gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
 import {
   createTrafficContestFixture, TRAFFIC_CONTEST_FIRST_TREE, TRAFFIC_CONTEST_WALL_X,
 } from '../../src/game/simulation/fixtures/trafficContest';
+import { setTerrainKind } from '../../src/game/simulation/mapGeneration/sharedTerrainHelpers';
+import { MAP_HEIGHT, MAP_WIDTH } from '../../src/game/simulation/prototypeScenario';
 
 // One woodcutter spent 2,401 ticks in (4,8). Each new tree lay through
 // the opposite end of the lane and the skipped attempt lost its turn.
@@ -64,7 +67,7 @@ describe('a waiting villager sent to a different woodline', () => {
 
 // A loaded carrier with the higher ID has been waiting longer. Freeze
 // positions to isolate the one turn at the head of each queue.
-function turns({ reverse = false, legacyTraffic = false, singleGap = false } = {}) {
+function turns({ reverse = false, legacyTraffic = false, singleGap = false, northWall = -1, southWall = -1 } = {}) {
   const world = new World<GameEvents, GameCommands, GameComponents>({
     seed: 'return-trip', tps: 10, gridWidth: 8, gridHeight: 8,
   });
@@ -93,7 +96,10 @@ function turns({ reverse = false, legacyTraffic = false, singleGap = false } = {
   const order = reverse ? [returning, outbound] : [outbound, returning];
   const { resolveMovementTraffic } = createMovementTrafficOps({
     world, accessor, legacyTraffic,
-    isCellPassableForUnit: (_, x, y) => x === 3 || (y !== 3 && (singleGap || y !== 4)),
+    isCellPassableForUnit: (_, x, y) => {
+      if ((y === 2 && x === northWall) || (y === 4 && x === southWall)) return false;
+      return x === 3 || (y !== 3 && (singleGap || y !== 4));
+    },
   });
   const admissions: number[][] = [];
   for (let t = 0; t <= 51; t++) {
@@ -111,7 +117,16 @@ describe('the two-way haul queue', () => {
     expect(admissions).toEqual([[outbound], [returning], [returning]]);
   });
 
-  it.each([{ legacyTraffic: true }, { singleGap: true }])('keeps the original priority for %o', options => {
+  it.each([false, true])('honours the same wait on an S bend, reversed order %s', reverse => {
+    const { admissions, outbound, returning } = turns({ singleGap: true, northWall: 4, southWall: 2, reverse });
+    expect(admissions).toEqual([[outbound], [returning], [returning]]);
+  });
+
+  it.each([
+    { legacyTraffic: true }, { singleGap: true },
+    { singleGap: true, northWall: 4 }, { singleGap: true, northWall: 4, southWall: 4 },
+    { singleGap: true, northWall: 4, southWall: 2, legacyTraffic: true },
+  ])('keeps the original priority for %o', options => {
     const { admissions, outbound } = turns(options);
     expect(admissions).toEqual([[outbound], [outbound], [outbound]]);
   });
@@ -122,19 +137,53 @@ describe('the two-way haul queue', () => {
   });
 });
 
-it('brings all the woodcutters home through a long two-way passage without jumping or doubling up', () => {
-  const seed = 'traffic-contest-fixture';
-  const length = 5;
-  const scenario = createTrafficContestFixture(seed, { wallThickness: length });
+// The Ridge farmers deliver through (49,22). The north mouth opens
+// west and the south mouth opens east at the Town Center's footprint.
+// A durable woodline supplies repeated trips through the same turn.
+function switchback(seed: string) {
+  const terrain = createGrassFixtureTerrain();
+  for (let x = 0; x < MAP_WIDTH; x++) {
+    if (x !== 49) setTerrainKind(terrain, x, 22, 'forest');
+  }
+  setTerrainKind(terrain, 50, 21, 'forest');
+  setTerrainKind(terrain, 48, 23, 'forest');
+  return {
+    seed, width: MAP_WIDTH, height: MAP_HEIGHT, terrain,
+    starts: [{ owner: 1, townCenter: { x: 48, y: 24 } }, { owner: 2, townCenter: { x: 4, y: 4 } }],
+    spawns: [
+      ownedSpawn('town-center', 1, 48, 24, { vision: 9 }),
+      ownedSpawn('town-center', 2, 4, 4),
+      ...Array.from({ length: 24 }, (_, i) => ownedSpawn('villager', 1, 52 + i % 6, 23 + Math.floor(i / 6), { vision: 6 })),
+      gaiaSpawn('tree', 46, 20, { amount: 3000 }),
+    ],
+  };
+}
+
+const seed = 'traffic-contest-fixture';
+it.each([
+  {
+    name: 'long two-way passage', scenario: createTrafficContestFixture(seed, { wallThickness: 5 }),
+    axis: 'x' as const, start: TRAFFIC_CONTEST_WALL_X, length: 5, tree: TRAFFIC_CONTEST_FIRST_TREE,
+    horizon: 3000, limit: 1200,
+  },
+  {
+    name: 'single-tile S bend', scenario: switchback(seed),
+    axis: 'y' as const, start: 22, length: 1, tree: { x: 46, y: 20 },
+    horizon: 1500, limit: 600,
+  },
+])('brings everyone home through a $name without jumping or doubling up', ({
+  scenario, axis, start, length, tree, horizon, limit,
+}) => {
   const visibility = new LayeredVisibilityMap(scenario.width, scenario.height);
   const savedGame = createWorld(seed, visibility, undefined, 'live', { scenario, disableAiForOwners: new Set([2]) }).saveGame();
   const game = createSimulationBridge(seed, { savedGame, renderProjection: 'on-read' });
-  const start = TRAFFIC_CONTEST_WALL_X;
-  const crew = game.getEconomyState().units.filter(u => u.owner === 1 && u.unitType === 'villager' && u.x < start);
+  const home = (cell: number) => axis === 'x' ? cell < start : cell > start;
+  const inside = (cell: number) => cell >= start && cell < start + length;
+  const crew = game.getEconomyState().units.filter(u => u.owner === 1 && u.unitType === 'villager' && home(u[axis]));
   expect(crew).toHaveLength(24);
   expect(game.selectUnitsByIds(crew.map(u => u.id))).toBe(true);
-  expect(game.issueContextCommand(TRAFFIC_CONTEST_FIRST_TREE.x, TRAFFIC_CONTEST_FIRST_TREE.y)).toBe(true);
-  const previous = new Map(crew.map(u => [u.id, { x: u.x, ...game.world.getComponent(u.id, 'unitTransform')! }]));
+  expect(game.issueContextCommand(tree.x, tree.y)).toBe(true);
+  const previous = new Map(crew.map(u => [u.id, { cell: u[axis], ...game.world.getComponent(u.id, 'unitTransform')! }]));
   const carrying = new Map<number, number>();
   const delivered = new Set<number>();
   const trips = (b: typeof game) => crew.map(({ id }) => [
@@ -143,7 +192,7 @@ it('brings all the woodcutters home through a long two-way passage without jumpi
   let resumed: typeof game | undefined;
   let compared = 0;
   let longest = 0, jump = 0, entries = 0;
-  for (let t = 1; t <= 3000; t++) {
+  for (let t = 1; t <= horizon; t++) {
     game.step(100);
     if (resumed && compared < 120) {
       resumed.step(100);
@@ -158,26 +207,26 @@ it('brings all the woodcutters home through a long two-way passage without jumpi
     for (const { id } of crew) {
       const g = game.world.getComponent(id, 'gatherer')!;
       const next = game.world.getComponent(id, 'unitTransform')!;
-      const { x } = game.world.getComponent(id, 'position')!;
+      const cell = game.world.getComponent(id, 'position')![axis];
       const last = previous.get(id)!;
-      if ((x >= start && x < start + length) || (last.x >= start && last.x < start + length)) {
-        if (last.x !== x) {
-          const edge = Math.min(x, last.x);
+      if (inside(cell) || inside(last.cell)) {
+        if (last.cell !== cell) {
+          const edge = Math.min(cell, last.cell);
           expect(crossed.has(edge), `second crossing of edge ${edge} at tick ${t}`).toBe(false);
           crossed.add(edge);
         }
         if (!resumed && next.trafficAttemptTick === t - 1 && (next.trafficProgressTick ?? t) <= t - 51) {
           resumed = createSimulationBridge(seed, { savedGame: game.saveGame(), renderProjection: 'on-read' });
         }
-        if (last.x !== x && x >= start && x < start + length) incoming.set(x, (incoming.get(x) ?? 0) + 1);
+        if (last.cell !== cell && inside(cell)) incoming.set(cell, (incoming.get(cell) ?? 0) + 1);
         jump = Math.max(jump, Math.abs(next.fineX - last.fineX) + Math.abs(next.fineY - last.fineY));
       }
-      previous.set(id, { x, ...next });
+      previous.set(id, { cell, ...next });
       if (g.task === 'to-dropoff' && g.carriedAmount > 0 && !carrying.has(id)) carrying.set(id, t);
       const depart = carrying.get(id);
       if (depart === undefined) continue;
       longest = Math.max(longest, t - depart);
-      if (x < start && g.carriedAmount === 0) {
+      if (home(cell) && g.carriedAmount === 0) {
         delivered.add(id);
         carrying.delete(id);
       }
@@ -187,5 +236,5 @@ it('brings all the woodcutters home through a long two-way passage without jumpi
   expect({ jump, entries }).toEqual({ jump: 1, entries: 1 });
   expect(compared).toBe(120);
   expect(delivered.size).toBe(24);
-  expect(longest).toBeLessThan(1200);
+  expect(longest).toBeLessThan(limit);
 }, 60_000);

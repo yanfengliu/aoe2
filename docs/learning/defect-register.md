@@ -6,6 +6,18 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — Loaded workers queued at both turns of a narrow bend (FIXED and gated)
+
+In the Ridge recording, four farmers waited over a thousand ticks each to return past (49,22). That tile had approaches on opposite sides. The spacing rule only saw a one-tile doorway.
+
+Allow the same four-crossing turn as in a longer bottleneck. In the 24-worker fixture, the slowest loaded trip fell from 1,557 ticks to 192. Keep the tests for a straight doorway, an approach open to the same side, a saved queue and the old recording rules.
+
+## 2026-12-22 — A scout crossed water into a sealed pocket (FIXED and gated)
+
+On Ridge at tick 15,987 a wandering scout entered land at (17,18) over a diagonal with water on both sides. Every cardinal exit was blocked, and the only diagonal path back lay outside its patrol box.
+
+Check both axes when a step crosses a corner. Use actual wander steps to test headings and slide along the bank. Cover the recorded point, open and sealed corners, both map edges and re-entry from outside. Count the connected cells independently in the southwest patrol test.
+
 ## 2026-12-22 — Interrupted matches could leave a preview running (FIXED and gated)
 
 The manual playtester acquired the preview after polling a fixed port. An interrupt during startup had no handle to release. It requested a browser close without waiting, then exited.
@@ -53,18 +65,6 @@ The summary and the production strip now read the same active item. Simulation a
 On shared-gathering-tree-fixture the tree at (14, 16) retained its crown while a second trunk appeared under the axe. Eight workers could produce eight separate logs. Mining had the same problem. The renderer deliberately put a new surface within reach of each tool. Its contact test even required that surface. A standing tree could also give wood for half its life without ever falling.
 
 The test now compares the cutting edge with the original target's submitted triangles at both zoom levels. A crew adds no scenery beyond ordinary ground contact. Two real strikes fell the selected tree before anyone takes wood. The simulation tests interrupt a swing, save a cut, hand it to a different worker and check Sappers. The browser test sends another worker to the same stump. See [Work 161](../work/161_villager-work/plan.md).
-
-## 2026-12-20 — Builders stopped beside an unfinished House (owner report, FIXED and gated)
-
-Two Villagers finished the House at (10, 14) on auto-mine-camp-fixture. The only worker on the House at (13, 14) received no help. Finishing a Farm or Lumber Camp also left its builders without a job. Only a queued build and the two older drop sites had continuations. One cancelled Shift site could suppress the next assignment even after it ceased to exist.
-
-Continue construction with the same generation checks as a player chain. Preserve queued orders and normal gathering, reserve one farmer and skip unreachable work. The nearbyBuilders simulation suite follows the initiator, co-builders, a competing job, a cancelled link, saved commands and replay. The nearby-builders browser cases place two independent Houses by mouse and keyboard and check both work on the second. They also check the field and woodline after construction.
-
-## 2026-12-20 — The sheep fell before the Villager swung (owner report, FIXED and gated)
-
-With a single worker on the first sheep in shared-gathering-sheep-fixture, tick 64 both finished the walk and made a carcass. The previous tests waited for a gathering state and never checked the preceding frames. A delayed kill alone still hid the blow behind the walk animation. One villager also held the knife in the hand that stayed down.
-
-Check a living animal, a visible windup, contact, one fall, and the first meat in that order. The tests in tests/simulation/animalStrike.test.ts and tests/rendering/animalStrike.test.ts also check an interrupted order, reload, a late crew, each working hand, and the actual motion after a walk. The render invalidation suite compares the live fall with a fresh projection through the last frame.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

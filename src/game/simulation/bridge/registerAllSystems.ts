@@ -373,7 +373,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   });
 
   registerScoutMovementSystem({
-    world,
+    world, legacyMatchRules: deps.legacyMatchRules,
     hasPendingUnitCommand: deps.legacyReplay ? () => false : hasPendingUnitCommand,
     humanPlayerId,
     accessor,

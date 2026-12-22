@@ -53,14 +53,35 @@ import { createSimulationBridge } from '../../src/game/simulation/createSimulati
 
 interface Bounds { minX: number; maxX: number; minY: number; maxY: number }
 
+// Diagonal moves only connect cells already joined by a cardinal path.
+// Check this independently of the patrol's own movement and turn choices.
+function connectedCells(
+  bounds: Bounds,
+  start: { x: number; y: number },
+  isOpen: (x: number, y: number) => boolean,
+): Set<string> {
+  const queue = [start];
+  const seen = new Set([`${start.x},${start.y}`]);
+  for (const { x, y } of queue) {
+    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (nx < bounds.minX || nx > bounds.maxX || ny < bounds.minY || ny > bounds.maxY) continue;
+      const cell = `${nx},${ny}`;
+      if (seen.has(cell) || !isOpen(nx, ny)) continue;
+      seen.add(cell);
+      queue.push({ x: nx, y: ny });
+    }
+  }
+  return seen;
+}
+
 /** Distinct cells the canary map's AI scout visits in 1,200 ticks when it
  *  starts at `corner`. Two full minutes of game time. */
 function cellsRoamedFrom(
   pick: (bounds: Bounds) => { x: number; y: number },
   ticks = 1200,
-  patrolOnly = false,
+  mode: 'explore' | 'patrol' | 'sealed pocket' = 'explore',
 ): number {
-  const bridge = createSimulationBridge('aoe2-canary', { renderProjection: 'on-read', disableAiAttacks: patrolOnly });
+  const bridge = createSimulationBridge('aoe2-canary', { renderProjection: 'on-read', disableAiAttacks: mode !== 'explore' });
   const world = bridge.world as { getComponent<T>(id: number, name: string): T | null };
   const scout = bridge
     .getEconomyState()
@@ -79,6 +100,9 @@ function cellsRoamedFrom(
   transform.fineX = corner.x * 4;
   transform.fineY = corner.y * 4;
 
+  const pocket = mode === 'sealed pocket'
+    ? connectedCells(bounds, corner, (x, y) => bridge.isCellPassableForUnit(scout!.id, x, y))
+    : undefined;
   const visited = new Set<string>();
   for (let tick = 0; tick < ticks; tick += 1) {
     bridge.step(100);
@@ -86,6 +110,7 @@ function cellsRoamedFrom(
     if (!now) break;
     visited.add(`${now.x},${now.y}`);
   }
+  if (pocket) expect(visited).toEqual(pocket);
   return visited.size;
 }
 
@@ -117,10 +142,13 @@ describe('a scout at the edge of its wander box', () => {
 
   // A normal game now also has navigation. Test the old patrol in
   // isolation so a path order can't hide an off-by-one in reflection.
-  it('preserves all three floors with exploration disabled', () => {
-    expect(cellsRoamedFrom(b => ({ x: b.maxX, y: b.maxY }), 1200, true)).toBeGreaterThanOrEqual(28);
-    expect(cellsRoamedFrom(b => ({ x: b.minX, y: b.maxY }), 400, true)).toBeGreaterThanOrEqual(15);
-    expect(cellsRoamedFrom(b => ({ x: b.minX, y: b.minY }), 400, true)).toBeGreaterThanOrEqual(9);
+  it('roams both open corners and covers the entire sealed pocket with exploration disabled', () => {
+    expect(cellsRoamedFrom(b => ({ x: b.maxX, y: b.maxY }), 1200, 'patrol')).toBeGreaterThanOrEqual(28);
+    // Only twelve cells in the southwest pocket are connected inside the
+    // patrol box. Reaching fifteen here required slipping through a closed
+    // diagonal. With exploration enabled above, a route outside the box is legal.
+    expect(cellsRoamedFrom(b => ({ x: b.minX, y: b.maxY }), 400, 'sealed pocket')).toBe(12);
+    expect(cellsRoamedFrom(b => ({ x: b.minX, y: b.minY }), 400, 'patrol')).toBeGreaterThanOrEqual(9);
   }, 120_000);
 
   // aiScouting.test.ts covers (maxX, minY), which needs a route

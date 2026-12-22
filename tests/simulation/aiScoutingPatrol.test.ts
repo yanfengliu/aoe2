@@ -75,7 +75,10 @@ describe('patrol when no discovery remains', () => {
       if (game.pendingCommands.some(c => c.type === 'unit.move' && c.data.unitId === id)) orders.push(tick);
     }
     expect(furthest).toBeGreaterThan(4);
-    expect(orders.length).toBeGreaterThan(0);
+    // The scout can now bounce clear of the home strip on its own.
+    // The other two pockets still require a planned route beyond the box.
+    if (p.name === 'home strip') expect(orders).toHaveLength(0);
+    else expect(orders.length).toBeGreaterThan(0);
     expect(orders.length).toBeLessThanOrEqual(3);
   });
 

@@ -21,8 +21,9 @@ export function crossesNarrowCell(from: Position, to: Position, canWalk: CanWalk
   return enclosed(from.x, from.y, horizontal, canWalk) || enclosed(to.x, to.y, horizontal, canWalk);
 }
 
-// Include both mouths of a run of at least two passable narrow tiles.
-// Two walls beyond a dead end do not make a longer queue.
+// Include both mouths of a run of at least two narrow tiles. A single
+// tile between opposite turns also funnels both flows into one queue.
+// A straight doorway with open approaches keeps the ordinary priority.
 export function longHaulStep(from: Position, direction: Position, canWalk: CanWalk): boolean {
   const { x, y } = from;
   const { x: dx, y: dy } = direction;
@@ -30,7 +31,18 @@ export function longHaulStep(from: Position, direction: Position, canWalk: CanWa
   if (!canWalk(x + dx, y + dy)) return false;
   const here = narrow(0);
   const ahead = narrow(1);
-  return (here && ahead)
-    || (here && canWalk(x - dx, y - dy) && narrow(-1))
-    || (ahead && canWalk(x + 2 * dx, y + 2 * dy) && narrow(2));
+  if (here && ahead) return true;
+  if (!here && !ahead) return false;
+
+  // Check the far mouth as well, whether entering or leaving the gap.
+  const far = here ? -1 : 2;
+  if (!canWalk(x + far * dx, y + far * dy)) return false;
+  if (narrow(far)) return true;
+
+  // Neither mouth is enclosed, so a wall on one side guarantees
+  // an opening on the other. Both turns must be present.
+  const near = here ? 1 : 0;
+  const left = (n: number) => canWalk(x + n * dx + dy, y + n * dy - dx);
+  const right = (n: number) => canWalk(x + n * dx - dy, y + n * dy + dx);
+  return (!left(near) && !right(far)) || (!right(near) && !left(far));
 }
