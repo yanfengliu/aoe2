@@ -3201,3 +3201,9 @@ Size the production deck for the available width before the first purchase. test
 During pause or two inputs between ticks, a gatherer or an Archer had no applied job yet. The bell counted the unit as idle while its order was waiting. Additional builders and units awaiting deletion had the same problem.
 
 Read the existing pending human commands on every change, including load and drain. Test job orders, builders, deletion, stance, formation, automatic aggression and save/load in tests/simulation/pendingIdleRecall.test.ts. Assign a worker and an Archer with real right-clicks and recall before and after the tick in tests/browser/de-unit-selection-hotkeys.spec.ts.
+
+## 2026-12-22 — The game menu left Delete and group selection active (FIXED and gated)
+
+Selecting an army, opening the game menu and pressing Shift+Delete could queue deletion behind the overlay. The production keys respected keyboard ownership and the older selection keys bound themselves separately.
+
+Gate the recall registry and the idle bell together with the command card. tests/app/unitSelectionHotkeys.test.ts covers replay, unit groups, building and Delete. tests/browser/de-unit-selection-hotkeys.spec.ts checks a real menu and all 64 units after resume.

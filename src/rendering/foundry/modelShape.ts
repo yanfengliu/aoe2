@@ -66,13 +66,33 @@ export interface AnimalMotion {
   readonly moving: number;
 }
 
+// A stand of conifers contains saplings as well as mature trees. Weight
+// sizes toward maturity, independently of foliage brightness. Use only
+// the tree's own cell so visibility and harvests cannot move the crown.
+function growth(key: ArtworkId, view: ProjectedEntityView, seed: number): number {
+  if (key !== 'pine' && key !== 'fir') return 0.913 + 0.169 * seed;
+  const remaining = 1 - hash01(view.x, view.y, 102);
+  return 1.08 - 0.48 * remaining * remaining;
+}
+
+// Separate the long axes of adjacent outcrops and crowns, including on
+// diagonals. A little scatter softens the pattern without lining them up.
+function landscapeFacing(view: ProjectedEntityView): number {
+  const scatter = hash01(view.x, view.y, 963);
+  if (view.entityType === 'gold-mine' || view.entityType === 'stone-mine'
+    || (view.entityType === 'tree' && (!view.woodPile || view.isMemory))) {
+    return (view.x * .38196601125 + view.y * .22360679775 + .032 * scatter) % 1;
+  }
+  return scatter;
+}
+
 export function resourceFit(key: ArtworkId, view: ProjectedEntityView) {
   const model = artwork[key];
   const seed = hash01(view.x, view.y, 101);
   const height = resourceHeight[key] ?? 1;
-  const sy = (height * (model.rig ? 1 : 0.913 + 0.169 * seed)) / model.size[1];
+  const sy = (height * (model.rig ? 1 : growth(key, view, seed))) / model.size[1];
   const width = resourceWidth[key] ?? 1;
-  const angle = model.rig ? herdFacing(view.id) : hash01(view.x, view.y, 963);
+  const angle = model.rig ? herdFacing(view.id) : landscapeFacing(view);
   // A whole turn sometimes hid the final log behind the stump. Lay the
   // stack to either side, angled so one freshly sawn end faces the camera.
   const yaw = view.woodPile && !view.isMemory

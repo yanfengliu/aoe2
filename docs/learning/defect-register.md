@@ -6,6 +6,12 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — A tree took the order meant for the first gold seam (FIXED and gated)
+
+From the first idle Villager, a right-click on (5,12) targeted the tip of the fir at (7,14). Two large outcrops also presented almost identical faces. Turning the stone exposed a second fault where a miner could plant inside another miner’s space.
+
+Give conifers a range of ages and separate the long axes of neighbouring trees and outcrops. Plan a free foothold before planting a pick. Gold and fir orders failed on the old view at 1920 and 800 px. tests/browser/gold-and-fir.spec.ts now checks both orders and the exact depleted seam. tests/rendering/mineralOutcrops.test.ts and tests/rendering/woodland.test.ts check the distribution. tests/rendering/workpieceContact.test.ts keeps eight planted workers apart.
+
 ## 2026-12-22 — A stationary rider repeatedly draws the same workers out of safety (FIXED and gated)
 
 On the opening map a rider at (11,19) guarded the fish. After retreat the same food could win every new assignment. During the later siege two miners died on one stone edge and two woodcutters died on the same retreat. Four deaths fell within the static-defence census margin.
@@ -59,12 +65,6 @@ A shortcut now publishes an outstanding hit state exactly as a mouse click does.
 During pause, 14 paid Villagers and a newly requested Loom showed 14 of 15. The input check counted the pending order and refused a new unit, but the card still advertised the Shift training gesture.
 
 Use the same forecast for both. Show pending requests immediately, including after reload. Only paid orders have portraits and progress. tests/simulation/productionBatch.test.ts, tests/ui/productionQueueDom.test.ts and tests/browser/production-batch.spec.ts cover the transition and stable hit targets.
-
-## 2026-12-22 — The game menu left Delete and group selection active (FIXED and gated)
-
-Selecting an army, opening the game menu and pressing Shift+Delete could queue deletion behind the overlay. The production keys respected keyboard ownership and the older selection keys bound themselves separately.
-
-Gate the recall registry and the idle bell together with the command card. tests/app/unitSelectionHotkeys.test.ts covers replay, unit groups, building and Delete. tests/browser/de-unit-selection-hotkeys.spec.ts checks a real menu and all 64 units after resume.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

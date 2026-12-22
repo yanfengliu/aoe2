@@ -28,6 +28,8 @@
 
 **2026-12-22, work 163 portraits.** Replaced the shared surface-mine and shaft outline, matched lighting across unit families and framed mounted portraits from the rider and mount together. On the real upgrade tiles a lower-right gold mark hid the horse's nose. It now sits in the top corner. Check all 97 study pictures and 130 model portraits with the 17 in-game comparisons.
 
+**2026-12-22, work 163 field orders.** A smaller fir leaves the first seam visible. Verify consecutive gold, wood and gold orders on the same projected column with the idle shortcut and keep the first miner planted through a crew arrival. The approach, every load change and the treasury now have a repeatable trajectory at three display rates.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.

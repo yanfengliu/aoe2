@@ -30,6 +30,18 @@ it('mixes eight distinct tree profiles by cell, with no change under selection, 
   expect(new Set([...forms].map(key => artwork[key].points)).size).toBeGreaterThanOrEqual(8);
 });
 
+it('mixes young and full-grown conifers without leaving gaps in most of the wood', () => {
+  const heights: number[] = [];
+  for (const view of grove) {
+    const key = modelFor(view)!;
+    if (key === 'pine' || key === 'fir') heights.push(resourceFit(key, view).sy * artwork[key].size[1]);
+  }
+  expect(heights.filter(h => h < 1.5).length).toBeGreaterThan(heights.length / 10);
+  expect(heights.filter(h => h > 1.8).length).toBeGreaterThan(heights.length / 2);
+  expect(Math.min(...heights)).toBeGreaterThan(1.19);
+  expect(Math.max(...heights)).toBeLessThan(2.31);
+});
+
 it('roots every trunk near its tile center and gives at least two canopies a marked lean', () => {
   let swept = 0;
   let spires = 0;

@@ -170,7 +170,11 @@ function standAtResource(crew: Worker[], target: ProjectedEntityView): void {
       for (const peer of taken) {
         const u = x - peer.x, v = y - peer.y;
         const across = u - v, down = (u + v) * .5;
-        cost += 100 * Math.max(0, .31 - Math.hypot(u, v)) ** 2;
+        // A close fit in the picture cannot justify two planted miners
+        // occupying the same ground. Prefer a place with room to swing.
+        const gap = Math.hypot(u, v);
+        cost += 100 * Math.max(0, .31 - gap) ** 2;
+        if (site.verb === 'mining' && gap < .235) cost += 4;
         cost += 21 * Math.max(0, (site.verb === 'mining' ? .69 : .53) - Math.hypot(across, down)) ** 2
           + 4 * Math.max(0, .32 - Math.abs(across)) ** 2;
       }

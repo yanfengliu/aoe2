@@ -50,6 +50,23 @@ describe.each(['stone-mine', 'gold-mine'] as const)('%s outcrops', (type) => {
     expect(new Set([...forms].map((id) => artwork[id].points)).size).toBeGreaterThanOrEqual(3);
   });
 
+  it('separates adjacent axes, even on diagonals with the same mesh', () => {
+    function angle(x: number, y: number) {
+      const view = ore(type, x, y);
+      return resourceFit(modelFor(view)!, view).yaw;
+    }
+    let parallel = 0;
+    for (let y = 1; y <= 20; y++)
+      for (let x = 1; x <= 20; x++) {
+        const here = angle(x, y);
+        for (const [dx, dy] of [[1, 0], [1, 1], [0, 1], [-1, 1]]) {
+          // A half-turn also lines up the seam of a long boulder.
+          parallel = Math.max(parallel, Math.abs(Math.cos(here - angle(x + dx, y + dy))));
+        }
+      }
+    expect(Math.acos(parallel)).toBeGreaterThan(Math.PI / 8);
+  });
+
   it('keeps the gold visible at the crown, cool stone free of plinths, and every face neutral to team dye', () => {
     const ids = new Set(Array.from({ length: 16 }, (_, i) => modelFor(ore(type, i % 4, i >> 2))!));
     for (const id of ids) {
