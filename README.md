@@ -27,7 +27,7 @@ Engine upgrades update the exact commit-named release URL and verified SHA512 in
 
 Choose a landscape in **Skirmish**, then your civilization, opponents and match rules. The nine maps support two to eight players. **Two sides** puts players on opposing teams. To go straight to the default opening, visit [the standard map](http://127.0.0.1:5173/?seed=aoe2-prototype) on the running dev server.
 
-Natural combines textured terrain, daylight and animated low-poly models on one WebGL canvas. The HUD and minimap stay in screen space. The top strip shows current resources and worker counts. Select a unit or building to open its commands. The map remains clickable in the gaps between panels. Matching refusals share a repeat count. Each attack warning has its own timer.
+Natural combines textured terrain, daylight and animated low-poly models on one WebGL canvas. The HUD and minimap stay in screen space. The top strip shows current resources and worker counts. Select a unit or building to open its commands. The map remains clickable in the gaps between panels. Matching refusals share a repeat count. Each attack warning has its own timer. The bar under a portrait gives the same health reading as the group view. If housing runs out, a production building shows what it can still research while its troops wait.
 
 Once an animal dies, its remaining meat loses one food every four game seconds. Villagers keep everything they have already collected. Shepherds and hunters finish nearby meat before starting another animal.
 

@@ -19,16 +19,8 @@ import type {
   ResourceKind,
 } from '../../../game/simulation/types';
 
-// Resource-chip glyph keys. The four economy resources are the priority;
-// pop / age / time get a natural glyph too since they share the top bar.
-export type ResourceGlyphKind =
-  | 'food'
-  | 'wood'
-  | 'gold'
-  | 'stone'
-  | 'pop'
-  | 'age'
-  | 'time';
+import { RESOURCE_GLYPH_BODY, type ResourceGlyphKind } from './resourceArt';
+export type { ResourceGlyphKind } from './resourceArt';
 
 // Shared wrapper. `cls` is the hook class the CSS targets for sizing +
 // colour; `body` is the hand-authored inner markup. `stroke-width`,
@@ -44,65 +36,6 @@ function svg(cls: string, body: string): string {
 }
 
 // ---- Resource glyphs -------------------------------------------------
-
-// A tied green sheaf.
-const FOOD_GLYPH =
-  '<g stroke-width="1.3">' +
-  '<path d="M4 21 15 10M7 18c-1-4-5-4-5-8 5 0 6 3 5 8Zm0 0c4 1 4 4 9 3-1-4-4-5-9-3Z" fill="currentColor" fill-opacity=".36"/>' +
-  '<path d="M10 15C6 14 5 9 6 6c4 1 5 5 4 9Zm3.5-3.5C10 9 10 5.5 11 3c3.5 1.5 3.5 4.5 2.5 8.5ZM10 15c3.5-1 7-1 9 2-3 2-7 1-9-2Zm3.5-3.5c4-1.5 6.5-1 8 1.5-3 2-6 1-8-1.5ZM16 8c0-3 2-5.5 5.5-6C21 6 19 8 16 8Z" fill="currentColor" fill-opacity=".74"/>' +
-  '</g>';
-
-// Three logs with their cut ends facing the player.
-const WOOD_GLYPH =
-  '<g stroke-width="1.4"><path d="M4 12 14 6c4-1 6 4 4 6l-9 6Z" fill="currentColor" fill-opacity=".45"/>' +
-  '<path d="m10 14 8-5c4-1 6 5 3 7l-8 5Z" fill="currentColor" fill-opacity=".39"/>' +
-  '<path d="m5 11 9-5c4-1 6 4 3 6l-8 5m3-9 7-4m-5 13 6-4"/><g fill="var(--hud-solid)">' +
-  '<ellipse cx="5" cy="15.2" rx="3.35" ry="3.8"/><ellipse cx="11.7" cy="17.7" rx="3.45" ry="3.8"/>' +
-  '<path d="m6.5 7 8-4.8c4-1.6 7 4 4.5 6.4l-8.5 5.1Z"/></g>' +
-  '<path d="m6.5 7 8-4.8c4-1.6 7 4 4.5 6.4l-8.5 5.1Z" fill="currentColor" fill-opacity=".38"/>' +
-  '<ellipse cx="8.3" cy="10.3" rx="3.45" ry="3.8" fill="var(--hud-solid)"/>' +
-  '<path d="m11 8 5.5-3M8 9.4l.45 1.6m3.2 6 .35 1.5m-7.1-4 .35 1.5"/></g>';
-
-// A stamped coin against a stack of coins.
-const GOLD_GLYPH =
-  '<g stroke-width="1.5">' +
-  '<path d="M3 9v6.7c0 4.8 14 6 14 0V9M3 12c0 5 14 5 14 0" fill="currentColor" fill-opacity=".32"/>' +
-  '<ellipse cx="10" cy="9" rx="7" ry="3.5" fill="currentColor" fill-opacity=".45"/>' +
-  '<circle cx="15" cy="11.5" r="7.1" fill="var(--hud-solid)"/>' +
-  '<circle cx="15" cy="11.5" r="5.8" stroke="none" fill="currentColor" fill-opacity=".32"/>' +
-  '<path d="m15 7.5 1.1 3 2.5 1-2.5 1.1-1.1 3-1.1-3-2.5-1.1 2.5-1Z" fill="currentColor" stroke-width=".6"/>' +
-  '</g>';
-
-// A split rock with a sunlit top face.
-const STONE_GLYPH =
-  '<g stroke-width="1.35">' +
-  '<path d="M1.5 15 5 7l7-3 5 3 1.6 5.1 3.7 3.6-.9 3.8L13 21l-4-2-5-.5Z" fill="currentColor" fill-opacity=".28"/>' +
-  '<path d="m5 7 4 5-5 6.5-2.5-3.5Z" fill="currentColor" fill-opacity=".38"/>' +
-  '<path d="M5 7l7-3 5 3-8 5ZM13 14l5.6-1.9 3.7 3.6L16 17Z" fill="currentColor" fill-opacity=".65"/>' +
-  '<path d="m13 14-4 5m7-2-3 4m1.5-12-1.5 5"/></g>';
-
-// A windblown pennant.
-const AGE_GLYPH =
-  '<path d="M5 21V3m0 2c6-5 8 3 16-1l-3 5 3 4c-7 4-12-4-16 1ZM2 21h8" fill="currentColor" fill-opacity=".27"/>' +
-  '<path d="M9 6c2.5 0 4 3 8 2" stroke-width="1"/>';
-
-// A house with an arched door.
-const POP_GLYPH =
-  '<path d="M2 11 12 3l10 8M5 9v11h14V9M9 20v-5a3 3 0 0 1 6 0v5M17 7V4h2v5" fill="currentColor" fill-opacity=".21"/>';
-
-// A clock with quarter marks.
-const TIME_GLYPH =
-  '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4.5 2M3 12h1.5m15 0H21m-9 7.5V21"/>';
-
-const RESOURCE_GLYPH_BODY: Record<ResourceGlyphKind, string> = {
-  food: FOOD_GLYPH,
-  wood: WOOD_GLYPH,
-  gold: GOLD_GLYPH,
-  stone: STONE_GLYPH,
-  pop: POP_GLYPH,
-  age: AGE_GLYPH,
-  time: TIME_GLYPH,
-};
 
 // Returns the inline-SVG markup for a top-bar resource chip glyph. The
 // `hud-chip-glyph` class is the CSS hook; the glyph is a sibling of the

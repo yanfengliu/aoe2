@@ -22,7 +22,7 @@ import { selectionGlyph } from '../icons/unitGlyphs';
 import { inUnitCardSlotOrder } from '../commandCardKeys';
 import { formationGlyph, stanceGlyph } from '../icons/commandGlyphs';
 import { inventoryDetail, SELECTION_DETAIL_TOOLTIPS } from '../tooltips';
-import { renderGroupPanel, selectionGroupMembers, type GroupHealthReader } from './groupPanel';
+import { groupMemberHealth, renderGroupPanel, selectionGroupMembers, type GroupHealthReader } from './groupPanel';
 
 const NO_HEALTH: GroupHealthReader = () => null;
 
@@ -114,15 +114,25 @@ export function renderSelectionIcons(
   `;
 }
 
+// The same small set of signs sits beside the words on wide cards.
+const SIGNS: Partial<Record<keyof typeof SELECTION_DETAIL_TOOLTIPS, string>> = {
+  health: '<path d="M3 8q-1-6 5-6 3 0 4 3 2-3 5-3 6 0 5 6-.6 4-10 13Q3 13 3 8Z"/>',
+  attack: '<path d="m8 14 9-10 5-1-1 5-10 9ZM2 19l5-5 4 4-5 5Z"/><path d="m4 11 10 10" stroke="currentColor" stroke-width="2"/>',
+  armor: '<path d="m12 1 9 3v7q-1 7-9 12Q4 18 3 11V4Zm1 4v13q5-3 5-8V6Z" fill-rule="evenodd"/>',
+  'pierce-armor': '<path d="M3 2h11v3H6v6q0 5 6 9l5-5 3 2-8 6-3-2q-6-4-6-9Z"/><path d="m10 13 8-8-3-1 8-3-2 9-2-3-8 8Z"/>',
+};
+
 function renderSelectionDetail(
   key: 'health' | 'attack' | 'armor' | 'pierce-armor' | 'faction' | 'civ' | 'inventory' | 'rally',
   label: string,
   value: string,
   tooltip = SELECTION_DETAIL_TOOLTIPS[key],
 ): string {
+  const sign = SIGNS[key];
+  const symbol = sign ? `<svg aria-hidden="true" viewBox="0 0 24 24">${sign}</svg>` : '';
   return `
     <div class="hud-selection-detail" data-selection-detail="${key}" data-tooltip="${tooltip}">
-      <div class="hud-selection-detail-label">${label}</div>
+      <div class="hud-selection-detail-label">${symbol}${label}</div>
       <div class="hud-selection-detail-value" data-selection-detail-value="${key}">${value}</div>
     </div>
   `;
@@ -154,6 +164,10 @@ const verbDisplay: Readonly<Record<NonNullable<SelectionState['activity']>['verb
   // IDS_ATTRIBUTE_TRAINING), as its production queue says (work 148 M1).
   'training': 'Creating',
   'researching': 'Researching',
+  'waiting for housing': 'Waiting for housing',
+  'population limit': 'Population limit',
+  'garrison full': 'Garrison full',
+  'exit blocked': 'Exit blocked',
   'under construction': 'Under construction',
   'idle': 'Idle',
 };
@@ -189,6 +203,19 @@ export function renderSelectionActivity(selectionState: SelectionState): string 
     return `<div class="hud-selection-activity" data-selection-activity-multi data-tooltip="${text}">${text}</div>`;
   }
   return '';
+}
+
+// The bar follows the same thresholds as group portraits and the world.
+// Use the public card's health, including when a spectator changes sides.
+export function renderSelectionHealth({ selectedEntityIds, health }: SelectionState): string {
+  if (selectedEntityIds.length !== 1 || !health) return '';
+  const view = groupMemberHealth({ currentHp: health.current, maxHp: health.max });
+  if (!view || !Number.isFinite(view.percent)) return '';
+  return `<div class="hud-selection-health" role="meter" aria-label="Health"
+    data-selection-health="${view.tone}" aria-valuemin="0" aria-valuemax="${view.max}"
+    aria-valuenow="${view.current}" data-tooltip="Health — ${view.current} of ${view.max} hit points">
+      <span style="width: ${view.percent}%"></span>
+    </div>`;
 }
 
 export function renderSelectionDetails(selectionState: SelectionState): string {

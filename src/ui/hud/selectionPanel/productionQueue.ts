@@ -26,7 +26,9 @@ import type { PopulationState, ProductionQueueEntry } from '../../../game/simula
 import { formatEntityName, formatTechnologyName } from '../displayNames';
 import { technologyPicture } from '../icons/technologyPicture';
 import { selectionGlyph } from '../icons/unitGlyphs';
-import { POP_HARD_CAP } from '../../../game/simulation/bridge/bridgeConstants';
+import {
+  headWaitsForHousing, progressingEntryIndex, atPopulationLimit, waitingAtExit,
+} from '../../../game/simulation/productionProgress';
 import { escapeHtml } from '../../utils/escapeHtml';
 
 export type QueueStackState = 'active' | 'waiting' | 'blocked';
@@ -50,28 +52,6 @@ const nameOf = (entry: ProductionQueueEntry): string => {
   if (entry.kind === 'technology' && entry.technologyType) return formatTechnologyName(entry.technologyType);
   return entry.label;
 };
-
-/** Whether the queue's first item is a unit waiting for room in the population. */
-export function headWaitsForHousing(
-  queue: readonly ProductionQueueEntry[],
-  population: PopulationState | null,
-): boolean {
-  const head = queue[0];
-  return Boolean(head && head.kind === 'unit' && head.isBlocked
-    && population && population.current >= population.cap);
-}
-
-/** The item the building is working on now: the first, unless it is a unit
- *  waiting for houses, when the first technology behind it is researched in its
- *  place (spec §6.10), or nothing. */
-export function progressingEntryIndex(
-  queue: readonly ProductionQueueEntry[],
-  population: PopulationState | null,
-): number {
-  if (queue.length === 0) return -1;
-  if (!headWaitsForHousing(queue, population)) return 0;
-  return queue.findIndex((entry, index) => index > 0 && entry.kind === 'technology' && entry.technologyType);
-}
 
 /** How far an item has come, a whole percent from 0 to 100. */
 export function queueEntryPercent(entry: ProductionQueueEntry): number {
@@ -111,7 +91,7 @@ export function queueStacks(
 /** DE's status line for a unit that cannot start: string 20607 while a House
  *  would make room, 20608 at the population limit. */
 export function housingMessage(population: PopulationState): string {
-  return population.rawSupply > population.cap || population.cap >= POP_HARD_CAP
+  return atPopulationLimit(population)
     ? 'Population limit reached.'
     : 'You need to build more houses.';
 }
@@ -154,7 +134,7 @@ export function renderProductionQueue(
   const waiting = headWaitsForHousing(queue, population) && population
     ? `<div class="hud-queue-status__housing" data-queue-housing>${housingMessage(population)}</div>`
     : '';
-  const held = active?.kind === 'unit' && active.isBlocked && active.remainingTicks === 0;
+  const held = waitingAtExit(active);
   const hold = !held ? undefined : inside
     ? 'Garrison full. Ungarrison units or change the gather point.'
     : 'Exit blocked. Clear a path beside the building.';

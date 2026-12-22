@@ -228,5 +228,6 @@ test('a villager waiting for houses says so, and the research behind it moves', 
   const percent = Math.floor(((loom.totalTicks - loom.remainingTicks) / loom.totalTicks) * 100);
   expect(percent, 'Loom has started').toBeGreaterThan(0);
   await expect(page.locator('[data-queue-status-label]')).toHaveText('Researching Loom');
+  await expect(page.locator('[data-selection-activity]')).toHaveText('Researching Loom');
   await expect(page.locator('[data-queue-percent]')).toHaveText(`${percent}%`);
 });

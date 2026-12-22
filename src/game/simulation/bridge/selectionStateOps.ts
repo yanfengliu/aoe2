@@ -41,6 +41,7 @@ import {
   monkTasksCodec,
   patrolRoutesCodec,
   playerTeamsCodec,
+  populationCodec,
   productionQueuesCodec,
   trebuchetPackStatesCodec,
   unitCommandsCodec,
@@ -317,6 +318,9 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       getCurrentEntityId,
     };
 
+    const rallyPoint = selectedEntityIds.length === 1 && building?.owner === humanPlayerId
+      && TRAINABLE_UNITS_BY_BUILDING.has(building.buildingType)
+      ? rallyFor(selectedEntityId, position, building.buildingType) : undefined;
     const garrison = readyBuilding && selectedEntityIds.length === 1
       ? garrisonRoster(world, accessor, selectedEntityId, humanPlayerId) : undefined;
     const attack = selectedEntityIds.length === 1 ? getSelectionAttack(selectedEntityId, unit, building, resource) : null;
@@ -324,9 +328,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       selectedEntityId,
       selectedEntityIds,
       selectedCount: selectedEntityIds.length,
-      ...(selectedEntityIds.length === 1 && building?.owner === humanPlayerId
-        && TRAINABLE_UNITS_BY_BUILDING.has(building.buildingType)
-        ? { rallyPoint: rallyFor(selectedEntityId, position, building.buildingType) } : {}),
+      ...(rallyPoint === undefined ? {} : { rallyPoint }),
       selectedKind,
       selectedEntityType:
         selectedEntityIds.length > 1 && !allSelectedUnitsShareType
@@ -356,7 +358,8 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
           ? computeUnitActivity(activitySources, selectedEntityId, unit)
           : selectedEntityIds.length === 1 && building && building.owner === humanPlayerId
           ? getBuildingActivity(activitySources, selectedEntityId,
-            attack !== null && attack > 0 && (accessor.get(buildingCombatStatesCodec).get(selectedEntityId)?.cooldownTicks ?? 0) > 0)
+            attack !== null && attack > 0 && (accessor.get(buildingCombatStatesCodec).get(selectedEntityId)?.cooldownTicks ?? 0) > 0,
+            accessor.get(populationCodec).get(humanPlayerId) ?? null, rallyPoint?.inside)
           : null,
       activityBreakdown:
         selectedEntityIds.length > 1 ? getSelectionActivityBreakdown(activitySources, selectedEntityIds) : null,

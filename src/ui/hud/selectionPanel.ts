@@ -22,7 +22,7 @@ import { formatEntityName, formatSelectionName } from './displayNames';
 import {
   renderFormationButtons,
   renderStanceButtons,
-  renderSelectionActivity,
+  renderSelectionActivity, renderSelectionHealth,
   renderSelectionDetails,
   renderSelectionIcons,
 } from './selectionPanel/render';
@@ -344,6 +344,7 @@ export function createSelectionPanel(
           <div class="hud-label">Selection</div>
           <div class="hud-selection-name" data-selection-name${isGroup ? ` data-tooltip="${formatSelectionName(selectionState)}"` : ''}>${formatSelectionName(selectionState)}</div>
           ${renderSelectionActivity(selectionState)}
+          ${renderSelectionHealth(selectionState)}
         </div>
         ${selectionIcons}
         ${selectionDetails}

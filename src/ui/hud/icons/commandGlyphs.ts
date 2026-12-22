@@ -4,8 +4,8 @@
 // its 500-LOC cap: 100% ORIGINAL hand-authored artwork, drawn as inline
 // `<path>`/`<rect>`/`<circle>` primitives on a 24x24 viewBox. NO copyrighted
 // Age of Empires II icon or sprite, NO `url(...)`, NO `<image>`, NO icon font,
-// NO external href — every glyph is self-contained markup whose only colour is
-// `currentColor`, so `hudIcons.css` alone controls the tone.
+// NO external href — every glyph is self-contained markup coloured by
+// `currentColor` and the shared HUD palette.
 //
 // The glyphs are decorative (`aria-hidden`): the button carries the meaning in
 // its `aria-label` and its `data-tooltip`, because these buttons no longer show
@@ -25,16 +25,29 @@ function svg(cls: string, body: string): string {
 }
 
 // A ship at the beach, two turning arrows, a blade on the march, a sight and Stop.
+const sword = '<path d="m6 15 2-4 9-8 5-1-1 5-9 9-3 2Z" fill="var(--hud-stone)" stroke="var(--hud-ink)" stroke-width="1"/>' +
+  '<path d="M7.5 13.5 18 3l4-1-12 13.5Z" fill="currentColor" stroke="none"/>' +
+  '<path d="m8 16-4 4" stroke="var(--hud-wood)" stroke-width="3.3"/>' +
+  '<path d="M4.6 11.8 12.3 19.4M2.4 18.8l3 3" stroke="var(--hud-gold)" stroke-width="2.6"/>';
+
+const shield = '<path d="m12 2.3 8.3 3.2v6.3q0 6-8.3 10.1Q3.7 17.8 3.7 11.8V5.5Z" ' +
+  'stroke="var(--hud-accent)" fill="var(--hud-enamel)"/>' +
+  '<path d="m12 4.3 6.6 2.4V12q-.5 4.7-6.6 7.9Z" fill="var(--hud-ink)" fill-opacity=".48" stroke="none"/>' +
+  '<path d="M12 3.2v17.4M4 10h16" stroke-width="2"/>' +
+  '<circle cx="12" cy="10" r="2" fill="var(--hud-brass)" stroke="var(--hud-shine)" stroke-width="1"/>';
+
 const ORDER_GLYPHS = {
   unload: '<path d="M2 12h13l-3 5H5zM4 12 9 4v8M2 21q3-2 6 0t6 0"/>'
     + '<path d="M12 7h9m-4-4 4 4-4 4" stroke-width="2.2"/><path d="m16 19 3-5h3v5z" fill="currentColor"/>',
-  patrol: '<path d="M3 12a9 9 0 0 1 15.9-5.8L21 9m-6 0h6V3M21 12a9 9 0 0 1-15.9 5.8L3 15m6 0H3v6" stroke-width="2"/>'
-    + '<circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>',
-  'attack-move': '<path d="M5 19 19 5m-5 0 7-2-2 7-8 7-4-4zM4 12l8 8M3 18l3 3"/>'
-    + '<path d="M3 4h5v5M8 4 3 9M15 16h5v5m0-5-5 5" stroke-width="1.8"/>',
-  'attack-ground': '<circle cx="12" cy="12" r="7.2"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>'
-    + '<circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/>',
-  stop: '<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" stroke-width="1.7"/>'
+  patrol: '<path d="M3 11A9 9 0 0 1 19 6M21 13A9 9 0 0 1 5 18" stroke-width="2"/>'
+    + '<path d="M13 8.5 21 10l-.5-8L17 6ZM11 15.5 3 14l.5 8L7 18Z" fill="var(--hud-accent)" stroke="none"/>'
+    + '<path d="m12 8 3.4 4-3.4 4-3.4-4Z" fill="var(--hud-teal)" stroke="none"/>',
+  'attack-move': sword +
+    '<path d="M3 3h6v6M8 4 3 9M15 16h5v5m0-5-5 5" stroke="var(--hud-accent)" stroke-width="1.7"/>',
+  'attack-ground': '<circle cx="12" cy="12" r="7.8" fill="var(--hud-wine)" stroke="var(--hud-brass)"/>'
+    + '<circle cx="12" cy="12" r="4.7" stroke-width="1.4"/>'
+    + '<path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="2" fill="var(--hud-gold)" stroke="none"/>',
+  stop: '<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8Z" stroke="var(--hud-health-low)" fill="var(--hud-wine)" stroke-width="1.5"/>'
     + '<rect x="7.5" y="7.5" width="9" height="9" rx="1" fill="currentColor" stroke="none"/>',
 } satisfies Record<UnitCardOrder, string>;
 
@@ -45,30 +58,17 @@ export function unitOrderGlyph(order: UnitCardOrder, compact: boolean): string {
 // ---- Stance glyphs ---------------------------------------------------
 
 const STANCE_GLYPH_BODY: Record<UnitStance, string> = {
-  // A drawn sword, point up and forward: go and find the fight.
-  aggressive:
-    '<path d="M20 4 10.4 13.6"/>' +
-    '<path d="M15.4 4H20v4.6"/>' +
-    '<path d="M7.8 11.4 12.6 16.2"/>' +
-    '<path d="M10.4 13.6 6.6 17.4"/>' +
-    '<circle cx="5.4" cy="18.6" r="1.4"/>',
-  // A heraldic shield: hold what you have, hit back at what reaches you.
-  defensive:
-    '<path d="M12 3.4 19.2 6v6.2c0 3.9-3 6.6-7.2 8.4-4.2-1.8-7.2-4.5-7.2-8.4V6z"/>' +
-    '<path d="M12 4.4v15.4"/>' +
-    '<path d="M5 10.4h14"/>',
-  // One figure between two brackets: this cell, and no other.
+  aggressive: sword,
+  defensive: shield,
   'stand-ground':
-    '<path d="M8 4.6H4.6v14.8H8"/>' +
-    '<path d="M16 4.6h3.4v14.8H16"/>' +
-    '<circle cx="12" cy="8" r="1.8"/>' +
-    '<path d="M12 10.4v6.4"/>',
-  // A blade struck through: never start anything.
+    '<path d="M7 3H3v18h4M17 3h4v18h-4" stroke-width="1.8" stroke="var(--hud-brass)"/>' +
+    '<path d="m12 2-3 7 3 3 3-3Z" fill="var(--hud-stone)" stroke-width="1"/>' +
+    '<path d="M12 11v9" stroke="var(--hud-wood)" stroke-width="2.6"/>' +
+    '<path d="M7 19h10l1.6 2.4H5.4Z" fill="var(--hud-accent)" stroke="none"/>',
   'no-attack':
-    '<circle cx="12" cy="12" r="8.6"/>' +
-    '<path d="M5.9 5.9 18.1 18.1"/>' +
-    '<path d="M16.6 7.4 8.4 15.6"/>' +
-    '<path d="M13.2 7.4h3.4v3.4"/>',
+    '<g transform="translate(4 4) scale(.665)">' + sword + '</g>' +
+    '<circle cx="12" cy="12" r="9" stroke="var(--hud-health-low)" stroke-width="2.2"/>' +
+    '<path d="M6 6 18 18" stroke="var(--hud-health-low)" stroke-width="2.4"/>',
 };
 
 export function stanceGlyph(
@@ -83,34 +83,17 @@ export function stanceGlyph(
 // Formations read best as the shape the troops stand in, so each glyph IS the
 // arrangement: dots for the units, drawn from the marching direction's point
 // of view (up the viewBox).
+// Each point is a little brass stud. Keep the rows legible at 20px.
+function rank(y: number, ...files: number[]): string {
+  return files.map(x => `<circle cx="${x}" cy="${y}" r="1.9" fill="currentColor" stroke="var(--hud-brass)" stroke-width=".6"/>`).join('');
+}
+
 const FORMATION_GLYPH_BODY: Record<UnitFormation, string> = {
-  // Two tight ranks across the march.
-  line:
-    '<circle cx="5" cy="8.6" r="1.5"/><circle cx="9.7" cy="8.6" r="1.5"/>' +
-    '<circle cx="14.3" cy="8.6" r="1.5"/><circle cx="19" cy="8.6" r="1.5"/>' +
-    '<circle cx="5" cy="15.4" r="1.5"/><circle cx="9.7" cy="15.4" r="1.5"/>' +
-    '<circle cx="14.3" cy="15.4" r="1.5"/><circle cx="19" cy="15.4" r="1.5"/>',
-  // The same order, offset and spread: no blast covers the group.
-  staggered:
-    '<circle cx="4.6" cy="6.6" r="1.5"/><circle cx="12" cy="6.6" r="1.5"/>' +
-    '<circle cx="19.4" cy="6.6" r="1.5"/>' +
-    '<circle cx="8.3" cy="12" r="1.5"/><circle cx="15.7" cy="12" r="1.5"/>' +
-    '<circle cx="4.6" cy="17.4" r="1.5"/><circle cx="12" cy="17.4" r="1.5"/>' +
-    '<circle cx="19.4" cy="17.4" r="1.5"/>',
-  // A closed square with the fragile units inside it.
-  box:
-    '<rect x="4.2" y="4.2" width="15.6" height="15.6" rx="2.6"/>' +
-    '<circle cx="12" cy="12" r="1.8"/>' +
-    '<path d="M8.6 4.2v2.2M15.4 4.2v2.2M8.6 19.8v-2.2M15.4 19.8v-2.2"/>' +
-    '<path d="M4.2 8.6h2.2M4.2 15.4h2.2M19.8 8.6h-2.2M19.8 15.4h-2.2"/>',
-  // Two wings with a gap down the middle to part around what is ahead.
-  flank:
-    '<circle cx="4.6" cy="7.4" r="1.5"/><circle cx="4.6" cy="12" r="1.5"/>' +
-    '<circle cx="4.6" cy="16.6" r="1.5"/>' +
-    '<circle cx="9.2" cy="9.7" r="1.5"/><circle cx="9.2" cy="14.3" r="1.5"/>' +
-    '<circle cx="19.4" cy="7.4" r="1.5"/><circle cx="19.4" cy="12" r="1.5"/>' +
-    '<circle cx="19.4" cy="16.6" r="1.5"/>' +
-    '<circle cx="14.8" cy="9.7" r="1.5"/><circle cx="14.8" cy="14.3" r="1.5"/>',
+  line: rank(8, 4.5, 9.5, 14.5, 19.5) + rank(15, 4.5, 9.5, 14.5, 19.5),
+  staggered: rank(5.5, 4, 12, 20) + rank(12, 8, 16) + rank(18.5, 4, 12, 20),
+  box: rank(5, 5, 12, 19) + rank(12, 5, 19) + rank(19, 5, 12, 19)
+    + '<path d="m12 9 2.8 3-2.8 3-2.8-3Z" fill="var(--hud-teal)" stroke="none"/>',
+  flank: rank(5, 3, 21) + rank(8.5, 8, 16) + rank(12, 3, 21) + rank(15.5, 8, 16) + rank(19, 3, 21),
 };
 
 export function formationGlyph(
@@ -149,7 +132,7 @@ export function buildPageGlyph(
 // A pennant on a stake, rooted on the tile where units should go.
 export function gatherPointGlyph(): string {
   return svg('hud-command-glyph',
-    '<path d="M7 18V3m0 1q3-2 7 0t7-1v8q-3 2-7 1t-7 0z" stroke-width="1.8"/>' +
+    '<path d="M7 18V3m0 1q3-2 7 0t7-1v8q-3 2-7 1t-7 0z" stroke="var(--hud-accent)" fill="var(--hud-enamel)" stroke-width="1.5"/>' +
     '<path d="M4 17c-4 2 0 4 4 4s7-2 3-4M10 6v4l5-2z" fill="currentColor"/>');
 }
 

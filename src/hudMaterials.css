@@ -1,0 +1,327 @@
+/* A narrow brass edge catches light at the top, with dark blue enamel
+   below. Keep all paint inside the live surfaces. The gaps between the
+   command deck, selection and map stay transparent to mouse orders. */
+.hud-bar .hud-chips,
+.hud-panel--map,
+.hud-game-menu__panel,
+.hud-tooltip,
+.hud-shortcut,
+.hud-bar .hud-menu-button {
+  border-radius: var(--hud-radius-md);
+  border-color: var(--hud-edge);
+  background-image: linear-gradient(160deg, var(--hud-surface-wash), transparent 52%),
+    linear-gradient(var(--hud-polish), transparent 43%, var(--hud-surface-shade));
+  box-shadow: inset 0 1px var(--hud-rim-light), inset 0 -2px var(--hud-ink),
+    0 4px 14px var(--hud-surface-shade);
+}
+
+.hud-bar .hud-chips {
+  border-top-color: var(--hud-brass);
+  background-color: var(--hud-surface);
+}
+
+.hud-bar .hud-chip:not(:first-child)::before {
+  inset-block: 2px;
+  background: linear-gradient(transparent, var(--hud-edge) 38%, var(--hud-edge) 62%, transparent);
+}
+
+.hud-bar .hud-resource-workers,
+.hud-bar .hud-game-speed { color: var(--hud-text-muted); }
+.hud-bar .hud-chip .hud-label { font-weight: 500; }
+.hud-bar .hud-chip .hud-value {
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px var(--hud-ink);
+}
+
+.hud-chip-glyph { filter: drop-shadow(0 1px 1px var(--hud-ink)); }
+.hud-chip[data-hud-chip="age"] :is(.hud-label, .hud-value) { color: var(--hud-accent); }
+
+@media (min-width: 960px) {
+  .hud-bar .hud-chip:has(.hud-resource-readout) .hud-chip-glyph {
+    left: 3px;
+    width: 24px;
+    height: 24px;
+  }
+  .hud-bar .hud-chip .hud-value { font-size: 16px; }
+  .hud-bar .hud-chip[data-hud-chip="age"] .hud-value { font: 600 16px/20px var(--hud-display); }
+}
+
+.hud-bar :is([data-hud-countdown-active="true"], [data-hud-countdown-active="true"] .hud-label) {
+  color: var(--hud-accent);
+}
+.hud-bar [data-hud-countdown-relation="enemy"] :is(.hud-label, .hud-value) { color: var(--hud-health-low); }
+.hud-bar [data-hud-countdown-relation="ally"] :is(.hud-label, .hud-value) { color: var(--hud-teal); }
+.hud-bar .hud-chip[data-hud-countdown-active="true"] { padding-inline: 3px; }
+
+@media (width < 728px) {
+  .hud-bar [data-hud-countdown-owner] .hud-label { font-size: 10px; letter-spacing: normal; }
+  .hud-bar .hud-chip[data-hud-chip="countdown"] { --hud-chip-width: 57px; }
+  .hud-bar .hud-chip[data-hud-chip="age"] { --hud-chip-width: 82px; }
+}
+
+.hud-shortcut:enabled:hover,
+.hud-bar .hud-menu-button:hover {
+  border-color: var(--hud-accent);
+  box-shadow: inset 0 1px var(--hud-rim-light), 0 0 12px var(--hud-edge-dim);
+}
+
+.hud-shortcut:not(:disabled):has([data-idle-count]) {
+  color: var(--hud-shine);
+  border-color: var(--hud-brass);
+  background-image: linear-gradient(130deg, var(--hud-edge-dim), transparent 88%);
+}
+
+.hud-shortcut:disabled { opacity: .42; }
+
+/* Corners sit on the surround of the map. The canvas still owns its
+   entire hit rectangle, even at the smallest supported width. */
+.hud-panel--map {
+  position: relative;
+  background-color: var(--hud-solid);
+  box-shadow: 0 3px 12px var(--hud-surface-shade), inset 0 0 0 2px var(--hud-ink);
+}
+
+.hud-panel--map::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  border-radius: 3px;
+  --corner: linear-gradient(var(--hud-accent), var(--hud-brass));
+  background:
+    var(--corner) 0 0 / 14px 1px, var(--corner) 0 0 / 1px 14px,
+    var(--corner) 100% 0 / 14px 1px, var(--corner) 100% 0 / 1px 14px,
+    var(--corner) 0 100% / 14px 1px, var(--corner) 0 100% / 1px 14px,
+    var(--corner) 100% 100% / 14px 1px, var(--corner) 100% 100% / 1px 14px;
+  background-repeat: no-repeat;
+}
+
+.hud-panel--map .hud-minimap { box-shadow: 0 0 0 1px var(--hud-edge-dim); }
+
+/* The menu title and the controls sit in one inlaid frame. */
+.hud-game-menu__panel {
+  border-color: var(--hud-brass);
+  background-color: var(--hud-solid);
+  box-shadow: var(--hud-elevation-high), inset 0 0 0 3px var(--hud-ink),
+    inset 0 0 0 4px var(--hud-edge-dim);
+}
+
+.hud-game-menu__title {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  color: var(--hud-shine);
+  letter-spacing: .03em;
+}
+
+.hud-game-menu__title::before,
+.hud-game-menu__title::after {
+  content: '';
+  flex: 1;
+  height: 9px;
+  background: var(--hud-brass);
+  clip-path: polygon(0 49%, 85% 43%, 93% 5%, 100% 50%, 93% 95%, 85% 56%, 0 51%);
+}
+
+.hud-game-menu__title::after { transform: scaleX(-1); }
+.hud-game-menu__section-title { color: var(--hud-accent); font-weight: 600; letter-spacing: .15em; }
+.hud-game-menu__panel .hud-menu-item {
+  border-radius: 4px;
+  font-weight: 500;
+  font-size: 15px;
+  background-image: linear-gradient(100deg, var(--hud-polish), transparent);
+}
+.hud-menu-item .hud-menu-item__glyph { color: var(--hud-accent); }
+.hud-menu-item--danger .hud-menu-item__glyph { color: var(--hud-health-low); }
+.hud-game-menu__panel .hud-menu-item--primary {
+  color: var(--hud-shine);
+  background-color: var(--hud-surface-raised);
+  border-color: var(--hud-edge);
+  font-weight: 600;
+}
+.hud-game-menu__panel .hud-menu-item:hover {
+  background-color: var(--hud-surface-hover);
+  border-color: var(--hud-edge);
+}
+.hud-game-menu__panel .hud-menu-item--danger:hover {
+  color: var(--hud-text);
+  background-color: var(--hud-menu-danger-surface);
+  border-color: var(--hud-menu-danger-border);
+}
+.hud-game-menu__panel .hud-menu-item:focus-visible { outline-offset: -2px; }
+
+.hud-tooltip {
+  border-color: var(--hud-edge);
+  color: var(--hud-text);
+  font-variant-numeric: tabular-nums;
+}
+.hud-tooltip__title { color: var(--hud-shine); }
+
+@media (prefers-reduced-transparency: reduce) {
+  .hud-bar .hud-chips,
+  .hud-shortcut,
+  .hud-bar .hud-menu-button,
+  .hud-tooltip {
+    background-color: var(--hud-solid);
+  }
+}
+
+/* Apply the finish to the sections that already intercept clicks.
+   Wrapped production draws one surface around the full band. */
+@media (min-width: 1121px) {
+  .hud-panel--selection:not(:has(> .hud-selection-summary--empty)) > * {
+    border-radius: var(--hud-radius-md);
+    border-color: var(--hud-edge);
+    background-image: var(--hud-card-light);
+    box-shadow: var(--hud-card-rim);
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1120px) {
+  .hud-panel--selection:not(:has(.hud-selection-summary--empty, .hud-queue-list,
+     .hud-command-group--train, .hud-command-group--research)) > *,
+  .hud-panel--selection:has(.hud-queue-list, .hud-command-group--train, .hud-command-group--research) {
+    border-radius: var(--hud-radius-md);
+    border-color: var(--hud-edge);
+    background-image: var(--hud-card-light);
+    box-shadow: var(--hud-card-rim);
+  }
+}
+
+.hud-selection-unit-chip:has(.hud-portrait) {
+  border-color: var(--hud-brass);
+  border-radius: 5px;
+  box-shadow: 0 0 0 2px var(--hud-ink), 0 0 0 3px var(--hud-edge-dim);
+  background: radial-gradient(ellipse at 45% 38%, var(--hud-portrait-light), var(--hud-portrait-mid) 60%, var(--hud-portrait-dark));
+}
+
+.hud-selection-unit-chip:has(.hud-portrait) .hud-selection-unit-badge {
+  border-radius: 3px;
+  color: var(--hud-shine);
+  font-weight: 600;
+}
+
+.hud-selection-heading .hud-selection-name {
+  color: var(--hud-text);
+  text-shadow: 0 1px 2px var(--hud-ink);
+}
+
+.hud-panel--selection .hud-selection-activity {
+  font-weight: 500;
+  color: var(--hud-accent);
+}
+
+.hud-selection-health {
+  --fill: var(--hud-green);
+  width: min(100%, 170px);
+  margin-top: 5px;
+  height: 6px;
+  overflow: hidden;
+  background: var(--hud-ink);
+  box-shadow: inset 0 0 0 1px var(--hud-hairline), 0 1px 0 var(--hud-rim-light);
+  border-radius: 2px;
+}
+
+.hud-selection-health[data-selection-health="mid"] { --fill: var(--hud-gold); }
+.hud-selection-health[data-selection-health="low"] { --fill: var(--hud-health-low); }
+
+.hud-selection-health > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(var(--hud-image-high) 45%, var(--hud-surface-shade) 50%), var(--fill);
+  box-shadow: inset -1px 0 var(--hud-shine);
+}
+
+.hud-panel--selection .hud-selection-detail-label > svg {
+  display: none;
+  fill: currentColor;
+  margin-right: 4px;
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+
+@media (min-width: 1121px) {
+  .hud-panel--selection .hud-selection-detail-label > svg { display: inline-block; }
+  .hud-panel--selection [data-selection-detail="health"] svg { color: var(--hud-green); }
+  .hud-panel--selection [data-selection-detail="attack"] svg { color: var(--hud-wood); }
+  .hud-panel--selection [data-selection-detail$="armor"] svg { color: var(--hud-stone); }
+  .hud-panel--selection .hud-selection-detail-value { font-size: 13px; font-weight: 600; }
+  .hud-panel--selection .hud-selection-name { font-size: 21px; }
+  .hud-panel--selection .hud-selection-details:has([data-selection-detail="rally"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  .hud-panel--selection [data-selection-detail="rally"] { gap: 4px; }
+}
+
+.hud-panel--selection :is(.hud-build-card, .hud-command-button--icon) {
+  background-color: var(--hud-surface-raised);
+  border: 1px solid var(--hud-edge);
+  border-radius: 4px;
+  box-shadow: inset 0 1px var(--hud-rim-light), inset 0 -2px var(--hud-surface-shade), 0 1px var(--hud-ink);
+  background-image: radial-gradient(ellipse at 50% 0%, var(--hud-surface-wash), transparent),
+    linear-gradient(var(--hud-polish), transparent 38%, var(--hud-surface-shade));
+  transition: border-color 100ms ease, background-color 100ms ease, box-shadow 100ms ease;
+}
+
+.hud-panel--selection :is(.hud-build-card, .hud-command-button--icon):hover:not(:disabled) {
+  border-color: var(--hud-shine);
+  box-shadow: inset 0 0 10px var(--hud-edge-dim), 0 0 7px var(--hud-edge-dim);
+  background-color: var(--hud-surface-hover);
+  transform: none;
+}
+.hud-panel--selection :is(.hud-build-card, .hud-command-button--icon):active:not(:disabled) {
+  box-shadow: inset 0 1px 6px var(--hud-ink);
+  transform: none;
+}
+
+.hud-panel--selection :is(.hud-command-button--icon[aria-pressed="true"], .hud-build-card[data-command-active="true"]) {
+  border-color: var(--hud-accent);
+  background: radial-gradient(ellipse at 50% 15%, var(--hud-glow), transparent), var(--hud-accent-dim);
+  color: var(--hud-shine);
+  box-shadow: inset 0 0 0 2px var(--hud-ink), inset 0 0 0 3px var(--hud-edge), 0 0 6px var(--hud-edge-dim);
+}
+
+.hud-panel--selection .hud-build-page-tab {
+  border: 1px solid var(--hud-hairline);
+  background-color: var(--hud-surface-raised);
+  border-radius: 3px;
+}
+.hud-panel--selection .hud-build-page-tab[aria-pressed="true"],
+.hud-panel--selection .hud-build-page-tab:hover:enabled {
+  color: var(--hud-shine);
+  border-color: var(--hud-accent);
+  background-color: var(--hud-accent-dim);
+}
+
+.hud-panel--selection .hud-command-button--icon:disabled {
+  color: var(--hud-text-faint);
+  background-color: var(--hud-surface-sunken);
+  border-color: var(--hud-hairline);
+  filter: saturate(.5);
+  opacity: .64;
+}
+
+.hud-panel--selection .hud-build-card[data-command-affordable="false"]:not([data-command-active="true"]) {
+  border-color: var(--hud-danger);
+  opacity: .66;
+}
+
+.hud-panel--selection .hud-command-glyph { filter: drop-shadow(0 1px 1px var(--hud-ink)); }
+.hud-panel--selection .hud-command-button--stance[data-command^="formation-"] .hud-command-glyph {
+  color: var(--hud-stone);
+}
+.hud-panel--selection .hud-command-button--stance[data-command^="formation-"][aria-pressed="true"] .hud-command-glyph {
+  color: var(--hud-shine);
+}
+
+.hud-queue-status__percent { color: var(--hud-accent); font-weight: 600; }
+.hud-queue-progress { border-radius: 2px; background: var(--hud-ink); }
+.hud-queue-progress-fill {
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--hud-brass), var(--hud-accent));
+}
+.hud-queue-icon[data-queue-state="active"] { border-color: var(--hud-accent); }
+.hud-queue-icon__progress-fill { background-color: var(--hud-accent); }

@@ -5,35 +5,54 @@
      One palette for every HUD surface. `hudChrome.css` paints the chassis
      from these and `hudCommandPanel.css` the components inside it; nothing
      should reintroduce a raw colour literal. */
-  --hud-surface: rgba(13, 29, 32, 0.92);
-  --hud-brass: #c69d63;
-  --hud-surface-wash: rgba(107, 157, 164, .09);
-  --hud-surface-shade: rgba(1, 12, 17, .35);
-  --hud-portrait-light: #87b9b5;
-  --hud-portrait-mid: #3d696e;
-  --hud-portrait-dark: #21354b;
+  --hud-ink: #0b1119;
+  --hud-shine: #fff1c4;
+  --hud-berry: #e45a43;
+  --hud-wine: #9c2833;
+  --hud-leaf: #6c9c55;
+  --hud-enamel: #39738c;
+  --hud-timber: #97562f;
+  --hud-gilt: #a6661c;
+  --hud-slate: #7190a8;
+  --hud-green: #8ad3a1;
+  --hud-image-high: rgba(255, 225, 153, .22);
+  --hud-edge: rgba(210, 175, 112, .52);
+  --hud-edge-dim: rgba(210, 175, 112, .18);
+  --hud-polish: rgba(222, 241, 245, .055);
+  --hud-teal: #82c7ca;
+  --hud-health-low: #fb796d;
+  --hud-surface: rgba(15, 27, 39, 0.95);
+  --hud-card-rim: inset 0 1px 0 var(--hud-rim-light), inset 0 -2px 0 var(--hud-ink);
+  --hud-card-light: linear-gradient(152deg, var(--hud-surface-wash), transparent 58%),
+    linear-gradient(180deg, var(--hud-polish), transparent 48%, var(--hud-surface-shade));
+  --hud-brass: #d0aa6e;
+  --hud-surface-wash: rgba(91, 146, 163, .13);
+  --hud-surface-shade: rgba(1, 8, 15, .37);
+  --hud-portrait-light: #c5bea3;
+  --hud-portrait-mid: #527078;
+  --hud-portrait-dark: #132a43;
   --hud-portrait-badge: #112730;
   --hud-portrait-halo: rgba(243, 211, 140, .4);
   --hud-portrait-rim: rgba(40, 80, 88, .27);
-  --hud-solid: #101e22;
+  --hud-solid: #12202e;
   --hud-glow: rgba(255, 213, 151, 0.34);
   --hud-display: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-  --hud-surface-raised: rgba(48, 73, 75, 0.70);
-  --hud-surface-hover: rgba(51, 84, 87, 0.96);
+  --hud-surface-raised: rgba(50, 70, 86, 0.84);
+  --hud-surface-hover: rgba(57, 92, 111, 0.98);
   --hud-surface-sunken: rgba(6, 16, 22, 0.62);
   --hud-hairline: rgba(218, 229, 214, 0.18);
   --hud-hairline-strong: rgba(250, 207, 143, 0.51);
   --hud-rim-light: rgba(255, 255, 255, 0.1);
   --hud-text: #fff5e2;
-  --hud-text-muted: #c2cfc9;
-  --hud-text-faint: #9db6b7;
-  --hud-accent: #f0c982;
+  --hud-text-muted: #c6d4da;
+  --hud-text-faint: #a4bcca;
+  --hud-accent: #f0c77c;
   --hud-accent-dim: rgba(233, 185, 73, 0.22);
   --hud-food: #a8d67c;
   --hud-wood: #ecaa76;
   --hud-gold: #f8d569;
   --hud-stone: #b2cedd;
-  --hud-danger: #e2685f;
+  --hud-danger: #f58474;
   /* Command-card tile geometry (v0.3.187). DE's command card is a grid of
      square icon buttons; one token drives the tile, its glyph and every grid
      that holds them, so a viewport can shrink the whole deck by shrinking
@@ -58,9 +77,9 @@
   --hud-menu-chrome: 116px;
   --hud-menu-danger-surface: rgba(120, 58, 58, 0.95);
   --hud-menu-danger-border: rgba(221, 145, 145, 0.7);
-  --hud-radius-lg: 10px;
+  --hud-radius-lg: 7px;
   --hud-radius-md: 6px;
-  --hud-radius-sm: 8px;
+  --hud-radius-sm: 4px;
   --hud-elevation: 0 1px 2px rgba(0, 0, 0, 0.34), 0 10px 30px rgba(0, 0, 0, 0.38);
   --hud-elevation-high: 0 2px 6px rgba(0, 0, 0, 0.4), 0 22px 60px rgba(0, 0, 0, 0.5);
 

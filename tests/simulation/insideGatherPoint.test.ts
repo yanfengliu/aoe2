@@ -97,6 +97,7 @@ describe('a gather point on the production building itself', () => {
     expect(game.getSelectionState().inventory).toBe('10 / 10 garrisoned');
     train(game);
     expect(game.getSelectionState().queue[0]).toMatchObject({ isBlocked: true, remainingTicks: 0 });
+    expect(game.getSelectionState().activity).toEqual({ verb: 'garrison full', target: null });
     const paid = game.getHudState().playerResources;
     const saved = createSimulationBridge(seed, { ...opts, savedGame: game.saveGame() });
     select(saved, 'stable');

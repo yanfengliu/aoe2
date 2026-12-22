@@ -14,6 +14,7 @@ import './hudCommandPanel.css';
 import './hudCounters.css';
 import './hudAtelier.css';
 import './hudProduction.css';
+import './hudMaterials.css';
 
 import { renderFatalStartupError } from './app/bootstrap/renderFatalStartupError';
 import { mountSetupScreen, shouldShowSetupScreen } from './app/bootstrap/setupScreen';

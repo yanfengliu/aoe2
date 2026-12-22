@@ -1,6 +1,6 @@
 # Villager strikes and nearby construction help
 
-Status: active
+Status: complete
 Owner: Codex
 Created: 2026-12-20
 Updated: 2026-12-22
@@ -31,7 +31,7 @@ The longer match exposed a missed production building. Check the computer's wood
 - [x] Reproduce the reports and record the reference.
 - [x] Verify worker contact and the transition to harvesting.
 - [x] Verify builder continuation and interruptions.
-- [ ] Run the game, gate the changes and check CI.
+- [x] Run the game, gate the changes and check CI.
 
 ## Outcome
 
@@ -326,3 +326,5 @@ The full local gate on a5e473b7 passed 8,429 unit and integration cases and 581 
 0.4.126 puts Unload (installed Q, 19225) on the loaded Transport Ship card. Leave the slot to Patrol again once everyone is ashore. Added real input cases for both mouse and key, aiming, hover, Escape, right-click cancellation and landing. Passed 226 affected tests, 173 architecture checks, typecheck, lint, build and 43 browser cases. The three empty transport comparisons are identical. At 1920 by 1080 the picture alone changes 333 pixels in a 24 by 22 area. Hover differences follow the tooltip as well at all three sizes.
 
 The [crossing review](reviews/12_implementation.md) led to fixes for seat reservations, the bell, cargo, crew targeting, and blocked landing routes. [Review 13](reviews/13_implementation.md) caught two ways a Trebuchet could miss its next order. Tested both before and after a load. The integrated gate and remote checks follow.
+
+The first full run exposed a browser test reading an out-of-date command deck during garrison. Measured it within one frame and exercised a held click across the redraw. Three repetitions passed. The full gate on f5fe68ff passed 8,470 unit and integration cases and 586 browser cases, with two skips per suite. Checked the receipt, pushed the original 25 commits and four follow-ups together and confirmed [all 14 CI jobs](https://github.com/yanfengliu/aoe2/actions/runs/50951744988) and the [playtest corpus](https://github.com/yanfengliu/aoe2/actions/runs/50951745364) passed on that revision.

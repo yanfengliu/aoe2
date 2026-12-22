@@ -6,6 +6,12 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — A training building named the wrong job when the town ran out of housing (FIXED and gated)
+
+A Town Center could show Creating Villager beside progress on Loom. The queue skipped the blocked unit when choosing a bar. The selection summary always read the first item.
+
+The summary and the production strip now read the same active item. Simulation and mouse tests check research behind a blocked unit, waiting for a House, a full building and an obstructed exit. The tests compare both labels with the work that advances.
+
 ## 2026-12-20 — A Villager chopped a new log beside the target tree (owner report, FIXED and gated)
 
 On shared-gathering-tree-fixture the tree at (14, 16) retained its crown while a second trunk appeared under the axe. Eight workers could produce eight separate logs. Mining had the same problem. The renderer deliberately put a new surface within reach of each tool. Its contact test even required that surface. A standing tree could also give wood for half its life without ever falling.
@@ -61,14 +67,6 @@ The mount helper now destroys the panel before removing its host. `tests/ui/show
 [Browser shard](https://github.com/yanfengliu/aoe2/actions/runs/49994306746/job/154105159371) passed all 60 cases but spent 21 seconds of 30 on a single replay. The duration gate rejects more than 67%. The same case took 12 seconds on retry. Two independent behaviors shared the budget and a long sequence of software-rendered frames.
 
 `tests/browser/debug-performance.spec.ts` now checks the traffic grid and portrait sheets separately through real selections, sight switches and seeks. Both protect lazy sheet loading. The suite still enforces the same duration budget and timeout.
-
-## 2026-12-15 — Builders appeared to undo work when an unfinished site took damage (owner report, FIXED and gated)
-
-A construction site starts with some health and can lose health independently of its progress. Both renderers treated the health ratio as the build fraction. With three builders at 74% work, lowering the health of a house to 27% made a late site look like bare footings.
-
-`tests/rendering/constructionProgress.test.ts` steps an actual crew, checks every visible stage against the construction ledger and then loads an injured site through the live and replay adapters. The walls stay at their earned height, the injury survives completion and the last-seen view has no live progress. The construction health rules and the save format stay the same.
-
-Completed and partly built structures also kept every solid part through an attack. A damaged house still had all 5,468 measured points of the original above-ground structure. Fire sat on the baked roof regardless of what stood underneath. `tests/rendering/buildingCondition.test.ts` checks loss and restoration of the actual mesh, including work sites and fog. `tests/rendering/fractureSurface.test.ts` checks that the open rooms have no broad slanted sheets and that fire sits on surviving faces across all building models.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

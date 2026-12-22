@@ -6,6 +6,7 @@
  * and preventing accidental coupling to the bridge's mutable state.
  */
 
+import { progressingEntryIndex, atPopulationLimit, waitingAtExit } from './productionProgress';
 import { standingTree, treeIsFalling } from './treeFelling';
 import { isMonasticUnit } from './monasticUnits';
 import type { EntityRef, World } from 'civ-engine';
@@ -16,6 +17,7 @@ import { MONK_FAITH_MAX } from './bridge/bridgeConstants';
 import type {
   BuildingComponent,
   GathererComponent,
+  PopulationState,
   ProductionQueueEntry,
   ResourceComponent,
   UnitComponent,
@@ -183,6 +185,8 @@ export function getBuildingActivity(
   sources: SelectionActivitySources,
   id: number,
   firing = false,
+  population: PopulationState | null = null,
+  inside = false,
 ): ActivityPayload {
   const construction = sources.constructionStates.get(id);
   if (construction && !construction.isComplete) {
@@ -190,7 +194,12 @@ export function getBuildingActivity(
   }
 
   const queue = sources.productionQueues.get(id);
-  const head = queue && queue.length > 0 ? queue[0] : null;
+  const active = queue?.length ? progressingEntryIndex(queue, population) : -1;
+  if (active < 0 && queue?.length && population) {
+    return { verb: atPopulationLimit(population) ? 'population limit' : 'waiting for housing', target: null };
+  }
+  const head = queue?.[active];
+  if (waitingAtExit(head)) return { verb: inside ? 'garrison full' : 'exit blocked', target: null };
   if (head) {
     if (head.kind === 'unit' && head.unitType) {
       return { verb: 'training', target: { kind: 'unit', type: head.unitType } };

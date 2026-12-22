@@ -207,5 +207,6 @@ describe('createSimulationBridge production progression', () => {
       isBlocked: true,
       remainingTicks: 0,
     });
+    expect(bridge.getSelectionState().activity).toEqual({ verb: 'exit blocked', target: null });
   }, PRODUCTION_TEST_TIMEOUT_MS);
 });

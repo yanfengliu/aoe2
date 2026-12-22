@@ -337,6 +337,13 @@ describe('population cap — over-cap is tolerated (no eviction, training blocke
     bridge.step(100);
     expect(bridge.getSelectionState().queue.length).toBe(2);
 
+    expect(bridge.getSelectionState().activity).toEqual({
+      verb: 'researching', target: { kind: 'technology', type: 'loom' },
+    });
+    const restored = createSimulationBridge(DEFAULT_SEED, { savedGame: bridge.saveGame() });
+    expect(restored.selectEntityAtCell(8, 8)).toBe(true);
+    expect(restored.getSelectionState().activity).toEqual(bridge.getSelectionState().activity);
+
     // Step past Loom's research time. The research behind the blocked head
     // must complete + splice out; the blocked villager must remain.
     for (let i = 0; i < 300; i += 1) bridge.step(100);
@@ -344,6 +351,7 @@ describe('population cap — over-cap is tolerated (no eviction, training blocke
     const queue = bridge.getSelectionState().queue;
     expect(queue.length).toBe(1);
     expect(queue[0]).toMatchObject({ kind: 'unit', unitType: 'villager', isBlocked: true });
+    expect(bridge.getSelectionState().activity).toEqual({ verb: 'waiting for housing', target: null });
     // Loom actually applied: re-queueing it is rejected (already researched).
     expect(bridge.queueResearch('loom')).toBe(false);
     // And no villager spawned while blocked.
