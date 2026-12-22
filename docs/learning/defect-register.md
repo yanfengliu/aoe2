@@ -6,6 +6,30 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — A rider stopped returning when a safe detour led out of bounds (FIXED and gated)
+
+A six-tile leg could take a scout farther than six tiles from the patrol. The next review then rejected every way back. In the default opening, the rider at 11,19 kept the other economy at 356 food and through tick 20,000 in the Dark Age.
+
+Search short continuations immediately and stagger the extended route check. Use the same explored terrain and sight limits on each leg. aiScoutingBoundary covers two outward legs, a distant pocket, a threat, an unknown barrier and save continuation. aiEconomyKeepsMoving still requires both sides to get out of the Dark Age by tick 20,000.
+
+## 2026-12-22 — The line behind a melee attacker ignored the next open face (FIXED and gated)
+
+In the Ford match two followers continued toward the same occupied side of a Lumber Camp for up to 1,596 ticks. A first fix turned a Knight around on step two because its six-step walk extended outside the admission radius.
+
+Keep the six-step budget on subsequent approaches. Respect the existing ram formation and keep a queue when no free face exists. ramApproach drives three soldiers onto distinct sides and two around a blocked corner.
+
+## 2026-12-22 — A victory target lost to a wall or a route hidden under fog (FIXED and gated)
+
+In Fortress all 82 fighters held wall orders at tick 70,000 with seven qualifying buildings left. A trade partner was spared even for an empty wall. Requesting paths through actual blockers could also inform a ram of a gap in the dark.
+
+Give ranged attackers a clear shot or visible approach to a qualifying target. Keep a known breach when a new walk would depend on a hidden opening. Prefer a reachable final Market to incidental walls. aiWallSupport, aiTradeTargets and aiRamObjectives compare sealed and open lines, ally and enemy units, active routes and old recordings.
+
+## 2026-12-22 — The queue preview imposed a new limit on uncapped recordings (FIXED and gated)
+
+The card applied today’s limit at a historical checkpoint with 15 paid orders and one more pending. After the step it displayed 16/15.
+
+Use the replay rules for a private quote and the card. In old games restored for active play, show the count and the number that need to finish. productionBatch compares the same checkpoint under each ruleset without a state change. productionQueueDom checks the displayed total.
+
 ## 2026-12-22 — A scout could circle the same pocket beside a river for thousands of ticks (FIXED and gated)
 
 In the Granary skirmish one rider had 870 of 906 moves concentrated in seven cells. Another was ordered to the same post six times. The route check required a full leg ending inside the patrol and a direct return could send the scout back to the pocket it had just left.
@@ -41,30 +65,6 @@ Gate the recall registry and the idle bell together with the command card. tests
 During pause or two inputs between ticks, a gatherer or an Archer had no applied job yet. The bell counted the unit as idle while its order was waiting. Additional builders and units awaiting deletion had the same problem.
 
 Read the existing pending human commands on every change, including load and drain. Test job orders, builders, deletion, stance, formation, automatic aggression and save/load in tests/simulation/pendingIdleRecall.test.ts. Assign a worker and an Archer with real right-clicks and recall before and after the tick in tests/browser/de-unit-selection-hotkeys.spec.ts.
-
-## 2026-12-22 — A full Town Center card obscured the queue at 1121 pixels (FIXED and gated)
-
-Above the compact layout a full deck could leave about 79 pixels for status and orders. Research broke within a word and the new capacity count fell below the band.
-
-Size the production deck for the available width before the first purchase. tests/browser/production-batch.spec.ts checks the visible centres of all three stacks and the position of the training target with five Villagers, Loom and nine more Villagers across five window sizes.
-
-## 2026-12-22 — Loaded workers queued at both turns of a narrow bend (FIXED and gated)
-
-In the Ridge recording, four farmers waited over a thousand ticks each to return past (49,22). That tile had approaches on opposite sides. The spacing rule only saw a one-tile doorway.
-
-Allow the same four-crossing turn as in a longer bottleneck. In the 24-worker fixture, the slowest loaded trip fell from 1,557 ticks to 192. Keep the tests for a straight doorway, an approach open to the same side, a saved queue and the old recording rules.
-
-## 2026-12-22 — A scout crossed water into a sealed pocket (FIXED and gated)
-
-On Ridge at tick 15,987 a wandering scout entered land at (17,18) over a diagonal with water on both sides. Every cardinal exit was blocked, and the only diagonal path back lay outside its patrol box.
-
-Check both axes when a step crosses a corner. Use actual wander steps to test headings and slide along the bank. Cover the recorded point, open and sealed corners, both map edges and re-entry from outside. Count the connected cells independently in the southwest patrol test.
-
-## 2026-12-22 — Interrupted matches could leave a preview running (FIXED and gated)
-
-The manual playtester acquired the preview after polling a fixed port. An interrupt during startup had no handle to release. It requested a browser close without waiting, then exited.
-
-Own the server before awaiting readiness, use the bound address, close the context and browser in order and cancel current and future provider calls. Tests cover a late browser launch, interrupted startup, match and cleanup failures. Played on an ephemeral preview and interrupted a live dev match, then checked both ports and browser connections.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

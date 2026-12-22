@@ -233,6 +233,7 @@ export function createSelectionPanel(
     // Keep the queue after the deck so training never moves the buttons.
     const productionQueue = renderProductionQueue(
       selectionState.queue, queuePopulation, selectionState.rallyPoint?.inside, selectionState.pendingProduction,
+      selectionState.uncappedProduction,
     );
     // Placement mode is announced INSIDE the Build group's heading, never as a
     // sibling section of the bar. As a third flex sibling between the summary

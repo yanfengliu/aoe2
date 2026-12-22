@@ -12,6 +12,7 @@ function crossroads({
   route = 'new' as 'new' | 'none' | 'out' | 'back' | 'expired' | 'foreign',
   alternative = 'town-center' as 'town-center' | 'house' | 'none',
   blocked = false,
+  withWall = false,
   vision = 14,
   ram = false,
   trebuchet = undefined as 'packed' | 'deployed' | 'unpacking' | undefined,
@@ -36,6 +37,7 @@ function crossroads({
       ownedSpawn('town-center', 2, 2, 2),
       ownedSpawn('town-center', 3, 52, 26),
       ownedSpawn('market', 2, 6, 10),
+      ...(withWall ? [ownedSpawn('stone-wall', 1, 22, 15)] : []),
       ownedSpawn('market', 1, 20, 10, alternative === 'none' ? { startHp: 2 } : {}),
       ...(alternative === 'none' ? [] : [ownedSpawn(alternative, 1, alternativeX, 10)]),
       ...(route === 'none' ? [] : [ownedSpawn('trade-cart', cartOwner, 13, 11, { vision: 2 })]),
@@ -102,6 +104,20 @@ describe('the computer keeps its own trade destination as a last resort', () => 
       game.step(100);
       expect(attacks()).toEqual([]);
     }
+  });
+
+  it.each([false, true])('does not spare the last Market for a wall, existing order %s', attacking => {
+    const { game, attacks, market } = crossroads({ alternative: 'none', withWall: true, attacking });
+    game.step(100);
+    expect(attacks()).toEqual(attacking ? [] : [market]);
+    for (let i = 0; i < 100 && game.getMatchState().outcome === 'running'; i++) game.step(100);
+    expect(game.getMatchState().winCondition).toBe('conquest');
+  });
+
+  it.each([true, false])('orders siege to finish the last reachable market past a spare wall, prior order %s', attacking => {
+    const { game, attacks, market } = crossroads({ ram: true, alternative: 'none', withWall: true, attacking });
+    game.step(100);
+    expect(attacks()).toEqual(attacking ? [] : [market]);
   });
 
   it('also diverts a ram to the next reachable objective', () => {

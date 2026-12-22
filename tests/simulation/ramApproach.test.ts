@@ -11,7 +11,7 @@ import type { UnitType } from '../../src/game/simulation/types';
 
 const seed = 'approach-positions';
 const line: UnitType[] = ['battering-ram', 'capped-ram', 'siege-ram'];
-function prepare(entrance: 'open' | 'single' | 'corridor', lineup = line) {
+function prepare(entrance: 'open' | 'single' | 'corridor' | 'hook', lineup = line) {
   const scenario: PrototypeScenario = {
     seed,
     width: MAP_WIDTH,
@@ -26,12 +26,13 @@ function prepare(entrance: 'open' | 'single' | 'corridor', lineup = line) {
       ownedSpawn('town-center', 2, 27, 22),
       ownedSpawn('watch-tower', 2, 10, 5),
       ownedSpawn('barracks', 2, 9, 2),
+      ...(entrance === 'hook' ? [ownedSpawn('stone-wall', 2, 9, 7), ownedSpawn('stone-wall', 2, 11, 5)] : []),
       ...[9, 11].flatMap((x) =>
-        Array.from({ length: entrance === 'open' ? 0 : entrance === 'single' ? 1 : 7 }, (_, i) =>
+        Array.from({ length: entrance === 'open' || entrance === 'hook' ? 0 : entrance === 'single' ? 1 : 7 }, (_, i) =>
           ownedSpawn('stone-wall', 2, x, 5 + i),
         ),
       ),
-      ...lineup.map((type, i) => ownedSpawn(type, 1, 10, 7 + i, { vision: 8 })),
+      ...lineup.map((type, i) => ownedSpawn(type, 1, 10, entrance === 'hook' && !i ? 6 : 7 + i, { vision: 8 })),
     ],
   };
   const map = new LayeredVisibilityMap(MAP_WIDTH, MAP_HEIGHT);
@@ -92,6 +93,20 @@ describe('short approaches to an occupied contact position', () => {
     expect([...sides.values()].map((s) => s.size)).toEqual([1, 1]);
     expect(new Set([...sides.values()].flatMap((s) => [...s]))).toEqual(new Set([-1, 1]));
     expect(hit).toEqual(new Set(units));
+  });
+
+  it('takes a free side when another melee soldier has already reached the building', () => {
+    const game = prepare('open', ['knight', 'man-at-arms', 'knight']);
+    const ids = order(game);
+    const hits = contacts(game, ids);
+    expect([...hits.values()].sort()).toEqual(['10,6', '11,5', '9,5']);
+  });
+
+  it('finishes a six-step walk around the occupied corner without turning back', () => {
+    const game = prepare('hook', ['knight', 'knight']);
+    const ids = order(game);
+    const hits = contacts(game, ids);
+    expect([...hits.values()]).toEqual(['10,6', '9,5']);
   });
 
   it('keeps landing hits from the only free face in open ground', () => {

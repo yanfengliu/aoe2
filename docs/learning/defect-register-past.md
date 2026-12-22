@@ -3171,3 +3171,27 @@ Check selection projections in live play and after a replay seek. Move a scout a
 The resolver compared the holder with the human seat. The Relic clock also required a single owner. The match report based its verdict on surviving armies even after a Wonder win. A wall or empty boat could keep a side alive by itself.
 
 One roster applies conquest eligibility and counts occupants. The result reads the team and the first completed clock. Cover tied deadlines, death on the final tick, individual score victories, shared relics, garrisons, the last wall, a lost transport, pre-team recordings and old terminal saves. Check the host against the actual match result.
+
+## 2026-12-22 — Interrupted matches could leave a preview running (FIXED and gated)
+
+The manual playtester acquired the preview after polling a fixed port. An interrupt during startup had no handle to release. It requested a browser close without waiting, then exited.
+
+Own the server before awaiting readiness, use the bound address, close the context and browser in order and cancel current and future provider calls. Tests cover a late browser launch, interrupted startup, match and cleanup failures. Played on an ephemeral preview and interrupted a live dev match, then checked both ports and browser connections.
+
+## 2026-12-22 — A scout crossed water into a sealed pocket (FIXED and gated)
+
+On Ridge at tick 15,987 a wandering scout entered land at (17,18) over a diagonal with water on both sides. Every cardinal exit was blocked, and the only diagonal path back lay outside its patrol box.
+
+Check both axes when a step crosses a corner. Use actual wander steps to test headings and slide along the bank. Cover the recorded point, open and sealed corners, both map edges and re-entry from outside. Count the connected cells independently in the southwest patrol test.
+
+## 2026-12-22 — Loaded workers queued at both turns of a narrow bend (FIXED and gated)
+
+In the Ridge recording, four farmers waited over a thousand ticks each to return past (49,22). That tile had approaches on opposite sides. The spacing rule only saw a one-tile doorway.
+
+Allow the same four-crossing turn as in a longer bottleneck. In the 24-worker fixture, the slowest loaded trip fell from 1,557 ticks to 192. Keep the tests for a straight doorway, an approach open to the same side, a saved queue and the old recording rules.
+
+## 2026-12-22 — A full Town Center card obscured the queue at 1121 pixels (FIXED and gated)
+
+Above the compact layout a full deck could leave about 79 pixels for status and orders. Research broke within a word and the new capacity count fell below the band.
+
+Size the production deck for the available width before the first purchase. tests/browser/production-batch.spec.ts checks the visible centres of all three stacks and the position of the training target with five Villagers, Loom and nine more Villagers across five window sizes.

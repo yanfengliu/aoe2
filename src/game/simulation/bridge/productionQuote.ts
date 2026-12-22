@@ -12,7 +12,7 @@ import { applyMarketTrade } from './marketTrade';
 import { ownerConstructionCost, ownerResearchCost, ownerTrainingCost } from './ownerCosts';
 import { buildingFootprint } from './pureHelpers';
 
-type ProductionInput = Pick<HumanInputOpsDeps, 'world' | 'accessor' | 'humanPlayerId'>;
+type ProductionInput = Pick<HumanInputOpsDeps, 'world' | 'accessor' | 'humanPlayerId'> & { legacyMatchRules?: boolean };
 
 // Project earlier requests onto private copies. A restored actor may be gone,
 // an older queue overfull, or a pending purchase no longer affordable.
@@ -22,7 +22,8 @@ export function productionQuote(deps: ProductionInput, id: number, orders = curr
   const slots = new Map<number, number>();
   const reserved: ProductionReservation[] = [];
   const places = (buildingId: number) => slots.get(buildingId)
-    ?? PRODUCTION_QUEUE_LIMIT - (accessor.get(productionQueuesCodec).get(buildingId)?.length ?? 0);
+    ?? (deps.legacyMatchRules ? Infinity
+      : PRODUCTION_QUEUE_LIMIT - (accessor.get(productionQueuesCodec).get(buildingId)?.length ?? 0));
   const stockpile = accessor.get(playerResourcesCodec).get(owner);
   if (!stockpile) return { slots: places(id), remaining: null, reserved };
   const remaining = { ...stockpile };

@@ -1,7 +1,8 @@
 import type { Position } from 'civ-engine';
 import type { UnitComponent } from '../../types';
 import { RAM_LINE } from '../../aiSiege';
-import { unitCommandsCodec } from '../bridgeStateSerialize';
+import { firesProjectile } from '../../prototypeUnitRules';
+import { combatStatesCodec, unitCommandsCodec } from '../bridgeStateSerialize';
 import { manhattanDistance } from '../pureHelpers';
 import type { AttackStepDeps } from './attackCommandStep';
 
@@ -15,14 +16,17 @@ const opposite = [moves[2], moves[3], moves[0], moves[1]];
 const limit = 6;
 const rams: readonly string[] = RAM_LINE;
 
-// Keep the normal approach until a ram on the same order has actually
+// Keep the normal approach until a peer on the same order has actually
 // arrived. A local walk can round a corner. If it cannot, keep the
 // existing step, including the normal queue at a one-cell opening.
 // Never put unit traffic into the cache of routes through the terrain.
 export function ramApproachStep(deps: AttackStepDeps, target: number, range: number, ordinary: Position): Position {
   const { activeWorld: world, id, unit, position, distanceToBuilding, isCellPassableForUnit: passable } = deps;
-  if (!passable || !rams.includes(unit.unitType) || distanceToBuilding(target, position) > range + limit)
-    return ordinary;
+  const ram = rams.includes(unit.unitType);
+  if (!passable || (!ram && (deps.legacyMatchRules || range !== 1 || firesProjectile(unit.unitType)))) return ordinary;
+  // Keep every step of an admitted walk eligible. Rounding a wall can
+  // initially take the follower farther from the occupied contact.
+  if (distanceToBuilding(target, position) > range + limit) return ordinary;
 
   const width = world.grid.width;
   const occupied = new Set<number>();
@@ -37,7 +41,8 @@ export function ramApproachStep(deps: AttackStepDeps, target: number, range: num
     )
       continue;
     const peer = world.getComponent<UnitComponent>(other, 'unit');
-    if (peer?.owner !== unit.owner || !rams.includes(peer.unitType)) continue;
+    if (peer?.owner !== unit.owner || ram !== rams.includes(peer.unitType)) continue;
+    if (!ram && (firesProjectile(peer.unitType) || deps.accessor.get(combatStatesCodec).get(other)?.attackRange !== 1)) continue;
     const at = world.getComponent<Position>(other, 'position');
     if (at && other < id) earlier++;
     if (at && distanceToBuilding(target, at) <= range && manhattanDistance(position, at) <= limit) {

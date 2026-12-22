@@ -35,6 +35,7 @@ interface PlayerScoreCountersLike {
 export interface PlayerCommandsSystemDeps {
   world: GameWorld;
   legacyReplay?: boolean;
+  legacyMatchRules?: boolean;
   // Phase 2D: constructionStates + combatStates + buildingHealthStates +
   // buildingCombatStates migrated to world.state.aoe2.* via accessor.
   accessor: BridgeStateAccessor;
@@ -176,6 +177,7 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
             activeWorld, accessor, id, unit, position, command,
             currentEntityId, clearUnitCommand,
             findUnitRangePlan, findBuildingApproachPlan, distanceToBuilding,
+            legacyMatchRules: deps.legacyMatchRules,
             isCellPassableForUnit: deps.legacyReplay ? undefined : deps.isCellPassableForUnit,
             moveUnitOneSubgridStep,
             advanceTrebuchetTransition, isTrebuchetStationary, isTrebuchetSilent,

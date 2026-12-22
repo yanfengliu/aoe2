@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { createReplayWorldOnly } from '../../src/game/simulation/replay/createReplayWorldOnly';
+import { getReplayWorldContext } from '../../src/game/simulation/replay/replayWorldContext';
 import { createSimulationBridge, type SimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import { playerResourcesCodec, productionQueuesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
 import { asSchema2Blob, codecSlotValue, worldStateOf } from './saveBlobTestUtils';
@@ -198,6 +200,29 @@ describe('a shared building queue for units and research', () => {
     expect(restored.getSelectionState().queue).toHaveLength(15);
     expect(restored.getHudState().playerResources).toMatchObject({ food: 7250, gold: 8000 });
     expect(restored.getSelectionState().unavailableCommands.find(c => c.id === 'loom')?.reason).toMatch(/queue is full/i);
+  });
+
+  it('shows a pending sixteenth order at an uncapped replay checkpoint without changing the recording', () => {
+    const game = base();
+    const id = game.getSelectionState().selectedEntityId!;
+    game.setPaused(true);
+    expect(game.queueTrainUnit('villager')).toBe(true);
+    const saved = game.saveGame();
+    worldStateOf(saved)[productionQueuesCodec.slot] = [[id, Array.from({ length: 15 }, () => ({
+      kind: 'unit', label: 'villager', unitType: 'villager', remainingTicks: 200, totalTicks: 250, isBlocked: false,
+    }))]];
+    for (const legacyMatchRules of [true, false]) {
+      const world = createReplayWorldOnly(structuredClone(saved.worldSnapshot), { legacyMatchRules });
+      const api = getReplayWorldContext(world)!.api!;
+      expect(api.selectEntityById(id)).toBe(true);
+      const original = structuredClone(api.saveGame());
+      const card = api.getSelectionState();
+      expect(card.queue).toHaveLength(15);
+      expect(card.pendingProduction ?? []).toEqual(legacyMatchRules ? [{ kind: 'unit', type: 'villager' }] : []);
+      expect(!!card.uncappedProduction).toBe(legacyMatchRules);
+      expect(card.unavailableCommands?.some(item => item.reason.includes('Queue is full')) ?? false).toBe(!legacyMatchRules);
+      expect(api.saveGame()).toEqual(original);
+    }
   });
 
   it('retains an older overfull queue and accepts work again when two slots have drained', () => {

@@ -158,21 +158,28 @@ export function scoutPatrolLeg(
 // becomes an order. Beyond sight use the same explored ground as scouting.
 export function scoutPatrolReturn(
   grid: Grid, at: Position, radius: number, box: WanderBoundsComponent,
-  available: CellQuery, known: CellQuery, dangerous: CellQuery,
+  available: CellQuery, known: CellQuery, dangerous: CellQuery, extended = true,
 ): Position | null {
   const leg = Math.floor(radius);
   const gap = patrolDistance(at, box);
-  if (leg < 3 || !gap || gap > leg) return null;
+  if (leg < 3 || !gap) return null;
   const margin = Math.floor(leg / 2);
   const inner = {
     minX: box.minX + margin, maxX: box.maxX - margin,
     minY: box.minY + margin, maxY: box.maxY - margin,
   };
   const direct = patrolDistance(at, inner);
+  // A previous leg may itself take us farther than one sight radius
+  // outside the patrol. Budget for the distance home plus the turns
+  // around an obstruction, even on the far side of the map.
+  // Keep the opening search local. Once the initial exploration ends,
+  // a return can continue immediately even between patrol reviews.
+  const budget = extended ? Math.max(longestDetour, direct + 2 * leg) : longestDetour;
+  if (direct >= budget) return null;
   let target: Stop | undefined;
   visit(grid, at, (x, y) => !dangerous(x, y)
     && ((at.x - x) ** 2 + (at.y - y) ** 2 <= radius ** 2 ? available(x, y) : known(x, y)), stop => {
-    if (stop.steps > longestDetour) return true;
+    if (stop.steps > budget) return true;
     if (!inPatrol(stop, inner)) return false;
     // An unobstructed approach needs no order. Here the ordinary
     // walk back into the box already covers the distance directly.

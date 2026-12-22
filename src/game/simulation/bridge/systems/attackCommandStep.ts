@@ -46,6 +46,7 @@ import { isPlayerTaskedVillager } from '../gatherCarryOn';
 
 export interface AttackStepDeps {
   activeWorld: CivWorld;
+  legacyMatchRules?: boolean;
   accessor: BridgeStateAccessor;
   id: number;
   unit: UnitComponent;

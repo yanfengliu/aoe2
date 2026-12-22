@@ -66,6 +66,7 @@ import { availableUnitOrders, selectionUnitOrders } from './selectionUnitOrders'
 export interface SelectionStateOpsDeps {
   world: GameWorld;
   humanPlayerId: number;
+  legacyMatchRules?: boolean;
   // Phase 2D — playerCivilizations read via accessor.
   accessor: import('./bridgeStateAccessor').BridgeStateAccessor;
   placementMode: { current: BuildableBuildingType | null };
@@ -160,7 +161,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     id: number,
   ) => selectionPierceArmor(accessor, unit, building, resource, id);
 
-  const reservations = createPendingProduction({ world, accessor, humanPlayerId });
+  const reservations = createPendingProduction(deps);
 
   function rallyFor(id: number, at: Position, type: BuildingComponent['buildingType']): SelectionState['rallyPoint'] {
     // Preview the pending route in admission order, including while paused.
@@ -302,7 +303,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
     const queue = building ? accessor.get(productionQueuesCodec).get(selectedEntityId) ?? [] : [];
     const pendingProduction = readyBuilding ? reservations(selectedEntityId) : [];
     const commandQuery = {
-      queued: queue.length + pendingProduction.length,
+      queued: deps.legacyMatchRules ? undefined : queue.length + pendingProduction.length,
       owner: humanPlayerId,
       buildingType: readyBuilding ? building.buildingType : null,
       visibleResearchOptions, researchOptions, trainOptions, marketOptions, buildOptions,
@@ -396,6 +397,7 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       commandCosts: commandCosts(commandQuery),
       queue: cloneQueue(queue),
       ...(pendingProduction.length > 0 && { pendingProduction }),
+      ...(building && deps.legacyMatchRules && { uncappedProduction: true }),
       placementMode: placementMode.current,
     };
   }

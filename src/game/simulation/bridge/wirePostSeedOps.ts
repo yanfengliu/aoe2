@@ -314,7 +314,7 @@ export function wirePostSeedOps(deps: WirePostSeedDeps): WirePostSeedResult {
   });
 
   const selectionStateOps = createSelectionStateOps({
-    world,
+    world, legacyMatchRules: deps.legacyMatchRules,
     humanPlayerId: HUMAN_PLAYER_ID,
     accessor,
     placementMode,

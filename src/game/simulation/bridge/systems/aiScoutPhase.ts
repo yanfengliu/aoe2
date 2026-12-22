@@ -81,7 +81,7 @@ export function runScoutPhase(deps: AiPhaseDeps, ctx: AiOwnerContext): void {
         && deps.isCellPassableForUnit(id, x, y, world) && !occupied.has(y * world.grid.width + x);
       if (outside) {
         next = scoutPatrolReturn(world.grid, at, radius, patrol, available,
-          (x, y) => explored(x, y) && passable(x, y), dangerous);
+          (x, y) => explored(x, y) && passable(x, y), dangerous, ctx.currentTick >= 300);
       }
       if (!next && due) next = scoutPatrolLeg(world.grid, at, radius, patrol, available, dangerous);
     }

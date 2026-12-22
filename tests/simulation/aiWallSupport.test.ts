@@ -15,8 +15,8 @@ function ring({
   objective = 'town-center' as BuildingType,
   soldier = 'pikeman' as UnitType,
   leader = 'own' as 'own' | 'none' | 'ally',
-  sealed = false, ready = true, visible = true, wallX = 20,
-  imperial = false, approaching = false, busy = false,
+  sealed = false, observed = undefined as boolean | undefined, ready = true, visible = true, wallX = 20,
+  imperial = false, distant = false, approaching = false, busy = false,
   mark = { x: 34, y: 10, owner: 1 },
 } = {}) {
   const seed = 'ring-support';
@@ -29,10 +29,13 @@ function ring({
       { owner: 3, townCenter: { x: 4, y: 6 }, team: 2, disableAi: true },
     ],
     spawns: [
-      ownedSpawn('town-center', 2, 8, 24),
+      // A commander can rule out a breach only after seeing the full wall.
+      ownedSpawn('town-center', 2, 8, 24, (observed ?? sealed) ? { vision: 31 } : {}),
       ownedSpawn('town-center', 3, 4, 6),
       ownedSpawn('villager', mark.owner, mark.x, mark.y),
-      ownedSpawn(objective, 1, 22, 11),
+      // Keep the enemy defended when the close-by worker is an ally.
+      ...(mark.owner !== 1 ? [ownedSpawn('villager', 1, 36, 10)] : []),
+      ownedSpawn(objective, 1, distant ? 26 : 22, 11),
       ownedSpawn(barrier, 1, wallX, 12),
       ...(sealed ? Array.from({ length: MAP_HEIGHT }, (_, y) => y)
         .filter(y => y !== 12).map(y => ownedSpawn('stone-wall', 1, 20, y)) : []),
@@ -50,7 +53,7 @@ function ring({
   const ram = units.find(u => u.unitType === 'battering-ram' && u.id !== unit)!.id;
   const victim = units.find(u => u.unitType === 'villager')!.id;
   const wall = buildings.find(b => b.x === wallX && b.y === 12)!.id;
-  const goal = buildings.find(b => b.x === 22)!.id;
+  const goal = buildings.find(b => b.x === (distant ? 26 : 22))!.id;
   const snapshot = before.saveGame();
   const orders = codecSlotValue(snapshot, unitCommandsCodec);
   const attack = (id: number, target: number, x: number, y: number) => orders.push([id, {
@@ -95,6 +98,15 @@ describe('an Imperial assault reduced below its original nine soldiers', () => {
     expect(support()).toEqual([]);
   });
 
+  it('does not learn whether the far end of a wall is sealed through fog', () => {
+    for (const sealed of [true, false]) {
+      const { game, support, goal } = ring({ imperial: true, objective: 'castle', sealed, observed: false });
+      game.step(100);
+      expect(game.isCellVisibleForOwner(2, 20, MAP_HEIGHT - 1)).toBe(false);
+      expect(support()).toEqual([goal]);
+    }
+  });
+
   it('answers a local raid before the request from the front', () => {
     const { game, victim, support } = ring({ imperial: true, mark: { x: 4, y: 27, owner: 1 } });
     game.step(100);
@@ -129,6 +141,33 @@ describe('ranged troops caught on a wall', () => {
     game.step(100);
     expect(attacks()).toEqual([]);
     expect(live()).toBe(wall);
+  });
+
+  it('keeps firing across an intact wall when a visible building is already in bow range', () => {
+    const { game, attacks, goal } = ring({ soldier: 'archer', leader: 'none', sealed: true });
+    game.step(100);
+    expect(attacks()).toEqual([goal]);
+  });
+
+  it('brings archers past a broken perimeter, but keeps a known closed one under fire', () => {
+    for (const sealed of [false, true]) {
+      const { game, goal, attacks } = ring({ soldier: 'archer', leader: 'none', wallX: 20, sealed, distant: true });
+      game.step(100);
+      expect(attacks()).toEqual(sealed ? [] : [goal]);
+    }
+  });
+
+  it('keeps opening a breach while an unseen gap would be its only route', () => {
+    const { game, attacks, wall, live } = ring({
+      soldier: 'archer', leader: 'none', sealed: true, observed: false, distant: true,
+    });
+    const before = game.getEntityHealth(wall)!.currentHp;
+    for (let i = 0; i < 62; i++) {
+      game.step(100);
+      expect(attacks()).toEqual([]);
+    }
+    expect(live()).toBe(wall);
+    expect(game.getEntityHealth(wall)!.currentHp).toBeLessThan(before);
   });
 
   it('keeps a reachable group objective ahead of an incidental shot', () => {

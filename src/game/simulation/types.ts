@@ -367,6 +367,8 @@ export interface SelectionState {
   queue: ProductionQueueEntry[];
   /** Reserved slots from accepted input awaiting the next tick. View only. */
   pendingProduction?: ProductionReservation[];
+  /** Derived when viewing a recording made before queues had a limit. */
+  uncappedProduction?: boolean;
   placementMode: BuildableBuildingType | null;
 }
 

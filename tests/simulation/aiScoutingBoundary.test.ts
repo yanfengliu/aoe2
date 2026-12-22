@@ -139,6 +139,27 @@ describe('scout patrols around clipped corners', () => {
     expect(route(clear, ground)).toBeNull();
   });
 
+  it('can finish a return that takes two full legs away from the box first', () => {
+    const box = { minX: 0, maxX: 20, minY: 0, maxY: 9 };
+    const open = (x: number, y: number) => y < 9 || y > 21
+      || (x !== 9 && x !== 11 && (x !== 10 || y > 9));
+    const route = (y: number) => scoutPatrolReturn(grid, { x: 10, y }, radius, box, open, open, clear);
+    expect(route(10)).toEqual({ x: 10, y: 16 });
+    expect(route(16)).toEqual({ x: 10, y: 22 });
+    expect(route(22)).toEqual({ x: 12, y: 18 });
+  });
+
+  it('backs out of a distant pocket without searching across an unexplored barrier', () => {
+    const at = { x: 11, y: 19 };
+    const box = { minX: 38, maxX: 58, minY: 16, maxY: 32 };
+    const open = (x: number, y: number) => (x !== 11 || Math.abs(y - 19) > 1) && (x !== 12 || y !== 19);
+    const walk = (known: typeof open, unsafe: typeof open = clear) =>
+      scoutPatrolReturn(grid, at, radius, box, open, known, unsafe);
+    expect(walk(open)).toEqual({ x: 13, y: 21 });
+    expect(walk(open, x => x === 10)).toBeNull();
+    expect(walk(x => x < 20)).toBeNull();
+  });
+
   it('resumes a detour from the ordinary move in a save and leaves older recordings alone', () => {
     const { game, id } = start(west);
     let crossed = false;

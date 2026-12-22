@@ -112,6 +112,21 @@ describe('the production queue as DE draws it (work 148 M1)', () => {
     expect(host.querySelector('[data-queue-pending]')).toBeNull();
   });
 
+  it('shows the recorded total on old queues, without inventing a limit or a negative number of spaces', () => {
+    const { host, panel } = mount();
+    const stack = (n: number) => townCenter(Array.from({ length: n }, () => unitEntry('villager')));
+    panel.update({ ...stack(15), uncappedProduction: true }, RESOURCES);
+    expect(text(host, '[data-queue-capacity]')).toBe('15');
+    expect(host.querySelector('[data-queue-capacity]')?.getAttribute('data-full')).toBe('false');
+    panel.update({ ...stack(15), uncappedProduction: true, pendingProduction: [{ kind: 'unit', type: 'villager' }] }, RESOURCES);
+    expect(text(host, '[data-queue-capacity]')).toBe('16');
+    expect(host.querySelector('[data-queue-capacity]')?.getAttribute('data-tooltip')).toContain('1 pending');
+    panel.update(stack(16), RESOURCES);
+    expect(text(host, '[data-queue-capacity]')).toBe('16');
+    expect(host.querySelector('[data-queue-capacity]')?.getAttribute('data-full')).toBe('true');
+    expect(host.querySelector('[data-queue-capacity]')?.getAttribute('data-tooltip')).toMatch(/Wait for 2/);
+  });
+
   it('shows the item count, including stacked units and research, and passes Shift to the trainer', () => {
     const { host, panel, train } = mount();
     panel.update(townCenter([unitEntry('villager'), unitEntry('villager'), research('loom')]), RESOURCES);

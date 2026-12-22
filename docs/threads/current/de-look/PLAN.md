@@ -16,6 +16,8 @@
 
 **2026-12-22, [work 162](../../../work/162_battle-and-motion/plan.md).** Checked the last step, fall and settling pose at 50 ms intervals. Polished the resource strip, portraits and orders, the queue when research overtakes a blocked unit and the independent music controls. Compared siege stones, bolts and iron shots on land and water. Sampled the light under a soldier at the limit of sight. Narrow areas of known ground needed light beside the model as well as beneath it. Both renderers preserve black on the unexplored side. Compared gunfire, thrown weapons and fire on the water. The waterline needed a shorter tail at impact. Checked the last two frames for both ship tiers, including a single ember visible above the hull. Checked order counts and training hints at compact and desktop widths. An Imperial Town Center needs space for three stacks and a research label even at 1121 pixels. The card shows an hourglass for orders awaiting the next tick. In a view of 64 soldiers, Ctrl+Comma took 60 and Alt+Comma picked all 50 visible soldiers on a closer view.
 
+**2026-12-22, work 162 follow-up.** Corrected the historical queue count, wall orders and the side positions of attackers. A five-view survey of gold work found a foreground tree covering a target and a pair of matching silhouettes. Check the approach, contact, load and delivery together in the shipping view.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.

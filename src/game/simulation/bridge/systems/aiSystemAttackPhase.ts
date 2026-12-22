@@ -60,6 +60,7 @@ function isOutsideMinimumRange(
 function alternateBuilding(
   deps: AiPhaseDeps, ctx: AiOwnerContext, id: number, position: Position,
   minimum: number, eligible: (target: number) => boolean, limit: number, deploymentDistance?: number,
+  visibleOnly = false,
 ): number | null {
   const range = deps.accessor.get(combatStatesCodec).get(id)?.attackRange;
   if (range === undefined) return null;
@@ -67,7 +68,7 @@ function alternateBuilding(
   // in range will start unpacking before the queued replacement arrives.
   const stationary = deps.isTrebuchetStationary(id)
     || (deploymentDistance !== undefined && deploymentDistance >= minimum && deploymentDistance <= range);
-  const canApproach = sightedApproach(deps, ctx, id, position);
+  const canApproach = sightedApproach(deps, ctx, id, position, visibleOnly);
   return deps.findPreferredVisibleEnemyBuilding(ctx.owner, position, minimum, (target, distance) =>
     distance <= limit && eligible(target)
       && (distance <= range || (!stationary && canApproach(target, minimum, range))));
@@ -128,6 +129,13 @@ export function runAttackPhase(
   // On Coastal the army removed its own cart income with more targets
   // in sight, then spent 25 minutes below the price of a ram.
   const notPartner = (target: number) => !tradePartners.has(target);
+  const objective = (target: number) => {
+    const site = activeWorld.getComponent<BuildingComponent>(target, 'building');
+    return !!site && countsForConquestBuilding(site.buildingType);
+  };
+  // Saving an income source for another target only makes sense if
+  // that target can help win. Walls and farms can outlive their owner.
+  const spareMarket = (target: number) => notPartner(target) && (deps.legacyMatchRules || objective(target));
   let assaults: Set<number> | undefined;
   for (const id of state.attackGroup) {
     // The ship is still picking up the rest. A land order would block boarding.
@@ -189,7 +197,7 @@ export function runAttackPhase(
         const hasBuildingTarget = building && activeWorld.getComponent<Position>(targetId, 'position');
         let eligible: ((target: number) => boolean) | undefined;
         if (hasBuildingTarget && tradePartners.has(targetId)) {
-          eligible = notPartner;
+          eligible = spareMarket;
         } else if (hasBuildingTarget && shouldPush && !deps.legacyReplay
           && unit.unitType !== 'trebuchet' && isWallLineBuilding(building.buildingType)) {
           const support = (assaults ??= activeAssaults(deps, ctx, landed));
@@ -199,7 +207,8 @@ export function runAttackPhase(
           const deploymentDistance = unit.unitType === 'trebuchet'
             ? distanceFromBuildingFootprint(hasBuildingTarget, getBuildingFootprint(building.buildingType), position)
             : undefined;
-          const alternate = alternateBuilding(deps, ctx, id, position, minimumRange, eligible, limit, deploymentDistance);
+          const alternate = alternateBuilding(deps, ctx, id, position, minimumRange, eligible, limit,
+            deploymentDistance, isWallLineBuilding(building.buildingType));
           if (alternate !== null) {
             submitUnitAttackIntention(id, alternate, 'building');
             continue;
@@ -214,6 +223,24 @@ export function runAttackPhase(
           if (shot !== null) {
             submitUnitAttackIntention(id, shot, 'unit');
             continue;
+          }
+          // A formed group can win from here. First take a clear shot,
+          // then look one short advance beyond bow range. Keep firing
+          // on the breach when a known wall still closes off that walk.
+          if (shouldPush && !deps.legacyMatchRules) {
+            const walk = sightedApproach(deps, ctx, id, position, true);
+            const nearby = (target: number, distance: number) =>
+              distance <= range || (distance <= range + 8 && walk(target, minimumRange, range));
+            const site = findPreferredVisibleEnemyBuilding(owner, position, minimumRange,
+              (target, distance) => distance <= range && spareMarket(target))
+              ?? findPreferredVisibleEnemyBuilding(owner, position, minimumRange,
+                (target, distance) => spareMarket(target) && nearby(target, distance))
+              ?? (targetOwner === null ? findPreferredVisibleEnemyBuilding(owner, position, minimumRange,
+                (target, distance) => objective(target) && nearby(target, distance)) : null);
+            if (site !== null) {
+              submitUnitAttackIntention(id, site, 'building');
+              continue;
+            }
           }
         }
         const hasResourceTarget =
@@ -256,7 +283,7 @@ export function runAttackPhase(
         Number.isFinite(limit) ? (_, distance) => distance <= limit : undefined);
     if (visibleBuildingId !== null) {
       const alternate = tradePartners.has(visibleBuildingId)
-        ? alternateBuilding(deps, ctx, id, position, minimumRange, notPartner, limit) : null;
+        ? alternateBuilding(deps, ctx, id, position, minimumRange, spareMarket, limit) : null;
       submitUnitAttackIntention(id, alternate ?? visibleBuildingId, 'building');
       continue;
     }
@@ -265,10 +292,6 @@ export function runAttackPhase(
     // reach a building spotted by another unit. Do not use the hidden
     // survivor list or the last-resort location to direct this attack.
     if (canFinish && !currentCommand && !deps.hasPendingUnitCommand(id)) {
-      const objective = (target: number) => {
-        const site = activeWorld.getComponent<BuildingComponent>(target, 'building');
-        return !!site && countsForConquestBuilding(site.buildingType);
-      };
       const target = alternateBuilding(deps, ctx, id, position, minimumRange, objective, Infinity);
       if (target !== null) {
         const alternate = tradePartners.has(target)

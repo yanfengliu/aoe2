@@ -1,5 +1,8 @@
 import type { Position } from 'civ-engine';
 import type { BuildingComponent, BuildingType, UnitComponent } from '../../types';
+import { sightedApproach } from './aiSightedApproach';
+import { isWallLineBuilding } from '../../gates';
+import { countsForConquestBuilding } from '../../conquest';
 import { getBuildingFootprint } from '../../../content/buildingFootprints';
 import { unitMinAttackRange } from '../../prototypeUnitRules';
 import { distanceFromBuildingFootprint } from '../pureHelpers';
@@ -78,17 +81,28 @@ export function ramObjective(
   tradePartners: ReadonlySet<number>,
 ): number | null {
   const building = current === null ? undefined : ctx.activeWorld.getComponent<BuildingComponent>(current, 'building');
-  const score = (entity: number, type: BuildingType) => tradePartners.has(entity) ? 6 : priority(type);
+  const score = (entity: number, type: BuildingType) => {
+    if (tradePartners.has(entity)) return 6;
+    // Keep a blocked route breachable without ranking a spare wall or
+    // empty field ahead of a reachable final Market.
+    const tier = priority(type);
+    return !deps.legacyMatchRules && tradePartners.size && !countsForConquestBuilding(type) ? tier + 3 : tier;
+  };
   const rank = building && current !== null ? score(current, building.buildingType) : Infinity;
   if (!rank) return current;
   const range = deps.accessor.get(combatStatesCodec).get(id)?.attackRange;
   if (range === undefined) return null;
-  const candidates = visibleEnemyBuildings(deps, ctx.owner, position)
+  // Don't infer a gap from live occupants hidden under fog. When a
+  // perimeter is visible, prefer a breach to a speculative detour.
+  const visible = visibleEnemyBuildings(deps, ctx.owner, position);
+  const screened = visible.some(t => isWallLineBuilding(t.building.buildingType));
+  const approach = sightedApproach(deps, ctx, id, position, screened);
+  const candidates = visible
     .filter(t => score(t.id, t.building.buildingType) < rank)
     .sort((a, b) => score(a.id, a.building.buildingType) - score(b.id, b.building.buildingType)
       || a.distance - b.distance || a.id - b.id);
   for (const target of candidates) {
-    if (target.distance <= range || deps.findBuildingApproachPlan(id, target.id, range, ctx.activeWorld)) {
+    if (target.distance <= range || approach(target.id, 0, range)) {
       return target.id;
     }
   }

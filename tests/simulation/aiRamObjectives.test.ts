@@ -11,6 +11,7 @@ import { asSchema2Blob, codecSlotValue } from './saveBlobTestUtils';
 function approach({
   model = 'battering-ram' as RamLineUnit,
   blocked = false,
+  hiddenGap = false,
   wonder = false,
   house = true,
   workers = true,
@@ -35,7 +36,7 @@ function approach({
       ...(house ? [ownedSpawn('house', 1, 21, 10)] : []),
       ...(workers ? [ownedSpawn('villager', 1, 22, 19)] : []),
       ...(wonder ? [ownedSpawn('wonder', 1, 29, 18)] : []),
-      ...(blocked ? Array.from({ length: MAP_HEIGHT }, (_, y) => ownedSpawn('stone-wall', 1, 24, y)) : []),
+      ...(blocked ? Array.from({ length: MAP_HEIGHT - Number(hiddenGap) }, (_, y) => ownedSpawn('stone-wall', 1, 24, y)) : []),
       ownedSpawn(model, 2, startX, 14, { vision }),
       ...Array.from({ length: escort }, (_, i) => ownedSpawn('militia', 2, 16 + i, 24)),
     ],
@@ -107,6 +108,14 @@ describe('the computer gives rams a building objective during a push', () => {
     expect(game.isCellVisibleForOwner(2, 26, 14)).toBe(true);
     expect(next).toEqual([center]);
     expect(game.getEconomyState().buildings.some(b => b.id === dwelling && b.buildingType === 'house')).toBe(true);
+  });
+
+  it.each([true, false])('breaches the visible line without detecting a gap in fog (%s)', hiddenGap => {
+    const { game, ram, orders } = approach({ blocked: true, house: false, hiddenGap });
+    game.step(100);
+    expect(game.isCellVisibleForOwner(2, 24, MAP_HEIGHT - 1)).toBe(false);
+    const wall = game.getEconomyState().buildings.find(b => b.x === 24 && b.y === 14)!;
+    expect(orders(ram)).toEqual([wall.id]);
   });
 
   it('uses a reachable part of the wall when no building behind it is accessible', () => {

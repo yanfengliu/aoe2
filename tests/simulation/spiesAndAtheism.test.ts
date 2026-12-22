@@ -9,9 +9,12 @@ import {
   DEFERRED_UNIQUE_TECHNOLOGIES,
   uniqueTechnology,
 } from '../../src/game/simulation/uniqueTechnologies';
+import { createVikingsRegenerationFixture } from '../../src/game/simulation/fixtures/vikingsRegeneration';
+import { ownedSpawn } from '../../src/game/simulation/fixtures/common';
+import { createWorld } from '../../src/game/simulation/bridge/createWorld';
+import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
 import { createSimulationBridge } from '../../src/game/simulation/createSimulationBridge';
 import {
-  playerCivilizationsCodec,
   relicCountdownsCodec,
   researchedTechnologiesCodec,
   wonderCountdownsCodec,
@@ -91,27 +94,21 @@ describe('Atheism — the Huns unique technology', () => {
     // A countdown mid-flight, and a Huns player researching Atheism at a real
     // Castle: on completion the countdown is 5000 ticks (100 years) longer than
     // the pure ticking of the research time would leave it.
-    const boot = createSimulationBridge('vikings-regeneration-fixture');
-    // Keyed by a REAL building id — the load path prunes countdowns whose
-    // entity no longer exists, so an invented key would silently vanish.
-    const castleId = boot.getEconomyState().buildings.find(
-      (building) => building.buildingType === 'castle',
-    )!.id;
-    const blob = asSchema2Blob(boot.saveGame());
-    worldStateOf(blob)[wonderCountdownsCodec.slot] = [[castleId, {
-      remainingTicks: 5000, totalTicks: 5000, lastCompletedTick: null,
-    }]];
-    // The civ override only reaches a FRESH scenario, so on the load path the
-    // civilization is seeded in the blob itself.
-    worldStateOf(blob)[playerCivilizationsCodec.slot] = [[1, 'Huns'], [2, 'Franks']];
-    const bridge = createSimulationBridge('vikings-regeneration-fixture', { savedGame: blob });
+    const seed = 'vikings-regeneration-fixture';
+    const scenario = createVikingsRegenerationFixture(seed);
+    scenario.starts[0].civilization = 'Huns';
+    scenario.spawns.push(ownedSpawn('wonder', 2, 36, 24));
+    const sight = new LayeredVisibilityMap(scenario.width, scenario.height);
+    const blob = createWorld(seed, sight, undefined, 'live', { scenario }).saveGame();
+    const bridge = createSimulationBridge(seed, { savedGame: blob });
+    const wonderId = bridge.getEconomyState().buildings.find(b => b.buildingType === 'wonder')!.id;
     expect(selectOwnedBuildingDirect(bridge, 1, 'castle')).toBe(true);
     expect(bridge.queueResearch('atheism')).toBe(true);
     const readCountdown = () => {
       const state = asSchema2Blob(bridge.saveGame());
       return (worldStateOf(state)[wonderCountdownsCodec.slot] as Array<[number, {
         remainingTicks: number; totalTicks: number;
-      }]>).find(([id]) => id === castleId)![1];
+      }]>).find(([id]) => id === wonderId)![1];
     };
     // 700 steps cover the 600-tick research with margin; the countdown ticks
     // down 1 per step but gains 5000 on completion, so it ends HIGHER only if
@@ -119,7 +116,8 @@ describe('Atheism — the Huns unique technology', () => {
     const before = readCountdown().remainingTicks;
     for (let step = 0; step < 700; step += 1) bridge.step(100);
     const after = readCountdown();
-    expect(after.totalTicks).toBe(10_000);
+    expect(before).toBe(10_000);
+    expect(after.totalTicks).toBe(15_000);
     expect(after.remainingTicks).toBe(before - 700 + 5000);
   }, 60_000);
 
