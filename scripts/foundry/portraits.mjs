@@ -11,6 +11,7 @@ import { unitVisualProfile } from '../../src/rendering/voxel/aoeVoxelUnitVisualP
 import { buildingModels, resourceModels, modelFor, mountModel } from '../../src/rendering/foundry/modelSelection.ts';
 import { humanScale } from '../../src/rendering/foundry/stride.ts';
 import { WorldModels } from '../../src/rendering/foundry/WorldModels.ts';
+import { portraitCrop, portraitYaw } from './portraitFraming.mjs';
 
 const sprite = 120;
 const resolution = 528;
@@ -35,18 +36,10 @@ function frame(context, head, mounted, worker) {
     y1 = Math.min(y1, y);
     y2 = Math.max(y2, y);
   }
-  if (x2 <= x1 || y2 <= y1) throw Error('Empty tile');
-  if (head) {
-    // Position the actual head joint 45% down the tile. Keep tall helmets
-    // and crests in view without letting carried items shift a face sideways.
-    const x = ((head.x + 1) * w) / 2,
-      y = ((1 - head.y) * w) / 2;
-    const side = Math.max(w * (worker ? 0.195 : 0.246), (y - y1) / 0.415);
-    if (y - side * 0.45 > y1 || x < x1 || x > x2) throw Error('Clipped head');
-    return [x - side * 0.5, y - side * 0.45, side, side];
-  }
-  const side = Math.max(x2 - x1, y2 - y1) * (mounted ? 0.89 : 1.09);
-  return [(x1 + x2 - side) / 2, mounted ? y1 - side * 0.045 : (y1 + y2 - side) / 2, side, side];
+  const joint = head && {
+    x: ((head.x + 1) * w) / 2, y: ((1 - head.y) * w) / 2, mounted, worker,
+  };
+  return portraitCrop([x1, y1, x2, y2], joint, w);
 }
 
 function drawSheet(seat, columns, examples) {
@@ -69,6 +62,10 @@ function drawSheet(seat, columns, examples) {
   const fill = new T.DirectionalLight(0xb4e5ff, 1.74);
   fill.position.set(-4, 5, -6);
   scene.add(sun, fill, new T.HemisphereLight(0xd3ecff, 0xffce8f, 1.71));
+
+  const backLight = new T.DirectionalLight(0xffedbd, 3.6);
+  backLight.position.set(3, 3, -8);
+  if (!examples) scene.add(backLight);
 
   types.forEach((tile, i) => {
     const appearance = VILLAGER_MODELS.indexOf(tile);
@@ -98,16 +95,29 @@ function drawSheet(seat, columns, examples) {
     const animal = ['wolf', 'sheep', 'boar', 'deer'].includes(type);
     // Keep the bust framing in model metres when the world's scale changes.
     const size = human ? humanScale(profile) : 0;
-    const scale = building ? 3.55 : bust ? 2.1 * size : mounted ? 3.36 * size : animal ? 1.04 : unit ? 2 : 2.65;
-    const focus = building ? 1.98 : human ? 1.12 * size : animal ? 0.31 : 0.75;
+    const elephant = human && profile.mount === 'elephant';
+    const scale = human ? (elephant ? 1.94 : (bust ? 2.1 : 3.36) * size)
+      : building ? 3.55 : animal ? 1.04 : unit ? 2 : 2.65;
+    const focus = elephant ? 0.64 : building ? 1.98 : human ? 1.12 * size : animal ? 0.31 : 0.75;
     // Keep eyes visible below the brim and match the scale of the other
     // two faces in a small group portrait.
     const worker = appearance >= 0;
     // Face the horse into the open corner. The hotkey sits at bottom right.
-    const yaw = key === 'cart' ? 0.384 : worker ? -0.35 : building ? 0.643 : bust ? -0.52 : -1.053;
-    const tilt = worker ? (tile === 'farmer' ? -0.72 : 0.15) : building ? 5 : human ? 1.62 : 4.1;
-    if (worker) sun.position.set(-4, 5, 8);
-    else sun.position.set(6, 9, 5);
+    const yaw = portraitYaw(type, worker ? -0.35 : building ? 0.643 : bust ? -0.48 : mounted ? -0.78 : -1.053);
+    const tilt = worker ? (tile === 'farmer' ? -0.72 : 0.15) : building ? 5 : human ? 0.55 : 4.1;
+    // A low warm key reaches under a helmet. A backlight separates
+    // the ear, hair and reins from the dark navy command tile.
+    const subject = unit || animal;
+    if (subject) {
+      sun.position.set(-7.7, human ? 4.9 : 8, 4.8);
+      fill.position.set(6.5, 1, 4.8);
+    } else {
+      sun.position.set(6, 9, 5);
+      fill.position.set(-4, 5, -6);
+    }
+    sun.intensity = human ? 4.35 : subject ? 3.84 : 3.4;
+    fill.intensity = human ? 1.92 : 1.74;
+    backLight.intensity = human ? 3.6 : subject ? 2.56 : 0;
     camera.zoom = 1 / scale;
     const x = entity.x + width / 2, z = entity.y + height / 2;
     camera.position.set(x + 10 * Math.sin(yaw), focus + tilt, z + 10 * Math.cos(yaw));
@@ -125,7 +135,7 @@ function drawSheet(seat, columns, examples) {
     context.clearRect(0, 0, resolution, resolution);
     context.drawImage(renderer.domElement, 0, 0);
     const target = [(i % columns) * sprite, Math.floor(i / columns) * sprite, sprite, sprite];
-    const head = bust
+    const head = human && !elephant
       ? new T.Vector3()
           .setFromMatrixPosition(new T.Matrix4().fromArray(world.inspectMatrix(type, 'model-head')))
           .project(camera)
@@ -163,7 +173,8 @@ function markings(sheet, original) {
   return sheet;
 }
 
-const encode = sheet => sheet.toDataURL('image/webp', 0.895);
+// Keep the 120px command sheet and its colour masks below 512 KiB.
+const encode = (sheet, quality = 0.845) => sheet.toDataURL('image/webp', quality);
 
 export function portraits() {
   const { sheet, types, rows } = drawSheet(1, columns);
@@ -210,5 +221,5 @@ export function facades() {
   for (let seat = 2; seat <= MAX_PLAYERS; seat++) {
     dest.drawImage(markings(draw(seat).sheet, original), 0, (seat - 1) * sheet.height);
   }
-  return { url: encode(atlas), types, rows, columns };
+  return { url: encode(atlas, 0.895), types, rows, columns };
 }

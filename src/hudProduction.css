@@ -43,15 +43,26 @@
   position: relative;
   place-items: center;
 }
+/* A small bevelled chevron clears a rider's reins and the ship's prow.
+   The undercut separates its pale edge from a silver helmet or sail. */
+.hud-promotion::before,
 .hud-promotion::after {
   content: '';
   position: absolute;
-  bottom: 0;
+  z-index: 1;
+  top: 0;
   right: 0;
-  width: 45%;
-  height: 38%;
-  background: var(--hud-gold);
-  clip-path: polygon(0 46%, 50% 0, 100% 46%, 100% 100%, 50% 55%, 0 100%);
+  width: 39%;
+  height: 34%;
+  clip-path: polygon(0 35%, 50% 0, 100% 35%, 100% 100%, 50% 65%, 0 100%);
+  background: var(--hud-ink);
+  pointer-events: none;
+}
+.hud-promotion::after {
+  transform: scale(.81, .75);
+  background:
+    linear-gradient(146deg, var(--hud-shine) 31%, transparent 33%),
+    linear-gradient(90deg, var(--hud-gold) 50%, var(--hud-gilt) 51%, var(--hud-gold));
 }
 .hud-panel--selection .hud-command-button--icon {
   &:disabled { opacity: .69; filter: saturate(.48); }

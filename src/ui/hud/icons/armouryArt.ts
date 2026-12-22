@@ -149,11 +149,11 @@ const vanes =
   face('M2 25V16L11 8 10 17Z M5 27 13 19 22 18 13 27Z', 'wine', 'ink', 1.1) +
   face('M2.5 23V16L10 9 9.6 13Z M6 26 13 19 20 19Z', 'berry') +
   line('M5 16 6 20M9 24 13 26', 'health-low', 1.45);
-const feather = shaft + vanes +
+export const feather = shaft + vanes +
   face('M14 6 29 1 25 16 21 10Z', 'gilt', 'ink', 1.25) +
   face('M14 6 29 1 21 10Z', 'shine') +
   line('M15 11 19 15', 'accent', 1.7);
-const bodkin = shaft + pose('translate(1.5 5) scale(.75)', vanes) +
+export const bodkin = shaft + pose('translate(1.5 5) scale(.75)', vanes) +
   face('M11 15 15 8 31 1 23 17 17 20Z', 'slate', 'ink', 1.45) +
   face('M11.5 15 15 8 31 1 16 16Z', 'stone') +
   face('M14 12 30 1 15 8Z', 'text') +

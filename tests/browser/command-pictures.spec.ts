@@ -95,3 +95,27 @@ for (const [seed, type] of [
     }
   });
 }
+
+test('the upgrade mark leaves the horse and the ship bow clear at play size', async ({ page }) => {
+  await game.waitForPausedBootWithSeed(page, 'building-card-keys-fixture');
+  for (const building of ['stable', 'dock'] as const) {
+    expect(await game.selectOwnedBuildingDirect(page, 1, building)).toBe(true);
+    await expect(page.locator('.hud-promotion').first()).toBeVisible();
+    for (const width of [800, 1280]) {
+      await page.setViewportSize({ width, height: width === 800 ? 600 : 720 });
+      const marks = await page.locator('.hud-promotion').evaluateAll(tiles => tiles.map(tile => {
+        const badge = getComputedStyle(tile, '::after');
+        const box = tile.getBoundingClientRect();
+        return {
+          height: parseFloat(badge.height) / box.height,
+          bottom: (parseFloat(badge.top) + parseFloat(badge.height)) / box.height,
+        };
+      }));
+      for (const mark of marks) {
+        expect(mark.height).toBeGreaterThan(.25);
+        expect(mark.bottom).toBeLessThan(.4);
+      }
+      await checkPictures(page);
+    }
+  }
+});

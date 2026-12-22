@@ -31,12 +31,18 @@ async function stage(entry) {
     },
   });
   const [module] = (Array.isArray(built) ? built[0] : built).output;
-  const page = await browser.newPage();
-  page.on('console', (m) => {
-    if (['error', 'warning'].includes(m.type())) console.warn(m.text().slice(0, 500));
-  });
-  await page.addScriptTag({ content: module.code });
-  return page;
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    page.on('console', (m) => {
+      if (['error', 'warning'].includes(m.type())) console.warn(m.text().slice(0, 500));
+    });
+    await page.addScriptTag({ content: module.code });
+    return page;
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
 }
 
 async function save(name, data) {
@@ -56,12 +62,12 @@ async function checkSceneOrder() {
   const draw = (page, key) => page.evaluate(name => globalThis.studio.render(name), key);
   const saved = new Map();
   for (const key of keys) saved.set(key, await draw(forward, key));
-  await forward.close();
+  await forward.context().close();
   const reverse = await stage('illustrate');
   for (const key of keys.reverse()) {
     if (saved.get(key) !== await draw(reverse, key)) throw new Error('Map changed with drawing order: ' + key);
   }
-  await reverse.close();
+  await reverse.context().close();
   console.log(keys.length, 'scenes match in both export orders');
 }
 
@@ -74,12 +80,12 @@ async function exportArt() {
     for (const key of keys.filter(wanted)) {
       await save(key, await page.evaluate((name) => globalThis.studio.render(name), key));
     }
-    await page.close();
+    await page.context().close();
   }
   for (const name of ['portraits', 'facades'].filter(wanted)) {
     const page = await stage('portraits');
     const { url, teams, types, rows, columns } = await page.evaluate(key => globalThis.studio[key](), name);
-    await page.close();
+    await page.context().close();
     await save(name, url);
     for (const [seat, layer] of Object.entries(teams ?? {})) await save('team-' + seat, layer);
     const prefix = name === 'portraits' ? 'portrait' : 'facade';
@@ -104,5 +110,9 @@ try {
     if (check) console.log('All selected previews match on this renderer.');
   }
 } finally {
-  await browser.close();
+  try {
+    await Promise.allSettled(browser.contexts().map(context => context.close()));
+  } finally {
+    await browser.close();
+  }
 }

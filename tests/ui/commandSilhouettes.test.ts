@@ -18,9 +18,26 @@ describe('hand-painted command and equipment silhouettes', () => {
     ['fletching', 'bodkin-arrow', 'bracer'],
     ['padded-archer-armor', 'leather-archer-armor', 'ring-archer-armor'],
     ['feudal-age', 'castle-age', 'imperial-age'],
+    ['double-bit-axe', 'bow-saw', 'two-man-saw'],
+    ['horse-collar', 'heavy-plow', 'crop-rotation'],
   ])('develops the equipment for %s across all three tiers', (...names) => {
     const drawings = names.map(name => shape(technologyPicture(name)));
     expect(new Set(drawings).size).toBe(3);
+  });
+
+  it.each([
+    ['gold-mining', 'gold-shaft-mining', 'stone-mining', 'stone-shaft-mining'],
+    ['masonry', 'fortified-wall', 'hoardings', 'architecture'],
+    ['block-printing', 'illumination', 'atonement', 'redemption'],
+    ['careening', 'dry-dock', 'shipwright', 'cannon-galleon-unlock'],
+  ])('separates the %s family without depending on colour or tier dots', (...names) => {
+    const pictures = names.map(name => technologyPicture(name));
+    expect(new Set(pictures.map(shape)).size).toBe(names.length);
+    for (const svg of pictures) {
+      expect(svg).toContain('var(--hud-ink)');
+      expect(new Set(svg.match(/var\(--hud-[a-z-]+\)/g)).size).toBeGreaterThanOrEqual(4);
+      expect(svg).not.toMatch(/url\(|<image\b|\bhref=|#[0-9a-f]{3}/i);
+    }
   });
 
   it('distinguishes the two carts even without a wheel count', () => {
