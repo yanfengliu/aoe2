@@ -283,6 +283,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 600 
       await controlClicks(page, `${where}: control after the sweep`, [sweep.world!]);
       await state.establish(page);
       const again = await sweepHud(page, GRID_STEP, QUIET_POINTS_PER_SURFACE);
+      expect(again.leaks, where + ' after orders').toEqual([]);
       const moved = `${where}: the sweep changed the HUD, so its later clicks did not land on the `
         + `surfaces measured at the start.\n    ${inventory}`;
       // A new or vanished surface (a modal a click opened) is caught by the
@@ -297,3 +298,42 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 600 
     });
   }
 }
+
+test('the dimmed Idle villagers button still covers the map when everyone has an order', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await game.waitForPausedBootWithSeed(page, 'aoe2-prototype');
+  await page.keyboard.press('Shift+Period');
+  const ids = (await game.getSelectionState(page)).selectedEntityIds;
+  expect(ids).toHaveLength(3);
+  await game.clickCell(page, 5, 12, 'right');
+  await page.evaluate(() => {
+    const game = window.__AOE2_TEST__!;
+    game.stepTicks(4, 400);
+    game.setCameraZoom(2.4);
+    game.centerCameraOnWorldPosition(13, 14);
+  });
+  await game.waitForRenderedFrames(page, 2);
+  const button = page.locator('[data-hud="idle-villager-bell"]');
+  await expect(button).toBeDisabled();
+  await expect(button.locator('[data-idle-count]')).toHaveText('0');
+  const rect = (await button.boundingBox())!;
+  const orders = async () => (await game.getEconomyState(page)).villagers
+    .filter(v => v.owner === 1).map(v => [v.task, v.desiredResource]);
+  const before = await orders();
+  expect(before).toEqual(ids.map(() => ['to-resource', 'gold']));
+  await installCanvasProbe(page);
+  // Use real coordinates. A locator would refuse the disabled button
+  // before a click could reach the world behind it.
+  const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.click(x, y, { button: 'right' });
+  await page.evaluate(() => window.__AOE2_TEST__!.stepTicks(1, 100));
+  expect.soft(await orders()).toEqual(before);
+  await page.mouse.click(x, y);
+  expect.soft((await game.getSelectionState(page)).selectedEntityIds).toEqual(ids);
+  expect.soft(await readProbe(page, true)).toEqual([]);
+  await expect(button).toHaveAccessibleName('Idle villagers');
+  await expect(button).not.toHaveAttribute('aria-keyshortcuts');
+  await page.mouse.move(x + 1, y);
+  await expect(page.locator('[data-hud-tooltip-active="true"]')).toHaveText('No idle villagers');
+});

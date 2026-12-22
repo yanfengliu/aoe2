@@ -340,7 +340,8 @@ test.describe('browser gameplay smoke tests - game-hud-and-camera (hud)', () => 
     await expect(bell).toBeVisible();
     await expect(bell.locator('[data-idle-count]')).toHaveText('3');
     await expect(bell).toHaveAccessibleDescription('3 idle villagers');
-    await expect(bell).toHaveAttribute('aria-keyshortcuts', '.');
+    await expect(bell).toHaveAccessibleName('Idle villagers, select next');
+    await expect(bell).toHaveAttribute('aria-keyshortcuts', '. Shift+.');
     // A real mouse click through the DOM — the seam the modifier bug taught
     // us to keep watched.
     await bell.click();

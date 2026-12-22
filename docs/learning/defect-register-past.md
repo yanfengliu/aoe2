@@ -3219,3 +3219,9 @@ Use the same forecast for both. Show pending requests immediately, including aft
 In selection-cap-fixture a tick immediately followed by Alt+Comma at (27, 27) and zoom 2.4 left the Town Center selected. Waiting for the next frames selected 50 units. The shortcut queried the hit polygons while the new scene still awaited its first draw.
 
 A shortcut now publishes an outstanding hit state exactly as a mouse click does. tests/browser/de-unit-selection-hotkeys.spec.ts puts the tick and first key in one task, then compares the result with a real key after two frames.
+
+## 2026-12-22 — Rapid training could replace the button between clicks (FIXED and gated)
+
+A pending order changes the queue readout before a tick. Redrawing the command deck as well detached Train Villager in three of the four tested window sizes. A second click could lose its target despite a fixed position.
+
+Refresh only the order preview and work line while the rest of the card remains the same. tests/ui/productionQueueDom.test.ts retains the focused button through two changes. tests/browser/production-batch.spec.ts and de-production-queue.spec.ts cover the same button and rapid mouse clicks, repeated twice across 32 cases.

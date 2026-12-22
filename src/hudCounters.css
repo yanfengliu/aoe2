@@ -182,7 +182,7 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.hud-shortcut:disabled { pointer-events: none; }
+.hud-shortcut:disabled { cursor: default; }
 .hud-shortcut:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
 .hud-shortcut:has([data-idle-count]) svg { color: var(--hud-accent); }
 .hud-idle-label {

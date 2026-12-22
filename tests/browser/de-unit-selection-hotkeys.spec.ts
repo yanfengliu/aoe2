@@ -27,6 +27,7 @@ test('Shift+Period selects idle Villagers, leaving a working group member at the
   const tip = page.locator('[data-hud-tooltip-active="true"]');
   await expect(tip).toContainText('2 idle villagers');
   await expect(tip).toContainText('Shift-click');
+  await expect(tip).toContainText('Shift+Period');
   await expect(tip.locator('kbd')).toHaveAttribute('data-key', '.');
   await bell.click({ modifiers: ['Shift'] });
   await expect.poll(() => selected(page)).toEqual(workers);

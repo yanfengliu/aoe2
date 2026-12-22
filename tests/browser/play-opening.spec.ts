@@ -199,7 +199,7 @@ test('the opening plays like AoE2 DE through the lobby, the mouse, and the HUD',
   let houseWatch: play.ConstructionWatch | null = null;
   await test.step('5. the idle bell, Build House, a hovered ghost, and a click that lays a foundation', async () => {
     const gatherer = await play.selectedEntityId(page);
-    await page.getByRole('button', { name: 'Select next idle villager' }).click();
+    await page.getByRole('button', { name: 'Idle villagers, select next' }).click();
     await expect(page.locator('[data-selection-name]')).toHaveText('Villager');
     const builder = await play.selectedEntityId(page);
     expect(builder).not.toBeNull();

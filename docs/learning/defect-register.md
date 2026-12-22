@@ -6,6 +6,12 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — An inactive Idle villagers button redirected workers (FIXED and gated)
+
+At zero the button still covered the map but disabled pointer handling. A right-click sent everyone away from the gold and a left-click cleared the selection. The active tip omitted the keyboard shortcut for selecting all idle villagers.
+
+Let the native disabled button hold its place in pointer hit testing. Show the zero state without action hints. `hud-opaque-surfaces-swallow-clicks.spec.ts` uses real mouse coordinates with three workers already heading for gold and checks all three orders, the selection, the canvas and the tooltip. `de-unit-selection-hotkeys.spec.ts` checks Shift+Period.
+
 ## 2026-12-22 — The last of three miners stepped away from the seam (FIXED and gated)
 
 Turning two identical outcrops to different angles exposed a thin face. One worker moved 0.563 tile off the approach. The pick or the brim could overlap a neighbour. The old mesh also had open edges under the lower slabs.
@@ -59,12 +65,6 @@ Use the replay rules for a private quote and the card. In old games restored for
 In the Granary skirmish one rider had 870 of 906 moves concentrated in seven cells. Another was ordered to the same post six times. The route check required a full leg ending inside the patrol and a direct return could send the scout back to the pocket it had just left.
 
 Allow a shorter safe leg or an excursion past the blocked edge. If a straight return is blocked, find an open path back into the patrol. tests/simulation/aiScoutingBoundary.test.ts checks both banks for 1,500 live ticks, obstacles, direct returns and continuity after loading. Three older match positions continued with at least 74 distinct cells per rider and no consecutive repeated post.
-
-## 2026-12-22 — Rapid training could replace the button between clicks (FIXED and gated)
-
-A pending order changes the queue readout before a tick. Redrawing the command deck as well detached Train Villager in three of the four tested window sizes. A second click could lose its target despite a fixed position.
-
-Refresh only the order preview and work line while the rest of the card remains the same. tests/ui/productionQueueDom.test.ts retains the focused button through two changes. tests/browser/production-batch.spec.ts and de-production-queue.spec.ts cover the same button and rapid mouse clicks, repeated twice across 32 cases.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

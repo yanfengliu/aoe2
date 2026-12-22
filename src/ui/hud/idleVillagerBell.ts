@@ -29,11 +29,8 @@ export function createIdleVillagerBell(deps: IdleVillagerBellDeps): IdleVillager
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.hud = 'idle-villager-bell';
-  button.dataset.key = '.';
-  button.setAttribute('aria-label', 'Select next idle villager');
   button.className = 'hud-shortcut';
   button.style.bottom = FALLBACK_BOTTOM;
-  button.setAttribute('aria-keyshortcuts', '.');
   button.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"
     fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
     ${workerBust}
@@ -67,8 +64,17 @@ export function createIdleVillagerBell(deps: IdleVillagerBellDeps): IdleVillager
       count.textContent = String(idle);
       const label = `${idle} idle villager${idle === 1 ? '' : 's'}`;
       button.setAttribute('aria-description', label);
-      button.dataset.tooltip = `${label}\nClick to find the next villager.\nShift-click to select all.`;
       button.disabled = idle === 0;
+      button.setAttribute('aria-label', idle ? 'Idle villagers, select next' : 'Idle villagers');
+      if (idle) {
+        button.dataset.key = '.';
+        button.setAttribute('aria-keyshortcuts', '. Shift+.');
+        button.dataset.tooltip = `${label}\nClick to find the next villager.\nShift-click or Shift+Period selects all.`;
+      } else {
+        delete button.dataset.key;
+        button.removeAttribute('aria-keyshortcuts');
+        button.dataset.tooltip = 'No idle villagers';
+      }
     }
     rafHandle = requestAnimationFrame(refresh);
   }
