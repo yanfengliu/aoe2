@@ -6,6 +6,12 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — A stationary rider repeatedly draws the same workers out of safety (FIXED and gated)
+
+On the opening map a rider at (11,19) guarded the fish. After retreat the same food could win every new assignment. During the later siege two miners died on one stone edge and two woodcutters died on the same retreat. Four deaths fell within the static-defence census margin.
+
+For computer-controlled Villagers rank exposed resources after safe alternatives, using currently visible enemies, weapon range and the existing worker warning radius. The check is shared per economic pass and does not change saved data or player orders. Guarded worksite tests cover another food source, alternative wood, fog, civilians and a last resort. The stationary-scout observation at tick 17,000 rose from 23 to 211 food. Under the same conquest settings the number of deaths in the census margin fell from four to two.
+
 ## 2026-12-22 — A rider stopped returning when a safe detour led out of bounds (FIXED and gated)
 
 A six-tile leg could take a scout farther than six tiles from the patrol. The next review then rejected every way back. In the default opening, the rider at 11,19 kept the other economy at 356 food and through tick 20,000 in the Dark Age.
@@ -59,12 +65,6 @@ Use the same forecast for both. Show pending requests immediately, including aft
 Selecting an army, opening the game menu and pressing Shift+Delete could queue deletion behind the overlay. The production keys respected keyboard ownership and the older selection keys bound themselves separately.
 
 Gate the recall registry and the idle bell together with the command card. tests/app/unitSelectionHotkeys.test.ts covers replay, unit groups, building and Delete. tests/browser/de-unit-selection-hotkeys.spec.ts checks a real menu and all 64 units after resume.
-
-## 2026-12-22 — Idle recall returned workers just sent to a job (FIXED and gated)
-
-During pause or two inputs between ticks, a gatherer or an Archer had no applied job yet. The bell counted the unit as idle while its order was waiting. Additional builders and units awaiting deletion had the same problem.
-
-Read the existing pending human commands on every change, including load and drain. Test job orders, builders, deletion, stance, formation, automatic aggression and save/load in tests/simulation/pendingIdleRecall.test.ts. Assign a worker and an Archer with real right-clicks and recall before and after the tick in tests/browser/de-unit-selection-hotkeys.spec.ts.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

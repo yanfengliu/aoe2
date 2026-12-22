@@ -3195,3 +3195,9 @@ Allow the same four-crossing turn as in a longer bottleneck. In the 24-worker fi
 Above the compact layout a full deck could leave about 79 pixels for status and orders. Research broke within a word and the new capacity count fell below the band.
 
 Size the production deck for the available width before the first purchase. tests/browser/production-batch.spec.ts checks the visible centres of all three stacks and the position of the training target with five Villagers, Loom and nine more Villagers across five window sizes.
+
+## 2026-12-22 — Idle recall returned workers just sent to a job (FIXED and gated)
+
+During pause or two inputs between ticks, a gatherer or an Archer had no applied job yet. The bell counted the unit as idle while its order was waiting. Additional builders and units awaiting deletion had the same problem.
+
+Read the existing pending human commands on every change, including load and drain. Test job orders, builders, deletion, stance, formation, automatic aggression and save/load in tests/simulation/pendingIdleRecall.test.ts. Assign a worker and an Archer with real right-clicks and recall before and after the tick in tests/browser/de-unit-selection-hotkeys.spec.ts.

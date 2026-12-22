@@ -115,6 +115,7 @@
       ],
       "units": [
         "archer",
+        "battering-ram",
         "capped-ram",
         "crossbowman",
         "elite-skirmisher",
@@ -130,7 +131,6 @@
         "spearman",
         "throwing-axeman",
         "trade-cart",
-        "two-handed-swordsman",
         "villager"
       ],
       "technologies": [
@@ -160,13 +160,11 @@
         "man-at-arms-upgrade",
         "padded-archer-armor",
         "pikeman-upgrade",
-        "plate-barding",
         "plate-mail-armor",
         "sappers",
         "scale-barding-armor",
         "scale-mail-armor",
-        "squires",
-        "two-handed-swordsman-upgrade"
+        "squires"
       ],
       "researchProducers": [
         "archery-range",

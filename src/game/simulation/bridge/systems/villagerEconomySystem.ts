@@ -11,7 +11,8 @@ import { decayCarcasses } from '../carcassDecay';
 import { runGatheringStep } from './gatheringStep';
 import { assignIdleGatherer } from '../idleGatherAssignment';
 import { LastResortGathering } from '../lastResortGathering';
-import type { Position } from 'civ-engine';
+import type { Position, VisibilityMap } from 'civ-engine';
+import { worksiteDanger } from '../workerThreats';
 import type {
   GathererComponent,
   ResourceComponent,
@@ -66,6 +67,7 @@ interface PlayerScoreCountersLike {
 export interface VillagerEconomySystemDeps {
   resumeAfterDelivery: (id: number, job: import('../../types').InterruptedSite) => void;
   world: GameWorld;
+  visibility: VisibilityMap;
   legacyReplay?: boolean;
   legacyTraffic?: boolean;
   // Phase 2D: sheepMoveOrders migrated to world.state.aoe2.* via accessor.
@@ -150,6 +152,7 @@ export function registerVillagerEconomySystem(deps: VillagerEconomySystemDeps): 
   const assignmentDeps: GatherAssignmentDeps = {
     legacyReplay: deps.legacyReplay,
     lastResort: deps.legacyReplay ? undefined : new LastResortGathering(),
+    worksiteDanger: deps.legacyReplay || deps.legacyTraffic ? undefined : worksiteDanger(accessor, deps.visibility),
     isHarvestableResource,
     isLandCell,
     findNearestDropOffBuilding,

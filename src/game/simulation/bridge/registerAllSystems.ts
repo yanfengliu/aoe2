@@ -384,7 +384,7 @@ export function registerAllSystems(deps: RegisterAllSystemsDeps): void {
   });
 
   registerVillagerEconomySystem({
-    world, legacyReplay: deps.legacyReplay, legacyTraffic: deps.legacyMatchRules, resumeAfterDelivery: deps.resumeAfterDelivery,
+    world, visibility, legacyReplay: deps.legacyReplay, legacyTraffic: deps.legacyMatchRules, resumeAfterDelivery: deps.resumeAfterDelivery,
     accessor,
     popQueuedEntityOrder: deps.popQueuedEntityOrder,
     hasQueuedEntityOrders: deps.hasQueuedEntityOrders,

@@ -1,17 +1,15 @@
 import type { Position } from 'civ-engine';
 
 import { isEnemyOwner } from '../../alliances';
-import { isDeCivilianUnit } from '../../deCivilianUnits';
+import { visibleRaiders, WORKER_WARNING_DISTANCE } from '../workerThreats';
 import type { GathererComponent, UnitComponent } from '../../types';
-import { aiStatesCodec, combatStatesCodec, playerTeamsCodec, townCenterRefsCodec } from '../bridgeStateSerialize';
+import { aiStatesCodec, playerTeamsCodec, townCenterRefsCodec } from '../bridgeStateSerialize';
 import { manhattanDistanceToFootprint } from '../footprintDistance';
 import type { BridgeStateAccessor } from '../bridgeStateAccessor';
 import type { RecordPlayerHit } from '../playerHitFeed';
 import { buildingFootprint, currentEntityId, manhattanDistance, type GameWorld } from '../pureHelpers';
 import { withinTown } from '../approachOrdering';
 import type { AiOwnerContext, AiPhaseDeps } from './aiSystemTypes';
-
-const WORKER_WARNING_DISTANCE = 4;
 
 // Listen at impact alongside the HUD. Reading the transient hit feed
 // would lose a warning when a save falls between two AI decisions.
@@ -57,16 +55,7 @@ export function withdrawExposedWorkers(deps: AiPhaseDeps, ctx: AiOwnerContext): 
     if (worker?.owner === owner && worker.unitType === 'villager') ctx.claimedVillagers.add(id);
   }
 
-  const teams = deps.accessor.get(playerTeamsCodec);
-  const combat = deps.accessor.get(combatStatesCodec);
-  const nearby: Position[] = [];
-  for (const id of world.query('position', 'unit')) {
-    const u = world.getComponent<UnitComponent>(id, 'unit')!;
-    if (!isEnemyOwner(teams, owner, u.owner) || isDeCivilianUnit(u.unitType)) continue;
-    if ((combat.get(id)?.attackDamage ?? 0) <= 0) continue;
-    const p = world.getComponent<Position>(id, 'position')!;
-    if (deps.visibility.isVisible(owner, p.x, p.y)) nearby.push(p);
-  }
+  const nearby = visibleRaiders(world, owner, deps.accessor, deps.visibility);
   if (!nearby.length) return;
 
   for (const id of world.query('position', 'unit', 'gatherer')) {

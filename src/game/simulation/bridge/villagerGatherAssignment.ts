@@ -69,6 +69,7 @@ const MAX_REACHABILITY_PROBES = 16;
 
 export interface GatherAssignmentDeps {
   lastResort?: LastResortGathering;
+  worksiteDanger?: import('./workerThreats').ThreatenedSites;
   isHarvestableResource: (id: number, resource: ResourceComponent) => boolean;
   /** Whether a land unit can stand on this cell — the shore test for fish. */
   isLandCell: (x: number, y: number) => boolean;
@@ -237,11 +238,14 @@ export function assignNearestResource(
   // return below.
   let refusedForDanger = false;
   const defences = deps.enemyStaticDefences(activeWorld, owner);
-  if (defences.length > 0) {
+  const guarded = gathererUnitType === 'villager' && !gatherer.hasExplicitGatherOrder
+    ? deps.worksiteDanger?.(activeWorld, owner) : undefined;
+  if (defences.length > 0 || guarded) {
     const safe: Candidate[] = [];
     const dangerous: Candidate[] = [];
     for (const candidate of matchingResources) {
-      (isInsideDefenceReach(candidate.position, defences) ? dangerous : safe).push(candidate);
+      const exposed = isInsideDefenceReach(candidate.position, defences) || guarded?.(candidate.position);
+      (exposed ? dangerous : safe).push(candidate);
     }
     refusedForDanger = dangerous.length > 0;
     if (safe.length > 0) {
