@@ -311,10 +311,10 @@
 
 .hud-panel--selection .hud-command-glyph { filter: drop-shadow(0 1px 1px var(--hud-ink)); }
 .hud-panel--selection .hud-command-button--stance[data-command^="formation-"] .hud-command-glyph {
-  color: var(--hud-stone);
+  filter: saturate(.44) brightness(.86) drop-shadow(0 1px 1px var(--hud-ink));
 }
-.hud-panel--selection .hud-command-button--stance[data-command^="formation-"][aria-pressed="true"] .hud-command-glyph {
-  color: var(--hud-shine);
+.hud-panel--selection .hud-command-button--stance[data-command^="formation-"]:is([aria-pressed="true"], :hover, :focus-visible) .hud-command-glyph {
+  filter: drop-shadow(0 1px 1px var(--hud-ink));
 }
 
 .hud-queue-status__percent { color: var(--hud-accent); font-weight: 600; }

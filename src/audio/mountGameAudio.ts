@@ -18,6 +18,7 @@ import { playProceduralCue } from './proceduralVoices';
 import { startAmbience, type AmbienceHandle } from './proceduralAmbience';
 import { primarySelectionRole } from './primarySelectionRole';
 import type { UnitComponent } from '../game/simulation/types';
+import { soundArt } from '../ui/hud/icons/shortcutArt';
 import { IDLE_BELL_BAR_GAP_PX } from '../ui/hud/idleVillagerBell';
 
 export interface MountedGameAudio {
@@ -159,10 +160,7 @@ export function mountGameAudio(
     // A cross also distinguishes the muted state without colour.
     button.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"
       fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" fill-opacity=".24"/>
-      ${muted
-        ? '<path d="m17 9 5 6m0-6-5 6"/>'
-        : '<path d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>'}
+      ${soundArt(muted)}
     </svg>`;
     mix.updateSound(muted, button.innerHTML);
   }

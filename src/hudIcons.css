@@ -135,8 +135,9 @@
    icon-only tiles. */
 .hud-menu-item__glyph {
   flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
+  width: 23px;
+  height: 23px;
+  filter: drop-shadow(0 1px 1px var(--hud-ink));
   color: currentColor;
   opacity: 0.96;
 }

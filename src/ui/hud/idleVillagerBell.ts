@@ -9,6 +9,8 @@
 // select the next idle villager round-robin and centre the camera on them; the
 // '.' hotkey does the same. Shift takes every idle villager in place.
 
+import { workerBust } from './icons/shortcutArt';
+
 export interface IdleVillagerBellDeps {
   countIdleVillagers: () => number;
   select: (all: boolean) => void;
@@ -37,8 +39,7 @@ export function createIdleVillagerBell(deps: IdleVillagerBellDeps): IdleVillager
   button.setAttribute('aria-keyshortcuts', '.');
   button.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"
     fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M3 9h18M6 9l3-5h6l3 5M8 10a4 4 0 1 0 8 0"/>
-    <path d="M4 21c0-3 2-5 5-5l3 3 3-3c3 0 5 2 5 5Z" fill="currentColor" fill-opacity=".35"/>
+    ${workerBust}
   </svg><span data-idle-count>0</span>`;
   const count = button.querySelector('[data-idle-count]') as HTMLElement;
 

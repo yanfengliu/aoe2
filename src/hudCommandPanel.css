@@ -574,8 +574,8 @@
 }
 
 .hud-command-button--icon .hud-command-glyph {
-  width: calc(var(--hud-command-tile) * 0.58);
-  height: calc(var(--hud-command-tile) * 0.58);
+  width: calc(var(--hud-command-tile) * 0.82);
+  height: calc(var(--hud-command-tile) * 0.82);
 }
 
 /* The BUILD PAGE toggle. DE's villager card has exactly two pages — Economic

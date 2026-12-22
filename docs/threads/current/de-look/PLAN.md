@@ -20,6 +20,8 @@
 
 **2026-12-22, [work 163](../../../work/163_gold-trip/plan.md).** Replaced repeated yellow clouds in the turf with a broad, continuous colour field and bands of ripe seed heads. Paths fan out from large building lots and stop at the river. Compared nine paired captures including both ground tiers. In the grass material, the standard deviation of half-tile green means fell from 9.23 to 2.55 levels while single-pixel contrast held at about 16 levels. Verify that workers stay easy to follow in the moving gold run.
 
+**2026-12-22, work 163 command pictures.** The deck, shortcuts and menu use original coloured illustrations. The bell, worker, cart and armours have distinct silhouettes at play size. All three independent reviewers preferred the new controls. The equipment test removes colour and round rank marks before comparing the drawing paths.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.

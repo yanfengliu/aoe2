@@ -19,8 +19,8 @@
   padding: 0;
 }
 .hud-panel--selection .hud-build-page-glyph {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
 }
 
 .hud-tooltip kbd {
@@ -54,17 +54,31 @@
   clip-path: polygon(0 46%, 50% 0, 100% 46%, 100% 100%, 50% 55%, 0 100%);
 }
 .hud-panel--selection .hud-command-button--icon {
-  box-shadow: inset 0 1px 0 var(--hud-hairline-strong), inset 0 -2px 0 var(--hud-solid);
-  &:hover:not(:disabled) { border-color: var(--hud-brass); }
-  &:disabled { opacity: .55; filter: saturate(.55); }
+  &:disabled { opacity: .69; filter: saturate(.48); }
+}
+.hud-panel--selection .hud-command-deck :is(.hud-command-button--icon, .hud-build-card):not([aria-pressed="true"]):not([data-command-active="true"]) {
+  background-image:
+    linear-gradient(135deg, var(--hud-rim-light), transparent 24%, transparent 79%, var(--hud-surface-shade)),
+    radial-gradient(ellipse at 44% 30%, var(--hud-surface-wash), transparent 66%),
+    linear-gradient(var(--hud-portrait-mid), var(--hud-portrait-badge) 72%, var(--hud-ink));
+  box-shadow: var(--hud-card-rim), inset 0 0 0 1px var(--hud-surface-shade), 0 1px 1px var(--hud-ink);
+
+  &:enabled:is(:hover, :focus-visible) {
+    border-color: var(--hud-shine);
+    box-shadow: var(--hud-card-rim), inset 0 0 8px var(--hud-glow), 0 0 5px var(--hud-edge);
+  }
+  &:enabled:active { box-shadow: inset 0 2px 7px var(--hud-ink); }
+}
+.hud-panel--selection .hud-command-deck :is(.hud-command-button--icon, .hud-build-card) .hud-portrait {
+  filter: contrast(1.12) saturate(1.16) drop-shadow(0 1px 1px var(--hud-ink));
 }
 .hud-command-deck :is(.hud-command-group--research, .hud-command-group--train) {
   & .hud-portrait, & .hud-command-glyph {
     width: calc(var(--hud-command-tile) - 5px);
     height: calc(var(--hud-command-tile) - 5px);
   }
-  & .hud-command-button:not(:disabled) {
-    background-image: radial-gradient(ellipse at 50% 30%, var(--hud-portrait-halo), var(--hud-portrait-rim));
+  & .hud-command-button:has(.hud-portrait) {
+    overflow: hidden;
   }
 }
 .hud-panel--selection .hud-command-group--action .hud-command-list:has(> :only-child) {

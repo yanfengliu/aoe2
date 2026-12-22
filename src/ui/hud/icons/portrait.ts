@@ -14,7 +14,11 @@ const portraits = new Map<string, string>(portraitTypes.map((type, i) => {
 }));
 
 export function portrait(type: string, entityId?: number): string {
-  const tile = type === 'villager' && entityId !== undefined ? villagerModel(entityId) : type;
+  // The straw hat identifies the generic training order. As soon as a
+  // worker has an identity, show that worker's actual world appearance.
+  const tile = type === 'villager'
+    ? (entityId === undefined ? 'farmer' : villagerModel(entityId))
+    : type;
   return portraits.get(tile) ?? '';
 }
 

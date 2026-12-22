@@ -3,6 +3,7 @@
 // 500-LOC budget after the new "Replay (live session)" button landed.
 // The template is a pure string constant — no behavior change.
 
+import { menuBars } from './icons/shortcutArt';
 import { HUD_CHIP_TOOLTIPS } from './tooltips';
 import {
   GAME_MENU_CAPTIONS,
@@ -170,7 +171,7 @@ export const HUD_TEMPLATE_HTML = `
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
-            <path d="M4 6h16M4 12h16M4 18h16"/>
+            ${menuBars}
           </svg>
         </button>
       </div>

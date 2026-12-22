@@ -19,6 +19,7 @@ import type {
   ResourceKind,
 } from '../../../game/simulation/types';
 
+import { civicActions } from './civicArt';
 import { RESOURCE_GLYPH_BODY, type ResourceGlyphKind } from './resourceArt';
 export type { ResourceGlyphKind } from './resourceArt';
 
@@ -383,31 +384,9 @@ export function marketActionGlyph(
   );
 }
 
-// Per-action glyphs for the "action" command buttons. Ungarrison = units
-// leaving a building, drawn as an arrow rising out of an open-topped
-// container. Exhaustive over `ActionType` so a newly-added action forces a
-// glyph here. Defaults to the 17px command class.
-const ACTION_GLYPH_BODY: Record<ActionType, string> = {
-  ungarrison:
-    '<path d="M5 13v6h14v-6"/>' +
-    '<path d="M12 16.5V5"/>' +
-    '<path d="M8.5 8.5 12 5l3.5 3.5"/>',
-  'remove-gather-point':
-    '<path d="M5 21V3c5-2 8 3 14 0v8c-6 3-9-2-14 0M14 15l6 6m0-6-6 6"/>',
-  // A bell with a clapper: the town alarm.
-  'ring-town-bell':
-    '<path d="M12 4a5 5 0 0 1 5 5v4l1.5 2.5H5.5L7 13V9a5 5 0 0 1 5-5z"/>' +
-    '<circle cx="12" cy="18.5" r="1.4"/>',
-  // A curved pick on a long handle, with the return arrow below it.
-  'back-to-work':
-    '<path d="M4 20 15.7 7.3" stroke-width="2.6"/>' +
-    '<path d="M5.3 3.5Q18.8 3 20.5 17 16 7.8 5.3 3.5Z" fill="currentColor"/>' +
-    '<path d="M14.5 13.6c4.7 0 5.3 6.1.4 6.1h-4.1m2.3-2.5-2.6 2.5 2.6 2.1"/>',
-};
-
 export function actionGlyph(
   actionType: ActionType,
   cls: string = 'hud-command-glyph',
 ): string {
-  return svg(cls, ACTION_GLYPH_BODY[actionType]);
+  return svg(cls, civicActions[actionType]);
 }

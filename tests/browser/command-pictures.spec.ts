@@ -38,7 +38,9 @@ test('Town Center shows pictures with hover help and keyboard hints, including l
   await card.hover();
   await expect(tip).toContainText('Villager');
   await expect(tip).toContainText('50 food');
-  await expect(tip.locator('kbd')).toHaveAttribute('data-key', 'Q');
+  await expect(tip.locator('kbd[data-key]')).toHaveAttribute('data-key', 'Q');
+  await expect(tip.locator('.hud-tooltip__batch kbd')).toHaveText('Shift');
+  await expect(tip.locator('.hud-tooltip__batch')).toContainText('Train up to 5 at once');
   await page.locator('[data-command="research-feudal-age"]').hover();
   await expect(tip).toContainText('Feudal Age');
   await expect(tip).toContainText('Dark Age buildings');
