@@ -68,7 +68,11 @@ export interface ProjectedEntityView extends Partial<ProjectedWork> {
 // are the unit's PROJECTED (sub-cell fine) coordinates at death.
 export interface ProjectedUnitDeathView {
   id: number;
+  /** Match a last visible pose only to this incarnation of the unit. */
+  generation?: number;
   tick: number;
+  /** Fractional ticks after the match ends, only on the display copy. */
+  settlingTicks?: number;
   x: number;
   y: number;
   owner: number;
@@ -118,8 +122,8 @@ export interface ProjectedFrameView {
   mapHeight: number;
   visibleCells: number[];
   exploredCells: number[];
-  // Deaths from the last DEATH_FEED_TICKS at cells this player can currently
-  // see. TRANSIENT render info: never persisted (a load drops in-flight
+  // Deaths witnessed at impact during the last DEATH_FEED_TICKS, even
+  // if sight has since closed. Never persisted (a load drops in-flight
   // animations), re-emitted naturally during replays.
   recentUnitDeaths: ProjectedUnitDeathView[];
   /** Witnessed impacts only. Omitted between collapses. */

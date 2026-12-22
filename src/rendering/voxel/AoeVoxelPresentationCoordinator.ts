@@ -17,7 +17,7 @@ import type {
   PlacementPreviewVisualState,
   SelectionBoxState,
 } from '../viewTypes';
-import type { AoeVoxelOverlayInput } from './aoeVoxelOverlayParts';
+import { DEATH_FEED_WINDOW_TICKS, type AoeVoxelOverlayInput } from './aoeVoxelOverlayParts';
 
 export interface VoxelPresentationBridge {
   getRenderState(): RenderState;
@@ -185,8 +185,18 @@ export function createAoeVoxelPresentationCoordinator(
     const state = bridge.getRenderState();
     const alpha = bridge.getRenderInterpolationAlpha();
     const losses = state.frame?.recentBuildingLosses;
-    const nextSettling = losses?.length
-      ? Math.min(COLLAPSE_TICKS, settlingTicks + finishedMs * TPS / 1000) : 0;
+    const now = state.tick + alpha;
+    let nextSettling = state.tick === lastRenderedTick ? settlingTicks : 0;
+    if (finishedMs > 0 && state.frame) {
+      // Spend real time only until the last witnessed impact has settled.
+      // A pause never enters here, and a seek starts with a fresh clock.
+      let duration = 0;
+      for (const loss of losses ?? []) duration = Math.max(duration, COLLAPSE_TICKS - (now - loss.tick));
+      for (const death of state.frame.recentUnitDeaths) {
+        duration = Math.max(duration, DEATH_FEED_WINDOW_TICKS - (now - death.tick));
+      }
+      nextSettling = Math.min(duration, nextSettling + finishedMs * TPS / 1000);
+    }
     const nextInteractionKey = interactionKey();
     const nextSelectionKey = selectionKeyOf(state.entities);
     if (
@@ -208,14 +218,17 @@ export function createAoeVoxelPresentationCoordinator(
 
     const placement = bridgeSwapPending ? null : deps.getPlacementPreviewState();
     const selectionBox = bridgeSwapPending ? null : deps.getSelectionBoxState();
-    deps.present(displayedEntities, (state.tick + alpha) * 1_000 / TPS, {
+    deps.present(displayedEntities, now * 1_000 / TPS, {
       // Keep the original impact timestamp, positions, arrows and simulation clock.
       // Expire the display records too, so vegetation can return after conquest.
       projectileAlpha: alpha,
-      frame: settlingTicks && state.frame && losses ? {
+      frame: settlingTicks && state.frame ? {
         ...state.frame,
+        recentUnitDeaths: state.frame.recentUnitDeaths
+          .filter(death => now - death.tick + settlingTicks < DEATH_FEED_WINDOW_TICKS)
+          .map(death => ({ ...death, settlingTicks })),
         recentBuildingLosses: losses
-          .filter(loss => state.tick + alpha - loss.tick + settlingTicks < COLLAPSE_TICKS)
+          ?.filter(loss => now - loss.tick + settlingTicks < COLLAPSE_TICKS)
           .map(loss => ({ ...loss, settlingTicks })),
       } : state.frame,
       placementPreview: placement,

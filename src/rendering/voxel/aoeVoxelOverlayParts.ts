@@ -1,6 +1,7 @@
 import type {
   ProjectedEntityView,
   ProjectedFrameView,
+  ProjectedUnitDeathView,
 } from '../../game/simulation/types';
 import { createProjectileParts } from './aoeVoxelProjectileParts';
 import type { PlacementPreviewViewState, SelectionBoxState } from '../viewTypes';
@@ -204,16 +205,32 @@ function placementParts(preview: PlacementPreviewViewState | null): VoxelPart[] 
 
 // Death collapse (v0.3.119): rebuild the dead unit's OWN recipe as a corpse
 // that tips over and sinks across the feed window — a fall, not a debris
-// pile. Deterministic: progress comes from (frame.tick - death.tick), the
+// pile. Deterministic: progress comes from the displayed tick, the
 // fall heading from a hash of the death id, so the same death always falls
 // the same way in replays and saves alike.
 export const DEATH_FEED_WINDOW_TICKS = 10;
 
-function deathParts(frame: ProjectedFrameView | null): VoxelPart[] {
+export function deathProgress(death: ProjectedUnitDeathView, tick: number): number {
+  return (tick - death.tick + (death.settlingTicks ?? 0)) / DEATH_FEED_WINDOW_TICKS;
+}
+
+// Like live units, the feed carries projected roots. The body recipe
+// adds the half-cell offset when it places the model in world space.
+export function deathEntity(death: ProjectedUnitDeathView): ProjectedEntityView {
+  const { id, generation, unitType, owner, tint, size, x, y } = death;
+  return {
+    id, generation, entityType: unitType, kind: 'unit', layer: 'unit', owner, tint, size, x, y,
+    footprintWidth: 1, footprintHeight: 1, currentHp: 0, maxHp: 1,
+    selected: false, isMemory: false, visualVariant: 'default',
+  };
+}
+
+function deathParts(frame: ProjectedFrameView | null, alpha = 0): VoxelPart[] {
   if (!frame) return [];
   return frame.recentUnitDeaths.flatMap((death) => {
     const prefix = `ui:death:${String(death.id)}:${String(death.tick)}`;
-    const progress = Math.min(1, Math.max(0, (frame.tick - death.tick) / DEATH_FEED_WINDOW_TICKS));
+    const progress = deathProgress(death, frame.tick + alpha);
+    if (progress < 0 || progress >= 1) return [];
     // A hashed horizontal fall direction, stable per death.
     const heading = ((death.id * 2654435761) >>> 16) % 628 / 100;
     const fx = Math.sin(heading);
@@ -223,23 +240,7 @@ function deathParts(frame: ProjectedFrameView | null): VoxelPart[] {
     // standing unit, so a linear ramp hid the whole event (capture-proven).
     const theta = Math.min(1, progress ** 0.55) * 1.45;
     const sink = Math.max(0, progress - 0.6) / 0.4 * 0.35;
-    const corpseView = {
-      id: death.id,
-      kind: 'unit',
-      entityType: death.unitType,
-      owner: death.owner,
-      tint: death.tint,
-      size: death.size,
-      x: death.x - 0.5,
-      y: death.y - 0.5,
-      footprintWidth: 1,
-      footprintHeight: 1,
-      currentHp: 0,
-      maxHp: 1,
-      selected: false,
-      isMemory: false,
-    } as unknown as ProjectedEntityView;
-    const body = staticVoxelPartsForEntity(corpseView, prefix)
+    const body = staticVoxelPartsForEntity(deathEntity(death), prefix)
       // The recipe's cast shadow makes no sense under a toppling body,
       // and a dying soldier DROPS his gear — a spear riding the fall reads
       // as a flying plank (the first capture proved it), so weapons, tools,
@@ -300,7 +301,7 @@ export function createAoeVoxelOverlayParts(
     ...(voxelFigures ? healthParts(entities) : []),
     ...placementParts(input.placementPreview),
     ...hitParts(entities, input.hitEntityIdentities ?? []),
-    ...(voxelFigures ? deathParts(input.frame) : []),
+    ...(voxelFigures ? deathParts(input.frame, input.projectileAlpha) : []),
     // Spec §10.4: shots in the air, positioned for this frame's tick.
     ...createProjectileParts(input.frame, input.projectileAlpha, entities),
   ];

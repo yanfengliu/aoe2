@@ -169,9 +169,10 @@ export class AoeVoxelAdapter {
       const covered = new Set(occlusion.occluded.map(unit => unit.id));
       this.currentModels = {
         epoch: this.epoch, entities: prepared.entities, sampleTimeMs,
+        viewer: overlays.frame?.playerId, seed: overlays.frame?.seed,
         sunlight: this.entityPreparer.usesSunMap,
         visibleTerrain: this.terrainFrame.visibleTiles, unknownTile: this.terrainFrame.unknownTile,
-        losses: lossPoses(overlays.frame), preview: overlays.placementPreview,
+        losses: lossPoses(overlays.frame, sampleTimeMs, this.currentModels), preview: overlays.placementPreview,
         previewUnits: overlays.selectionPreviewEntityIds, selectionBox: overlays.selectionBox ?? null,
         covered,
         falling: fallingLots(overlays.frame, prepared.entities, sampleTimeMs, covered, this.currentModels?.falling),

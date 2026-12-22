@@ -44,6 +44,8 @@ import { PoseAtlas } from './poseAtlas';
 
 export interface ModelFrame {
   readonly epoch: string;
+  readonly viewer?: number;
+  readonly seed?: string;
   readonly entities: readonly PreparedVoxelEntity[];
   readonly sunlight?: boolean;
   readonly visibleTerrain?: readonly ProjectedEntityView[];
@@ -183,7 +185,7 @@ export class WorldModels {
     const x = e.x + .5, z = e.y + .5;
     const dye = teamColor(e);
     const step = (a?.gaitPhaseRadians ?? 0) / turn;
-    const moving = a?.locomotionWeight ?? 0;
+    const effort = loss?.effort ?? 1, moving = (a?.locomotionWeight ?? 0) * effort;
     const shift = (a?.phaseRadians ?? 0) / turn;
     const ambient = time / 2520 + shift;
     const yaw = a ? Math.atan2(a.directionX, a.directionZ) : 0;
@@ -191,16 +193,16 @@ export class WorldModels {
     // strike finish before either the work pose or its prop takes the hand.
     const attacking = a && a.attackWeight > 0;
     const strike = attacking ? a.attackWeight * recovery(a.attackPhase) : 0;
-    const finishing = profile.role === 'villager' && !attacking && !loss ? finishingStroke(e) : undefined;
+    const finishing = profile.role === 'villager' && !attacking ? finishingStroke(e) : undefined;
     const verb = attacking ? undefined : e.activeVerb ?? finishing;
-    const work = verb && verb !== 'building' ? 1 - moving : (a?.workWeight ?? 0);
+    const work = verb && verb !== 'building' ? 1 - (a?.locomotionWeight ?? 0) : (a?.workWeight ?? 0);
     const hit = verb === 'striking' || verb === 'butchering' ? e.strikeTick : undefined;
     const action = attacking ? a.attackPhase : hit !== undefined ? knifePhase(time, hit)
       : a && (a.workWeight || finishing) ? a.workPhase : time / 928 + shift;
-    const acting = attacking ? strike : work;
+    const acting = (attacking ? strike : work) * effort;
     const lunge = profile.weapon === 'ram' ? 0 : strike * Math.sin(action * Math.PI) * 0.098;
     const px = x + Math.sin(yaw) * lunge, pz = z + Math.cos(yaw) * lunge;
-    const light = loss?.shade ?? (profile.elite ? 1.12 : 1);
+    const light = (loss?.shade ?? 1) * (profile.elite ? 1.12 : 1);
     const fit = unitFit(key, profile);
     const { vehicle, mount, saddle, sx, sy, sz, draft, along } = fit;
     if (!loss && !e.isMemory && profile.role !== 'ship') {
@@ -223,9 +225,10 @@ export class WorldModels {
       }
       const model = place(bx, ground - draft, bz, yaw, sx, sy, sz);
       let wake = -1;
-      if (draft && !loss && !e.isMemory) {
+      if (draft && !e.isMemory) {
+        if (loss) this.waves.set(time);
         floatHull(model, this.waves, key, px, ground, pz, yaw, sx, sy);
-        wake = this.wakes.put(key, px, pz, ground, yaw, sx, moving, (time * .001 + shift * 16) % 64);
+        if (!loss) wake = this.wakes.put(key, px, pz, ground, yaw, sx, moving, (time * .001 + shift * 16) % 64);
       }
       if (loss) model.premultiply(loss.pivot);
       const reflect = this.sunlight && wake >= 0;
@@ -250,7 +253,7 @@ export class WorldModels {
       }
       if (key === 'longship') {
         for (let side = -1; side <= 1; side += 2) {
-          const bank = setOarMatrix(extra, model, side, a?.gaitPhaseRadians ?? 0, loss ? 0 : moving);
+          const bank = setOarMatrix(extra, model, side, a?.gaitPhaseRadians ?? 0, moving);
           if (wake >= 0 && moving > 0) this.wakes.paddles(wake, side, bank);
           if (reflect) this.reflections.put('oarBank', bank, dye, light);
           this.rigid.put('oarBank', bank, dye, light);
@@ -427,10 +430,7 @@ export class WorldModels {
       }
       this.covered = false;
       this.fires += drawFallingBuildings(this.scenery, this.effects, frame.falling, time, teamColor);
-      if (frame.losses)
-        for (const loss of frame.losses) {
-          this.unit({ entity: loss.entity, ground: 0 }, loss.key, 0, loss);
-        }
+      for (const loss of frame.losses ?? []) this.unit(loss.stance, loss.key, loss.stance.sampleTimeMs, loss);
       const p = frame.preview;
       if (p?.active)
         placeBuilding(

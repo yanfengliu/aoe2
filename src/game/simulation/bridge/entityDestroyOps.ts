@@ -162,9 +162,13 @@ export function createEntityDestroyOps(deps: EntityDestroyOpsDeps): EntityDestro
       witnessedBy.push(unit.owner);
     }
     const deaths = state.recentUnitDeaths;
+    // The engine advances its public tick after combat. Match the visible
+    // strike and building collapse so the first frame starts upright.
+    const tick = world.tick + 1;
     deaths.push({
       id,
-      tick: world.tick,
+      generation: world.getEntityGeneration(id),
+      tick,
       x,
       y,
       owner: unit.owner,
@@ -176,7 +180,7 @@ export function createEntityDestroyOps(deps: EntityDestroyOpsDeps): EntityDestro
     // Prune in place: drop aged-out records (and never let the list grow past
     // a hard cap even under a mass-death tick).
     const MAX_DEATH_FEED_ENTRIES = 64;
-    const minTick = world.tick - DEATH_FEED_TICKS;
+    const minTick = tick - DEATH_FEED_TICKS;
     let write = 0;
     for (let read = 0; read < deaths.length; read += 1) {
       if (deaths[read]!.tick >= minTick) {
