@@ -34,6 +34,29 @@ function anchors(ground: AoeDeGround) {
   return result;
 }
 
+it('groups ripe seed heads into stands with short turf between them', () => {
+  const ground = new AoeDeGround();
+  try {
+    ground.mesh.receiveShadow = true;
+    ground.update(empty(), 0);
+    ground.frame(view);
+    const stalks = meshes(ground).find(o => o.name === 'Meadow timothy')!;
+    const plants = new Map<string, number>();
+    const pose = new Matrix4();
+    for (let i = 0; i < stalks.count; i++) {
+      stalks.getMatrixAt(i, pose);
+      const cell = Math.floor(pose.elements[12]) + '/' + Math.floor(pose.elements[14]);
+      plants.set(cell, (plants.get(cell) ?? 0) + 1);
+    }
+    const stands = [...plants.values()].filter(n => n >= 2);
+    expect(stands.length).toBeGreaterThan(9);
+    expect(stands.length).toBeLessThan(stalks.count / 2);
+    expect(plants.size).toBeLessThan(170);
+  } finally {
+    ground.dispose();
+  }
+});
+
 it('batches individually curved blades and seed heads, stable through time and camera motion', () => {
   const ground = new AoeDeGround();
   try {

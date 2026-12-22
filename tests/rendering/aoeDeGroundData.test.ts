@@ -197,6 +197,26 @@ describe('Natural ground data', () => {
     expect(dirtAt(0, 0)).toBe(0);
   });
 
+  it('wears the turf at a large doorway, stops on the near bank and restores the same ground on rewind', () => {
+    const hall = { ...building(0, 0, 4, 4), entityType: 'town-center' as const };
+    const tiles = map((x) => x === 5 ? 'water' : 'grass');
+    const samples = (entities: ProjectedEntityView[]) => {
+      const { cells, fields } = packDeGround(entities, null, .6);
+      return (x: number, z: number) => {
+        const index = 4 * (z * SIZE + x);
+        expect(fields[index + 2]).toBe(cells[index + 1]);
+        return fields[index + 2]!;
+      };
+    };
+    const yard = samples(tiles.concat(hall));
+    expect(yard(4, 2)).toBeGreaterThan(DE_GROUND_DIRT_RING);
+    expect(yard(4, 4)).toBe(DE_GROUND_DIRT_RING);
+    for (const x of [5, 6, 7]) expect(yard(x, 2)).toBe(0);
+    expect(yard(1, 5)).toBeGreaterThan(0);
+    expect(samples(tiles)(1, 5)).toBe(0);
+    expect(samples([hall, ...tiles])(1, 5)).toBe(yard(1, 5));
+  });
+
   it('packs the same bytes whatever an unexplored cell holds: kind, or a building on it', () => {
     const frame = fogFrame();
     const explored = new Set(frame.exploredCells);

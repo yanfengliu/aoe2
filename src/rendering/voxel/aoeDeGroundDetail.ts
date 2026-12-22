@@ -39,22 +39,24 @@ export type DeGroundLayer = (typeof DE_GROUND_LAYERS)[number];
 // and levels of dryness. Keep a cooler, denser sward on low ground.
 function meadowPainter(hill: boolean): LayerPainter {
   const seed = hill ? 7201 : 7001;
-  const mottle = new TileFbm(6, 4, seed);
-  const clumps = new TileFbm(16, 3, seed + 10);
-  const dryness = new TileFbm(10, 3, seed + 20);
+  // Keep strong contrast at a few texels (tufts, bent stems). The
+  // four-tile swatch must not also carry the shape of a whole field.
+  const mottle = new TileFbm(18, 3, seed);
+  const clumps = new TileFbm(34, 2, seed + 10);
+  const dryness = new TileFbm(22, 3, seed + 20);
   const { light, straw } = meadow(DE_GROUND_DETAIL_SIZE, seed + 30);
-  const DARK: Rgb = hill ? [94, 108, 62] : [67, 96, 56];
-  const LIGHT: Rgb = hill ? [136, 147, 92] : [115, 136, 72];
-  const DRY: Rgb = hill ? [158, 141, 94] : [144, 130, 79];
+  const DARK: Rgb = hill ? [111, 119, 69] : [76, 110, 62];
+  const LIGHT: Rgb = hill ? [123, 139, 79] : [98, 128, 64];
+  const DRY: Rgb = hill ? [173, 150, 96] : [154, 142, 76];
   return (paint, u, v, s, t) => {
     const i = u + v * DE_GROUND_DETAIL_SIZE;
     const k = clumps.at(s, t);
     const m = mottle.at(s, t);
-    const dry = smoothstep(0.51, 0.84, dryness.at(s, t) + 0.18 * (k - 0.5));
+    const dry = smoothstep(0.58, 0.84, dryness.at(s, t) + 0.22 * (k - 0.5));
     paint
-      .between(DARK, LIGHT, smoothstep(0.17, 0.83, m))
-      .toward(DRY, dry * (hill ? 0.53 : 0.34) + straw[i]! * 0.63)
-      .scale((0.83 + 0.34 * k) * (1 + light[i]!));
+      .between(DARK, LIGHT, smoothstep(0.23, 0.77, m))
+      .toward(DRY, dry * (hill ? 0.54 : 0.38) + straw[i]! * 0.7)
+      .scale((0.84 + 0.32 * k) * (1 + 1.28 * light[i]!));
     return 0.26 + 0.28 * k + 0.22 * m + 0.31 * light[i]!;
   };
 }

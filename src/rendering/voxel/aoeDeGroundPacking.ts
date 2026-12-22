@@ -109,7 +109,7 @@ export class KeptDeGroundPacking {
       const i = y * width + x;
       if (kinds[i] && kinds[i] !== DE_GROUND_KIND_CODE.water && amount > dirt[i]!) dirt[i] = amount;
     };
-    markBuildingDirt(sources.split ? sources.tail : sources.head, width, height, known, mark, frame);
+    markBuildingDirt(sources.split ? sources.tail : sources.head, width, height, known, i => kinds[i]!, mark, frame);
 
     // Copy a texture only at its first changed cell. The ground mesh holds its own copy and may still be
     // displaying any earlier result if a bridge replacement was rolled back.

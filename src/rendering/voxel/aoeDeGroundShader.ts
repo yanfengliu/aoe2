@@ -33,7 +33,7 @@ import {
 } from './aoeDeGroundDetail';
 
 /** Bumped whenever the GLSL below changes, so Three compiles the new program rather than reusing a cached one. */
-export const DE_GROUND_PROGRAM_KEY = 'aoe2-de-ground-13';
+export const DE_GROUND_PROGRAM_KEY = 'aoe2-de-ground-15';
 
 function layerIndex(layer: (typeof DE_GROUND_LAYERS)[number]): string {
   return `${String(DE_GROUND_LAYERS.indexOf(layer))}.0`;
@@ -107,10 +107,23 @@ vec2 dePastureUv( vec2 uv, vec4 macro ) {
 	return uv + bend + drift + .16;
 }
 
+// The colour of the meadow belongs to the land. Slow changes of moisture
+// and sunlight carry across many swatches of grass. Tufts interrupt the
+// boundary between the short green turf and the taller straw on dry ground.
+vec3 dePasture( vec3 texel, vec4 field, float hill ) {
+	float dry = dot( field, vec4( .60, .14, .37, -.17 ) ) + .03 + .18 * hill;
+	float bank = dot( field, vec4( .30, .43, -.37, .34 ) ) + .15;
+	float stem = texel.g - .176 - .05 * hill;
+	float straw = smoothstep( .56, .82, dry + .95 * stem );
+	vec3 lush = mix( vec3( .58, .79, .97 ), vec3( 1.14, 1.08, .84 ), smoothstep( .08, .8, bank ) );
+	vec3 rye = mix( vec3( 1.65, 1.04, .75 ), vec3( 1.4, 1.04, .9 ), hill );
+	vec3 dye = mix( lush, rye, straw );
+	return texel * dye * ( .86 + .24 * field.g + .14 * field.a );
+}
+
 // Shallow water lightens as it approaches known land.
 vec3 deTinted( int kind, vec3 texel, vec4 macro, float shallow ) {
-	if ( kind == DE_GRASS ) return texel * ( mix( vec3( 0.9, 1.0, 0.9 ), vec3( 1.1, 1.03, 0.84 ), macro.r ) * ( 0.9 + 0.2 * macro.g ) );
-	if ( kind == DE_HILL ) return texel * ( mix( vec3( 0.95, 1.0, 0.95 ), vec3( 1.05, 1.02, 0.9 ), macro.r ) * ( 0.92 + 0.16 * macro.g ) );
+	if ( kind == DE_GRASS || kind == DE_HILL ) return dePasture( texel, macro, kind == DE_HILL ? 1. : .0 );
 	if ( kind == DE_FOREST ) return texel * ( 0.88 + 0.24 * macro.g );
 	vec3 surface = texel * ( 0.86 + 0.28 * macro.r );
 	return mix( surface, surface * vec3( 1.25, 1.35, 1.3 ), shallow * 0.6 );
@@ -192,7 +205,7 @@ vec4 deGround( vec2 p, vec2 gx, vec2 gy, vec2 cut, vec2 cx, vec2 cy ) {
 		// almost-black diamond under a lone tree. Keep the exact cells.
 		float leafNoise = .45 * wander + .33 * ( macro.r - .5 );
 		land.x = clamp( cover.x + leafNoise * cover.x * ( 1. - cover.x ) * 4., .0, 1. );
-		float earth = smoothstep( 0.40, 0.60, cover.z + ( macro.a - 0.5 ) * 0.30 - 0.025 );
+		float earth = smoothstep( 0.35, 0.68, cover.z + ( macro.a - 0.5 ) * 0.30 - 0.025 );
 		float warp = deBankWarp(p, macro);
 		float bank = cover.w + warp * smoothstep(.0,.21,cover.w);
 		float beach = smoothstep( 0.161, 0.344, bank );
@@ -336,7 +349,7 @@ vec4 deGround( vec2 p, vec2 gx, vec2 gy, vec2 cut, vec2 cx, vec2 cy ) {
 	float dirtAmount = 0.0;
 	if ( dirt > 0.12 ) {
 		dirtTexel = deSurface( DE_LAYER_DIRT, uv, gx, gy );
-		dirtAmount = smoothstep( 0.4, 0.6, dirt + ( dirtTexel.a - 0.5 ) * 0.25 + ( macro.a - 0.5 ) * 0.3 );
+		dirtAmount = smoothstep( 0.34, 0.7, dirt + ( dirtTexel.a - 0.5 ) * 0.34 + ( macro.a - 0.5 ) * 0.3 );
 	}
 
 	// Each surface present: its texel, and a score whose soft maximum picks the surface.

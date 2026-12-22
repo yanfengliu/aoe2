@@ -42,6 +42,34 @@ describe.each(['grass', 'hill', 'forest'] as const)('%s cover', (layer) => {
     expect(blades / (size * size)).toBeGreaterThan(layer === 'forest' ? 0.01 : 0.02);
   });
 
+  if (layer !== 'forest') {
+    it('keeps strong contrast in blades and weak contrast across each repeating patch', () => {
+      // A texture covers four world tiles. Half-tile patches that are brighter
+      // everywhere they recur can be seen from the normal play camera.
+      const span = size / (DE_GROUND_DETAIL_SPAN * 2);
+      const values: number[] = [];
+      let square = 0;
+      for (let y = 0; y < size; y += span) {
+        for (let x = 0; x < size; x += span) {
+          let sum = 0;
+          for (let j = y; j < y + span; j++) {
+            for (let i = x; i < x + span; i++) {
+              const value = green(i, j);
+              sum += value;
+              square += value * value;
+            }
+          }
+          values.push(sum / (span * span));
+        }
+      }
+      const mean = values.reduce((a, b) => a + b) / values.length;
+      const broad = Math.sqrt(values.reduce((v, a) => v + (a - mean) ** 2, 0) / values.length);
+      const local = Math.sqrt(square / (size * size) - mean ** 2);
+      expect(local, 'small blades retain a range of tones').toBeGreaterThan(11);
+      expect(broad, 'visible repeat of field-scale patches').toBeLessThan(4);
+    });
+  }
+
   it('tiles without a bright or dark join', () => {
     let edges = 0,
       all = 0;

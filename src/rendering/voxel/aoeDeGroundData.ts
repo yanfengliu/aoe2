@@ -10,6 +10,7 @@
 // bytes.
 
 import { buildingPlot } from './projectedPlots';
+import { hash01 } from './aoeVoxelRecipeTypes';
 import { COLLAPSE_TICKS, type ProjectedFrameView } from '../../game/simulation/renderViewTypes';
 import type { ProjectedEntityView, TerrainKind } from '../../game/simulation/types';
 
@@ -89,6 +90,7 @@ export function markBuildingDirt(
   width: number,
   height: number,
   known: (index: number) => boolean,
+  terrain: (index: number) => number,
   dirt: (x: number, y: number, amount: number) => void,
   frame?: ProjectedFrameView | null,
 ): void {
@@ -108,6 +110,35 @@ export function markBuildingDirt(
         dirt(x, y, inside ? DE_GROUND_DIRT_FOOTPRINT : DE_GROUND_DIRT_RING);
       }
     }
+    // A large hall wears through at the two front entrances before the
+    // corners. Taper short, uneven approaches and stop at the first bank.
+    // This is a property of the displayed lot, including remembered lots.
+    if (w >= 3 && h >= 3) {
+      const approach = (x: number, y: number, dx: number, dy: number) => {
+        const bend = hash01(x, y, 913) < .5 ? -1 : 1;
+        const length = hash01(x, y, 914);
+        for (let i = 0; i < 4; i++) {
+          if (x < 0 || y < 0 || x >= width || y >= height) break;
+          const k = terrain(y * width + x);
+          if (k !== DE_GROUND_KIND_CODE.grass && k !== DE_GROUND_KIND_CODE.hill) break;
+          const traffic = 196 - 38 * i + (length - .5) * 28;
+          dirt(x, y, Math.round(traffic));
+          if (i === 1) {
+            const tx = x + dy * bend, ty = y + dx * bend;
+            if (tx < 0 || ty < 0 || tx >= width || ty >= height) break;
+            const next = terrain(ty * width + tx);
+            if (next !== DE_GROUND_KIND_CODE.grass && next !== DE_GROUND_KIND_CODE.hill) break;
+            dirt(tx, ty, Math.round(traffic * .77));
+            x = tx;
+            y = ty;
+          }
+          x += dx;
+          y += dy;
+        }
+      };
+      approach(x0 + w, y0 + Math.floor(h / 2), 1, 0);
+      approach(x0 + Math.floor((w - 1) / 2), y0 + h, 0, 1);
+    }
   }
   // Nearby grass stays trampled until the structure lands. Let the
   // existing dirt mask dissolve from the ragged ring towards the centre.
@@ -117,7 +148,7 @@ export function markBuildingDirt(
       const age = frame.tick - tick + Math.floor(settlingTicks);
       if (age < 0 || age >= COLLAPSE_TICKS) continue;
       const strength = Math.min(1, 2 * (1 - age / COLLAPSE_TICKS));
-      markBuildingDirt([building], width, height, known, (x, y, amount) => dirt(x, y, Math.round(amount * strength)));
+      markBuildingDirt([building], width, height, known, terrain, (x, y, amount) => dirt(x, y, Math.round(amount * strength)));
     }
   }
 }
@@ -184,7 +215,7 @@ export function packDeGround(
     if (code === DE_GROUND_UNEXPLORED || code === DE_GROUND_KIND_CODE.water) return;
     cells[offset + 1] = Math.max(cells[offset + 1]!, amount);
   };
-  markBuildingDirt(entities, width, height, known, dirt, frame);
+  markBuildingDirt(entities, width, height, known, index => cells[index * 4]!, dirt, frame);
   for (let index = 0; index < count; index += 1) fields[index * 4 + 2] = cells[index * 4 + 1]!;
   return { width, height, cells, fields };
 }

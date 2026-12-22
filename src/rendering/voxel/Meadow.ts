@@ -13,6 +13,7 @@ import { decodeArtwork } from '../foundry/decodeArtwork';
 import type { AoeVoxelCameraView } from './aoeCameraSync';
 import { DE_GROUND_KIND_CODE as kind } from './aoeDeGroundData';
 import { hash01 } from './aoeVoxelRecipeTypes';
+import { ripePasture } from './pastureGrowth';
 
 // Per-frame hard limits even on very large monitors. The field meshes
 // have 100, 160 and 150 triangles respectively. Distant pasture is in the turf.
@@ -144,22 +145,27 @@ export class Meadow {
   }
 
   private plant(x: number, z: number, salt: number, mesh: InstancedMesh) {
-    const px = x + 0.23 + 0.54 * hash01(x, z, salt),
-      pz = z + 0.23 + 0.54 * hash01(x, z, salt + 1);
+    const px = x + 0.135 + 0.73 * hash01(x, z, salt),
+      pz = z + 0.135 + 0.73 * hash01(x, z, salt + 1);
     this.place(x, z, salt, mesh, px, pz);
   }
 
   private place(x: number, z: number, salt: number, mesh: InstancedMesh, px: number, pz: number) {
     if (mesh.count === mesh.instanceMatrix.count) return;
     const yaw = hash01(x, z, salt + 2) * Math.PI * 2;
-    const h = (mesh === this.reeds ? 1.19 : 0.68) + 0.65 * hash01(x, z, salt + 3);
-    const width = 0.95 + 0.37 * hash01(x, z, salt + 4);
+    const tuft = mesh === this.grass;
+    const stem = mesh === this.ears;
+    const h = (tuft ? 0.89 : stem ? 0.86 : 1.19) + 0.65 * hash01(x, z, salt + 3);
+    const width = (tuft ? 1.33 : stem ? 1.21 : 0.95) + 0.37 * hash01(x, z, salt + 4);
     this.transform
       .makeRotationY(yaw)
       .scale(this.size.set(width, h, width))
       .setPosition(px, -0.004, pz);
     const dry = hash01(x, z, salt + 5);
-    this.tint.setRGB(0.71 + dry * 0.36, 0.78 + dry * 0.19, 0.77 + dry * 0.11);
+    if (tuft || stem) {
+      const sun = 0.75 * ripePasture(x, z) + 0.25 * dry;
+      this.tint.setRGB(0.58 + sun * 1.15, 0.81 + sun * 0.28, 0.69 + sun * 0.18);
+    } else this.tint.setRGB(0.71 + dry * 0.36, 0.78 + dry * 0.19, 0.77 + dry * 0.11);
     mesh.setMatrixAt(mesh.count, this.transform);
     mesh.setColorAt(mesh.count++, this.tint);
   }
@@ -206,7 +212,9 @@ export class Meadow {
     this.fieldVersion = fields.version;
     this.grass.count = this.ears.count = this.reeds.count = 0;
     const mask = fields.image.data as Uint8Array;
-    const density = Math.min(1, GRASS / (5.4 * (du + 1) * (dv + 1)));
+    const area = (du + 1) * (dv + 1);
+    const density = Math.min(1, GRASS / (5.4 * area));
+    const seedDensity = Math.min(1, SEEDS / (0.86 * area));
     for (let a = u - du; a <= u + du; a++) {
       const start = v - dv;
       for (let b = start + ((start + a + 1) & 1); b <= v + dv; b += 2) {
@@ -218,12 +226,20 @@ export class Meadow {
           this.bank(x, z, at, cols * 4, data as Uint8Array, mask);
           continue;
         }
-        const growth = hash01(x, z, 301);
+        const ripe = ripePasture(x, z);
+        const stand = hash01(x, z, 301);
+        const growth = 0.64 * ripe + 0.36 * stand;
         for (let j = 0; j < 4; ++j) {
           const salt = 311 + j * 9;
-          if (hash01(x, z, salt) < density * (0.22 + 0.75 * growth)) this.plant(x, z, salt + 1, this.grass);
+          if (hash01(x, z, salt) < density * (0.27 + 0.7 * growth)) this.plant(x, z, salt + 1, this.grass);
         }
-        if (growth > 0.58 && hash01(x, z, 357) < 0.33 * density) this.plant(x, z, 370, this.ears);
+        // The paired stems leave generous clear ground between stands.
+        // A few isolated plants also survive at the green edge.
+        if (hash01(x, z, 357) < seedDensity * (0.033 + 0.28 * ripe * ripe)) {
+          this.plant(x, z, 370, this.ears);
+          if (stand < ripe) this.plant(x, z, 385, this.ears);
+          if (stand < 0.28 * ripe) this.plant(x, z, 399, this.ears);
+        }
       }
     }
     submit(this.grass);

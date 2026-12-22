@@ -18,6 +18,8 @@
 
 **2026-12-22, work 162 follow-up.** Corrected the historical queue count, wall orders and the side positions of attackers. A five-view survey of gold work found a foreground tree covering a target and a pair of matching silhouettes. Check the approach, contact, load and delivery together in the shipping view.
 
+**2026-12-22, [work 163](../../../work/163_gold-trip/plan.md).** Replaced repeated yellow clouds in the turf with a broad, continuous colour field and bands of ripe seed heads. Paths fan out from large building lots and stop at the river. Compared nine paired captures including both ground tiers. In the grass material, the standard deviation of half-tile green means fell from 9.23 to 2.55 levels while single-pixel contrast held at about 16 levels. Verify that workers stay easy to follow in the moving gold run.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.
