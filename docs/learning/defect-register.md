@@ -6,6 +6,12 @@ Unlike a lesson, an entry stays after it becomes a gate. The register is not a t
 
 **What lives here, and what rolled over.** This file holds the 12 most recent CLOSED entries plus every OPEN one, whatever its age, newest first. Everything older and closed is in [`defect-register-past.md`](defect-register-past.md), moved verbatim. An OPEN entry never rolls over — it leaves this file by being closed, not by ageing, and a heading that says the defect is still live is not a closure however it spells it: "(LATENT, not fixed)", "(PARTLY FIXED: ...)" and "(... still unfixed)" all keep the entry here, and each of those three had been archived once before the gate learned to refuse them. The rollover is done by the task whose new entry pushes this file past 12 closed entries, in that task's own commit. `tests/architecture/defectRegisterRollover.test.ts` holds all of that. An "entry above" or "entry below" written before the split may name an entry that now lives in the archive, and a rollover can strand a pointer in either direction; the archive's header lists the references that cross the split.
 
+## 2026-12-22 — Visible units appeared to float over black ground on the last tile of sight (FIXED and gated)
+
+At the tip of a sight line the fades from opposing sides almost extinguished the known ground. At opening zoom the median brightness of three visible tips was under 2 out of 255. An early fix left nearly all the light under the model.
+
+Illuminate a little more of the explored tile and taper to zero at the boundary. Test the ground under the targets of a volley, along the sides of narrow strips and on the unexplored side of shared edges. Compare all 256 masks against the shading of grass and stones in the scene.
+
 ## 2026-12-22 — A training building named the wrong job when the town ran out of housing (FIXED and gated)
 
 A Town Center could show Creating Villager beside progress on Loom. The queue skipped the blocked unit when choosing a bar. The selection summary always read the first item.
@@ -61,12 +67,6 @@ The base arrow fired before any Villager entered. Every occupant added another a
 [Unit shard 1](https://github.com/yanfengliu/aoe2/actions/runs/49994306746/job/154105159464) lost a Vitest worker without an assertion failure. A rerun passed. The runner gave no cause for the exit. Replaying the price census from this shard exposed a real leak. Removing the host left pointer and blur handlers on the document and window. Each retained a panel and its simulation. Five panels survived two full collections. The last heap sample across 61 cases reached 2,531 MiB.
 
 The mount helper now destroys the panel before removing its host. `tests/ui/shownPriceIsChargedPrice.test.ts` checks matching listener identities over repeated mounts. The same 445 seats and 13,007 purchases completed with a maximum sampled heap of 585 MiB.
-
-## 2026-12-17 — Checking replay traffic and team portraits together exhausted the browser time budget (FIXED and gated)
-
-[Browser shard](https://github.com/yanfengliu/aoe2/actions/runs/49994306746/job/154105159371) passed all 60 cases but spent 21 seconds of 30 on a single replay. The duration gate rejects more than 67%. The same case took 12 seconds on retry. Two independent behaviors shared the budget and a long sequence of software-rendered frames.
-
-`tests/browser/debug-performance.spec.ts` now checks the traffic grid and portrait sheets separately through real selections, sight switches and seeks. Both protect lazy sheet loading. The suite still enforces the same duration budget and timeout.
 
 ## 2026-11-04 — The computer built its Dark Age economy far behind DE's: a House only once housed, two of six villagers on food, and soldiers bought with the next villager's food (players' ranking and the coordinator's play session of 2026-10-14, card in work 106; work 141 M1 FIXED and gated v0.3.260; DE's ram goal gated v0.3.267, M2a-2b; the Castle and Imperial spending OPEN as M2)
 

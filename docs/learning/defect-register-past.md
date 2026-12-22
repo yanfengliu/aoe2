@@ -3079,3 +3079,9 @@ A construction site starts with some health and can lose health independently of
 `tests/rendering/constructionProgress.test.ts` steps an actual crew, checks every visible stage against the construction ledger and then loads an injured site through the live and replay adapters. The walls stay at their earned height, the injury survives completion and the last-seen view has no live progress. The construction health rules and the save format stay the same.
 
 Completed and partly built structures also kept every solid part through an attack. A damaged house still had all 5,468 measured points of the original above-ground structure. Fire sat on the baked roof regardless of what stood underneath. `tests/rendering/buildingCondition.test.ts` checks loss and restoration of the actual mesh, including work sites and fog. `tests/rendering/fractureSurface.test.ts` checks that the open rooms have no broad slanted sheets and that fire sits on surviving faces across all building models.
+
+## 2026-12-17 — Checking replay traffic and team portraits together exhausted the browser time budget (FIXED and gated)
+
+[Browser shard](https://github.com/yanfengliu/aoe2/actions/runs/49994306746/job/154105159371) passed all 60 cases but spent 21 seconds of 30 on a single replay. The duration gate rejects more than 67%. The same case took 12 seconds on retry. Two independent behaviors shared the budget and a long sequence of software-rendered frames.
+
+`tests/browser/debug-performance.spec.ts` now checks the traffic grid and portrait sheets separately through real selections, sight switches and seeks. Both protect lazy sheet loading. The suite still enforces the same duration budget and timeout.

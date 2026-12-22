@@ -130,6 +130,10 @@ test.describe('the Natural style\'s textured ground', () => {
     expect(rim.knownCentreLuma.length, `known neighbours sampled, ${seen}`).toBeGreaterThanOrEqual(6);
     expect(median(rim.knownCentreLuma), `median luma at known centres, ${seen}`).toBeGreaterThan(40);
     expect(rim.spurLuma.length, `isolated tips sampled, ${seen}`).toBeGreaterThan(0);
+    // These cells really are scouted. A hull or soldier on a tip should
+    // have a little lit ground under it even at the maximum sight radius.
+    expect(median(rim.spurLuma), `keep known ground visible at the last cell, ${seen}`).toBeGreaterThan(20);
+    expect(median(rim.tipShoulderLuma), `light beside a unit on the rim, ${seen}`).toBeGreaterThan(15);
     expect(median(rim.spurLuma), `luma at sight line tips, ${seen}`).toBeLessThan(median(rim.knownCentreLuma) * 0.6);
     expect(
       median(rim.knownEdgeLuma) / median(rim.knownCentreLuma),

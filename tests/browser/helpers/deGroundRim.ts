@@ -9,6 +9,7 @@ export interface RimReport {
   readonly brightestUnexplored: number;
   readonly brightestAt: string;
   readonly knownCentreLuma: number[];
+  readonly tipShoulderLuma: number[];
   readonly spurLuma: number[];
   readonly knownEdgeLuma: number[];
 }
@@ -67,6 +68,7 @@ export async function sampleRim(page: Page): Promise<RimReport> {
     let brightestUnexplored = 0;
     let brightestAt = 'none';
     const knownCentreLuma: number[] = [];
+    const tipShoulderLuma: number[] = [];
     const spurLuma: number[] = [];
     const knownEdgeLuma: number[] = [];
     for (let y = 0; y < height; y += 1) {
@@ -79,6 +81,13 @@ export async function sampleRim(page: Page): Promise<RimReport> {
             if (sides.filter(Boolean).length === 1) {
               const tip = pixelAt(x, y, 0.5, 0.5);
               if (tip) spurLuma.push(luma(tip));
+              // A centered hull covers the brightest part. Test whether
+              // a little of the surrounding tile stays visible as well.
+              const axis = sides[0] || sides[1];
+              for (const f of [0.27, 0.73]) {
+                const sample = axis ? pixelAt(x, y, 0.5, f) : pixelAt(x, y, f, 0.5);
+                if (sample) tipShoulderLuma.push(luma(sample));
+              }
             }
           }
           continue;
@@ -115,7 +124,7 @@ export async function sampleRim(page: Page): Promise<RimReport> {
         }
       }
     }
-    return { cells, points, brightestUnexplored, brightestAt, knownCentreLuma, knownEdgeLuma, spurLuma };
+    return { cells, points, brightestUnexplored, brightestAt, knownCentreLuma, knownEdgeLuma, spurLuma, tipShoulderLuma };
   });
 }
 

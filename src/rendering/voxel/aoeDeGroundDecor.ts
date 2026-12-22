@@ -89,8 +89,12 @@ export function shadeAtShroud(parts: VoxelPart[], x: number, y: number, mask: nu
     // Scale opposing pairs by 8 squared, as in deRim.
     const pinch = 64 * (west * east + north * south);
     const exposure = pinch + outside;
-    const reach = (1 - 0.76 * smoothStep((exposure - 0.255) / 0.485)) * (1 - smoothStep((exposure - 1.75) / 0.59));
-    const brightness = smoothStep(Math.sqrt(squared) / 0.845) * reach;
+    const distance = Math.sqrt(squared);
+    const fade = smoothStep(distance / 0.845);
+    const coast = fade * (1 - 0.54 * smoothStep((exposure - 0.22) / 0.68));
+    const tip = smoothStep(distance / 0.22) * (0.345 + 0.022 * fade)
+      * (1 - 0.18 * smoothStep((exposure - 1.75) / 0.69));
+    const brightness = coast + (tip - coast) * smoothStep((pinch - 0.08) / 0.32);
     if (brightness === 1) return part;
     return { ...part, tint: shade(part.tint, brightness) };
   });

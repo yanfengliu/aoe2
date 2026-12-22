@@ -276,7 +276,18 @@ it('dims a grass blade on a thin spur more than one the same distance from an op
     west = 8;
   expect(tint(0)).toBe(255);
   expect(tint(north)).toBeGreaterThan(40);
-  expect(tint(north | west | east)).toBeLessThan(tint(north) * 0.25);
-  expect(tint(255)).toBe(0);
+  const tip = tint(north | west | east);
+  expect(tip).toBeLessThan(tint(north) * 0.65);
+  const beside = { ...blade, centerX: 1.27 };
+  const tipEdge = shadeAtShroud([beside], 1, 1, north | west | east)[0]!.tint & 255;
+  expect(tipEdge).toBeGreaterThan(68);
+  expect(tipEdge).toBeLessThan(tip);
+  expect(tip).toBeGreaterThan(71);
+  // Bit 1 means an unknown *neighbour*. The cell under the blade is
+  // always known even if sight has surrounded it on every side.
+  expect(tint(255)).toBeGreaterThan(39);
+  expect(tint(255)).toBeLessThan(tip);
+  const edge = { ...blade, centerZ: 1 };
+  expect(shadeAtShroud([edge], 1, 1, north)[0]!.tint).toBe(0);
   expect(blade.tint).toBe(0xffffff);
 });

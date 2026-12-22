@@ -59,8 +59,13 @@ vec4 deRim( vec2 p, vec3 colour, float level, vec4 macro, int mask ) {
 	float fade = smoothstep(0., .845, toRim * (1.+drift));
 	float outside = dot( side, spread * centre.xyyx ) + dot( diagonal, vec4(1.) );
 	float exposure = pinch + outside;
-	float reach = (1. - .76*smoothstep(.255, .74, exposure)) * (1. - smoothstep(1.75, 2.34, exposure));
-	float t = fade * reach;
+	// In a one-cell strip a figure hides the centre. Spread a low
+	// pool of light across the known ground under its feet. Both
+	// curves reach full black with zero slope at the shared edge.
+	float reach = 1. - .54*smoothstep(.22, .9, exposure);
+	float tip = smoothstep(0., .22, toRim * (1.+drift)) * (.345+.022*fade);
+	tip *= 1. - .18*smoothstep(1.75, 2.44, exposure);
+	float t = mix(fade*reach, tip, smoothstep(.08, .4, pinch));
 	vec3 light = vec3(.18, .22, .26) * (.4+.78*macro.b+.43*macro.g);
 	vec3 shaded = mix( colour, light, (1.-t*t) * (.54+.2*macro.a) );
 	return vec4( shaded, level*t*t );

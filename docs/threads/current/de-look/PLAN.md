@@ -14,6 +14,8 @@
 
 **2026-12-21, [work 161](../../../work/161_villager-work/plan.md).** Checked builders on ladders, the visible body and feet of a sheep, carried relics, selected shelter portraits and the command pictures through Stop. The Town Center shows its active crew. Verified the new orders on the minimap, from the keyboard and at the edges of a narrow desktop. Checked water travel at both banks. A mixed crew boards from the near beach and takes separate places at the far beach. The ship card switches from Patrol to Unload for a crossing and restores Patrol once empty. Compared the picture and help on wide and narrow desktops. Crowded docks still need a pass.
 
+**2026-12-22, [work 162](../../../work/162_battle-and-motion/plan.md).** Checked the last step, fall and settling pose at 50 ms intervals. Polished the resource strip, portraits and orders, the queue when research overtakes a blocked unit and the independent music controls. Compared siege stones, bolts and iron shots on land and water. Sampled the light under a soldier at the limit of sight. Narrow areas of known ground needed light beside the model as well as beneath it. Both renderers preserve black on the unexplored side.
+
 ## What ships together
 
 - One isometric scene with a shared depth buffer, low-poly models, a warm daylight rig and textured terrain. The player should be able to tell a unit's owner, role, direction and behaviour at normal zoom. Check group colours on both light and dark parts of the map.
