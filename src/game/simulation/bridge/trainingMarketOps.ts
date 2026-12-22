@@ -61,6 +61,7 @@ import { EMPTY_TECH_SET } from '../economyTechEffects';
 import { createTransportOrders, type TransportStep } from './transportOrders';
 
 export interface TrainingMarketOpsDeps {
+  structuralRevision?: () => number;
   freeLandingCell?: (x: number, y: number) => boolean;
   ensurePlayerScoreCounters: import('./garrisonOps').GarrisonOpsDeps['ensurePlayerScoreCounters'];
   world: GameWorld;

@@ -10,6 +10,15 @@ import { trebuchetPackStatesCodec } from './bridgeStateSerialize';
 
 const TREBUCHET_PACK_TRANSITION_TICKS = 50;
 
+// An active walk or attack advances the timer. If that order is
+// cancelled mid-transition, keep the last stable state.
+export function cancelTrebuchetTransition(accessor: BridgeStateAccessor, id: number): void {
+  const gear = accessor.get(trebuchetPackStatesCodec).get(id);
+  if (!gear?.transitionTicksRemaining) return;
+  gear.transitionTicksRemaining = 0;
+  accessor.markDirty(trebuchetPackStatesCodec);
+}
+
 export interface TrebuchetStateOps {
   // Advance an in-flight pack/unpack transition by one tick. Returns true
   // iff a transition is currently in progress (caller should skip movement

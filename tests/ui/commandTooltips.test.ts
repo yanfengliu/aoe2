@@ -80,12 +80,10 @@ describe('a unit: "Create", its name and price, then what it does', () => {
     expect(formatTrainTooltip('villager', { food: 50 })).not.toMatch(/queue/i);
   });
 
-  // Review round 2, R2-2: a click on a far shore only sails the ship there, and
-  // the unload is a click from within three cells (bridge/contextRouter.ts,
-  // garrisonOps.ts); the first line told the player one click put them ashore.
-  it('a Transport Ship\'s line gives the unload its two steps', () => {
+  it('shows how to board, sail and land passengers', () => {
     const [, effect] = lines(formatTrainTooltip('transport-ship', { wood: 125 }));
-    expect(effect).toContain('sail it beside the shore, then right-click the shore');
+    expect(effect).toContain('Right-click this ship to board');
+    expect(effect).toContain('right-click a beach to sail and unload');
   });
 });
 

@@ -23,7 +23,7 @@ function setTerrain(world: Bridge['world'], x: number, y: number, kind: 'forest'
 }
 
 function blockGround(
-  world: Bridge['world'], x: number, y: number, barrier: 'forest' | 'gold-mine' | 'stone-wall',
+  world: Bridge['world'], x: number, y: number, barrier: 'forest' | 'gold-mine' | 'stone-wall' | 'fish-trap',
 ): void {
   if (barrier === 'forest') return setTerrain(world, x, y, barrier);
   world.runMaintenance(() => {
@@ -62,6 +62,17 @@ function aiMilitiaAshoreWest(bridge: Bridge): boolean {
 }
 
 describe('AI ferry across open water', () => {
+  it.each([29, 22])('steers around Fish Traps blocking the approach at x=%i', x => {
+    const seed = 'ai-ferry-fixture';
+    const fixture = createSimulationBridge(seed);
+    clearPickup(fixture);
+    for (let y = 13; y <= 17; y++) blockGround(fixture.world, x, y, 'fish-trap');
+    const bridge = createSimulationBridge(seed, { savedGame: fixture.saveGame(), renderProjection: 'on-read' });
+    const ship = bridge.getEconomyState().units.find(u => u.unitType === 'transport-ship')!;
+    expect(bridge.isCellPassableForUnit(ship.id, x, 15)).toBe(false);
+    expect(stepBridgeUntil(bridge, () => aiMilitiaAshoreWest(bridge), { maxSteps: 550 })).toBe(true);
+  });
+
   it('boards, sails, unloads on the far island, and its militia march ashore', () => {
     const bridge = createSimulationBridge('ai-ferry-fixture');
     const ship = bridge.getEconomyState().units.find(u => u.unitType === 'transport-ship')!;

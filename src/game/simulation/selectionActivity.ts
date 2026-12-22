@@ -83,7 +83,7 @@ function orderActivity(sources: SelectionActivitySources, id: number, cmd: UnitC
     case 'repair':
       return { verb: 'repairing', target: resolveTargetEntityRef(sources, cmd.buildingRef ?? cmd.targetEntityRef) };
     case 'garrison':
-      return { verb: 'garrisoning', target: resolveTargetEntityRef(sources, cmd.buildingRef) };
+      return { verb: 'garrisoning', target: resolveTargetEntityRef(sources, cmd.buildingRef ?? cmd.targetEntityRef) };
     case 'trade':
       return { verb: 'trading', target: resolveTargetEntityRef(sources, cmd.buildingRef) };
   }

@@ -248,7 +248,10 @@ export function createEntityDestroyOps(deps: EntityDestroyOpsDeps): EntityDestro
     const monkTasks = accessor.get(monkTasksCodec);
     if (monkTasks.delete(id)) accessor.markDirty(monkTasksCodec);
     const droppedRelicId = accessor.get(monkCarriedRelicCodec).get(id);
-    const carrierCell = world.getComponent<Position>(id, 'position');
+    // A passenger can die before the follow step sees the ship move.
+    const carrierCell = world.getComponent<Position>(id, 'position')
+      ?? (garrisonBuildingId !== null && !deps.legacyReplay
+        ? world.getComponent<Position>(garrisonBuildingId, 'position') : null);
     accessor.mutate(monkCarriedRelicCodec, (m) => m.delete(id));
     accessor.mutate(conversionStateCodec, (m) => m.delete(id));
     accessor.mutate(monkHealCountersCodec, (m) => m.delete(id));

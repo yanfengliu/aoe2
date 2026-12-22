@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex
 Created: 2026-12-20
-Updated: 2026-12-21
+Updated: 2026-12-22
 
 ## Problem and outcome
 
@@ -324,3 +324,5 @@ The full local gate on a5e473b7 passed 8,429 unit and integration cases and 581 
 0.4.125 covers the whole crossing. Land units walk to a reachable bank. The selected vessel meets them and waits before a queued departure. A right-click on a distant beach sails and unloads with space checks. Matched the overflow rule in [DE Update 107882](https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-107882/) with a local four-step search. Five land units of different speeds all made the same trip. Checked sinking, capture, repair, the computer ferry, reload, replay and Stop. Fixed the two admission paths and a test of a reused id that came up in the checks. Passed 527 affected tests, 173 architecture checks, typecheck, lint, build and 14 browser cases. Compared eleven 1920 by 1080 pairs. The mid-crossing frame for a passenger starting at the ship was identical. Other changes follow the people, vessel, wake, visibility and counts.
 
 0.4.126 puts Unload (installed Q, 19225) on the loaded Transport Ship card. Leave the slot to Patrol again once everyone is ashore. Added real input cases for both mouse and key, aiming, hover, Escape, right-click cancellation and landing. Passed 226 affected tests, 173 architecture checks, typecheck, lint, build and 43 browser cases. The three empty transport comparisons are identical. At 1920 by 1080 the picture alone changes 333 pixels in a 24 by 22 area. Hover differences follow the tooltip as well at all three sizes.
+
+The [crossing review](reviews/12_implementation.md) led to fixes for seat reservations, the bell, cargo, crew targeting, and blocked landing routes. [Review 13](reviews/13_implementation.md) caught two ways a Trebuchet could miss its next order. Tested both before and after a load. The integrated gate and remote checks follow.

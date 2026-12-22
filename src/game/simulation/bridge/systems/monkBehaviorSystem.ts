@@ -15,6 +15,7 @@ import {
 import type { UnitMovementPlan } from '../movementTypes';
 import type { BridgeStateAccessor } from '../bridgeStateAccessor';
 import {
+  garrisonedUnitToBuildingCodec,
   monkCarriedRelicCodec,
   monkFaithCodec,
   monkTasksCodec,
@@ -212,7 +213,12 @@ export function registerMonkBehaviorSystem(deps: MonkBehaviorSystemDeps): void {
       const monkCarriedRelic = accessor.get(monkCarriedRelicCodec);
       let carriedDirty = false;
       for (const [monkId, relicId] of [...monkCarriedRelic.entries()]) {
-        const monkPosition = activeWorld.getComponent<Position>(monkId, 'position');
+        // Passengers have no position of their own. Keep the relic in
+        // hand, including while the carrier crosses out of sight.
+        const host = deps.legacyReplay ? undefined : accessor.get(garrisonedUnitToBuildingCodec).get(monkId);
+        const carrier = host !== undefined && activeWorld.getComponent(host, 'unit')?.unitType === 'transport-ship'
+          ? host : monkId;
+        const monkPosition = activeWorld.getComponent<Position>(carrier, 'position');
         const relicPosition = activeWorld.getComponent<Position>(relicId, 'position');
         if (!monkPosition || !relicPosition) {
           monkCarriedRelic.delete(monkId);

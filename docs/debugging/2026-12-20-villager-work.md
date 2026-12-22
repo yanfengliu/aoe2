@@ -344,6 +344,12 @@ A right-click on the hull sent a soldier to (13, 10) and left him on foot. A cel
 
 After adding the picture the tests still failed on the final click. The camera returns fractions and the command needs integer cell coordinates. Use the tile under the pointer on the left-click, as the other ground orders do. Re-ran the complete trip with Escape, a cancellation by right-click and a final left-click for both inputs.
 
+## Orders during a crossing
+
+Reassigned a ship with five reservations after Stop, a move or Patrol before stepping. All three left the new recruit at (10, 13). Fixed immediate release on replacement. The same garrison label served both a building and a ship. That made a worker ignore the bell and lose the crossing when another worker returned to work. Kept the two destinations separate. An arriving Monk now holds his relic, which returns to the nearest free land if the ship sinks. A Trebuchet at (9, 10) had moved to (10, 10) before it packed. One already beside the hull boarded instantly while deployed. Both now pack first.
+
+The computer steered around one Fish Trap, but a row on x = 29 or x = 22 from y = 13 through 17 stopped the boat. Filter both approaches by water reach before choosing a site. The original militia order worked when the ship was selected first and failed when it was last. Exclude the host from its own boarding party. A Villager sees a hull over fish and the UI now names it. A sheep in a group no longer gets an Unload order.
+
 ## Follow-ups
 
 All observed failures so far are in game code. The engine already supports ordered commands, component changes and display time.

@@ -273,7 +273,8 @@ export function createSelectionStateOps(deps: SelectionStateOpsDeps): SelectionS
       (entry) => entry.unit.owner === humanPlayerId,
     );
     const dropRelic = ownedSelectedUnits.some(({ id }) => accessor.get(monkCarriedRelicCodec).has(id));
-    const unload = ownedSelectedUnits.every(({ unit }) => unit.unitType === 'transport-ship')
+    const unload = ownedSelectedUnits.length === selectedEntityIds.length
+      && ownedSelectedUnits.every(({ unit }) => unit.unitType === 'transport-ship')
       && ownedSelectedUnits.some(({ id }) => accessor.get(garrisonedByBuildingCodec).get(id)?.length);
     const unitOrders = availableUnitOrders(ownedSelectedUnits.map(entry => entry.unit.unitType), dropRelic, unload);
     const { stanceOptions, stance, formationOptions, formation } =

@@ -116,7 +116,7 @@ export function hasShelteringWorkers(world: GameWorld, accessor: BridgeStateAcce
     if (world.getComponent(buildingId, 'building') && occupants.some(matches)) return true;
   }
   for (const [id, order] of accessor.get(unitCommandsCodec)) {
-    if (order.type === 'garrison' && matches(id)) return true;
+    if (order.type === 'garrison' && order.buildingRef && matches(id)) return true;
   }
   return false;
 }

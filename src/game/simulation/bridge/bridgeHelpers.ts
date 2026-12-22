@@ -7,6 +7,8 @@ import { rallyInside } from './rallyOrders';
 import { launchShip } from './shipBerths';
 import { shoreCorners } from '../shoreFishing';
 import type { EntityRef, Position } from 'civ-engine';
+import { boarding } from './transportOrders';
+import { cancelTrebuchetTransition } from './trebuchetState';
 import { setResourceOccupation } from '../resourceWorkerCounts';
 
 import type {
@@ -139,9 +141,20 @@ export function createBridgeHelpers(deps: BridgeHelpersDeps): BridgeHelpers {
     return command?.type === 'build' || command?.type === 'repair';
   }
 
+  // Replacement and Stop release seats at once. Otherwise a second
+  // pickup at the same shore during this pause revives the old party.
+  function cancelPickup(ship: number): void {
+    for (const [id, order] of accessor.get(unitCommandsCodec)) {
+      if (id === ship || !boarding(order, ship)) continue;
+      cancelTrebuchetTransition(accessor, id);
+      clearUnitCommand(id);
+    }
+  }
+
   function clearUnitCommand(unitId: number): void {
     const unitCommands = accessor.get(unitCommandsCodec);
     const prior = unitCommands.get(unitId);
+    if (prior?.pickup) cancelPickup(unitId);
     if (changesWork(prior)) deps.markOutOfBandRenderChange();
     if (prior?.type === 'garrison') {
       const worker = world.getComponent<GathererComponent>(unitId, 'gatherer');
@@ -154,6 +167,7 @@ export function createBridgeHelpers(deps: BridgeHelpersDeps): BridgeHelpers {
   }
 
   function setUnitCommand(unitId: number, command: UnitCommand): void {
+    if (accessor.get(unitCommandsCodec).get(unitId)?.pickup) cancelPickup(unitId);
     if (command.type !== 'move') {
       setResourceOccupation(world, unitId, null);
     }

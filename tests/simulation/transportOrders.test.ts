@@ -3,7 +3,9 @@ import { createSimulationBridge } from '../../src/game/simulation/createSimulati
 import { createWorld } from '../../src/game/simulation/bridge/createWorld';
 import { LayeredVisibilityMap } from '../../src/game/simulation/bridge/layeredVisibilityMap';
 import { createTransportFixture } from '../../src/game/simulation/fixtures/transport';
-import { ownedSpawn } from '../../src/game/simulation/fixtures/common';
+import { garrisonedUnitToBuildingCodec, monkCarriedRelicCodec, trebuchetPackStatesCodec } from '../../src/game/simulation/bridge/bridgeStateSerialize';
+import { codecSlotValue } from './saveBlobTestUtils';
+import { gaiaSpawn, ownedSpawn } from '../../src/game/simulation/fixtures/common';
 import { stepBridgeUntil } from './createSimulationBridge.helpers';
 
 const seed = 'transport-fixture';
@@ -37,6 +39,9 @@ it.each(['hull', 'cell', 'queued hull', 'queued cell'])('walks to the ship via %
   expect(clicked).toBe(true);
   ticks(b, 6);
   expect(at(b, actor)).toBeDefined();
+  if (!queue) expect(b.getSelectionState().activity).toEqual({
+    verb: 'garrisoning', target: { kind: 'unit', type: 'transport-ship' },
+  });
   for (const game of [b, restore(b)]) {
     let visited = false;
     let last = at(game, actor);
@@ -145,6 +150,54 @@ it.each([14, 16])('waits for the arriving party before a queued crossing from x=
   }
 });
 
+it.each(['Stop', 'move', 'patrol'])('cancels the old passengers on %s before a new pickup at the same cell', order => {
+  const { b, crew, ship } = crossing(Array.from({ length: 6 }, (_, i) => ownedSpawn('militia', 1, 10, 8 + i)));
+  const old = crew.slice(0, 5);
+  const last = crew[5]!;
+  b.selectUnitsByIds(old);
+  expect(b.issueContextCommandAtEntity(ship)).toBe(true);
+  ticks(b, 8);
+  const positions = old.map(id => ({ ...at(b, id)! }));
+  b.selectUnitsByIds([ship]);
+  if (order === 'Stop') expect(b.issueStop()).toBe(true);
+  if (order === 'move') expect(b.issueContextCommand(16, 20)).toBe(true);
+  if (order === 'patrol') expect(b.issuePatrolCommand(16, 20)).toBe(true);
+  b.selectUnitsByIds([last]);
+  expect(b.issueContextCommandAtEntity(ship)).toBe(true);
+  for (const game of [b, restore(b)]) {
+    ticks(game, 220);
+    expect(at(game, last)).toBeUndefined();
+    expect(old.map(id => at(game, id))).toMatchObject(positions);
+  }
+});
+
+it.each(['hull', 'cell', 'queued hull', 'queued cell'])('ignores a selected ship in its own %s pickup', how => {
+  const { b, crew, ship } = crossing([ownedSpawn('militia', 1, 9, 14)]);
+  const queue = how.startsWith('queued');
+  b.selectUnitsByIds([...crew, ship]);
+  expect(how.endsWith('hull') ? b.issueContextCommandAtEntity(ship, { queue }) :
+    b.issueContextCommand(14, 10, false, queue)).toBe(true);
+  ticks(b, 180);
+  expect(at(b, crew[0]!)).toBeUndefined();
+  expect(at(b, ship)).toMatchObject({ x: 14, y: 10 });
+});
+
+it('only offers Unload for an all-transport selection', () => {
+  const { b, crew, ship } = crossing([
+    ownedSpawn('militia', 1, 13, 10), ownedSpawn('sheep', 1, 12, 10, { amount: 100, vision: 3 }),
+  ], [ownedSpawn('transport-ship', 1, 14, 10, { vision: 5 }), ownedSpawn('transport-ship', 1, 14, 11, { vision: 5 })]);
+  b.selectUnitsByIds(crew);
+  expect(b.issueContextCommandAtEntity(ship)).toBe(true);
+  ticks(b, 3);
+  expect(b.selectUnitsInBox(14, 10, 14, 11)).toBe(true);
+  expect(b.getSelectionState().selectedCount).toBe(2);
+  expect(b.getSelectionState().unitOrders).toContain('unload');
+  const sheep = b.getEconomyState().resources.find(r => r.resourceType === 'sheep')!;
+  expect(b.addUnitsToSelection([sheep.id])).toBe(true);
+  expect(b.getSelectionState().selectedCount).toBe(3);
+  expect(b.getSelectionState().unitOrders).not.toContain('unload');
+});
+
 it('cancels a pickup when the ship is explicitly stopped', () => {
   const { b, crew, ship } = crossing([ownedSpawn('militia', 1, 9, 14)]);
   b.selectUnitsByIds(crew);
@@ -204,4 +257,127 @@ it('does not leak a queued boarding order to the new owner of a converted ship',
   const game = restore(b);
   ticks(game, 180);
   expect(at(game, crew[0]!)).toMatchObject({ x: 9, y: 15 });
+});
+
+it.each(['Seek', 'Bell', 'recall others'])('%s distinguishes walking to a ship from taking shelter', order => {
+  const { b, crew, ship } = crossing([ownedSpawn('villager', 1, 11, 16), ownedSpawn('villager', 1, 9, 11)]);
+  const worker = crew[0]!;
+  const town = b.getEconomyState().buildings.find(s => s.owner === 1 && s.buildingType === 'town-center')!;
+  b.selectUnitsByIds([worker]);
+  expect(b.issueContextCommandAtEntity(ship)).toBe(true);
+  ticks(b, 2);
+  if (order === 'Seek') expect(b.issueSeekShelter()).toBe(true);
+  if (order === 'Bell') {
+    expect(b.selectEntityAtCell(town.x, town.y)).toBe(true);
+    expect(b.issueAction('ring-town-bell')).toBe(true);
+  }
+  if (order === 'recall others') {
+    expect(b.selectEntityAtCell(town.x, town.y)).toBe(true);
+    expect(b.getSelectionState().actionOptions).not.toContain('back-to-work');
+    b.selectUnitsByIds([crew[1]!]);
+    expect(b.issueSeekShelter()).toBe(true);
+    ticks(b, 2);
+    expect(b.selectEntityAtCell(town.x, town.y)).toBe(true);
+    expect(b.issueAction('back-to-work')).toBe(true);
+  }
+  ticks(b, 210);
+  expect(at(b, worker)).toBeUndefined();
+  const hidden = new Map(codecSlotValue(b.saveGame(), garrisonedUnitToBuildingCodec));
+  expect(hidden.get(worker)).toBe(order === 'recall others' ? ship : town.id);
+});
+
+it.each(['land', 'sink'])('keeps a relic with a passenger until the ship can %s', how => {
+  const { b, crew, ship } = crossing([
+    ownedSpawn('monk', 1, 12, 10, { vision: 7 }), gaiaSpawn('relic', 12, 9, { amount: 0 }),
+  ]);
+  const monk = crew[0]!;
+  const relic = b.getEconomyState().resources.find(r => r.resourceType === 'relic')!.id;
+  b.selectUnitsByIds([monk]);
+  expect(b.issueContextCommandAtEntity(relic)).toBe(true);
+  expect(stepBridgeUntil(b, () => !!b.getSelectionState().dropRelic, { maxSteps: 120 })).toBe(true);
+  expect(b.issueContextCommandAtEntity(ship)).toBe(true);
+  expect(stepBridgeUntil(b, () => !at(b, monk), { maxSteps: 170 })).toBe(true);
+  const held = (game: Game) => new Map(codecSlotValue(game.saveGame(), monkCarriedRelicCodec)).get(monk);
+  for (const game of [b, restore(b)]) {
+    expect(held(game)).toBe(relic);
+    game.selectUnitsByIds([ship]);
+    expect(game.issueContextCommand(17, 10)).toBe(true);
+    ticks(game, 85);
+    expect(held(game)).toBe(relic);
+    expect(at(game, relic)).toMatchObject({ x: 17, y: 10 });
+    if (how === 'land') {
+      expect(game.issueContextCommand(18, 10)).toBe(true);
+      ticks(game, 5);
+      game.selectUnitsByIds([monk]);
+      expect(game.getSelectionState().dropRelic).toBe(true);
+      expect(at(game, relic)).toMatchObject({ x: 18, y: 10 });
+    } else {
+      expect(game.deleteSelectedEntity()).toBe(true);
+      ticks(game, 2);
+      expect(held(game)).toBeUndefined();
+      expect(at(game, relic)).toMatchObject({ x: 18, y: 10 });
+    }
+  }
+});
+
+it('boards an already packed Trebuchet beside the hull before a same-pause departure', () => {
+  const { b, crew, ship } = crossing([ownedSpawn('trebuchet', 1, 13, 10)]);
+  const id = crew[0]!;
+  b.selectUnitsByIds(crew);
+  expect(b.issueContextCommandAtEntity(ship)).toBe(true);
+  b.selectUnitsByIds([ship]);
+  expect(b.issueContextCommand(18, 10)).toBe(true);
+  for (const game of [b, restore(b)]) {
+    ticks(game, 2);
+    expect(at(game, id)).toBeUndefined();
+    ticks(game, 150);
+    expect(at(game, id)).toMatchObject({ x: 18, y: 10 });
+  }
+});
+
+it.each([9, 13])('packs a deployed Trebuchet at x=%i before walking or boarding', x => {
+  const { b, crew, ship } = crossing([ownedSpawn('trebuchet', 1, x, 10, { vision: 20 }), ownedSpawn('house', 2, 20, 10)]);
+  const id = crew[0]!;
+  const gear = (game: Game) => new Map(codecSlotValue(game.saveGame(), trebuchetPackStatesCodec)).get(id)!;
+  b.selectUnitsByIds(crew);
+  const house = b.getEconomyState().buildings.find(s => s.buildingType === 'house')!;
+  expect(b.issueContextCommandAtEntity(house.id)).toBe(true);
+  ticks(b, 80);
+  expect(gear(b).packed).toBe(false);
+  expect(b.issueContextCommandAtEntity(ship)).toBe(true);
+  ticks(b, 18);
+  expect(at(b, id)).toMatchObject({ x, y: 10 });
+  expect(gear(b).transitionTicksRemaining).toBeGreaterThan(0);
+  const game = restore(b);
+  expect(stepBridgeUntil(game, () => !at(game, id), { maxSteps: 340 })).toBe(true);
+  expect(gear(game)).toMatchObject({ packed: true, transitionTicksRemaining: 0 });
+});
+
+it.each(['Stop', 'move', 'sink'])('ends a passenger’s packing transition on ship %s', action => {
+  const x = action === 'move' ? 9 : 13;
+  const { b, crew, ship } = crossing([ownedSpawn('trebuchet', 1, x, 10, { vision: 20 }), ownedSpawn('house', 2, 20, 10)]);
+  const id = crew[0]!;
+  const gear = (game: Game) => new Map(codecSlotValue(game.saveGame(), trebuchetPackStatesCodec)).get(id)!;
+  b.selectUnitsByIds(crew);
+  expect(b.setSelectionStance('no-attack')).toBe(true);
+  const house = b.getEconomyState().buildings.find(s => s.buildingType === 'house')!;
+  expect(b.issueContextCommandAtEntity(house.id)).toBe(true);
+  ticks(b, 80);
+  expect(gear(b).packed).toBe(false);
+  expect(b.issueContextCommandAtEntity(ship)).toBe(true);
+  ticks(b, 18);
+  expect(gear(b).transitionTicksRemaining).toBeGreaterThan(0);
+  b.selectUnitsByIds([ship]);
+  if (action === 'Stop') expect(b.issueStop()).toBe(true);
+  if (action === 'move') expect(b.issueMoveCommand(16, 20)).toBe(true);
+  if (action === 'sink') expect(b.deleteSelectedEntity()).toBe(true);
+  for (const game of [b, restore(b)]) {
+    ticks(game, 80);
+    expect(gear(game)).toMatchObject({ packed: false, transitionTicksRemaining: 0 });
+    expect(at(game, id)).toMatchObject({ x, y: 10 });
+    game.selectUnitsByIds([id]);
+    expect(game.issueMoveCommand(x, 13)).toBe(true);
+    expect(stepBridgeUntil(game, () => at(game, id)?.y === 13, { maxSteps: 220 })).toBe(true);
+    expect(gear(game).packed).toBe(true);
+  }
 });

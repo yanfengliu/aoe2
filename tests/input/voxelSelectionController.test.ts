@@ -276,6 +276,23 @@ describe('voxel selection controller', () => {
     });
   });
 
+  it.each([false, true])('uses the transport hull in front of fish to board a Villager (Alt %s)', alt => {
+    const bridge = createSimulationBridge('boar-hunt-fixture');
+    const displayed = bridge.getRenderState().entities;
+    const worker = findEntity(displayed, 'villager');
+    const ship: ProjectedEntityView = { ...worker, id: 98765, entityType: 'transport-ship' };
+    const fish: ProjectedEntityView = { ...findEntity(displayed, 'boar'), entityType: 'fish' };
+    const controller = createVoxelSelectionController({
+      isActive: () => true, getBridge: () => bridge, getDisplayedEntities: () => [...displayed, ship],
+      getVoxelHitEntities: () => [ship, fish], getViewIsoBounds: () => WHOLE_FIXTURE_ON_SCREEN,
+      getDrawnPolygons: stillPolygons(displayed),
+    });
+    expect(bridge.selectUnitsByIds([worker.id])).toBe(true);
+    const route = vi.spyOn(bridge, 'issueContextCommandAtEntity').mockReturnValue(true);
+    expect(controller.issueContextCommandAtWorldPosition(13.5, 8.5, 0, 0, alt)).toBe(true);
+    expect(route).toHaveBeenCalledWith(ship.id, expect.objectContaining({ garrison: alt }));
+  });
+
   it('targets a boar through an overlapping friendly villager for a group command', () => {
     const bridge = createSimulationBridge('boar-hunt-fixture');
     const displayed = bridge.getRenderState().entities;

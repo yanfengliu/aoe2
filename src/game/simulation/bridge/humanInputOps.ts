@@ -2,6 +2,7 @@
 // admission. The HUD gets an immediate answer. Engine submission, recording
 // and the authoritative gameplay checks happen at the next eligible tick.
 
+import { boardingParty } from './transportOrders';
 import { stopSelected } from './stopUnit';
 import { issueSelectedRelicDrop } from './dropRelic';
 import { admitHumanCommand } from './humanCommandBoundary';
@@ -128,7 +129,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
       // processing lands the plain click first; replays reproduce the chain.
       const target: Position = { x: clamp(x, 0, mapWidth - 1), y: clamp(y, 0, mapHeight - 1) };
       let didQueue = false;
-      for (const id of selectedUnitIds) {
+      for (const id of boardingParty(world, selectedUnitIds, target)) {
         const accepted = issueUnitMoveCommand(id, target, true);
         didQueue = accepted || didQueue;
       }
@@ -202,7 +203,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
     };
     placementMode.current = null;
     let didIssue = false;
-    for (const unitId of selectedUnitIds) {
+    for (const unitId of boardingParty(world, selectedUnitIds, target)) {
       didIssue = issueUnitContextCommand(unitId, target, garrison) || didIssue;
     }
     for (const sheepId of ownedSheepIds) {
@@ -251,7 +252,7 @@ export function createHumanInputOps(deps: HumanInputOpsDeps): HumanInputOps {
 
     placementMode.current = null;
     let didIssue = false;
-    for (const unitId of selectedUnitIds) {
+    for (const unitId of boardingParty(world, selectedUnitIds, targetPosition, entityId)) {
       didIssue =
         issueUnitContextCommandAtEntity(unitId, entityId, garrison, forceAttack, queue) || didIssue;
     }

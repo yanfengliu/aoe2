@@ -159,6 +159,15 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
           continue;
         }
 
+        if (unit.unitType === 'trebuchet' && (command.type === 'move' || command.type === 'attack-move'
+          || (command.type === 'garrison' && command.targetEntityKind === 'unit'))) {
+          if (advanceTrebuchetTransition(id)) continue;
+          if (isTrebuchetStationary(id)) {
+            beginTrebuchetPack(id);
+            continue;
+          }
+        }
+
         if (!deps.legacyReplay && (command.type === 'garrison' || command.pickup || command.unloadAt)
           && deps.stepTransport(id, command, position, deps)) continue;
 
@@ -180,16 +189,6 @@ export function registerPlayerCommandsSystem(deps: PlayerCommandsSystemDeps): vo
         }
 
         if (command.type === 'move' || command.type === 'attack-move') { // §12.4.2
-          if (unit.unitType === 'trebuchet') {
-            if (advanceTrebuchetTransition(id)) {
-              continue;
-            }
-            if (isTrebuchetStationary(id)) {
-              beginTrebuchetPack(id);
-              continue;
-            }
-          }
-
           if (!command.target) {
             clearUnitCommand(id);
             continue;

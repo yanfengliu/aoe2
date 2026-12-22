@@ -12,12 +12,32 @@ import type { UnitCommand } from './sharedTypes';
 import type { PlayerCommandsSystemDeps } from './systems/playerCommandsSystem';
 import type { TrainingMarketOpsDeps } from './trainingMarketOps';
 import { createFerryRoutes } from './transportRoutes';
+import { createTrebuchetStateOps } from './trebuchetState';
 
 type Movement = Pick<PlayerCommandsSystemDeps, 'findUnitRangePlan' | 'isUnitAtTarget' | 'moveUnitOneSubgridStep'>;
 export type TransportStep = (id: number, command: UnitCommand, position: Position, movement: Movement) => boolean;
 
 export function boarding(command: UnitCommand, ship: number): boolean {
   return command.type === 'garrison' && command.targetEntityRef?.id === ship;
+}
+
+// A ship selected along with its passengers must not be ordered to
+// sail over its own pickup. Reserve the selected transports as hosts.
+export function boardingParty(world: GameWorld, ids: number[], target: Position, entity?: number): number[] {
+  if (ids.length < 2) return ids;
+  const ship = (id: number) => world.getComponent(id, 'unit')?.unitType === 'transport-ship';
+  const host = entity === undefined
+    ? ids.find(id => {
+      if (!ship(id)) return false;
+      const at = world.getComponent(id, 'position');
+      return at && manhattanDistance(at, target) === 0;
+    })
+    : ids.includes(entity) && ship(entity) ? entity : undefined;
+  if (host === undefined || !ids.some(id => {
+    const unit = world.getComponent(id, 'unit');
+    return unit && canBoardTransport(unit.unitType);
+  })) return ids;
+  return ids.filter(id => !ship(id));
 }
 
 const directions = [[0, -1], [-1, 0], [1, 0], [0, 1]] as const;
@@ -46,13 +66,27 @@ export function freeBeachCell(
 
 export function createTransportOrders(deps: TrainingMarketOpsDeps, hold: GarrisonOps) {
   const { world, accessor, isCellPassableForUnit: passable, setUnitCommand, clearUnitCommand } = deps;
+  const { isTrebuchetStationary } = createTrebuchetStateOps(accessor);
   let topology: ReturnType<typeof createFerryRoutes> | undefined;
   const routes = () => topology ??= createFerryRoutes(world);
   const positionOf = (id: number) => world.getComponent(id, 'position');
   const unitOf = (id: number) => world.getComponent(id, 'unit');
   const cargo = (id: number) => accessor.get(garrisonedByBuildingCodec).get(id) ?? [];
-  const reachable = (id: number, from: Position) =>
-    reachableGroundFrom(from, world.grid, (x, y) => passable(id, x, y));
+  // A group right-click issues one order per unit. Reuse the two
+  // connected regions while their owner, tick and obstacles agree.
+  type Reach = ReturnType<typeof reachableGroundFrom>;
+  const regions = new Map<boolean, { owner: number; revision: number; tick: number; inside: Reach }>();
+  function reachable(id: number, from: Position) {
+    const unit = unitOf(id)!;
+    const water = unit.unitType === 'transport-ship';
+    const revision = deps.structuralRevision?.();
+    const last = regions.get(water);
+    if (last && last.tick === world.tick && last.owner === unit.owner && last.revision === revision
+      && last.inside(from.x, from.y)) return last.inside;
+    const inside = reachableGroundFrom(from, world.grid, (x, y) => passable(id, x, y));
+    if (revision !== undefined) regions.set(water, { owner: unit.owner, revision, tick: world.tick, inside });
+    return inside;
+  }
 
   function reservations(ship: number, except?: number) {
     let count = 0;
@@ -75,33 +109,36 @@ export function createTransportOrders(deps: TrainingMarketOpsDeps, hold: Garriso
     if (!friendly(requested)) return false;
     const capacity = transportCapacity(accessor.get(researchedTechnologiesCodec).get(unit.owner) ?? EMPTY_TECH_SET);
     const room = (ship: number) => cargo(ship).length + reservations(ship, id) < capacity;
-    let ship = requested;
-    if (!room(ship)) {
-      if (onlyThis) return false;
-      const distance = (key: number) => manhattanDistance(here, positionOf(key)!);
-      const other = [...world.query('position', 'unit')].filter(key =>
-        key !== ship && friendly(key) && distance(key) <= 4 && room(key),
-      ).sort((a, b) => distance(a) - distance(b) || a - b)[0];
-      if (other === undefined) return false;
-      ship = other;
-    }
+    if (room(requested)) return tryPickup(id, start, requested);
+    if (onlyThis) return false;
+    const distance = (key: number) => manhattanDistance(here, positionOf(key)!);
+    const alternatives = [...world.query('position', 'unit')].filter(key =>
+      key !== requested && friendly(key) && distance(key) <= 4 && room(key),
+    ).sort((a, b) => distance(a) - distance(b) || a - b);
+    return alternatives.some(other => tryPickup(id, start, other));
+  }
+
+  function tryPickup(id: number, start: Position, ship: number) {
     const at = positionOf(ship)!;
     const ref = world.getEntityRef(ship);
     if (!ref) return false;
-    const onFoot = reachable(id, start);
     const shipOrder = accessor.get(unitCommandsCodec).get(ship);
     const pickup = shipOrder?.pickup ? shipOrder.target : at;
-    const meet = routes().nearestLanding(at, routes().islandAt(start), onFoot, pickup, reachable(ship, at));
-    if (!meet) return false;
-    // The current approach wins when a corner touches several water cells.
-    const target = manhattanDistance(meet.beach, pickup) === 1 ? pickup : meet.approach;
-    if (shipOrder?.pickup && manhattanDistance(shipOrder.target, target) !== 0 && reservations(ship, id)) return false;
+    let target = pickup;
+    if (manhattanDistance(at, pickup) || manhattanDistance(at, start) !== 1) {
+      const sea = reachable(ship, at);
+      const meet = routes().nearestLanding(at, routes().islandAt(start), reachable(id, start), pickup, sea);
+      if (!meet) return false;
+      // Prefer the old side of a corner only if it is still reachable.
+      if (manhattanDistance(meet.beach, pickup) !== 1 || !sea(pickup.x, pickup.y)) target = meet.approach;
+      if (shipOrder?.pickup && manhattanDistance(pickup, target) && reservations(ship, id)) return false;
+    }
     endPatrol(accessor, id);
     endPatrol(accessor, ship);
     if (accessor.get(monkTasksCodec).delete(id)) accessor.markDirty(monkTasksCodec);
     deps.clearGathererOrder(id);
     clearUnitCommand(id);
-    if (manhattanDistance(at, target) === 0 && manhattanDistance(at, start) === 1) {
+    if (!isTrebuchetStationary(id) && manhattanDistance(at, target) === 0 && manhattanDistance(at, start) === 1) {
       if (!shipOrder?.pickup) clearUnitCommand(ship);
       return hold.boardTransport(id, ship);
     }
@@ -128,6 +165,7 @@ export function createTransportOrders(deps: TrainingMarketOpsDeps, hold: Garriso
     return true;
   }
 
+  // A pickup ends on contact, never at an unrelated closest cell.
   const stepTransport: TransportStep = (id, command, position, movement) => {
     if (command.type === 'move') {
       if (command.pickup) {
@@ -159,7 +197,7 @@ export function createTransportOrders(deps: TrainingMarketOpsDeps, hold: Garriso
       return true;
     }
     const plan = movement.findUnitRangePlan(id, command.target, 1, world);
-    if (!plan) clearUnitCommand(id);
+    if (!plan || manhattanDistance(command.target, plan.destination) !== 1) clearUnitCommand(id);
     else if (!movement.isUnitAtTarget(id, plan.destination, world)) {
       movement.moveUnitOneSubgridStep(id, plan.nextStep, world);
     }

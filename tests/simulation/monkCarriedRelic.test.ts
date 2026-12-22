@@ -32,10 +32,8 @@
 // change it. The carrier test follows a direct route. Separate villager
 // cases in the same fixture exercise checkpoints on equal-length routes. A unit standing on a relic in a save made
 // before work 128 is on blocked ground until the relic is picked up, as it was
-// then. A carrier that leaves the map alive lets its relic go too
-// (monkBehaviorSystem's follow step), but no order reaches that today: both
-// context channels refuse a Monk outright ('monk_should_route_via_facade'), so
-// it cannot garrison.
+// then. Transport passengers keep their relics
+// with the ship until landing or sinking (transportOrders.test.ts).
 
 import { SessionRecorder, SessionReplayer, type SessionBundle } from 'civ-engine';
 import { describe, expect, it } from 'vitest';

@@ -64,13 +64,7 @@ export const UNIT_HELP = {
   'trade-cart': 'Trade unit. Right-click the Market of another player and it hauls goods there, bringing gold back to your nearest Market; the longer the route, the more gold.',
   'trade-cog': 'Trade ship. Right-click the Dock of another player and it hauls goods there, bringing gold back to your nearest Dock; the longer the route, the more gold.',
   'fishing-ship': 'Catches fish and works Fish Traps for food, and builds Fish Traps.',
-  // A click on a far shore only sails there; the unload is a click from within
-  // three cells (bridge/contextRouter.ts, garrisonOps.ts; review round 2). The
-  // line does not say how to board: a right-click on the ship itself does not
-  // put a unit aboard today (the entity route takes it as a move; reproduced in
-  // the real page, review round 4, R4-2; plan 106's card), and DE's "right-click
-  // the Transport Ship to load" returns here when that is mended.
-  'transport-ship': 'Carries land units across water. To put them ashore, sail it beside the shore, then right-click the shore.',
+  'transport-ship': 'Right-click this ship to board land units. Select the ship and right-click a beach to sail and unload.',
   galley: 'Warship with a ranged attack. Weak vs. Fire Ships.',
   'war-galley': 'Warship with a ranged attack. Weak vs. Fire Ships.',
   galleon: 'Warship with a ranged attack. Weak vs. Fire Ships.',

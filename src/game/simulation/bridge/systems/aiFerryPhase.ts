@@ -144,9 +144,11 @@ export function runFerryPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, routes: Fe
     { ...targetTownCenterPosition, ...buildingFootprint('town-center') }, grid.width, grid.height, canWalk,
   );
   const toObjective = reachableGroundFrom(approaches, grid, canWalk);
-  const destination = routes.nearestLanding(transportPosition, targetIsland, toObjective);
-  if (!destination) return crossing;
   const shipId = transportId;
+  const canSail = deps.legacyReplay ? undefined : reachableGroundFrom(transportPosition, grid,
+    (x, y) => isCellPassableForUnit(shipId, x, y, activeWorld));
+  const destination = routes.nearestLanding(transportPosition, targetIsland, toObjective, transportPosition, canSail);
+  if (!destination) return crossing;
   const order = unitCommands.get(shipId);
   // After an unload the old shore can remain the move target. Suppress
   // only a repeated order to the same water cell.
@@ -163,7 +165,7 @@ export function runFerryPhase(deps: AiPhaseDeps, ctx: AiOwnerContext, routes: Fe
       if (landed.has(id) || unitCommands.has(id)) continue;
       if (stranded.some((inside) => inside(position.x, position.y))) continue;
       const toPickup = reachableGroundFrom(position, grid, canWalk);
-      const pickup = routes.nearestLanding(transportPosition, routes.islandAt(position), toPickup);
+      const pickup = routes.nearestLanding(transportPosition, routes.islandAt(position), toPickup, transportPosition, canSail);
       if (!pickup) {
         stranded.push(toPickup);
         continue;

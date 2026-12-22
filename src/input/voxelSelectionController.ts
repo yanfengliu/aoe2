@@ -309,6 +309,7 @@ export function createVoxelSelectionController(
     const groundTarget = (entities: ProjectedEntityView[]) => {
       const hit = findCommandTargetEntityAtWorldPointInEntities(entities, x, y, CELL_SIZE);
       if (hit?.kind !== 'unit' || hit.owner !== HUMAN_PLAYER_ID) return hit;
+      if (hit.entityType === 'transport-ship' && isVillagerGroup(selection.selectedEntityIds, displayed)) return hit;
       // The extra click area around a friendly unit can cover the feet
       // of a sheep. Respect the exact ground hit when assigning work.
       const exact = findEntityAtWorldPointInEntities(entities, x, y, CELL_SIZE);
@@ -484,13 +485,10 @@ function chooseVillagerContextTarget(
     return firstHit;
   }
 
-  // A friendly villager may visually stand in front of the resource or enemy
-  // that a villager group is trying to act on. Friendly units have no villager
-  // context action of their own, so prefer the first actionable hit beneath
-  // them. Keep the raw presented-hit order for every other selection type so
-  // Monk healing and selection semantics remain unchanged.
+  // See through a fellow worker to the resource behind. A transport
+  // is itself a destination, even with a fish directly underneath.
   return rawHits.find(
-    (entity) => entity.kind !== 'unit' || entity.owner !== HUMAN_PLAYER_ID,
+    hit => hit.kind !== 'unit' || hit.owner !== HUMAN_PLAYER_ID || hit.entityType === 'transport-ship',
   ) ?? firstHit;
 }
 

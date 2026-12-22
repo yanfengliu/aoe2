@@ -41,7 +41,8 @@ export function createTownBellOps(deps: RallyOrders & {
   }
 
   function seekShelter(owner: number, workerId: number, checkOnly: boolean): boolean {
-    if (accessor.get(unitCommandsCodec).get(workerId)?.type === 'garrison') return true;
+    const order = accessor.get(unitCommandsCodec).get(workerId);
+    if (order?.type === 'garrison' && order.buildingRef) return true;
     return assignShelters(owner, workerId, 'selected', checkOnly);
   }
 
@@ -88,7 +89,8 @@ export function createTownBellOps(deps: RallyOrders & {
 
     let assigned = false;
     for (const id of workerId === undefined ? world.query('unit', 'position') : [workerId]) {
-      if (!deps.legacyReplay && workerId === undefined && accessor.get(unitCommandsCodec).get(id)?.type === 'garrison') continue;
+      const order = accessor.get(unitCommandsCodec).get(id);
+      if (!deps.legacyReplay && workerId === undefined && order?.type === 'garrison' && order.buildingRef) continue;
       const unit = world.getComponent<UnitComponent>(id, 'unit');
       const position = world.getComponent<Position>(id, 'position');
       if (!unit || !position || unit.owner !== owner) continue;
@@ -127,7 +129,7 @@ export function createTownBellOps(deps: RallyOrders & {
     // walk must not carry on after the other villagers have come out.
     if (!deps.legacyReplay) {
       for (const [id, order] of [...accessor.get(unitCommandsCodec)]) {
-        if (order.type !== 'garrison') continue;
+        if (order.type !== 'garrison' || !order.buildingRef) continue;
         const unit = world.getComponent<UnitComponent>(id, 'unit');
         if (unit?.owner !== owner || unit.unitType !== 'villager') continue;
         const job = world.getComponent<GathererComponent>(id, 'gatherer')?.shelter?.job;

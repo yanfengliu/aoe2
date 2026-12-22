@@ -1,7 +1,8 @@
 // A Stop retires orders. The unit keeps its possessions, cooldowns,
 // stance and formation. Normal idle behaviour can start a new fight.
 import type { BridgeStateAccessor } from './bridgeStateAccessor';
-import { garrisonedUnitToBuildingCodec, trebuchetPackStatesCodec } from './bridgeStateSerialize';
+import { garrisonedUnitToBuildingCodec } from './bridgeStateSerialize';
+import { cancelTrebuchetTransition } from './trebuchetState';
 import { admitHumanCommand } from './humanCommandBoundary';
 import { endPatrol } from './patrolCommandOps';
 import type { GameCommands, GameWorld } from './pureHelpers';
@@ -52,13 +53,7 @@ export function registerStop(world: GameWorld, deps: {
     deps.queuedOrders.wipeQueuedEntityOrders(id);
     endPatrol(accessor, id);
 
-    // Packing advances on an active walk or attack. Leave the engine
-    // in its original state so it can respond to the next command.
-    const gear = accessor.get(trebuchetPackStatesCodec).get(id);
-    if (gear?.transitionTicksRemaining) {
-      gear.transitionTicksRemaining = 0;
-      accessor.markDirty(trebuchetPackStatesCodec);
-    }
+    cancelTrebuchetTransition(accessor, id);
   });
   return (id: number) => stopTick === world.tick && stopped.has(id);
 }
