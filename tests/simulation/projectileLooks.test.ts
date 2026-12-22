@@ -38,7 +38,7 @@ const ARROWS: readonly UnitType[] = [
   'galley', 'war-galley', 'galleon', 'longboat', 'elite-longboat',
 ];
 
-/** DE's shot for every unit that fires one and has a look for it here. */
+/** The shot that belongs to every unit that fires one. */
 const DE_LOOK: Partial<Record<UnitType, Look>> = {
   ...Object.fromEntries(ARROWS.map((unitType) => [unitType, 'arrow' as const])),
   scorpion: 'bolt',
@@ -52,45 +52,34 @@ const DE_LOOK: Partial<Record<UnitType, Look>> = {
   'elite-cannon-galleon': 'cannonball',
   'turtle-ship': 'cannonball',
   'elite-turtle-ship': 'cannonball',
-};
-
-/**
- * DE's shot has no look in this game yet, so it is drawn as an arrow. Each is
- * a recorded divergence (§10.4), and this test fails on an entry the day the
- * unit gets a look of its own, so the list cannot outlive the gap.
- */
-const NO_LOOK_YET: Partial<Record<UnitType, string>> = {
-  'hand-cannoneer': 'a musket ball',
-  janissary: 'a musket ball',
-  'elite-janissary': 'a musket ball',
-  conquistador: 'a musket ball',
-  'elite-conquistador': 'a musket ball',
-  'throwing-axeman': 'a thrown axe',
-  'elite-throwing-axeman': 'a thrown axe',
-  mameluke: 'a thrown scimitar',
-  'elite-mameluke': 'a thrown scimitar',
-  'fire-ship': 'a jet of fire',
-  'fast-fire-ship': 'a jet of fire',
+  'hand-cannoneer': 'musketball',
+  janissary: 'musketball',
+  'elite-janissary': 'musketball',
+  conquistador: 'musketball',
+  'elite-conquistador': 'musketball',
+  'throwing-axeman': 'axe',
+  'elite-throwing-axeman': 'axe',
+  mameluke: 'scimitar',
+  'elite-mameluke': 'scimitar',
+  'fire-ship': 'flame',
+  'fast-fire-ship': 'flame',
 };
 
 describe('what a shot looks like', () => {
-  it('draws DE\'s shot for every unit that fires one, and names every unit it cannot', () => {
+  it('draws the correct shot for every unit that fires one', () => {
     const shooters = (Object.keys(UNIT_MAX_HP) as UnitType[]).filter(firesProjectile);
     expect(shooters.length, 'units that fire a projectile').toBeGreaterThanOrEqual(44);
     const problems: string[] = [];
     for (const unitType of shooters) {
       const look = projectileVisualKind(unitType);
       const expected = DE_LOOK[unitType];
-      const gap = NO_LOOK_YET[unitType];
-      if (expected === undefined && gap === undefined) {
-        problems.push(`${unitType} fires a projectile, and neither DE_LOOK nor NO_LOOK_YET says what it looks like`);
-      } else if (expected !== undefined && look !== expected) {
+      if (expected === undefined) {
+        problems.push(`${unitType} fires a projectile but has no entry in DE_LOOK`);
+      } else if (look !== expected) {
         problems.push(`${unitType} is drawn as '${look}'; DE fires '${expected}'`);
-      } else if (gap !== undefined && look !== 'arrow') {
-        problems.push(`${unitType} now draws '${look}', not the stand-in arrow: take it off NO_LOOK_YET (DE: ${gap})`);
       }
     }
-    for (const unitType of [...Object.keys(DE_LOOK), ...Object.keys(NO_LOOK_YET)] as UnitType[]) {
+    for (const unitType of Object.keys(DE_LOOK) as UnitType[]) {
       if (!firesProjectile(unitType)) problems.push(`${unitType} is listed but fires no projectile`);
     }
     expect(problems, problems.join('\n')).toEqual([]);

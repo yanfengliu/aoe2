@@ -1,8 +1,10 @@
 import type { ProjectedEntityView } from '../../game/simulation/types';
 
 export const SIEGE_SURFACES = ['bolt', 'stone', 'boulder', 'cannonball'] as const;
+export const ARSENAL_SURFACES = ['axe', 'scimitar', 'flame'] as const;
+export const BASIC_PROJECTILES = { siege: false, arsenal: false };
 export type VoxelSurface = 'matte' | 'facet' | 'metal' | 'shadow' | 'memory' | 'ui' | 'arrow' | 'spark'
-  | (typeof SIEGE_SURFACES)[number];
+  | (typeof SIEGE_SURFACES)[number] | (typeof ARSENAL_SURFACES)[number];
 
 export interface VoxelPartAnimation {
   readonly periodMs: number;

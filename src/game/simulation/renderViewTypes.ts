@@ -99,7 +99,7 @@ export interface ProjectedProjectileView {
   aimY: number;
   launchTick: number;
   impactTick: number;
-  visual: 'arrow' | 'bolt' | 'stone' | 'boulder' | 'cannonball';
+  visual: 'arrow' | 'bolt' | 'stone' | 'boulder' | 'cannonball' | 'musketball' | 'axe' | 'scimitar' | 'flame';
 }
 
 export const COLLAPSE_TICKS = 18;

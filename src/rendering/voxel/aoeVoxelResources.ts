@@ -9,10 +9,11 @@ import { DensePaletteChunk, meshVisibleFaces } from 'voxel/meshing';
 
 import { ARROW_KEY, BOLT_KEY, SPARK_KEY, arrowGeometry, boltGeometry, sparkGeometry } from './aoeVoxelProjectileGeometry';
 import { BOULDER_KEY, CANNONBALL_KEY, STONE_KEY, siegeRounds } from './aoeVoxelSiegeRounds';
+import { AXE_KEY, FLAME_KEY, SCIMITAR_KEY, arsenalGeometry } from './aoeVoxelArsenalGeometry';
 import { resolveShadowLevels } from './aoeVoxelCastShadows';
 import { LAND_FACET_KEY, landFacetGeometry } from './aoeVoxelTerrainFacets';
 import {
-  SIEGE_SURFACES,
+  BASIC_PROJECTILES,
   compareParts,
   matrixForPart,
   type VoxelPart,
@@ -39,6 +40,9 @@ const GEOMETRY_KEYS = {
   stone: STONE_KEY,
   boulder: BOULDER_KEY,
   cannonball: CANNONBALL_KEY,
+  axe: AXE_KEY,
+  scimitar: SCIMITAR_KEY,
+  flame: FLAME_KEY,
   spark: SPARK_KEY,
 } as const satisfies Record<VoxelSurface, string>;
 
@@ -54,6 +58,9 @@ const MATERIAL_KEYS = {
   stone: 'aoe2:material:granite',
   boulder: 'aoe2:material:granite',
   cannonball: 'aoe2:material:iron-shot',
+  axe: 'aoe2:material:arrow',
+  scimitar: 'aoe2:material:arrow',
+  flame: 'aoe2:material:arrow',
   spark: 'aoe2:material:ui',
 } as const satisfies Record<VoxelSurface, string>;
 
@@ -158,6 +165,7 @@ function copyGeometry(source: GeometryResourceV1): GeometryResourceV1 {
 }
 
 let siegeMeshes: GeometryResourceV1[] | undefined;
+let arsenalMeshes: GeometryResourceV1[] | undefined;
 
 function copySiegeResources() {
   siegeMeshes ??= [boltGeometry(), ...siegeRounds()];
@@ -170,7 +178,7 @@ function copySiegeResources() {
   ];
 }
 
-export function copyAoeVoxelResources(includeSiege = false): readonly (
+export function copyAoeVoxelResources(projectiles = BASIC_PROJECTILES): readonly (
   | MaterialResourceV1
   | GeometryResourceV1
 )[] {
@@ -181,7 +189,8 @@ export function copyAoeVoxelResources(includeSiege = false): readonly (
     copyGeometry(LAND_FACET_GEOMETRY),
     copyGeometry(ARROW),
     copyGeometry(SPARK),
-    ...(includeSiege ? copySiegeResources() : []),
+    ...(projectiles.siege ? copySiegeResources() : []),
+    ...(projectiles.arsenal ? (arsenalMeshes ??= arsenalGeometry()).map(copyGeometry) : []),
   ];
 }
 
@@ -315,14 +324,15 @@ export function makePartBatches(
 ): InstanceBatchV1[] {
   const parts = [...input].sort(compareParts);
   const seen = new Set<string>();
+  const surfaces = new Set<VoxelSurface>(SURFACES);
   for (const part of parts) {
     if (seen.has(part.key)) throw new Error(`Duplicate voxel instance key: ${part.key}`);
     seen.add(part.key);
+    surfaces.add(part.surface);
   }
   const enabled = enabledAnimationKeys(parts);
   const batches: InstanceBatchV1[] = [];
-  const siege = SIEGE_SURFACES.some(surface => parts.some(part => part.surface === surface));
-  for (const surface of siege ? [...SURFACES, ...SIEGE_SURFACES] : SURFACES) {
+  for (const surface of surfaces) {
     let surfaceParts = parts.filter((part) => part.surface === surface);
     // Instances draw in array order. The translucent shadow lane is lifted
     // onto per-caster depth levels and ordered top-down, so that where two

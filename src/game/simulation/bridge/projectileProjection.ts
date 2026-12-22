@@ -10,11 +10,8 @@ import type { MapSize } from '../mapGeneration/constants';
 import type { ProjectileState } from './projectileTypes';
 
 /**
- * Visual class, derived from what fired the shot: DE's shot wherever this game
- * has a look for it (spec §10.4). The Siege Onager, the Cannon Galleon line and
- * the Turtle Ship line fell through to an arrow until 2026-09-26. DE's musket
- * balls, thrown axes and scimitars, and fire-ship flames have no look here yet
- * and are drawn as arrows; tests/simulation/projectileLooks.test.ts names them.
+ * Derive appearance from the recorded shooter, even if the unit has
+ * since disappeared. The projectile census covers every firing unit.
  */
 export function projectileVisualKind(
   attackerUnitType: string | null,
@@ -35,6 +32,21 @@ export function projectileVisualKind(
     case 'scorpion':
     case 'heavy-scorpion':
       return 'bolt';
+    case 'hand-cannoneer':
+    case 'janissary':
+    case 'elite-janissary':
+    case 'conquistador':
+    case 'elite-conquistador':
+      return 'musketball';
+    case 'throwing-axeman':
+    case 'elite-throwing-axeman':
+      return 'axe';
+    case 'mameluke':
+    case 'elite-mameluke':
+      return 'scimitar';
+    case 'fire-ship':
+    case 'fast-fire-ship':
+      return 'flame';
     default:
       return 'arrow';
   }

@@ -2,7 +2,7 @@
 // Damage and the tick of impact belong to the simulation.
 import type { ProjectedFrameView, ProjectedProjectileView } from '../../game/simulation/types';
 import type { VoxelOverlayEntity } from './aoeVoxelOverlayParts';
-import { hash01, type VoxelPart } from './aoeVoxelRecipeTypes';
+import { hash01, mixTint, type VoxelPart } from './aoeVoxelRecipeTypes';
 
 /** Peak height of the flight arc, in tiles, for a full-length shot. */
 const ARC_PEAK = 0.55;
@@ -30,6 +30,12 @@ const LOOKS: Record<ProjectedProjectileView['visual'], ProjectileLook> = {
   boulder: { width: 0.33, height: 0.33, depth: 0.33, tint: 0xffffff, arc: 1.75 },
   // Cannonball: small, dark iron, and nearly flat — it is fast.
   cannonball: { width: 0.15, height: 0.15, depth: 0.15, tint: 0x4b545e, arc: 0.3 },
+  // Keep the previous arcs and muzzle height. The shot's identity, scale
+  // and attitude change independently of the path tested for visibility.
+  musketball: { width: .101, height: .101, depth: .101, tint: 0xabadb4, arc: .65 },
+  axe: { width: .505, height: .505, depth: .505, tint: 0xffffff, arc: .65 },
+  scimitar: { width: .571, height: .571, depth: .571, tint: 0xffffff, arc: .65 },
+  flame: { width: .237, height: .272, depth: .94, tint: 0xffffff, arc: .65 },
 };
 
 function progressOf(shot: ProjectedProjectileView, tick: number): number {
@@ -40,6 +46,62 @@ function progressOf(shot: ProjectedProjectileView, tick: number): number {
 
 type Source = Pick<VoxelOverlayEntity, 'entity' | 'visualTop'>;
 type Shot = ProjectedProjectileView;
+
+function weaponPose(shot: Shot, look: ProjectileLook, p: number, yaw: number, pitch: number) {
+  const { width, height, depth } = look;
+  if (shot.visual === 'axe' || shot.visual === 'scimitar') {
+    // The axe tumbles upright, the curved sword leaves the rider's hand
+    // with a flatter spin. Cant the spin plane toward the high camera
+    // on either heading so the sharpened edge never disappears end-on.
+    const axe = shot.visual === 'axe';
+    const side = Math.cos(yaw) >= Math.sin(yaw) ? -1 : 1;
+    return {
+      width, height, depth, yaw: yaw + Math.PI / 2, pitch: side * (axe ? .53 : 1.04),
+      roll: (axe ? -.15 : -.88) + p * Math.PI * (axe ? 2.04 : 1.72),
+    };
+  }
+  if (shot.visual === 'flame') {
+    const phase = 2 * Math.PI * (hash01(shot.id, shot.launchTick) + p);
+    const swell = .72 + .28 * Math.sin(Math.PI * p);
+    return {
+      width: width * swell, height: height * swell * (1 + .09 * Math.sin(2 * phase)),
+      depth: depth * swell, yaw, pitch, roll: .32 * Math.sin(phase),
+    };
+  }
+  if (shot.visual === 'stone' || shot.visual === 'boulder') {
+    const roll = 2 * Math.PI * hash01(shot.id, shot.launchTick) + p * (shot.visual === 'stone' ? 3.2 : 2);
+    return { width, height, depth, yaw, pitch, roll };
+  }
+  return { width, height, depth, yaw, pitch };
+}
+
+// The hit resolves on the next step. During this last displayed tick the
+// jet has reached its aim, so let it contract and throw off a few embers.
+// Nothing is retained after the projected shot disappears.
+function burnOut(parts: VoxelPart[], shot: Shot, jet: VoxelPart, t: number) {
+  const left = 1 - t;
+  parts.push({
+    ...jet, tint: mixTint(jet.tint, 0xff4611, t),
+    width: jet.width * (.15 + .85 * left), height: jet.height * (.2 + .8 * left),
+    depth: jet.depth * (.06 + .94 * left * left),
+  });
+  if (t >= 1) return;
+  const size = .033 * Math.sin(Math.PI * t);
+  const angle = hash01(shot.id, shot.launchTick, 3) * 2 * Math.PI;
+  for (let i = 0; i < 3; i++) {
+    const a = angle + i * 2 * Math.PI / 3;
+    const centerX = jet.centerX + (.05 + t * .12) * Math.cos(a);
+    const centerZ = jet.centerZ + (.05 + t * .12) * Math.sin(a);
+    // A lead on a moving target can put the aim between tile centres.
+    // Keep even a stray cinder inside the cell already admitted by sight.
+    if (Math.floor(centerX) !== Math.floor(shot.aimX) || Math.floor(centerZ) !== Math.floor(shot.aimY)) continue;
+    parts.push({
+      key: 'ui:ember:' + shot.id + ':' + i, surface: 'spark', tint: mixTint(0xffe581, 0xff5108, t),
+      centerX, centerY: jet.centerY + t * (.115 + i * .048), centerZ,
+      width: size, height: 2.15 * size, depth: size, yaw: a, pitch: .53,
+    });
+  }
+}
 
 function sameVolley(a: Shot, b: Shot): boolean {
   return b.fromBuilding === true && b.visual === 'arrow'
@@ -126,19 +188,16 @@ export function createProjectileParts(
     const slope = 4 * peak * (1 - 2 * p) - drop;
     const part: VoxelPart = {
       key: 'ui:projectile:' + shot.id,
-      surface: shot.visual, tint: look.tint,
+      surface: shot.visual === 'musketball' ? 'cannonball' : shot.visual, tint: look.tint,
       centerX: x + .5,
       centerY: MUZZLE_HEIGHT + drop * (1 - p) + peak * 4 * p * (1 - p),
       centerZ: z + .5,
-      width: look.width, height: look.height, depth: look.depth,
-      yaw: distance > 0 ? Math.atan2(dx, dz) : 0,
-      pitch: distance > 0 ? -Math.atan2(slope, distance) : 0,
-      // A slow tumble, fully determined by the shot and its flight progress.
-      ...(shot.visual === 'stone' || shot.visual === 'boulder'
-        ? { roll: 2 * Math.PI * hash01(shot.id, shot.launchTick) + p * (shot.visual === 'stone' ? 3.2 : 2) }
-        : {}),
+      ...weaponPose(shot, look, p, distance > 0 ? Math.atan2(dx, dz) : 0,
+        distance > 0 ? -Math.atan2(slope, distance) : 0),
     };
-    parts.push(part);
+    if (shot.visual === 'flame' && frame.tick === shot.impactTick && fraction > 0) {
+      burnOut(parts, shot, part, fraction);
+    } else parts.push(part);
   }
   return parts;
 }

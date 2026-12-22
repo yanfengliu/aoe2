@@ -27,7 +27,9 @@ import type { InstanceBatchV1 } from 'voxel/core';
 import { MAX_ACTIVE_INSTANCE_ANIMATIONS_V1 } from 'voxel/core';
 
 import { resolveShadowLevels } from './aoeVoxelCastShadows';
-import { SIEGE_SURFACES, compareParts, type VoxelPart, type VoxelSurface } from './aoeVoxelRecipeTypes';
+import {
+  ARSENAL_SURFACES, BASIC_PROJECTILES, SIEGE_SURFACES, compareParts, type VoxelPart, type VoxelSurface,
+} from './aoeVoxelRecipeTypes';
 import { animatableSurface, enabledAnimationKeys, makeInstanceBatch } from './aoeVoxelResources';
 
 export type VoxelLaneSource = 'terrain' | 'still' | 'moving';
@@ -55,6 +57,7 @@ const STANDING_LANES: readonly string[] = [
 const SHADOW_BATCH_KEY = 'aoe2:batch:shadow-parts';
 const MEMORY_BATCH_KEY = 'aoe2:batch:memory-parts';
 const SIEGE_LANES = SIEGE_SURFACES.map(surface => laneName('moving', surface, false));
+const ARSENAL_LANES = ARSENAL_SURFACES.map(surface => laneName('moving', surface, false));
 
 /** How many batches a snapshot carries when every part lands in a standing lane. */
 export const STANDING_BATCH_COUNT = STANDING_LANES.length + 2;
@@ -202,10 +205,10 @@ export class AoeVoxelLaneBatcher {
   private keptChoiceAll = true;
   private keptMovingShadow = 0;
   private keptMovingMemory = 0;
-  private siege = false;
+  private projectiles = BASIC_PROJECTILES;
 
-  get usesSiege(): boolean {
-    return this.siege;
+  get projectileResources() {
+    return this.projectiles;
   }
 
   constructor(mode: SnapshotMode = 'detached') {
@@ -219,7 +222,7 @@ export class AoeVoxelLaneBatcher {
     this.keptChoiceAll = true;
     this.keptMovingShadow = 0;
     this.keptMovingMemory = 0;
-    this.siege = false;
+    this.projectiles = BASIC_PROJECTILES;
   }
 
   batches(input: VoxelLaneInput, revision: number): InstanceBatchV1[] {
@@ -274,8 +277,10 @@ export class AoeVoxelLaneBatcher {
     const laneNames = new Set<string>(STANDING_LANES);
     // Admit these meshes at first sight. Keep the lane incarnations alive
     // for later volleys until the match or replay epoch is replaced.
-    const siege = this.siege || SIEGE_LANES.some(lane => moving.has(lane));
+    const siege = this.projectiles.siege || SIEGE_LANES.some(lane => moving.has(lane));
+    const arsenal = this.projectiles.arsenal || ARSENAL_LANES.some(lane => moving.has(lane));
     if (siege) for (const lane of SIEGE_LANES) laneNames.add(lane);
+    if (arsenal) for (const lane of ARSENAL_LANES) laneNames.add(lane);
     for (const lanes of [terrain.lanes, still.lanes, moving]) for (const lane of lanes.keys()) laneNames.add(lane);
     const ordered = [
       ...STANDING_LANES,
@@ -287,15 +292,15 @@ export class AoeVoxelLaneBatcher {
       // An unchanged lane keeps its revision even if the same source produced new parts on another surface.
       const previous = source === 'moving' ? undefined : previousLanes[source]?.get(lane);
       const key = laneKey(lane);
-      const idleSiege = siege && !parts && SIEGE_LANES.includes(lane);
-      const changed = source === 'moving' ? !idleSiege : previous !== parts;
+      const idleProjectile = !parts && ((siege && SIEGE_LANES.includes(lane)) || (arsenal && ARSENAL_LANES.includes(lane)));
+      const changed = source === 'moving' ? !idleProjectile : previous !== parts;
       emit(key, changed, () => {
         const matrices = previous && this.kept.get(key)?.matrices;
         return makeInstanceBatch(
           key, surfaceOfLane(lane), lane.endsWith('-animated'), parts ?? [], revision,
           previous && matrices ? { parts: previous, matrices } : undefined,
         );
-      }, source !== 'moving' || idleSiege);
+      }, source !== 'moving' || idleProjectile);
     }
 
     // The shadow lane: one batch, lifted and ordered top-down by the same pass as ever.
@@ -319,7 +324,9 @@ export class AoeVoxelLaneBatcher {
     // Publish the parts and their private packed matrices together. A rejected duplicate key anywhere in
     // the frame must leave the next attempt looking at the same pair of inputs and matrices.
     this.keptTerrain = terrain;
-    this.siege = siege;
+    if (siege !== this.projectiles.siege || arsenal !== this.projectiles.arsenal) {
+      this.projectiles = { siege, arsenal };
+    }
     this.keptStill = still;
     this.keptChoiceAll = choice.all;
     this.keptMovingShadow = movingShadow.length;
