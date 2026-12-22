@@ -7,10 +7,12 @@ import type {
 import { MAX_ACTIVE_INSTANCE_ANIMATIONS_V1 } from 'voxel/core';
 import { DensePaletteChunk, meshVisibleFaces } from 'voxel/meshing';
 
-import { ARROW_KEY, SPARK_KEY, arrowGeometry, sparkGeometry } from './aoeVoxelProjectileGeometry';
+import { ARROW_KEY, BOLT_KEY, SPARK_KEY, arrowGeometry, boltGeometry, sparkGeometry } from './aoeVoxelProjectileGeometry';
+import { BOULDER_KEY, CANNONBALL_KEY, STONE_KEY, siegeRounds } from './aoeVoxelSiegeRounds';
 import { resolveShadowLevels } from './aoeVoxelCastShadows';
 import { LAND_FACET_KEY, landFacetGeometry } from './aoeVoxelTerrainFacets';
 import {
+  SIEGE_SURFACES,
   compareParts,
   matrixForPart,
   type VoxelPart,
@@ -33,6 +35,10 @@ const GEOMETRY_KEYS = {
   memory: CUBE_GEOMETRY_KEY,
   ui: CUBE_GEOMETRY_KEY,
   arrow: ARROW_KEY,
+  bolt: BOLT_KEY,
+  stone: STONE_KEY,
+  boulder: BOULDER_KEY,
+  cannonball: CANNONBALL_KEY,
   spark: SPARK_KEY,
 } as const satisfies Record<VoxelSurface, string>;
 
@@ -44,6 +50,10 @@ const MATERIAL_KEYS = {
   memory: 'aoe2:material:memory',
   ui: 'aoe2:material:ui',
   arrow: 'aoe2:material:arrow',
+  bolt: 'aoe2:material:arrow',
+  stone: 'aoe2:material:granite',
+  boulder: 'aoe2:material:granite',
+  cannonball: 'aoe2:material:iron-shot',
   spark: 'aoe2:material:ui',
 } as const satisfies Record<VoxelSurface, string>;
 
@@ -147,7 +157,20 @@ function copyGeometry(source: GeometryResourceV1): GeometryResourceV1 {
   };
 }
 
-export function copyAoeVoxelResources(): readonly (
+let siegeMeshes: GeometryResourceV1[] | undefined;
+
+function copySiegeResources() {
+  siegeMeshes ??= [boltGeometry(), ...siegeRounds()];
+  return [
+    material(MATERIAL_KEYS.stone, { vertexColors: true }),
+    // At play zoom the normal can turn several degrees per pixel. Three
+    // adds that variation to roughness, so start with a polished finish.
+    material(MATERIAL_KEYS.cannonball, { shading: 'standard', roughness: .22, metalness: .62 }),
+    ...siegeMeshes.map(copyGeometry),
+  ];
+}
+
+export function copyAoeVoxelResources(includeSiege = false): readonly (
   | MaterialResourceV1
   | GeometryResourceV1
 )[] {
@@ -158,6 +181,7 @@ export function copyAoeVoxelResources(): readonly (
     copyGeometry(LAND_FACET_GEOMETRY),
     copyGeometry(ARROW),
     copyGeometry(SPARK),
+    ...(includeSiege ? copySiegeResources() : []),
   ];
 }
 
@@ -297,7 +321,8 @@ export function makePartBatches(
   }
   const enabled = enabledAnimationKeys(parts);
   const batches: InstanceBatchV1[] = [];
-  for (const surface of SURFACES) {
+  const siege = SIEGE_SURFACES.some(surface => parts.some(part => part.surface === surface));
+  for (const surface of siege ? [...SURFACES, ...SIEGE_SURFACES] : SURFACES) {
     let surfaceParts = parts.filter((part) => part.surface === surface);
     // Instances draw in array order. The translucent shadow lane is lifted
     // onto per-caster depth levels and ordered top-down, so that where two

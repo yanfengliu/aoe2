@@ -149,11 +149,13 @@ export class AoeVoxelAdapter {
       ...createAoeVoxelOverlayParts(prepared.entities, { ...overlays, hitEntityIdentities }, !this.models),
       ...occlusion.parts,
     );
+    const hadSiege = this.lanes.usesSiege;
     const batches = this.lanes.batches({
       terrain: { version: this.terrainFrame.detailVersion, parts: detail },
       still: { version: this.entityPreparer.stillVersion, parts: still },
       moving,
     }, nextRevision);
+    if (this.lanes.usesSiege !== hadSiege) this.shared = null;
     // Land and water never take part in raised-entity hit tests.
     const animatedKeys = new Set(batches.flatMap((batch) => {
       if (!batch.animation || batch.key.startsWith('aoe2:batch:terrain-')) return [];
@@ -209,7 +211,7 @@ export class AoeVoxelAdapter {
         colorEncoding: 'srgb8-straight-alpha',
         capabilities: ['geometry-resources', 'instance-batches'],
         limits: {
-          maxResources: 16,
+          maxResources: 17, // Eleven at startup plus four siege meshes and two materials.
           maxPaletteEntries: 1,
           maxChunks: 1,
           maxBatches: MAX_SNAPSHOT_BATCHES,
@@ -220,7 +222,7 @@ export class AoeVoxelAdapter {
           maxTotalBytes: 512 * 1024 * 1024,
         },
       },
-      resources: copyAoeVoxelResources(),
+      resources: copyAoeVoxelResources(this.lanes.usesSiege),
     };
   }
 

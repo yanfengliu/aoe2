@@ -1,6 +1,8 @@
 import type { ProjectedEntityView } from '../../game/simulation/types';
 
-export type VoxelSurface = 'matte' | 'facet' | 'metal' | 'shadow' | 'memory' | 'ui' | 'arrow' | 'spark';
+export const SIEGE_SURFACES = ['bolt', 'stone', 'boulder', 'cannonball'] as const;
+export type VoxelSurface = 'matte' | 'facet' | 'metal' | 'shadow' | 'memory' | 'ui' | 'arrow' | 'spark'
+  | (typeof SIEGE_SURFACES)[number];
 
 export interface VoxelPartAnimation {
   readonly periodMs: number;

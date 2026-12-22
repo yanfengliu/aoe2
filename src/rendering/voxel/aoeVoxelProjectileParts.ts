@@ -2,7 +2,7 @@
 // Damage and the tick of impact belong to the simulation.
 import type { ProjectedFrameView, ProjectedProjectileView } from '../../game/simulation/types';
 import type { VoxelOverlayEntity } from './aoeVoxelOverlayParts';
-import { VOXEL_COLORS, type VoxelPart } from './aoeVoxelRecipeTypes';
+import { hash01, type VoxelPart } from './aoeVoxelRecipeTypes';
 
 /** Peak height of the flight arc, in tiles, for a full-length shot. */
 const ARC_PEAK = 0.55;
@@ -23,13 +23,13 @@ const LOOKS: Record<ProjectedProjectileView['visual'], ProjectileLook> = {
   // The whole arrow fits this box. The shaft spans a fifth of its width.
   arrow: { width: 0.095, height: 0.095, depth: 0.68, tint: 0xffffff, arc: 0.65 },
   // A scorpion bolt: heavier and longer than an arrow.
-  bolt: { width: 0.13, height: 0.13, depth: 0.62, tint: VOXEL_COLORS.timber, arc: 0.45 },
+  bolt: { width: 0.128, height: 0.128, depth: 0.735, tint: 0xffffff, arc: 0.45 },
   // Mangonel stone.
-  stone: { width: 0.34, height: 0.34, depth: 0.34, tint: VOXEL_COLORS.stoneDark, arc: 1.3 },
+  stone: { width: 0.235, height: 0.235, depth: 0.235, tint: 0xffffff, arc: 1.3 },
   // Trebuchet boulder: the biggest thing in the air, on the highest arc.
-  boulder: { width: 0.46, height: 0.46, depth: 0.46, tint: VOXEL_COLORS.stone, arc: 1.75 },
+  boulder: { width: 0.33, height: 0.33, depth: 0.33, tint: 0xffffff, arc: 1.75 },
   // Cannonball: small, dark iron, and nearly flat — it is fast.
-  cannonball: { width: 0.24, height: 0.24, depth: 0.24, tint: VOXEL_COLORS.steelDark, arc: 0.3 },
+  cannonball: { width: 0.15, height: 0.15, depth: 0.15, tint: 0x4b545e, arc: 0.3 },
 };
 
 function progressOf(shot: ProjectedProjectileView, tick: number): number {
@@ -126,13 +126,17 @@ export function createProjectileParts(
     const slope = 4 * peak * (1 - 2 * p) - drop;
     const part: VoxelPart = {
       key: 'ui:projectile:' + shot.id,
-      surface: shot.visual === 'arrow' ? 'arrow' : 'ui', tint: look.tint,
+      surface: shot.visual, tint: look.tint,
       centerX: x + .5,
       centerY: MUZZLE_HEIGHT + drop * (1 - p) + peak * 4 * p * (1 - p),
       centerZ: z + .5,
       width: look.width, height: look.height, depth: look.depth,
       yaw: distance > 0 ? Math.atan2(dx, dz) : 0,
       pitch: distance > 0 ? -Math.atan2(slope, distance) : 0,
+      // A slow tumble, fully determined by the shot and its flight progress.
+      ...(shot.visual === 'stone' || shot.visual === 'boulder'
+        ? { roll: 2 * Math.PI * hash01(shot.id, shot.launchTick) + p * (shot.visual === 'stone' ? 3.2 : 2) }
+        : {}),
     };
     parts.push(part);
   }
